@@ -1067,6 +1067,7 @@ después (procedimiento de la fase 1, arriba; se declara en el CHANGELOG y en T1
 - **Unitarios:** Jest + ts-jest. Archivos `*.spec.ts` en `src/` (128 specs).
 - **E2E:** Jest con config `test/jest-e2e.json`, `maxWorkers: 1`, `workerIdleMemoryLimit: 1GB` (reinicia el worker entre suites si supera 1 GB de heap para evitar el OOM de la corrida completa), timeout 30s. `npm run test:e2e` lanza jest con `node --max-old-space-size=6144` (heap elevado, necesario al correr las 14 suites juntas). Setup en `test/setup-e2e.ts` apunta a base de test local.
 - **Mocks:** PrismaService mockeado como `as unknown as PrismaService` o `satisfies Partial<PrismaService>`.
+- **Fixtures E2E: los maestros se crean COMPLETOS** (T959/T1031). Un artículo se crea con `...itemAccountData(data.item)` y su fila de **matriz artículo-almacén** con el **mismo** objeto: en el nivel ARTÍCULO la matriz es la fuente y **no** cae al maestro, así que una fila `isActive: true` **sin cuentas** hace fallar el primer documento con «No se pudo recuperar la cuenta…» (fue la familia que destapó la corrida E2E de T1031). Para los `findMany` que alimentan la matriz: `select: { id: true, ...ITEM_ACCOUNT_SELECT }`. Además, `StockMovement` **solo** tiene `uomId` (no `inventoryUomId`): al kardex va `uomId`; el motor de stock recibe los dos (`_uomSinConvertir`) para ver factor 1.
 - **Flujos E2E cubiertos:** ventas, compras, stock, lotes/seriados, pagos, billing, devoluciones/NC, precios especiales con quantity breaks.
 
 ### Comandos
