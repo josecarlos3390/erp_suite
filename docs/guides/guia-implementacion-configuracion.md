@@ -154,7 +154,7 @@ Orden sugerido (coincide con `seedTenantData`):
 > delante: un mapeo en el sitio equivocado **cuadra y miente**.
 | # | Paso | Dónde |
 |---|------|-------|
-| A.5.1 | Nivel de determinación de cuentas (Artículo / Grupo / Almacén) y cuentas de diferencia de cambio (+ opcional: **diferencia de cambio automática en asientos manuales**, default OFF) | Parametrización → Contabilidad |
+| A.5.1 | Cuentas de **diferencia de cambio** en Mapeos contables (tipos «Diferencia de cambio — ganancia» y «— pérdida») + **diferencia de cambio automática en asientos manuales** (default OFF) | Mapeos contables / Parametrización → Contabilidad |
 | A.5.2 | Roles y permisos (ADMIN, FINANCIERA, LOGISTICA…) | Administración → Roles / Permisos |
 | A.5.3 | Usuarios con sucursal/almacén por defecto y **serie por defecto por tipo** | Datos Maestros → Usuarios + Series → Asignaciones |
 | A.5.4 | **Prueba end-to-end**: crear 1 documento por familia (venta, compra, stock) y validar que confirma y genera su asiento | Pantallas de documentos + Finanzas → Asientos Contables |
@@ -323,12 +323,14 @@ Qué valida (mismo orden que esta guía):
 - **Checks de consistencia (calidad)** — nuevos ítems recomendados (WARN) en el checklist:
   artículos inventariables sin costo y partners activos sin indicador de impuesto por
   defecto (la tasa del día pasó a bloqueante — ver cuarta iteración).
-- **Cuentas de mayor por nivel de determinación** — ítem `determinationAccounts`: según el
-  nivel (ITEM/ITEM_GROUP/WAREHOUSE) valida que los maestros que el motor consulta
-  (matriz artículo-almacén, grupo o almacén) tengan las cuentas de inventario/costo, para
-  evitar el 400 al confirmar el primer documento. Los hints de "Cuentas de mayor según" se
-  alinearon con el comportamiento real (fuente según nivel + fallback a mapping para
-  ciertos entry types — no es una cascada artículo→grupo→almacén).
+- **Cuentas de mayor por nivel de determinación (T1030)** — el nivel es del **ARTÍCULO**
+  (pestaña «Almacenes y cuentas» de su ficha: Artículo, Grupo de artículos o Almacén) y
+  **no hay nivel del tenant ni fallback**: el motor lee la cuenta de la fuente que declara
+  el artículo y, si falta, responde 400 nombrando el artículo y el campo. Dos ítems del
+  checklist lo enseñan antes de la primera venta: `itemAccountLevel` (artículos activos sin
+  nivel — el documento que los use no contabiliza) y `determinationAccounts` (artículos
+  inventariables sin cuenta de inventario/costo en la fuente de **su** nivel). Los hints de
+  «Fijar Cuenta de Mayor según» se alinearon con ese comportamiento.
 
 ### Mejoras 2026-09-05 (cuarta iteración) — hallazgos del E2E F5.2
 

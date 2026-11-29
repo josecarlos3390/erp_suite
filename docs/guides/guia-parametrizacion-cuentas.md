@@ -145,7 +145,9 @@ cambia el nivel después).
 
 ### Paso 6 — Artículos y matriz artículo-almacén
 
-1. Elija **«Fijar Cuenta de Mayor según»** en cada artículo (o en el grupo, si el artículo hereda).
+1. Elija **«Fijar Cuenta de Mayor según»** en **cada artículo**. Es obligatorio y **no se hereda**
+   de nadie (T1030: el nivel del tenant se retiró y el motor no presta el del grupo): sin él, el
+   documento que use el artículo responde **400** al confirmar.
 2. Cargue las cuentas en el nivel elegido.
 3. Para el nivel **Artículo**, cargue la **matriz por almacén** en las tarjetas del formulario: es
    la fuente **única** desde T959; el maestro del artículo ya **no** respalda a la matriz (un artículo
