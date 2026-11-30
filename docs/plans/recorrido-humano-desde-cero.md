@@ -1,0 +1,55 @@
+# Recorrido humano desde cero — configurar y operar el ERP como una persona
+
+> **Objetivo.** Levantar un tenant **vacío** con el **Centro de Configuración**, por la
+> interfaz, y operarlo paso a paso hasta registrar compras, ventas, inventario, traspasos,
+> ventas con lote/serie, ventas por vendedor y el resto de opciones — **sin escribir maestros
+> a mano en la base**. La evidencia es la pantalla (capturas) más la verificación por API/BD
+> de los invariantes (stock, kardex, asiento, saldo).
+>
+> **Por qué ahora.** El E2E del backend quedó en **102/102 suites y 631/631 tests**. Un fallo
+> en este recorrido ya no se puede atribuir a deuda conocida: es un hueco real de
+> configuración o de operación.
+>
+> **Base.** `erp_test`, reseteada por el arnés de Playwright. **No se toca `erp_db`.** El
+> tenant se crea con `seedData: false` (nace vacío, como un cliente nuevo).
+>
+> **Regla de oro.** El arnés **no siembra maestros**: los crea la interfaz. Lo único que se
+> hace por API es **(a)** el alta del tenant (es el panel superadmin, paso previo al tenant) y
+> **(b)** verificar después de cada hito.
+
+## Criterio de terminado
+
+- [ ] Todos los hitos de abajo en verde, con su captura.
+- [ ] Cero errores de consola (tolerando solo el 403 declarado de `/alerts/evaluate`).
+- [ ] Cero escrituras manuales a la base (solo la interfaz; la API solo para verificar).
+- [ ] Facturas de venta y compra **confirmadas y contabilizadas**, stock y kardex cuadrados,
+      traspaso entre almacenes, venta con **lote** y con **serie** trazada, venta **por
+      vendedor** con su comisión, y el estado de cuenta del socio cuadrado.
+
+## Hitos
+
+| # | Hito | Dónde (interfaz) | Verificación (API/BD) | Estado |
+|---|------|------------------|-----------------------|--------|
+| M0 | Alta del tenant vacío + entrar por login | Panel superadmin (`POST /tenants`, `seedData:false`) | 0 maestros; Centro con 17 pendientes | ✅ |
+| M1 | «Generar maestros base» | Centro → botón | pendientes 17 → 9; monedas/impuestos/UoM/sucursal/almacén/condiciones/listas/grupos en OK | ✅ |
+| M2 | Perfil fiscal de la empresa | Centro → Completar perfil | guardado; ítem en OK | ✅ |
+| M3 | Tasa de cambio del día | Centro → Tipos de cambio → + Nueva Tasa | USD→BOB 6,96 guardada; ítem en OK | ✅ |
+| M4 | Plan de cuentas + mapeos | Centro → Ir a Contabilidad → Generar Plan de Cuentas | plan generado; ítem en OK | ✅ |
+| M5 | Gestión (año fiscal) + períodos | Centro → Crear gestión → Generar Períodos | gestión y 12 períodos; ambos ítems en OK | ✅ |
+| M6 | Series de numeración (solo los tipos que el negocio usa) | Centro → Documentos que usaré (14) → Definir series | 14 series creadas; ítem en OK; pendientes 5 → **4** (solo los flujos) | ✅ |
+| M7 | Socios y artículos (matriz, lote, serie, servicio) | Centro → Partners / Artículos | matriz con cuentas; `trackingType` correcto | ⬜ |
+| M8 | Compra completa: pedido → recepción → factura (**confirmar**) → pago | Compras | FPI `OPEN` y asiento; CxP del proveedor | ⬜ |
+| M9 | Inventario: entrada, salida, ajuste, **traspaso**, revaluación | Inventario | `Stock` y `StockMovement`/kardex cuadrados | ⬜ |
+| M10 | Venta completa: pedido → entrega → factura; NC; devolución | Ventas | FV `OPEN`, CxC, kardex, asientos | ⬜ |
+| M11 | Venta con **lote** y con **serie** trazada | Ventas + Seguimiento | lote/serie en estado vendido; kardex del lote/serie | ⬜ |
+| M12 | Venta **por vendedor** (comisión) | Ventas + Vendedores | comisión/plan aplicados; reporte | ⬜ |
+| M13 | POS y cobros/pagos; estado de cuenta; kardex, balance y resultados | POS, Cobros, Reportes | cierre de caja; estado de cuenta cuadrado | ⬜ |
+
+## Evidencia y proceso
+
+- Una **spec serial** (`erp-frontend/e2e/recorrido-humano-desde-cero.spec.ts`) ejecuta el
+  recorrido por la interfaz; cada hito imprime su evidencia y guarda captura en
+  `test-results/recorrido-humano/`.
+- Lo que falle se trata como defecto: se aísla (producto o arnés), se corrige, se pasa
+  `gate:rapido`/unitarias/E2E del backend y se registra en `AUDIT.md`.
+- El avance de esta tabla es el estado del ejercicio; no se marca un hito sin su verificación.
