@@ -42,7 +42,7 @@
 | M8 | Compra completa: recepción → factura (**confirmar**) → pago | Compras | Stock +2 y asiento cuadrado de la recepción; FPI `OPEN` (total 100) y asiento cuadrado; CxP del proveedor 100 → **0 tras el pago** (asiento del pago cuadrado) | ✅ |
 | M9 | Inventario: salida, ajuste, **traspaso**, kardex | Inventario | Salida −1 (asiento cuadrado), ajuste +2 (borrador+confirmación, cuadrado), traspaso 1 entre ALM-01 y ALM-02 (cuadrado); stock final 5 en ALM-01 y 1 en ALM-02; **kardex `currentBalance` = stock** (6 movimientos) | ✅ |
 | M10 | Venta completa: factura + cobro | Ventas | Factura 200, stock **5 → 3** (asiento cuadrado), CxC **0 → 200** y tras el cobro **→ 0** (asiento del cobro cuadrado); kardex `currentBalance` = stock | ✅ |
-| M11 | Venta con **lote** y con **serie** trazada | Ventas + Seguimiento | lote/serie en estado vendido; kardex del lote/serie | ⬜ |
+| M11 | Venta con **lote** y con **serie** trazada | Ventas + Seguimiento | Lote: recibido 2, vendido 1 → lote con **1** y asiento cuadrado; serie: recibida 1, vendida 1 → **SOLD** y asiento cuadrado; kardex leído **por lote** y **por serie** (2 movimientos cada uno) | ✅ |
 | M12 | Venta **por vendedor** (comisión) | Ventas + Vendedores | comisión/plan aplicados; reporte | ⬜ |
 | M13 | POS y cobros/pagos; estado de cuenta; kardex, balance y resultados | POS, Cobros, Reportes | cierre de caja; estado de cuenta cuadrado | ⬜ |
 
