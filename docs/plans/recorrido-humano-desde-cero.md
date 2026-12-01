@@ -44,7 +44,16 @@
 | M10 | Venta completa: factura + cobro | Ventas | Factura 200, stock **5 → 3** (asiento cuadrado), CxC **0 → 200** y tras el cobro **→ 0** (asiento del cobro cuadrado); kardex `currentBalance` = stock | ✅ |
 | M11 | Venta con **lote** y con **serie** trazada | Ventas + Seguimiento | Lote: recibido 2, vendido 1 → lote con **1** y asiento cuadrado; serie: recibida 1, vendida 1 → **SOLD** y asiento cuadrado; kardex leído **por lote** y **por serie** (2 movimientos cada uno) | ✅ |
 | M12 | Venta **por vendedor** (comisión) | Ventas + Vendedores | Usuario vendedor + plan 5 %; factura atribuida (`salesPersonId`); reporte con comisión **5,00**; devengo del período con asiento **ASI-000017** cuadrado | ✅ |
-| M13 | POS y cobros/pagos; estado de cuenta; kardex, balance y resultados | POS, Cobros, Reportes | cierre de caja; estado de cuenta cuadrado | ⬜ |
+| M13 | POS y cobros/pagos; estado de cuenta; kardex, balance y resultados | POS, Cobros, Reportes | POS con **serie** (el POS sí permite lote/serie: selector en el producto + «Asignar lotes/series» en el carrito): FVE-5 subtotal 87 + IVA 13 = **100**, serie **SOLD**, cierre de caja total 100 / esperado 100 / **diferencia 0**. Cierre global: balance de comprobación **14 cuentas, Σ debe = Σ haber = 1.240,73**; saldo del cliente en el reporte de cartera coincide con el maestro; stock = kardex en ambos almacenes | ✅ |
+
+## Cierre del recorrido (M0–M13)
+
+El tenant creado **desde cero por el Centro de Configuración** quedó operativo y consistente:
+contabilidad (todos los asientos cuadran y el balance de comprobación cierra), inventario
+(stock = kardex por almacén, con traspaso), cuentas por pagar (CxP 100 → 0), cuentas por
+cobrar (CxC 0 → 200 → 0), lote y serie trazados, venta por vendedor con comisión devengada y
+POS con serie. La spec `erp-frontend/e2e/recorrido-humano-desde-cero.spec.ts` ejecuta el
+recorrido completo (15 tests) y es la evidencia reproducible.
 
 ## Evidencia y proceso
 
