@@ -55,6 +55,10 @@ cobrar (CxC 0 → 200 → 0), lote y serie trazados, venta por vendedor con comi
 POS con serie. La spec `erp-frontend/e2e/recorrido-humano-desde-cero.spec.ts` ejecuta el
 recorrido completo (15 tests) y es la evidencia reproducible.
 
+**Medición final (2026-12-01)**: con el recorrido cerrado se re-corrió el E2E completo del
+backend → **102/102 suites y 631/631 tests en verde (exit 0)**. La spec del recorrido quedó
+publicada y sus 15 tests pasan sobre `erp_test`.
+
 ## Evidencia y proceso
 
 - Una **spec serial** (`erp-frontend/e2e/recorrido-humano-desde-cero.spec.ts`) ejecuta el
