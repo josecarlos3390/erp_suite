@@ -38,6 +38,7 @@
 | M5 | Gestión (año fiscal) + períodos | Centro → Crear gestión → Generar Períodos | gestión y 12 períodos; ambos ítems en OK | ✅ |
 | M6 | Series de numeración (solo los tipos que el negocio usa) | Centro → Documentos que usaré (14) → Definir series | 14 series creadas; ítem en OK; pendientes 5 → **4** (solo los flujos) | ✅ |
 | M7 | Socios y artículos (matriz, lote, serie, servicio) | Centro → Partners / Artículos | Cliente+Proveedor y 4 artículos (`ART-INV`, `ART-LOTE`, `ART-SERIE`, `SERVICIO` con sus flags/tracking); ítems del Centro en OK | ✅ |
+| M7b | **La parametrización de cuentas se respeta**: nivel del artículo (ITEM / ITEM_GROUP / WAREHOUSE), matriz artículo-almacén, cuentas del grupo y del almacén | Ficha de cada maestro + pestaña «Almacenes y cuentas» | Tres cuentas de inventario distintas (matriz 59296, grupo 59299, almacén 59297) y una **entrada de stock por artículo**: el debe del asiento salió EXACTAMENTE de la cuenta del nivel declarado | ✅ |
 | M8 | Compra completa: pedido → recepción → factura (**confirmar**) → pago | Compras | FPI `OPEN` y asiento; CxP del proveedor | ⬜ |
 | M9 | Inventario: entrada, salida, ajuste, **traspaso**, revaluación | Inventario | `Stock` y `StockMovement`/kardex cuadrados | ⬜ |
 | M10 | Venta completa: pedido → entrega → factura; NC; devolución | Ventas | FV `OPEN`, CxC, kardex, asientos | ⬜ |
