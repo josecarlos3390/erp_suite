@@ -15,6 +15,7 @@
   --neutral-200: #e4e7ec;
   --neutral-300: #d0d5dd;
   --neutral-400: #98a2b3;
+  --neutral-450: #7f8b9e;
   --neutral-500: #667085;
   --neutral-600: #475467;
   --neutral-700: #344054;
@@ -95,6 +96,7 @@
   --neutral-200: #242433;
   --neutral-300: #35354a;
   --neutral-400: #6e7089;
+  --neutral-450: #82849c;
   --neutral-500: #8a8ca8;
   --neutral-600: #a5a7bf;
   --neutral-700: #c2c4d8;
@@ -214,7 +216,7 @@
   --bg-skeleton-highlight: var(--neutral-300);
   --text-primary: var(--neutral-900);
   --text-secondary: var(--neutral-500);
-  --text-tertiary: var(--neutral-400);
+  --text-tertiary: var(--neutral-450);
   --text-inverse: var(--neutral-0);
   --text-accent: var(--accent-500);
   --text-success: var(--success-500);
