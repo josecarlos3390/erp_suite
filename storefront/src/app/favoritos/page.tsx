@@ -46,6 +46,17 @@ export default async function WishlistPage(): Promise<JSX.Element> {
         </p>
       </header>
 
+      {/*
+        Jerarquia de encabezados (WCAG): el resto de pantallas de catalogo tienen el
+        `h2` del panel de filtros delante de las tarjetas, pero favoritos no tiene
+        filtros y la grilla arrancaba en `h3` ⇒ `axe` lo marcaba como
+        `heading-order` moderado (medido: 1 nodo en el caso `favoritos`). El
+        encabezado va `sr-only` —el mismo recurso que usa la home para sus
+        secciones— para dar el ancla de navegacion sin mover la captura del gate
+        visual.
+      */}
+      <h2 className="sr-only">Productos guardados</h2>
+
       <WishlistView cityCode={city.code} cityName={city.name} />
 
       <JsonLd data={breadcrumbJsonLd(crumbs)} id="jsonld-favoritos" />

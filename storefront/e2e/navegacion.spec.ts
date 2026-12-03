@@ -17,6 +17,32 @@ import { getCategories } from './helpers/erp-api';
  * entero (pasa).
  */
 
+/**
+ * **Espera a que el encabezado este hidratado** antes de interactuar con el teclado.
+ *
+ * **Por que.** En una maquina lenta la hidratacion de React puede terminar **despues**
+ * del evento `load`: medido el 2026-12-03, el marcador del boton aparecio a los
+ * **1 822 ms** con `load` en **1 686 ms**. `page.goto()` resuelve en `load`, asi que una
+ * tecla enviada justo despues se pierde —sin manejador— y el `aria-expanded` no cambia:
+ * el caso `el teclado abre el panel…` fallaba **2 de 2** corridas completas y pasaba en
+ * aislamiento (2 de 2). React deja en cada elemento que hidrata sus props con una clave
+ * `__reactProps$…` —las mismas que usa para despachar el evento—, asi que la espera es
+ * por ese marcador y no por un `sleep`.
+ */
+async function waitForHydration(page: Page, selector: string): Promise<void> {
+  await page.waitForFunction(
+    (target) => {
+      const element = document.querySelector(target);
+      return (
+        element !== null &&
+        Object.keys(element).some((key) => key.startsWith('__reactProps$'))
+      );
+    },
+    selector,
+    { timeout: 15_000 },
+  );
+}
+
 /** Alto/ancho del panel que de verdad se ve, descontando el recorte de sus ancestros. */
 async function visibleBox(
   page: Page,
@@ -116,6 +142,9 @@ test.describe('Menu de categorias del encabezado', () => {
     if (target === undefined) return;
 
     await page.goto('/');
+    // El teclado necesita la hidratacion hecha: la tecla se pierde si React aun no
+    // registro el manejador del boton (ver `waitForHydration`).
+    await waitForHydration(page, '[data-testid="nav-category-toggle"]');
     const toggle = page.locator(
       `[data-testid="nav-category-toggle"][aria-label="Ver las subcategorias de ${target.name}"]`,
     );
