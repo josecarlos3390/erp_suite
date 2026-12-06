@@ -154,7 +154,7 @@ Orden sugerido (coincide con `seedTenantData`):
 > delante: un mapeo en el sitio equivocado **cuadra y miente**.
 | # | Paso | Dónde |
 |---|------|-------|
-| A.5.1 | Cuentas de **diferencia de cambio** en Mapeos contables (tipos «Diferencia de cambio — ganancia» y «— pérdida») + **diferencia de cambio automática en asientos manuales** (default OFF) | Mapeos contables / Parametrización → Contabilidad |
+| A.5.1 | Cuentas de **diferencia de cambio** (ganancia y pérdida) en **Mapeos contables** (roles `EXCHANGE_GAIN` y `EXCHANGE_LOSS`) + **diferencia de cambio automática en asientos manuales** (default OFF). Si faltan, el Centro de configuración enlaza a Mapeos contables | Mapeos contables (`/account-mappings`) / Parametrización → Contabilidad (toggle) |
 | A.5.2 | Roles y permisos (ADMIN, FINANCIERA, LOGISTICA…) | Administración → Roles / Permisos |
 | A.5.3 | Usuarios con sucursal/almacén por defecto y **serie por defecto por tipo** | Datos Maestros → Usuarios + Series → Asignaciones |
 | A.5.4 | **Prueba end-to-end**: crear 1 documento por familia (venta, compra, stock) y validar que confirma y genera su asiento | Pantallas de documentos + Finanzas → Asientos Contables |

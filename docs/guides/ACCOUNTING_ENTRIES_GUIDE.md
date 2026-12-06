@@ -776,9 +776,20 @@ inverso.
 **Si hay diferencia de cambio (pagos en moneda extranjera):**
 ```
 Línea adicional:
-  Débito/Crédito:  Diferencia de Cambio (EXCHANGE_DIFFERENCE)  $5
+  Débito/Crédito:  Diferencia de cambio (ganancia o pérdida)  $5
   Descripción: "Diferencia de cambio — COB-001"
 ```
+
+La cuenta **no** se elige al armar el asiento: la resuelve el motor, en este orden (el mismo en
+cobros/pagos, compras, revaluación y diferencia automática de asientos manuales):
+
+1. **Mapeo del signo** en **Mapeos contables** (`/account-mappings`): `EXCHANGE_GAIN`
+   («Diferencia de cambio — ganancia») o `EXCHANGE_LOSS` («Diferencia de cambio — pérdida»).
+2. **Claves anteriores de Ajustes** (`exchangeRateGainAccountId`/`…LossAccountId`), solo para
+   tenants que ya las tenían cargadas.
+3. **Mapeo histórico** `EXCHANGE_DIFFERENCE`, que tiene **una sola cuenta, de ingreso**: es el
+   último recurso; por eso conviene tener los dos mapeos del signo (una pérdida no debe caer en un
+   ingreso).
 
 **Si el cliente retiene impuestos (T91, 2026-09-13):**
 

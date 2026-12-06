@@ -56,7 +56,7 @@ tres tablas, tal como están declaradas en
 | `WIP` / `WIP_VARIANCE` | `wipAccountId` / `wipVarianceAccountId` | Producción en proceso y su variación |
 | `SCRAP` | `scrapAccountId` | Desperdicio de una orden de producción |
 | `ALLOCATION` | `allocationAccountId` | Cuenta de reparto |
-| `EXCHANGE_DIFFERENCE` | `exchangeDiffAccountId` | Diferencia de cambio |
+| `EXCHANGE_DIFFERENCE` | `exchangeDiffAccountId` | Diferencia de cambio en flujos con artículo (respaldo; para cobros/pagos, revaluación y asientos automáticos ver §2.4) |
 | `STOCK_REVALUATION_INCREASE` / `_DECREASE` | `stockRevaluationAccountId` / `stockRevaluationOffsetAccountId` | Revalorización de inventario |
 | `SALES_DISCOUNT` / `PURCHASE_DISCOUNT` | `salesDiscountAccountId` / `purchaseDiscountAccountId` | Descuentos de línea |
 
@@ -77,6 +77,31 @@ cuentas **de cabecera** de documento (un descuento global no tiene artículo al 
 > **Cómo saber qué rol es cuál, sin leer el código**: en **Configuración → Mapeos contables**, cada
 > fila muestra **«Cuándo se usa · Dónde aparece»** y, cuando el rol es de artículo, la insignia
 > **«Se toma del artículo · respaldo»** — ese mapeo **no** es la fuente principal.
+
+### 2.4 Cuentas de **diferencia de cambio** (ganancia / pérdida)
+
+La diferencia de cambio de **cobros, pagos, revaluación y asientos manuales automáticos** no se
+configura en el maestro del artículo ni en la ficha del socio: se resuelve por **mapeos contables**
+con sus propios roles, en **Mapeos contables** (`/account-mappings`):
+
+| Rol (mapeo) | Cuándo se usa |
+|---|---|
+| `EXCHANGE_GAIN` («Diferencia de cambio — ganancia») | Diferencia **favorable**: el asiento acredita la cuenta (ingreso) |
+| `EXCHANGE_LOSS` («Diferencia de cambio — pérdida») | Diferencia **desfavorable**: el asiento debita la cuenta (gasto) |
+
+**Orden de resolución** (el mismo en el motor de asientos, en cobros/pagos, en la revaluación por
+diferencia de cambio y en la diferencia automática de los asientos manuales):
+
+1. **Mapeo del signo** (`EXCHANGE_GAIN`/`EXCHANGE_LOSS`) **activo**.
+2. **Claves anteriores de Ajustes** (`exchangeRateGainAccountId`/`…LossAccountId`): solo para
+   tenants que ya las tenían cargadas.
+3. **Mapeo histórico `EXCHANGE_DIFFERENCE`**: **último recurso**. Tiene una sola cuenta, **de
+   ingreso**, así que una pérdida podría contabilizarse como ganancia. Configurá los dos mapeos.
+
+En la revaluación y en el asiento manual la cuenta es **global** (no hay documento de origen): si
+hubiera varias filas activas del mismo rol, se toma la de menor `id`. El **Centro de configuración**
+verifica esta parametrización y, si falta, enlaza a **Mapeos contables** (ya no a Parametrización →
+Contabilidad).
 
 ---
 
