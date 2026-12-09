@@ -59,6 +59,23 @@ prioridad de la facturación electrónica (B1.1) frente al resto.
 
 ---
 
+## UAT integral desde cero (en ejecución, 2026-12-09)
+
+Prueba de aceptación de negocio aprobada por el usuario: base limpia, configuración como humano por
+el Centro de Configuración, transacciones reales y cuadratura. No sustituye a los gates: los
+complementa con lo que el negocio espera.
+
+| Fase | Estado | Evidencia |
+|---|---|---|
+| **F0 — entorno** | Cerrado | `erp_uat` creada (`db push` + `apply-manual-migrations` + `seed-min`); `erp_db` intacta con backup verificado en 209 tablas |
+| **F1 — configuración** | Cerrado (`requiredPending=0`) | 318 cuentas + 83 mapeos, 2 gestiones/24 períodos, 3 tasas, 14 series, 2 almacenes, 4 socios, 6 artículos (lote/serie/UoM), stock inicial; 79 capturas + `CONFIG-UAT-F1.md` |
+| **Fixes de F1** | Cerrado | 8 defectos hallados: stock inicial lote/serie, UoM delete/base, maestros idempotentes, comprador por defecto, nombre de lista, confirmación única, drop-zone, aviso obsoleto; `6fa690a4` + 4 commits frontend |
+| **F2 — transacciones** | En ejecución | matriz compras/ventas/inventario/pagos con BOB/USD, descuentos cabecera/línea, lote/serie, copias, anulación y cierre sin ejecutar |
+| **F3 — cuadratura** | Pendiente | balance de comprobación, ecuación contable, saldos de cuentas y partners, inventario GL vs kardex, IVA vs GL, diferencias de cambio y reporte de cierre |
+
+Reglas de la campaña: nada destructivo contra `erp_db`; `erp_uat` es la base de trabajo; cada fase
+cierra con evidencia y con los defectos registrados (repro + esperado vs real) para fix dirigido.
+
 ## Métricas de éxito (cuadro de mando)
 
 - **Exactitud:** documentos con tasa incorrecta = 0; cuadre de reportes fiscales al centavo.
