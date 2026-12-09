@@ -69,6 +69,28 @@ prioridad de la facturación electrónica (B1.1) frente al resto.
 - **Cumplimiento:** facturas electrónicas aceptadas y libros cuadrados por período.
 - **Deuda declarada:** cada bloque cierra con su `AUDIT.md` (`T####`) y su entrada de `CHANGELOG`.
 
+## Decisiones del usuario (2026-12-09)
+
+1. **B0.1 — tasa 1 histórica:** se implementa la recomendación **inventario + ajuste único auditado**,
+   aunque los datos actuales sean de desarrollo y se puedan recrear: el **mecanismo** (detección con
+   dry-run y asiento de ajuste idempotente) queda para el futuro.
+2. **B0.3 — ensamblaje:** se valoriza en la **moneda de cabecera del documento** con su tasa, dejando
+   el kardex/`Stock.avgCost` en base.
+3. **B0.6 — despliegue:** Railway/Vercel **sigue bloqueado por facturación**; se mantiene así y la
+   verificación viva queda pendiente hasta que se resuelva. La verificación equivalente se hará contra
+   el **build local del mismo commit** (health, OpenAPI canónico, contrato de error, bundle, `/login`).
+
+## Estado de ejecución (2026-12-09)
+
+| Ítem | Estado | Evidencia |
+|---|---|---|
+| B0.2 Moneda en stock | Cerrado | `erp-frontend 167d34c9`; E2E por pantalla; kardex en base |
+| B0.4 Cierres | Cerrado | `backend-erp 1c9e0e3d` + `15d2282c`; códigos de período; reapertura con fecha de reversa |
+| B0.5 Bitácora | Cerrado (MVP) | `CONFIRM` en 6 familias; 4 eventos; tope de `limit`; UI «Historial» (`5877dacc`) |
+| B0.3 Ensamblaje | Cerrado | valorización en moneda del documento; kardex en base; E2E 6/6 |
+| B0.1 Remedición tasa 1 | En ejecución | inventario/dry-run + ajuste auditado idempotente |
+| B0.6 Despliegue | Bloqueado por facturación | declarado; se mantiene el bloqueo |
+
 ## Riesgos y mitigaciones
 
 1. **Sobre-ingeniería de gates** → mantener los gates existentes, medir su costo y no añadir uno nuevo
