@@ -1,0 +1,81 @@
+# Plan — confianza, cumplimiento y escala del ERP
+
+> **Origen.** Diagnóstico de cierre de la campaña UX + monetaria (T1075–T1100, 2026-12-09):
+> estados medidos en ese momento — `backend-erp` `bd16a634` (origin = deploy), `erp-frontend`
+> `051d68eb`, raíz `e1883ed`; suites verdes `e2e:functional` 964 casos (903 passed / 60 skipped,
+> 1 spec desactualizada corregida), `e2e:mobile` 95 (89/6), `e2e:visual` 57/57, Karma 3 661,
+> Jest backend 4 486. El ERP se parece a **SAP Business One / Odoo de mercado medio** con
+> ingeniería por encima de la media; para «robusto consolidado» faltan **cumplimiento local,
+> cierre financiero, planeación y operación**.
+>
+> **Regla del plan.** Ningún bloque se declara terminado sin su **criterio de aceptación medido**
+> (comando + salida), y ningún criterio se satisface bajando aserciones, relajando gates o
+> declarando «debería pasar».
+
+---
+
+## B0 — Confianza (0–90 días): que los números no mientan
+
+**Objetivo:** ningún documento nuevo puede quedar mal valorizado, un cierre de mes se puede
+bloquear y auditar, y la operación tiene red de seguridad.
+
+| # | Frente | Alcance | Criterio de aceptación medible |
+|---|---|---|---|
+| B0.1 | **Documentos históricos con tasa 1** | Inventario medido de documentos persistidos con moneda extranjera y `exchangeRate = 1`; decisión de producto (revaluar, ajuste por diferencia de cambio o aceptar y documentar); herramienta de remedición con dry-run y auditoría. | Informe con **conteo por tipo/moneda/fecha** y suma de desvío en base; la decisión escrita en `docs/plans/`; si se revalúa, asiento de ajuste balanceado por documento y **0** documentos con tasa 1 tras la remedición. |
+| B0.2 | **Selector de moneda en stock** | Las 4 pantallas de stock (entradas, salidas, ajustes, traspasos) exponen moneda/TC con el componente compartido; el backend ya soporta el documento extranjero y valora kardex en base. | Alta por UI de una entrada USD: documento con moneda/tasa de la fecha, kardex y `Stock.avgCost` en base (mismo importe que el E2E del backend), móvil 390 sin overflow y Karma/E2E verdes. |
+| B0.3 | **Valorización de ensamblaje** | Decidir si el kit se valora en la moneda de cabecera usando la tasa del documento; ajustar el llamador del motor contable. | Ensamblaje USD con tasa 6,96: asiento y `unitCost` del kit en base = importe del documento × tasa; caso E2E API + documento; convención escrita. |
+| B0.4 | **Cierres y bloqueo de fechas** | Verificar si existe periodo contable/fiscal con bloqueo; si falta, implementarlo (posteo, anulación y copia rechazan fechas cerradas con error accionable). | Intento de postear/anular/copiar en un mes cerrado ⇒ **400/409 con código** y mensaje; postear en abierto ⇒ 201; suite y E2E dirigidos verdes. |
+| B0.5 | **Bitácora de negocio (audit trail)** | Registro de cambios por documento: estado, importes, moneda/tasa, quién y cuándo; consulta desde la ficha. | Crear → editar → confirmar → anular deja **4 eventos** consultables con usuario y valores antes/después; E2E de un flujo; sin `as any` y con índice/consulta acotada. |
+| B0.6 | **Despliegue y operación** | Verificación viva por medición (`/health` con `prisma: up`, contrato de error con `requestId`, OpenAPI canónico igual al build local del mismo commit, huella de bundle, sonda `/login` 0 errores de consola); backups/DR y observabilidad mínima. | Informe de verificación con los cinco puntos y sus salidas; restauración de backup probada en una base desechable; alerta de health documentada. |
+
+**Decisiones que requieren al usuario (antes de ejecutar):** (a) tasa 1 histórica: revaluar vs
+ajuste vs aceptar; (b) si el ensamblaje debe valorizar en moneda del documento; (c) alcance y
+prioridad de la facturación electrónica (B1.1) frente al resto.
+
+---
+
+## B1 — Cumplimiento local (3–6 meses): que un cliente boliviano pueda facturar y declarar
+
+| # | Frente | Alcance | Criterio de aceptación medible |
+|---|---|---|---|
+| B1.1 | **Facturación electrónica (SIAT)** | Emisión, contingencia, anulación y reenvío; estado por documento; integración con la cola y reintentos idempotentes. | Factura emitida con CUFD/CUIS y código de recepción **aceptado**; contingencia probada; anulación con motivo válido; **0** documentos en estado ambiguo tras reintento. |
+| B1.2 | **Libros y reportes fiscales** | Libro IVA compras/ventas, RC-IVA, retenciones sufridas y efectuadas, reportes municipales; cuadre contra contabilidad. | Reporte del mes cuadra **al centavo** con los asientos; caso con NC/ND/devolución/diferencia de cambio; gate de cuadre en un caso E2E. |
+| B1.3 | **Tesorería y bancos** | Conciliación bancaria con extracto, programación de pagos, cobranza con aging/promesas; diferencias de conciliación como asiento. | Importar extracto → conciliar → cerrar: diferencia 0 o asiento propuesto; aging por moneda; E2E de un ciclo mensual. |
+| B1.4 | **Seguridad y auditoría de acceso** | RBAC granular por módulo/acción, política de sesión, bitácora de accesos y acciones sensibles. | Un usuario sin rol no ve ni ejecuta la acción (**403** con código); bitácora con login/acciones; pruebas de aislamiento multi-tenant por tenantId. |
+| B1.5 | **Rendimiento con volumen** | Datos sintéticos representativos (12 meses, N documentos), `k6` perfiles small/large, índices y paginación; cierre mensual medido. | Listados de 10k filas < 2 s p95; cierre mensual de 10k asientos < 5 min; sin consultas sin cota nuevas. |
+
+---
+
+## B2 — Escala y diferenciación (6–12 meses)
+
+| # | Frente | Alcance | Criterio de aceptación medible |
+|---|---|---|---|
+| B2.1 | **MRP y capacidad** | Requerimientos por demanda/stock, explosión de BOM, capacidad finita por centro, reprogramación; rutas/operaciones. | Un pedido planifica componentes y capacidad con fechas factibles; escenario con cuello de botella y reprogramación; E2E de plan. |
+| B2.2 | **Costos alternativos** | Estándar/FIFO evaluados junto a promedio, con revaluación y trazabilidad; impacto contable documentado. | Costo por método auditable por movimiento; revaluación genera asiento; comparación de métodos en un período de prueba. |
+| B2.3 | **Precios avanzados** | Promociones, escalas por volumen, contratos por fecha, redondeos por moneda y trazabilidad del precio aplicado. | Caso E2E con lista + promoción + contrato; la línea explica «de dónde salió el precio» (lista, regla, tasa). |
+| B2.4 | **Multi-compañía y consolidación** | Varias empresas por tenant con eliminaciones intercompany y reporte consolidado. | Dos empresas consolidan eliminando intercompany; cuadre al centavo con asientos base. |
+| B2.5 | **BI y vistas guardadas** | Vistas/filtros por usuario, dashboards operativos y exportación; sin duplicar el motor de cálculo. | Un dashboard y una vista guardada por usuario con datos del motor; export reproducible. |
+| B2.6 | **UDF y anexos transversales** | `LandedCost` en el índice UDF, cabecera con `customFields`, anexos donde falten; personalización sin código. | Censo `udf-index` sin déficit; E2E de UDF en landed cost; anexos en los documentos del flujo. |
+
+---
+
+## Métricas de éxito (cuadro de mando)
+
+- **Exactitud:** documentos con tasa incorrecta = 0; cuadre de reportes fiscales al centavo.
+- **Cobertura:** `e2e:functional`/`mobile`/`visual` completos verdes en cada release; Karma y Jest sin
+  regresiones.
+- **Operación:** `/health` con `prisma: up` y OpenAPI canónico verificado por release; restauración de
+  backup probada; p95 de listados y cierre dentro de presupuesto.
+- **Cumplimiento:** facturas electrónicas aceptadas y libros cuadrados por período.
+- **Deuda declarada:** cada bloque cierra con su `AUDIT.md` (`T####`) y su entrada de `CHANGELOG`.
+
+## Riesgos y mitigaciones
+
+1. **Sobre-ingeniería de gates** → mantener los gates existentes, medir su costo y no añadir uno nuevo
+   sin un defecto real que lo justifique.
+2. **Alcance SIAT incierto** → hacer primero el «camino feliz + contingencia + reintento idempotente»,
+   con catálogo de estados, y ampliar por iteración.
+3. **Remedición histórica mal hecha** → dry-run obligatorio, asiento balanceado por documento y
+   aprobación del usuario antes de aplicar.
+4. **Despliegue bloqueado** (Railway/Vercel) → separar «release» de «operación»: verificar el build
+   local del mismo commit y dejar la verificación viva como criterio de go-live.
