@@ -72,7 +72,9 @@ complementa con lo que el negocio espera.
 | **Fixes de F1** | Cerrado | 8 defectos hallados: stock inicial lote/serie, UoM delete/base, maestros idempotentes, comprador por defecto, nombre de lista, confirmación única, drop-zone, aviso obsoleto; `6fa690a4` + 4 commits frontend |
 | **F2 — transacciones** | Cerrado | 36 cabeceras, 29 asientos (D=H 66 425,59), 32 movimientos; 10 defectos D-01…D-10 registrados |
 | **F3 — cuadratura** | Cerrado | Replay limpio con los fixes: 90 puntos de cuadratura, 86 con 0,00 y 4 explicados al centavo; 13 defectos N-01…N-13 corregidos |
-| **Aceptación final** | **GO condicionado** | Acta 2026-12-10: 23/23 defectos cerrados, GL D=H 67 995,20, ecuación OK, cierre/reopen y UI sin errores; condiciones: N-14 (UoM alterna en factura manual) y N-15 (PATCH de pedido borra líneas) |
+| **Aceptación final** | **GO** | Acta 2026-12-10: 23/23 defectos cerrados, GL D=H 67 995,20, ecuación OK, cierre/reopen y UI sin errores; condiciones N-14/N-15 corregidas y re-verificadas en UAT; gate final completo en verde (911/0/60 funcional, 89/0/6 móvil, 57/57 visual) y verificación local de release |
+| **Retenciones y producción** | Cerrado | Extensión UAT: retenciones IT/RC-IVA con libro y reversa por NC; producción/ensamblaje con BOM, rutas y recursos; 8 defectos corregidos y re-verificados (51/51 API, 14/14 UI) |
+| **Seguimientos menores** | Declarados | `-linux` baselines (workflow); decisión de reabrir OPR-1 para refrescar snapshot; despliegue real pendiente de facturación; B1/SIAT como siguiente fase |
 
 Reglas de la campaña: nada destructivo contra `erp_db`; `erp_uat` es la base de trabajo; cada fase
 cierra con evidencia y con los defectos registrados (repro + esperado vs real) para fix dirigido.
