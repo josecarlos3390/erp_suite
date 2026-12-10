@@ -136,8 +136,8 @@ Línea 5:
 │    Referencia: SALES_CREDIT_NOTE #NC-001, ref: FV-001           │
 │                                                                   │
 │  Línea 2:                                                        │
-│    Débito:  IVA — Crédito Fiscal (TAX_INPUT)         $26           │
-│    Descripción: "Reversa IVA Crédito Fiscal — NC-001"            │
+│    Débito:  IVA — Débito Fiscal (TAX_OUTPUT)          $26           │
+│    Descripción: "Reversa IVA Débito Fiscal — NC-001"             │
 │    Referencia: SALES_CREDIT_NOTE #NC-001, ref: FV-001           │
 │                                                                   │
 │  Línea 3:                                                        │
@@ -161,8 +161,8 @@ Línea 5:
   Descripción: "Reversa COGS — NC-001"
 ```
 
-> ⚠️ **Convención Bolivia (countryCode BO) — NC de venta (2026-08-23):**
-> la NC de venta **debilita IVA — Crédito Fiscal** (`TAX_INPUT`, `1.1.6.01.001`)
+> ⚠️ **Convención Bolivia (countryCode BO) — NC de venta (2026-08-23) — SUPERADA el 2026-12-10 (T1117):**
+> HISTÓRICO: la NC de venta **debilita IVA — Crédito Fiscal** (`TAX_INPUT`, `1.1.6.01.001`)
 > en lugar de IVA — Débito Fiscal, y el ingreso revertido va contra
 > **"Devolución sobre Ventas"** (`6.2.1.01.006`, cuenta de **gasto** tipo 6) en
 > lugar de la cuenta de ingreso contra-rectora (`4.1.1.01.004`). El efecto
@@ -178,6 +178,18 @@ Línea 5:
 > mappings y maestros de los tenants con `countryCode = BO`; los tenants nuevos
 > ya nacen con esta configuración. Tenants de otros países NO se tocan (la NC
 > de venta revierte contra IVA — Débito Fiscal, forma clásica).
+>
+> **CONVENCIÓN VIGENTE desde el 2026-12-10 (T1117, `aee6d2be`):** la NC de venta
+> (y la devolución de venta) **debitan IVA — Débito Fiscal (`TAX_OUTPUT`)** y
+> **no tocan** IVA — Crédito Fiscal; la NC de compra acredita IVA — Crédito
+> Fiscal (`TAX_INPUT`). Regla: **cada reversa va contra la cuenta que movió el
+> documento** y el **neto fiscal no cambia**. Se eliminó el flag
+> `salesReversalTaxInput`; el motor ya no pide las filas cruzadas
+> (`SALES_CREDIT_NOTE/TAX_INPUT`, `PURCHASE_CREDIT_NOTE/TAX_OUTPUT`), que se
+> conservan solo para no romper tenants legados. El libro IVA publica
+> `débito = ventas − NC venta` y `crédito = compras − NC compra`, y la
+> declaración se calcula desde el GL en base (`cuadraGl`). Medido en UAT F3:
+> casillas movidas 78,84; verificado por E2E `sale-credit-note-iva`.
 
 > ⚠️ **Factura de RESERVA (FRV) vs factura NORMAL (FV) — quién mueve inventario**
 > (espejo del caso de compras, verificado 2026-08-13):
