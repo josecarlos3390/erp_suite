@@ -70,8 +70,9 @@ complementa con lo que el negocio espera.
 | **F0 — entorno** | Cerrado | `erp_uat` creada (`db push` + `apply-manual-migrations` + `seed-min`); `erp_db` intacta con backup verificado en 209 tablas |
 | **F1 — configuración** | Cerrado (`requiredPending=0`) | 318 cuentas + 83 mapeos, 2 gestiones/24 períodos, 3 tasas, 14 series, 2 almacenes, 4 socios, 6 artículos (lote/serie/UoM), stock inicial; 79 capturas + `CONFIG-UAT-F1.md` |
 | **Fixes de F1** | Cerrado | 8 defectos hallados: stock inicial lote/serie, UoM delete/base, maestros idempotentes, comprador por defecto, nombre de lista, confirmación única, drop-zone, aviso obsoleto; `6fa690a4` + 4 commits frontend |
-| **F2 — transacciones** | En ejecución | matriz compras/ventas/inventario/pagos con BOB/USD, descuentos cabecera/línea, lote/serie, copias, anulación y cierre sin ejecutar |
-| **F3 — cuadratura** | Pendiente | balance de comprobación, ecuación contable, saldos de cuentas y partners, inventario GL vs kardex, IVA vs GL, diferencias de cambio y reporte de cierre |
+| **F2 — transacciones** | Cerrado | 36 cabeceras, 29 asientos (D=H 66 425,59), 32 movimientos; 10 defectos D-01…D-10 registrados |
+| **F3 — cuadratura** | Cerrado | Replay limpio con los fixes: 90 puntos de cuadratura, 86 con 0,00 y 4 explicados al centavo; 13 defectos N-01…N-13 corregidos |
+| **Aceptación final** | **GO condicionado** | Acta 2026-12-10: 23/23 defectos cerrados, GL D=H 67 995,20, ecuación OK, cierre/reopen y UI sin errores; condiciones: N-14 (UoM alterna en factura manual) y N-15 (PATCH de pedido borra líneas) |
 
 Reglas de la campaña: nada destructivo contra `erp_db`; `erp_uat` es la base de trabajo; cada fase
 cierra con evidencia y con los defectos registrados (repro + esperado vs real) para fix dirigido.
