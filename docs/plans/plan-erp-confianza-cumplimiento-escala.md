@@ -79,6 +79,17 @@ complementa con lo que el negocio espera.
 Reglas de la campaña: nada destructivo contra `erp_db`; `erp_uat` es la base de trabajo; cada fase
 cierra con evidencia y con los defectos registrados (repro + esperado vs real) para fix dirigido.
 
+## Maestros y multi-moneda (2026-12-10)
+
+| Ítem | Estado | Evidencia |
+|---|---|---|
+| **Lista en USD + documento en BOB** | Soportado y probado (motor E2E) + **traza visible** en la línea | `multi-currency-pricing.e2e-spec.ts` (100 USD × 6,96 = 696 BOB); frontend `ba5ccc9e` pinta «USD × TC = BOB» y tooltip |
+| **Auditoría de maestros (P0/P1/P2)** | Cerrada la primera ola | Informe con `fichero:línea` (573 líneas) en `%TEMP%\maestros-audit\`; 2 P0 y 11 P1 priorizados |
+| **P0 corregidos** | Sí | Vaciar campos en Artículo/Socio (`null` explícito, `ValidateWhenPresent`); `maxCommitment` fantasma oculto y deprecado |
+| **P1 corregidos** | Sí | `Item.cost` escribible (referencia, sin pisar `Stock.avgCost`); `uomGroupId`/`currency` en artículo; lista especial del socio; cuentas FX y ventana de conciliación en Ajustes; `sourcePrice` exacto |
+| **UX/limpieza** | Sí (primera ola) | Pestañas del socio envueltas a 1280, bloque SAP condicional, campos sin lector ocultos de UI (modelo intacto), `costingMethod` read-only |
+| **Pendiente P2** | Declarado | CRUD de Marca (`brandId`), materialización de conversiones UoM desde la ficha, retiro físico de columnas sin lector (requiere migración), `maxCommitment` funcional o eliminación de columna |
+
 ## Métricas de éxito (cuadro de mando)
 
 - **Exactitud:** documentos con tasa incorrecta = 0; cuadre de reportes fiscales al centavo.
