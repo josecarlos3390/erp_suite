@@ -89,7 +89,8 @@ cierra con evidencia y con los defectos registrados (repro + esperado vs real) p
 | **P1 corregidos** | Sí | `Item.cost` escribible (referencia, sin pisar `Stock.avgCost`); `uomGroupId`/`currency` en artículo; lista especial del socio; cuentas FX y ventana de conciliación en Ajustes; `sourcePrice` exacto |
 | **UX/limpieza** | Sí (primera ola) | Pestañas del socio envueltas a 1280, bloque SAP condicional, campos sin lector ocultos de UI (modelo intacto), `costingMethod` read-only |
 | **Gate final de la ola** | Verde | funcional 909/0/60 (+1 spec desactualizada adaptada y re-corrida 14/14), móvil 89/0/6, visual 57/57, Karma 3.795, backend 375/4.575; verificación local de release completa |
-| **Pendiente P2** | Declarado | CRUD de Marca (`brandId`), materialización de conversiones UoM desde la ficha, retiro físico de columnas sin lector (requiere migración), `maxCommitment` funcional o eliminación de columna, preselección del indicador de impuesto por defecto en la ficha de artículo (`SettingsService` no expone `defaultTaxIndicatorId`; UX) |
+| **Pendiente P2** | **Cerrado (2026-12-11)** | CRUD de **Marcas** (página + selector en artículo, `b36610d4`/`0a86cda5`); **`maxCommitment` retirado** con migración `20261211053000_drop_partner_max_commitment` aplicada y verificada; indicador fiscal por defecto preseleccionado; conversiones UoM visibles en la ficha. Se decidió **no** retirar las demás columnas sin lector (quedan ocultas y reservadas; evita migraciones de riesgo) |
+| **Hallazgo de despliegue** | Crítico y declarado | El **frontend de producción** está vivo (`erp-frontend-gules.vercel.app`, mismo bundle `2A6EB289…`) pero el **backend de producción responde 404 `Application not found`** (Railway) y el CLI no tiene login válido ⇒ la app en producción está rota hasta redeployar el backend; sigue atado al bloqueo por facturación |
 
 ## Métricas de éxito (cuadro de mando)
 
