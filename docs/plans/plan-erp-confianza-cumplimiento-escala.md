@@ -92,6 +92,16 @@ cierra con evidencia y con los defectos registrados (repro + esperado vs real) p
 | **Pendiente P2** | **Cerrado (2026-12-11)** | CRUD de **Marcas** (página + selector en artículo, `b36610d4`/`0a86cda5`); **`maxCommitment` retirado** con migración `20261211053000_drop_partner_max_commitment` aplicada y verificada; indicador fiscal por defecto preseleccionado; conversiones UoM visibles en la ficha. Se decidió **no** retirar las demás columnas sin lector (quedan ocultas y reservadas; evita migraciones de riesgo) |
 | **Hallazgo de despliegue** | Crítico y declarado | El **frontend de producción** está vivo (`erp-frontend-gules.vercel.app`, mismo bundle `2A6EB289…`) pero el **backend de producción responde 404 `Application not found`** (Railway) y el CLI no tiene login válido ⇒ la app en producción está rota hasta redeployar el backend; sigue atado al bloqueo por facturación |
 
+## Indicador de impuesto y cumplimiento fiscal (2026-12-11)
+
+| Ítem | Estado | Evidencia |
+|---|---|---|
+| **Indicador resuelto y persistido** | Corregido | Motor único en **todas las rutas fiscales** (`5a03dd08`): línea → default del socio → artículo si `taxable` → `isDefault` del tenant; 400 `TAX_INDICATOR_REQUIRED` dentro de la transacción si no resuelve |
+| **UI del indicador** | Corregido | `af0fc79c`: celda con indicador efectivo + insignia «auto», preselección, advertencia «Sin indicador (requerido)» y bloqueo de guardado fiscal; mensaje del 400 del backend |
+| **Remediación histórica** | Pendiente de decisión contable | `npm run tax:indicator:scan` (read-only) lista **15 documentos / 16 líneas** en `erp_db` (13 FV + 2 FC, propuesta IVA13SIN); `erp_uat` 0/0. No se aplica automáticamente: cada documento es decisión contable |
+| **Semántica `taxable=false`** | Pendiente de definir | Hoy ignora el indicador del artículo pero el default del socio/empresa puede aplicarlo; la distinción exento/no sujeto debe quedar en el maestro |
+| **Gate final del fix fiscal** | Verde | Funcional 913/1 flake corregido (A/B/C verde), móvil 89/0/6, visual 57/57 (0 baselines), Karma 3.858, backend 376/4.587, release local completo; adaptación del spec de consolidada sin relajar aserciones (`2bcdc1e5`) |
+
 ## Métricas de éxito (cuadro de mando)
 
 - **Exactitud:** documentos con tasa incorrecta = 0; cuadre de reportes fiscales al centavo.
