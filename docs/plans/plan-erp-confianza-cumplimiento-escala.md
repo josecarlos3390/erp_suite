@@ -103,6 +103,20 @@ cierra con evidencia y con los defectos registrados (repro + esperado vs real) p
 | **Gate final del fix fiscal** | Verde | Funcional **914 passed / 0 failed / 60 skipped** (exit 0), móvil **89/0/6** (exit 0), visual 57/57, Karma 3.868, backend 376/4.605, E2E fiscal 61; verificación local de release completa |
 | **Gate final de exentos** | Verde | Funcional **914/0/60** y móvil **89/0/6** completos con `fed50062` + `7dc6c2b7`; arnés restaurado con huella idéntica en 209 tablas |
 
+## UAT2 integral de empresa (desde cero, 2026-12-12)
+
+Prueba de aceptación completa con el código actual: backup/restore probado, configuración desde cero,
+operación de compras/ventas/inventario/producción/pagos, cuadratura y barrido de formularios.
+
+| Fase | Estado | Evidencia |
+|---|---|---|
+| **F0 — backup/restore** | Cerrado | `erp_db` 209 tablas/3.032 filas, huella `b4598a11…`; dump 1.674.567 B; restore temporal **9,92 s** y estilo producción **17,63 s** con **huella idéntica**; runbook en `%TEMP%\uat2\f0\` |
+| **F1 — configuración desde cero** | Cerrado (`requiredPending=0`) | `erp_uat2` (208 tablas), empresa UAT2, 2 sucursales/3 almacenes, 3 tasas, 33 series, 318 cuentas+83 mapeos, impuestos y retenciones, 9 artículos (lote/serie/servicio/exento/fabricado/kit/UoM), 4 socios, 242 ficheros de evidencia (167 capturas) |
+| **F2 — operación completa** | En ejecución | Compras, ventas, inventario, producción, anticipos/pagos, multi-moneda y cierre sobre `erp_uat2` |
+| **F3 — cuadratura y reportes** | Pendiente | Balance, ecuación, saldos de cuentas y partners, inventario GL vs kardex, COGS, IVA, retenciones, diferencias de cambio, anticipos, WIP |
+| **F4 — barrido de formularios** | Pendiente | 324 pantallas en smoke + fichas/documentos en profundidad (campos faltantes/sobrantes, validaciones, UX) |
+| **F5 — corrección y acta** | Pendiente | P0/P1 corregidos con rojo→verde, P2 al backlog, re-corrida y acta final |
+
 ## Métricas de éxito (cuadro de mando)
 
 - **Exactitud:** documentos con tasa incorrecta = 0; cuadre de reportes fiscales al centavo.
