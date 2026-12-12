@@ -112,10 +112,10 @@ operación de compras/ventas/inventario/producción/pagos, cuadratura y barrido 
 |---|---|---|
 | **F0 — backup/restore** | Cerrado | `erp_db` 209 tablas/3.032 filas, huella `b4598a11…`; dump 1.674.567 B; restore temporal **9,92 s** y estilo producción **17,63 s** con **huella idéntica**; runbook en `%TEMP%\uat2\f0\` |
 | **F1 — configuración desde cero** | Cerrado (`requiredPending=0`) | `erp_uat2` (208 tablas), empresa UAT2, 2 sucursales/3 almacenes, 3 tasas, 33 series, 318 cuentas+83 mapeos, impuestos y retenciones, 9 artículos (lote/serie/servicio/exento/fabricado/kit/UoM), 4 socios, 242 ficheros de evidencia (167 capturas) |
-| **F2 — operación completa** | En ejecución | Compras, ventas, inventario, producción, anticipos/pagos, multi-moneda y cierre sobre `erp_uat2` |
-| **F3 — cuadratura y reportes** | Pendiente | Balance, ecuación, saldos de cuentas y partners, inventario GL vs kardex, COGS, IVA, retenciones, diferencias de cambio, anticipos, WIP |
-| **F4 — barrido de formularios** | Pendiente | 324 pantallas en smoke + fichas/documentos en profundidad (campos faltantes/sobrantes, validaciones, UX) |
-| **F5 — corrección y acta** | Pendiente | P0/P1 corregidos con rojo→verde, P2 al backlog, re-corrida y acta final |
+| **F2 — operación completa** | Cerrado | Compras/ventas/inventario/producción/anticipos/multi-moneda/cierre sobre `erp_uat2`; defectos D1–D12 encontrados y corregidos (D1/D2/D3, N1/N2/N3) y verificados con replay limpio: 62 documentos, 54 asientos ΣD=ΣH 47.829,58 |
+| **F3 — cuadratura y reportes** | Cerrado | Núcleo al centavo: D=H 47.829,56, reportable 46.397,60, ecuación 0,00, trial balance exacto; reportes con defectos (OBS-2, N-05, OBS-3, D8, D11, N-04, D6) corregidos y verificados en el replay final |
+| **F4 — barrido de formularios** | Cerrado | 324 rutas (296/299 smoke OK) y 131 formularios (107 OK, 11 rozaduras, 1 defecto); N-F4-01 corregido; N-F4-02/03/04/05 declarados |
+| **F5 — corrección y acta** | **GO de release condicionado** | `ACTA-UAT2` + addendum en `erp-frontend\test-results\uat2\acta\`; backend **`7d4aa1d1`** GO condicionado a las decisiones **N-04** (costo de salida manual ≠ promedio) y **OBS-6** (IVA de FRC no fiscal capitalizado), y a los P2/P3 (D5, D7, D10, D12, D13, OBS-1, N-11, N-F4-02..05, 2 rojos preexistentes de purchase-flow) |
 
 ## Métricas de éxito (cuadro de mando)
 
