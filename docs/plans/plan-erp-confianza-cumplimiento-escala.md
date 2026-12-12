@@ -98,9 +98,10 @@ cierra con evidencia y con los defectos registrados (repro + esperado vs real) p
 |---|---|---|
 | **Indicador resuelto y persistido** | Corregido | Motor único en **todas las rutas fiscales** (`5a03dd08`): línea → default del socio → artículo si `taxable` → `isDefault` del tenant; 400 `TAX_INDICATOR_REQUIRED` dentro de la transacción si no resuelve |
 | **UI del indicador** | Corregido | `af0fc79c`: celda con indicador efectivo + insignia «auto», preselección, advertencia «Sin indicador (requerido)» y bloqueo de guardado fiscal; mensaje del 400 del backend |
-| **Remediación histórica** | Pendiente de decisión contable | `npm run tax:indicator:scan` (read-only) lista **15 documentos / 16 líneas** en `erp_db` (13 FV + 2 FC, propuesta IVA13SIN); `erp_uat` 0/0. No se aplica automáticamente: cada documento es decisión contable |
-| **Semántica `taxable=false`** | Pendiente de definir | Hoy ignora el indicador del artículo pero el default del socio/empresa puede aplicarlo; la distinción exento/no sujeto debe quedar en el maestro |
-| **Gate final del fix fiscal** | Verde | Funcional 913/1 flake corregido (A/B/C verde), móvil 89/0/6, visual 57/57 (0 baselines), Karma 3.858, backend 376/4.587, release local completo; adaptación del spec de consolidada sin relajar aserciones (`2bcdc1e5`) |
+| **Remediación histórica** | **Descartada por decisión del usuario** (2026-12-12) | Base de desarrollo recreable: no se remedia. `npm run tax:indicator:scan` queda como herramienta read-only; lo importante es que no vuelva a ocurrir (motor + bloqueo + UI ya corregidos) |
+| **Semántica `taxable=false`** | **Cerrada** | `taxable=false` = no sujeto ⇒ indicador propio de tasa 0/exento, **nunca** el IVA por defecto; 400 `ITEM_TAXABLE_INDICATOR_MISMATCH` en el maestro y `TAX_INDICATOR_REQUIRED` en el documento; UI filtra/preselecciona exentos y bloquea; factura exenta verificada (FV-31, tax 0, asiento sin IVA) |
+| **Gate final del fix fiscal** | Verde | Funcional **914 passed / 0 failed / 60 skipped** (exit 0), móvil **89/0/6** (exit 0), visual 57/57, Karma 3.868, backend 376/4.605, E2E fiscal 61; verificación local de release completa |
+| **Gate final de exentos** | Verde | Funcional **914/0/60** y móvil **89/0/6** completos con `fed50062` + `7dc6c2b7`; arnés restaurado con huella idéntica en 209 tablas |
 
 ## Métricas de éxito (cuadro de mando)
 
