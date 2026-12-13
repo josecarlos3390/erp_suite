@@ -117,6 +117,24 @@ operación de compras/ventas/inventario/producción/pagos, cuadratura y barrido 
 | **F4 — barrido de formularios** | Cerrado | 324 rutas (296/299 smoke OK) y 131 formularios (107 OK, 11 rozaduras, 1 defecto); N-F4-01 corregido; N-F4-02/03/04/05 declarados |
 | **F5 — corrección y acta** | **GO de release** | `ACTA-UAT2` + addendums en `erp-frontend\test-results\uat2\acta\`; backend **`586277d4`** en **GO**: N-04 (salida al costo promedio, 400 al costo distinto, Revalorización), OBS-6 (FRC fiscal con IVA **según indicador**, exenta sin IVA, final documental) y P2 de anulación de recepción (restaura stock y costo promedio; GL=valoración=kardex) cerrados y verificados en vivo; restan solo P2/P3 declarados (D5, D7, D10, D12, D13, OBS-1, N-11, N-F4-02..05, `StockBatch.avgCost` en reversa de lote, campos `cancelledAt/cancelledById` de anulación simple) |
 
+## P2 de la UAT2 — pagados (2026-12-13)
+
+| Defecto | Estado |
+|---|---|
+| D5 bitácora producción/ensamblaje/ND + UPDATE | **Cerrado** (`fc245837`): CREATE/CONFIRM/UPDATE/CANCEL por familia, verificable por `/audit-logs` |
+| D7 descuento de cabecera en factura desde FRC | **Cerrado** (`f77b3830`): final materializa descuento, sigue documental (0 asientos) |
+| D12 libro de retenciones practicadas | **Cerrado** (`beb210cc` + UI `f40428f5`): endpoint con filtros, totales, CSV y `cuadraGl=true` contra GL |
+| Lote en anulación + `cancelledAt/cancelledById` | **Cerrado** (`3e72da5c`): restaura `avgCost` del lote y sella quién/cuándo |
+| OBS-1 confirmación de factura de venta | **Cerrado** (`86edbbbd`): `POST /sale-invoices/:id/confirm` idempotente; compra sigue DRAFT+aprobación |
+| D13/D10 producción (costo/tiempo/merma; `operationId`) | **Cerrado** (`3b7960e0`): persiste costo real, tiempo real y merma valorizada; exige `operationId` |
+| N-11 columna legacy `debitInBaseCurrency` | **Cerrado** (`069e3a9e`): espejo de la doble expresión |
+| N-F4-02 a11y LUNA (switch/checkbox/inputs) | **Cerrado** (`c0f57de4`): axe 0 violaciones en las 3 pantallas; foco/teclado medidos |
+| N-F4-03 anclas de devolución | **Cerrado** (`ca50a671`): INVOICE/ITEM_WINDOW/REASON con validaciones y permisos |
+| N-F4-05 exportación en listados | **Cerrado parcial** (`c58f5e11`): CSV en 8 listados; resto pendiente al tocar cada pantalla |
+| Baseline visual `/sales-returns/new` | **Regenerada** (`fc16ae00`), visual 57/57 |
+| `StockBatch.avgCost` en reversa | **Declarado informativo**: consistente con kardex, no entra en GL/valoración |
+| D12 UI / libro | **Cerrado** (`f40428f5`) |
+
 ## Métricas de éxito (cuadro de mando)
 
 - **Exactitud:** documentos con tasa incorrecta = 0; cuadre de reportes fiscales al centavo.
