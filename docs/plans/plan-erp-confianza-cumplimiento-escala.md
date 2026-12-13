@@ -135,6 +135,20 @@ operación de compras/ventas/inventario/producción/pagos, cuadratura y barrido 
 | `StockBatch.avgCost` en reversa | **Declarado informativo**: consistente con kardex, no entra en GL/valoración |
 | D12 UI / libro | **Cerrado** (`f40428f5`) |
 
+## Cierre de regresión (2026-12-13)
+
+Huecos detectados después del GO y cerrados:
+
+| Hueco | Estado |
+|---|---|
+| Gates completos no re-ejecutados con el código final | **Cerrado**: backend E2E **141 suites/865 tests** (flake de arnés del cron corregido `2a33eb2d`); funcional **913 + retest 41/0** (specs alineadas `060ca9b9`); móvil **91/0/6**; SSR **3/0** |
+| Re-cuadratura F3 con el código final | **Cerrado**: **47/47 checks**, D=H 45.720,06, ecuación 0,00, IVA/FRC `cuadraGl=true`, inventario +30,31 explicado histórico, D12 cuadrado; sin defectos nuevos |
+| Reproducibilidad esquema/seed | **Cerrado**: `db:recreate` determinista (2 corridas idénticas) y **seed idempotente** (`05c13cd1`; `PriceListItem` 408 desde la 1.ª pasada, script `seed:idempotency:check`) |
+| Gate de ids del smoke ausente del pre-push | **Cerrado** (`4292886c`): hook con copia congelada y A/B; push rechazado con manifiesto roto |
+| Release local tras los cambios | **Cerrado**: 12/12 API + 6/6 navegador; OpenAPI 704/946/427; contrato de error y login |
+
+**Pendiente declarado (no bloqueante)**: multi-tenant/RBAC profundo, concurrencia, rendimiento/carga, seguridad, staging/despliegue, POS/tienda, paridad CI Linux (UTC/`-linux`), documentación de usuario y `e2e:visual`/`e2e:perf` en el último lote.
+
 ## Métricas de éxito (cuadro de mando)
 
 - **Exactitud:** documentos con tasa incorrecta = 0; cuadre de reportes fiscales al centavo.
