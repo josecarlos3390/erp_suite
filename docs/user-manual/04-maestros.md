@@ -294,15 +294,26 @@ Gestiona los proyectos disponibles para **asignar a documentos comerciales**. Co
 
 **Ruta:** `Finanzas → Activos Fijos` (URL `/fixed-assets`) y `Finanzas → Categorías de Activos` (URL `/asset-categories`).
 
-**Activos fijos:** gestiona adquisición, depreciación y baja. Filtros **Estado** (Activo, Depreciado, Vendido, Dado de Baja) y **Categoría**. En UAT2 hay 1 activo (`AF-000002 — Activo F4b`, categoría «Categoría F4b»).
+**Activos fijos:** gestiona adquisición, depreciación y baja. Filtros **Estado** (Activo, Depreciado, Vendido, Dado de Baja) y **Categoría**. En UAT2 hay 5 activos: `AF-000002 — Activo F4b` (ya dado de baja) y los activos de prueba `AF-000003` a `AF-000006` de la verificación de la baja (dos vendidos y tres dados de baja), todos en «Categoría F4b».
 
 ![Activos fijos](img/64-activos-fijos.png)
 
 - **Nuevo Activo:** complete **Código**, **Nombre**, **Categoría**, **Fecha de adquisición**, **Costo de adquisición**, **Valor residual** y **Descripción**; en **DEPRECIACIÓN** elija el **Método de depreciación** (Línea Recta, Saldo Decreciente o Unidades Producidas), la **Vida útil (años)** y el **Estado** (Activo, Depreciado, Vendido, Dado de Baja); en **ASIGNACIONES Y DIMENSIONES** indique la **Sucursal \***, el **Proyecto / Centro de Costo** y las dimensiones 1 a 5. Guarde con **Crear Activo**.
 - **Depreciación:** puede registrarse manualmente con **Registrar depreciación**, o automáticamente si se activa **Depreciación automática de activos fijos** en Parametrización (el primer día de cada mes genera la depreciación del período abierto, idempotente por activo).
 - **Categorías:** agrupan los activos y definen su tratamiento contable; se administran en **Categorías de Activos**.
+- **Dar de baja:** en el menú de acciones de la fila (`⋯`) de un activo en estado **Activo** (permiso `fixed-assets:write`) elija **Dar de baja**. El diálogo pide:
+  - **Fecha de baja**: por defecto el «hoy» del inquilino.
+  - **Importe de recupero / venta** (`≥ 0`): **0 = chatarra** (estado resultante **Dado de Baja** / `SCRAPPED`); **mayor a 0 = venta** (estado **Vendido** / `SOLD`).
+  - **Cuenta de efectivo / banco** *solo si el importe es mayor a 0*: cuenta de detalle activa y desbloqueada que recibe el importe (Caja o Banco). Con importe 0 el selector se oculta y no se envía cuenta.
+  - **Descripción / motivo** (opcional).
 
-> **Nota de UAT:** en este entorno los activos fijos existen y se consultan, pero no se realizaron altas ni depreciaciones durante la elaboración de este manual.
+  El resumen muestra **costo de adquisición, valor residual, depreciación acumulada y valor neto contable**, el **estado resultante** y advierte que la baja **genera un asiento contable y no elimina el activo**. Al confirmar, el sistema genera un **asiento balanceado** de la baja (con la ganancia o pérdida contra el valor neto contable, la cuenta de efectivo/banco si hubo venta, y la depreciación acumulada si existe) y deja el activo en `SOLD` o `SCRAPPED`. El aviso de éxito indica **estado, número de asiento y ganancia/pérdida**.
+
+  La baja **no se puede deshacer** y el activo **no se borra**: su historial y su asiento quedan en el mayor. Tras la baja, el menú de la fila ya no ofrece **Dar de baja** y muestra **Ver baja**; la ficha del activo (solo lectura) incluye la sección **Baja del activo** con fecha, importe, estado resultante, motivo y asiento (y **Ver asiento** si el usuario tiene `journal-entries:view`).
+
+  La acción se ofrece únicamente a activos en estado **Activo**; un activo **Depreciado** o ya vendido/dado de baja no la muestra. Si la categoría no tiene configurada la **cuenta de ganancia o pérdida en baja** (y tampoco existe el mapeo `FIXED_ASSET / DISPOSAL_GAIN` o `DISPOSAL_LOSS`), el diálogo muestra el error y guía a configurarla; si la cuenta de efectivo/banco no es válida, señala esa cuenta. El detalle de configuración está en [Administración §5.1](12-administracion.md).
+
+> **Nota de UAT:** los activos `AF-000003` a `AF-000006` se crearon como activos de prueba para verificar el alta y la baja por la interfaz; `AF-000002` ya estaba dado de baja. La baja conserva el activo y su asiento: no elimina el registro.
 
 ---
 
@@ -315,3 +326,7 @@ Gestiona los proyectos disponibles para **asignar a documentos comerciales**. Co
 | Artículo sin stock disponible aunque haya unidades | Revisar almacenes asignados y el almacén del documento. |
 | Kit/fabricado no produce | Revisar kit, BOM y ruta; el método de aprovisionamiento debe ser Fabricar/Ensamblar. |
 | Socio bloqueado no permite operar | Desbloquear en la pestaña Comercial. |
+| No aparece **Dar de baja** en el menú del activo | El activo no está en estado **Activo** (ya se vendió o dio de baja) o falta el permiso `fixed-assets:write`. |
+| Al dar de baja: «la categoría no tiene la cuenta de ganancia/pérdida por baja» | Configurar **Cuenta de ganancia en baja** y **Cuenta de pérdida en baja** en la categoría del activo o los mapeos `FIXED_ASSET / DISPOSAL_GAIN` y `FIXED_ASSET / DISPOSAL_LOSS` (Administración §5.1). |
+| Al vender un activo: «la cuenta de efectivo/banco indicada no es válida» | Elegir una cuenta de detalle **activa y desbloqueada** de Caja o Banco en el diálogo de baja. |
+| Un activo con asientos no se puede eliminar | No se elimina: use **Dar de baja**; el borrado físico solo aplica a activos sin huella contable. |

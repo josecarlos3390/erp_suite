@@ -22,6 +22,7 @@
 | **Backup desde consola** | **Super-administrador** (`superadmin` + permiso `admin:manage`) | **Panel de super-administración** (`/super-admin`) |
 | **Restore** | Administrador de base de datos / soporte | Procedimiento técnico (§2.2) |
 | Carga masiva | Usuario con `bulk-upload` | **Carga Masiva** |
+| **Dar de baja un activo fijo** | Usuario con `fixed-assets:write` | **Finanzas → Activos Fijos** (menú de la fila) |
 
 > **Importante.** El **backup/restore** no se hace desde la pantalla normal del tenant. El botón
 > **Generar backup ahora** existe en el panel de **super-administración**, al que se entra con
@@ -177,6 +178,14 @@ Además de la carga masiva, hay **importaciones puntuales** en otras pantallas:
 - **Perfil de la empresa**: nombre, logo y datos fiscales que salen en los PDF.
 - **Series de numeración**: correlativos por tipo de documento y asignación por usuario.
 - **Usuarios, roles y permisos**: altas, sucursal por defecto y matriz de permisos (cap. 05).
+- **Cuentas de la baja de activos fijos**: la **cuenta de ganancia** y la **cuenta de pérdida**
+  por baja se definen en la categoría del activo (**Categorías de Activos → Cuenta de ganancia en
+  baja / Cuenta de pérdida en baja**). Si la categoría no las tiene, el sistema busca el respaldo
+  en **Configuración → Mapeos contables** (`FIXED_ASSET / DISPOSAL_GAIN` y
+  `FIXED_ASSET / DISPOSAL_LOSS`). Sin una de las dos, la baja que genera esa ganancia o pérdida
+  responde **400** con el camino a configurar; la pantalla muestra ese mensaje y no cierra el
+  diálogo. La **cuenta de efectivo/banco** de una venta no requiere configuración: se elige en
+  el diálogo de baja entre las cuentas de detalle activas y desbloqueadas de Caja o Banco.
 
 ![Parametrización del sistema](img/12-parametrizacion.png)
 
