@@ -149,6 +149,15 @@ Huecos detectados después del GO y cerrados:
 
 **Pendiente declarado (no bloqueante)**: multi-tenant/RBAC profundo, concurrencia, rendimiento/carga, seguridad, staging/despliegue, POS/tienda, paridad CI Linux (UTC/`-linux`), documentación de usuario y `e2e:visual`/`e2e:perf` en el último lote.
 
+## Seguridad y trazabilidad (2026-12-13)
+
+| Frente | Estado |
+|---|---|
+| **RBAC/multi-tenant** | **Cerrado** (`47ebcff0` + `c53eb04b`): censo RBAC que daba verde vacío corregido (18 handlers sin permiso), fail-open de 51 escrituras con permiso de lectura eliminado (52 decoradores), permiso mal declarado en `purchase-invoices` corregido, catálogo de permisos completo (26 módulos/19 acciones) y matriz E2E de aislamiento **15/15** (30 detalles/30 listados, escrituras ajenas 404, sucursal 403, RBAC 403, SUPERADMIN) |
+| **Lote/serie en documentos consultados** | **Cerrado** (`3e85ff60` + `b1cfdc7f`): chip por línea y botón «Ver asignación (solo lectura)» en **19 formularios** (antes solo en alta); el detalle ya no descarta `batchId`/`serialNumberId`; la FRC conserva lote/serie de la recepción y las FRC existentes lo publican por fallback de lectura (REC-1/DEL-1/FRV-1/FRC-1 verificados en vivo); Karma **3.946** |
+
+**Pendiente declarado**: concurrencia (cubierta por `concurrency-documents` y `delivery-reserve-concurrency`, sin hueco nuevo medido), staging/despliegue, paridad CI Linux, documentación de usuario y `e2e:visual`/`e2e:perf` del último lote.
+
 ## Métricas de éxito (cuadro de mando)
 
 - **Exactitud:** documentos con tasa incorrecta = 0; cuadre de reportes fiscales al centavo.
