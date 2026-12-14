@@ -1,0 +1,381 @@
+# 07 · Compras: del requerimiento al pago
+
+> **Tomo 2 — Operación y reportes.** Este capítulo cubre el ciclo de abastecimiento: solicitud,
+> cotización, orden de compra, recepción, factura de reserva de compra (FRC), factura de compra,
+> notas, devoluciones, precios de entrega (landed cost), retenciones y pagos a proveedores.
+>
+> Pantallas verificadas contra el entorno de UAT con la empresa **Comercial UAT2 S.R.L.**, sucursal
+> **SUC-01**. Documentos de ejemplo: **PDC-1, REC-1, FRC-1, FCP-3, FCP-10, NCC-1, NDC-1, DVC-1,
+> PDE-1, PAG-1 y PAG-2**.
+
+---
+
+## 1. Antes de empezar
+
+### 1.1 Permisos necesarios
+
+| Pantalla | Permiso del módulo | Acciones |
+|----------|--------------------|----------|
+| Solicitudes | `purchase-requests` | `view`, `create`, `edit`, `approve`, `reject`, `cancel` |
+| Cotizaciones | `purchase-quotations` | `view`, `create`, `edit`, `confirm`, `cancel`, `close` |
+| Órdenes | `purchase-orders` | `view`, `create`, `edit`, `confirm`, `cancel`, `close` |
+| Recepciones | `purchase-receipts` | `view`, `create`, `edit`, `confirm`, `cancel`, `close` |
+| Facturas de compra | `purchase-invoices` | `view`, `create`, `edit`, `confirm`, `cancel` |
+| Facturas de reserva | `purchase-reserve-invoices` | `view`, `create`, `edit`, `confirm`, `cancel` |
+| Devoluciones | `purchase-returns` | `view`, `create`, `edit`, `confirm`, `cancel` |
+| Notas de crédito/débito | `purchase-credit-notes` / `purchase-debit-notes` | `view`, `create`, `edit`, `confirm`, `cancel` |
+| Precios de entrega | `landed-costs` | `view`, `create`, `edit`, `delete` |
+| Pagos efectuados | `outgoing-payments` | `view`, `create`, `edit`, `confirm`, `cancel` |
+| Tipos de retención | `withholding-taxes` | `view`, `create`, `edit` |
+
+Un `ADMIN` tiene `*:*`; un `USER` necesita que se le conceda cada módulo en **Roles** (cap. 05). Si
+no ve una opción del menú es por permisos, no por falta de datos.
+
+> Algunos módulos **no vienen** en la configuración por defecto del rol `USER` (por ejemplo
+> `purchase-debit-notes` y `withholding-taxes`). Si su rol no los tiene, pida que se los concedan en la
+> matriz de **Roles**.
+
+### 1.2 Condiciones previas
+
+- **Proveedor activo** en **Datos Maestros → Partners** (UAT2 usa `SUP-0001` y `SUP-0002`).
+- **Sucursal del usuario** y **serie de numeración** del tipo de documento (por ejemplo `PDC-2026`,
+  `REC-2026`, `FRC-2026`, `FCP-2026`).
+- **Tipo de cambio del día** si el proveedor factura en USD (mismo bloqueo que en ventas).
+- Para retenciones: al menos un **tipo de retención** activo en **Administración → Maestros → Tipos de
+  Retención**. En UAT2 existen **IT 3 %** y **RC-IVA 13 %**.
+
+---
+
+![Navegación del módulo Compras](img/07-navegacion-compras.png)
+
+## 2. El ciclo de compra
+
+| Paso | Documento | Para qué sirve | Stock | Asiento |
+|------|-----------|----------------|-------|---------|
+| 1 | **Solicitud** (SCP) | Pedido interno de un sector; se aprueba o rechaza. | No | No |
+| 2 | **Cotización de compra** (COC) | Oferta del proveedor; se compara y se convierte. | No | No |
+| 3 | **Orden de compra** (PDC) | Compromiso con el proveedor. | No | No |
+| 4 | **Recepción** (REC) | Ingreso físico de la mercadería. | **Sí** (ingresa) | Sí: D Inventario / C GRIR (neto) |
+| 5 | **F. Reserva de Compra** (FRC) | Documento **fiscal** de la compra: registra el IVA crédito y la deuda. | No (ya ingresó en la recepción) | Sí: D GRIR (neto) + D IVA Crédito / C CxP |
+| 6 | **Factura de compra final** (FCP) | Factura definitiva. Si nace de una FRC es **documental**: no mueve stock ni vuelve a postear. | Según origen | Sí si es manual/desde recepción |
+| 7 | **Notas / devolución** | Corrigen importes o devuelven mercadería. | Devolución sí | Sí |
+| 8 | **Precio de entrega** (PDE) | Capitaliza flete, seguro, aduana en el costo. | Ajusta costo | Sí |
+| 9 | **Pago** (PAG) | Cancela la deuda o deja anticipo. | No | Sí |
+
+> **Regla de oro.** La **FRC es la factura fiscal** de la compra: entra al libro de IVA de compras y
+> reconoce el crédito fiscal **según el indicador de impuesto de cada línea**. La factura final que se
+> genere desde la FRC es **documental** (no duplica asientos ni libro).
+
+---
+
+## 3. Solicitudes y cotizaciones
+
+### 3.1 Solicitudes de compra
+
+1. **Compras → Documentos → Solicitudes → + Nueva Solicitud**.
+2. Complete solicitante, sucursal, fecha, prioridad y las líneas (artículo, cantidad, fecha
+   requerida, notas).
+3. Guarde. La solicitud queda **Abierta/Pendiente** y pasa a la bandeja de **Trabajo → Aprobaciones**
+   si hay reglas de aprobación configuradas.
+4. Un usuario con permiso `approve`/`reject` la **aprueba** o **rechaza** con comentario.
+
+![Lista de solicitudes de compra](img/07-solicitudes-lista.png)
+
+### 3.2 Cotizaciones de compra
+
+- **Compras → Documentos → Cotizaciones → + Nueva Cotización**: proveedor, fecha, moneda, validez y
+  líneas con precio. Registra la oferta; no compromete nada.
+- Desde una cotización aprobada use **Copiar a → Orden de compra** (o **Recepción** si la compra es
+  directa).
+- La lista y el formulario son análogos al ciclo de ventas: estados **Abierta / Cerrada /
+  Cancelada**.
+
+![Lista de cotizaciones de compra](img/07-cotizaciones-lista.png)
+
+---
+
+## 4. Órdenes de compra
+
+1. **+ Nueva Orden** (o **Copiar a → Orden** desde una cotización).
+2. Cabecera: **Proveedor, Sucursal, Almacén, Fecha, F. Contab., Moneda/Tasa, Condiciones de pago,
+   Comprador, Proyecto, Notas**.
+3. Líneas: artículo, cantidad, precio, **Dto. %/monto** por línea, impuesto (indicador del artículo),
+   almacén, dimensiones y campos personalizados.
+4. Guarde. La orden nace **Abierta** y se puede **Confirmar** (si el flujo lo exige).
+
+La lista muestra **Proveedor, Fecha, Estado, Progreso (Recepción / Factura), Total y Dto.
+Cabecera**. El **Progreso** se calcula con las recepciones y facturas activas: **Pendiente**,
+**Parcial** o **Completa**.
+
+![Lista de órdenes de compra](img/07-ordenes-lista.png)
+
+![Detalle de la orden](img/07-orden-detalle.png)
+
+### 4.1 Copiar a desde la orden
+
+Con la orden guardada, el pie muestra **Copiar a**:
+
+- **Recepción de mercadería:** ingresa el stock de lo pendiente.
+- **F. Reserva de compra (FRC):** registra la factura fiscal sin mover stock (la mercadería ya
+  ingresó por la recepción).
+- **Factura de compra:** disponible cuando corresponde; si la orden ya tiene FRC, la factura final
+  debe nacer de la FRC.
+
+![Menú Copiar a de una orden de compra](img/07-orden-copiar-a.png)
+
+> Si una opción aparece deshabilitada, el texto inferior explica el motivo (por ejemplo, cantidades
+> ya recepcionadas o facturadas por completo).
+
+---
+
+## 5. Recepciones de compra
+
+### 5.1 Registrar la recepción
+
+1. **Compras → Documentos → Recibos → + Nueva Recepción** o **Copiar a → Recepción** desde la orden.
+2. Elija la **orden de compra** de origen (si aplica). El sistema propone las líneas y cantidades
+   pendientes.
+3. Ajuste cantidades recibidas y el **almacén**. La recepción es el documento que **ingresa el
+   stock** y registra el asiento **D Inventario / C GRIR** por el neto (sin IVA).
+4. **Confirmar** la recepción: mueve stock y contabiliza. Queda **Cerrada** y no editable.
+
+La lista muestra **Código, Sucursal, Orden de compra, Proveedor, Fecha, Estado, Facturación, Moneda**.
+La columna **FACTURACIÓN** indica si ya tiene FRC/factura (**Facturado**) y el **ESTADO** avisa de
+devoluciones parciales («Parcial devuelto»).
+
+![Lista de recepciones](img/07-recibos-lista.png)
+
+### 5.2 Lote y serie en la recepción
+
+Si el artículo tiene **lote** o **serie**, la recepción exige la asignación (igual que en ventas):
+
+1. Pestaña **Detalle** → **Asignar lotes/series** en la línea.
+2. Indique lote/serie y cantidad hasta completar la cantidad recibida.
+3. **Guardar asignación** y confirme la recepción.
+
+![Líneas de la recepción con lote y serie](img/07-recibo-lineas.png)
+
+Para **consultar** la asignación después: abra el documento en solo lectura, pestaña **Detalle**,
+localice los chips **Lote:** / **Serie:** de cada línea y pulse **Ver asignación (solo lectura)**. El
+diálogo muestra cantidad, almacén, progreso y vencimiento/estado, sin permitir cambios.
+
+![Asignación de lote/serie en una recepción](img/07-recibo-asignacion.png)
+
+---
+
+## 6. Factura de Reserva de Compra (FRC) — el documento fiscal
+
+La FRC es la **factura fiscal de la compra**. Se crea desde la **recepción** (**Copiar a → F. Reserva
+de Compra**) o desde la orden/cotización.
+
+### 6.1 Qué registra
+
+- **D GRIR** por el neto de las líneas.
+- **D IVA Crédito** por el IVA que corresponda **según el indicador de cada línea**.
+- **C Cuentas por Pagar** por el total.
+- Entra siempre al **libro de IVA de compras** (la FRC es fiscal aunque el campo «entra en libros»
+  venga desactivado desde el payload: el alta lo fuerza).
+
+### 6.2 IVA según el indicador de la línea (exenta sin IVA)
+
+El IVA **no está hardcodeado**: sale del **indicador de impuesto** del artículo/línea.
+
+- Línea con indicador **IVA 13 %** → se agrega la línea de IVA crédito y la CxP incluye el IVA.
+- Línea **EXENTO** o **TASA_CERO** → **sin IVA**; la CxP queda por el neto. El pie lo muestra con
+  «IVA (0 %)».
+
+Ejemplo real **FRC-4**: una línea de `ART-MP-02` con indicador **EXENTO** al 0 %; el pie muestra
+**IVA (0 %) 0,00** y el total igual al subtotal.
+
+![FRC con línea exenta (sin IVA)](img/07-frc-exenta.png)
+
+### 6.3 Consultar la FRC
+
+La ficha de la FRC muestra la cadena de origen (**Recepción REC-1 → Factura Reserva FRC-1**), el
+banner «Esta factura está cerrada y no puede modificarse», los totales y **Copiar a** con
+**Recepción de Mercadería**, **Pago** y **Nota de Crédito**. La lista muestra **Recepción, Proveedor,
+Fecha, Total, Pagado, Estado**.
+
+![Lista de FRC](img/07-frc-lista.png)
+
+![Detalle de la FRC](img/07-frc-detalle.png)
+
+### 6.4 Factura final desde la FRC (documental)
+
+Cuando el proceso genera la **factura de compra final** a partir de la FRC (con la FRC como documento
+de origen), esa final es **documental**:
+
+- **No mueve stock** (ya lo hizo la recepción).
+- **No postea un segundo asiento** ni duplica el libro de IVA.
+- Se usa para completar el circuito documental/administrativo y para registrar retenciones o pagos
+  asociados a la factura final.
+
+> **Para no duplicar:** si su proveedor entrega factura fiscal y usted ya emitió la FRC, la factura
+> que corresponde cargar es la **final documental**, no una factura manual nueva.
+
+---
+
+## 7. Facturas de compra
+
+### 7.1 Creación
+
+- **Desde recepción** (**Copiar a → Factura de Compra**): factura fiscal normal contra la recepción;
+  el ingreso físico ya lo hizo la recepción, así que no lo duplica.
+- **Desde una FRC** (factura final del flujo de facturación, con la FRC como origen): final
+  **documental** (sin stock ni asiento nuevo).
+- **Desde orden/cotización:** según el flujo disponible.
+- **Manual:** **Compras → Documentos → Facturas de Compra → + Nueva Factura**, con
+  `entersPurchaseBooks` y `creditUse` configurables.
+
+### 7.2 Cabecera: uso del crédito fiscal
+
+En la cabecera encontrará **Uso del crédito fiscal** con tres opciones:
+
+| Opción | Significado |
+|--------|-------------|
+| **Gravado (100 % crédito)** | Todo el IVA es crédito fiscal. |
+| **Exento (0 % crédito)** | Sin crédito fiscal. |
+| **Mixto (prorrateo)** | Se prorratea en el Form 200 (operaciones gravadas / total). |
+
+Además, el interruptor **«Entra al libro de compras»** decide si la factura aparece en los libros y
+aporta crédito fiscal. Si lo desactiva, el asiento **no computa IVA crédito** y el documento no
+aparece en el libro de compras/IVA.
+
+### 7.3 Retenciones IT y RC-IVA
+
+En la pestaña **Otros datos → Retenciones** se agregan las retenciones que la empresa practica al
+proveedor. Cada retención es una línea con:
+
+- **Tipo de retención** (IT 3 %, RC-IVA 13 %, IUE 5 % según los tipos activos).
+- **Modalidad de cálculo:**
+  - **Gross-down (sobre el monto facturado)**: base = importe facturado; retenido = base × tasa.
+  - **Gross-up (sobre el neto a recibir)**: se parte del neto del contrato y el bruto se deriva
+    (`bruto = neto / (1 − tasa)`).
+- **Base imponible (Bs)**, **Tasa (%)** y **Monto retenido (Bs)**. El botón **Usar total factura**
+  carga el total como base de las retenciones pendientes.
+
+Ejemplo real **FCP-3** (factura de 400,00 con dos retenciones): **IT 3 %** base 400,00 → **12,00**;
+**RC-IVA 13 %** base 400,00 → **52,00**.
+
+![Retenciones en la factura de compra](img/07-factura-retenciones.png)
+
+La lista de facturas muestra **Proveedor, Fecha, Moneda, Total, Dto. Cabecera, Pagado, Estado**. Una
+factura con retenciones sigue mostrando su **total**; las retenciones se ven dentro del documento y
+en el **libro de retenciones practicadas** (capítulo 11).
+
+![Lista de facturas de compra](img/07-facturas-lista.png)
+
+### 7.4 Copiar a desde la factura
+
+Con la factura guardada, **Copiar a** ofrece **Pago**, **Nota de Crédito** y **Nota de Débito**, y
+los tooltips explican cuándo cada uno está disponible (p. ej. «anular o acreditar»).
+
+![Menú Copiar a de una factura de compra](img/07-factura-copiar-a.png)
+
+---
+
+## 8. Notas y devoluciones de compra
+
+- **Nota de Crédito de compra (NCC):** acredita total o parcialmente una factura; se crea desde la
+  factura (**Copiar a → Nota de Crédito**). Reduce la deuda y el IVA crédito.
+- **Nota de Débito de compra (NDC):** cargo posterior del proveedor.
+- **Devolución de compra (DVC):** nace de la **recepción** (**Copiar a → Devolución**), devuelve
+  mercadería y descuenta stock. No nace de la nota de crédito.
+
+Las tres listas tienen el mismo patrón: filtros por estado/sucursal, columnas de documento, moneda,
+total y estado, y consulta del detalle en solo lectura.
+
+---
+
+## 9. Precios de entrega (landed cost)
+
+Capitaliza los gastos de una importación (flete, seguro, aduana, despacho) en el costo de la
+mercancía recibida.
+
+1. Nace de una **recepción**: abra REC-1 y use **Copiar a → Precio de Entrega**.
+2. En el documento agregue los **gastos** (tipo de gasto, importe, moneda) asociados al **proyecto**
+   de importación.
+3. El documento calcula cuánto va **a inventario** (mercadería aún en stock) y cuánto **a costo de
+   ventas** (mercadería ya vendida).
+4. **Aplicar**: actualiza el costo promedio del inventario y contabiliza el asiento. Queda
+   **Aplicado** y solo se puede **anular** con motivo (revierte costo, kardex y asiento).
+
+La lista muestra **Nº, Fecha, Proyecto, Recepción, Proveedor, Gastos (Bs), A inventario (Bs), A costo
+ventas (Bs), Estado**. Ejemplo real **PDE-1**: gastos 348, a inventario 319, a costo de ventas 29.
+
+![Lista de precios de entrega](img/07-landed-lista.png)
+
+![Detalle del precio de entrega](img/07-landed-detalle.png)
+
+> Los **tipos de gasto** se administran en **Compras → Precios de Entrega → Tipos de Gasto**. Un
+> gasto mal tipificado cambia el costo: revise el tipo antes de aplicar.
+
+---
+
+## 10. Pagos y anticipos a proveedores
+
+Los pagos se registran en **Tesorería → Pagos Efectuados** (el detalle completo está en el capítulo
+10). Para el ciclo de compras:
+
+1. **Pago normal:** **+ Nuevo Pago** → proveedor, fecha, moneda/tasa, cuenta, método y banco. En el
+   detalle (**Detalle**) se eligen las **facturas pendientes** del proveedor y se aplica el importe.
+2. **Anticipo:** pago sin factura; queda como **Anticipo** con saldo a favor y se aplica después.
+   Ejemplos reales: **PAG-1** (anticipo 100 USD) y **PAG-3** (anticipo 30 USD).
+3. **Aplicación:** la lista muestra **TOTAL, MÉTODO, BANCO, TIPO, ESTADO**. Desde la fila
+   **⋯ → Aplicaciones del anticipo** se ven y revierten las conciliaciones (mismo diálogo que en
+   cobros: la conciliación no se borra, se marca revertida con usuario y fecha).
+4. **Retención:** en la cabecera del pago hay un bloque **Retención** (monto y tipo) para registrar la
+   retención fiscal al pagar.
+
+![Lista de pagos efectuados](img/07-pagos-lista.png)
+
+![Detalle del pago y sus aplicaciones](img/07-pago-lineas.png)
+
+---
+
+## 11. Anulación de facturas de compra
+
+Igual que en ventas, la anulación es un **documento propio** de cancelación. Se hace desde la factura
+(**⋯ → Anular factura**) dentro del plazo y sin pagos aplicados; fuera de plazo o con pagos, se
+corrige con **Nota de Crédito**.
+
+Las facturas anuladas quedan en **Compras → Facturas de Compra → Cancelaciones** con su documento de
+cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
+
+![Facturas de cancelación de compra](img/07-facturas-cancelacion.png)
+
+---
+
+## 12. Errores típicos y qué hacer
+
+| Mensaje / síntoma | Causa | Qué hacer |
+|-------------------|-------|-----------|
+| «Debes configurar el tipo de cambio USD → BOB para hoy antes de operar» | Falta la tasa del día. | Cárguela en **Tesorería → Tipos de Cambio**. |
+| No aparece la opción del menú | Falta el permiso del módulo. | Pida el permiso en **Roles** (cap. 05). |
+| No se puede guardar la recepción: «El almacén no pertenece a la sucursal» | Almacén de otra sucursal. | Elija un almacén de SU sucursal. |
+| No deja confirmar la recepción de un artículo con lote/serie | Falta asignar lote/serie. | **Asignar lotes/series** en la línea y cubrir la cantidad. |
+| «La final de compra exige FRC confirmada» (400) | Se intentó facturar desde una FRC no confirmada. | Confirme primero la FRC y luego genere la factura final. |
+| La factura final movió stock o duplicó el asiento | Se cargó una factura manual en lugar de la final documental desde la FRC. | Genere la final con la **FRC como origen**; no cree una manual para el mismo hecho. |
+| «El costo de la salida debe ser el promedio» (400 `STOCK_EXIT_COST_MUST_BE_AVG`) | Se intentó fijar un costo distinto en una salida de stock. | No edite el costo de la salida: use **Revalorización** (cap. 08). |
+| El IVA no aparece en el libro de compras | El interruptor **Entra al libro de compras** está desactivado o la factura está anulada. | Actívelo en la cabecera o revise el estado. |
+| La retención no se calcula | Tipo de retención sin tasa o base en cero. | Elija el tipo, cargue la base con **Usar total factura** y verifique tasa y monto. |
+| El total del pago no coincide con la factura | Moneda/tasa del pago distinta a la del documento, o retención aplicada. | Revise **Tipo de cambio** y el bloque **Retención**; el pago se valora por la **fecha del pago**. |
+| No se puede anular la factura | Fuera del plazo o con pagos aplicados. | Use **Nota de Crédito**; si hay pago, revierta la aplicación primero. |
+
+---
+
+## 13. Checklist rápido de una compra completa
+
+1. Solicitud aprobada (si el proceso la exige).
+2. Cotización/orden con proveedor y precios.
+3. Recepción confirmada con lote/serie asignado (stock ingresado).
+4. FRC emitida (IVA crédito según indicador; revisar líneas exentas).
+5. Factura final **documental** desde la FRC (si corresponde) y retenciones IT/RC-IVA cargadas.
+6. Precio de entrega aplicado si hubo gastos de importación.
+7. Pago registrado y aplicado; anticipo si pagó antes de factura.
+8. Verifique en **Informes → Reportes → Compras**, **Aging CxP**, **Libro IVA** y **Retenciones
+   Practicadas** (capítulo 11).
+
+---
+
+[← Anterior: 06 · Ventas](06-ventas.md) · [Volver al índice del Tomo 2](indice-tomo-2.md) · [Siguiente: 08 · Inventario →](08-inventario.md)

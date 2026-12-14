@@ -1,0 +1,304 @@
+# 11 · Contabilidad y reportes
+
+> **Tomo 2 — Operación y reportes.** Este capítulo explica cómo se generan y consultan los
+> **asientos contables** (automáticos y manuales), el **cierre de períodos y años fiscales**, la
+> **bitácora de auditoría** y los **reportes** de operación, fiscales y financieros, con su
+> **exportación a CSV**.
+>
+> Pantallas verificadas en UAT2 (contabilidad activa). Asientos de ejemplo: **ASI-000019** (aplicación
+> de anticipo), **ASI-000069** (recepción REC-4), **ASI-000074** (anulación REC-6). Reportes: libro
+> IVA, retenciones practicadas/sufridas, aging, balance general, estado de resultados, libro diario,
+> balance de comprobación, ventas, compras y rentabilidad por artículo.
+
+---
+
+## 1. Antes de empezar
+
+### 1.1 Permisos y modo contable
+
+| Pantalla | Permiso | Notas |
+|----------|---------|-------|
+| Asientos contables | `journal-entries:view` | Requiere **contabilidad activa** en el tenant (`accountingEnabled`) |
+| Plan de cuentas | `accounts:view` | Solo con contabilidad activa |
+| Mapeos contables | `account-mappings:view` | Solo con contabilidad activa |
+| Años fiscales | `fiscal-years:view` | Cierre y bloqueo de períodos |
+| Logs de auditoría | `audit-logs:view` | Bitácora inmutable |
+| Reportes | `reports:view` | Menú **Informes → Reportes** |
+| Retenciones practicadas / sufridas | `withholding-taxes:view` | Módulo propio, no basta `reports:view` |
+| Salud del tenant | `tenant-health:view` | Diagnóstico del cierre (cap. 12) |
+
+> **Tenants sin contabilidad.** Si la empresa opera solo como comercial/inventario, las opciones de
+> contabilidad (asientos, plan de cuentas, mapeos, activos) se **ocultan** y los documentos no generan
+> asiento. En UAT2 la contabilidad está activa.
+
+### 1.2 De dónde salen los asientos
+
+Cada documento confirmado/postreado genera su asiento a través del **motor contable** (un único punto
+de escritura):
+
+| Documento | Asiento típico |
+|-----------|----------------|
+| **Recepción de compra** | D Inventario · C GRIR (neto) |
+| **FRC** | D GRIR (neto) + D IVA Crédito · C CxP (total) |
+| **Factura de compra** con retenciones | Según el documento; incluye retención por pagar |
+| **Entrega de venta** | D Costo de ventas · C Inventario |
+| **Factura de venta** | D CxC · C Ventas · C IVA Débito · (IT) |
+| **Cobro / Pago** | D/C Caja o Banco · C/D CxC o CxP · diferencia de cambio si aplica |
+| **Aplicación de anticipo** | D CxP/CxC · C Anticipo (ej. ASI-000019) |
+| **Ajuste / traspaso / revalorización** | Cuentas de inventario y ajuste/revalorización |
+| **Emisión / recibo de producción** | WIP, inventario, mermas |
+| **Anulación** | Asiento de reversa del original |
+
+El asiento automático lleva la **referencia del documento origen** (por ejemplo `REC-6`, `FCP-2`,
+`FVE-2`, `APL-PAG-4-FCP-4`) y queda **posteado**.
+
+---
+
+## 2. Asientos contables
+
+### 2.1 Lista y consulta
+
+**Finanzas → Asientos Contables**. La lista muestra **Código, Sucursal, Fecha, Referencia, Estado,
+Líneas, Débito M/N, Crédito M/N, Débito M/E, Crédito M/E y Moneda**, con filtros por **estado**
+(Todos/Borrador/Posteado/Cancelado), **fechas**, **sucursal** y buscador.
+
+- **Débito/Crédito M/N**: importes en moneda nacional (BOB).
+- **Débito/Crédito M/E**: importes en moneda extranjera del asiento (USD).
+- Haga clic en el código para abrir el asiento.
+
+![Lista de asientos contables](img/11-asientos-lista.png)
+
+### 2.2 Detalle del asiento
+
+El detalle muestra **Datos generales** (Fecha, Fecha contable con su período —«Diciembre 2026 —
+Abierto»—, Referencia, Sucursal, Estado, Moneda, Tasa, Recurrencia y Glosa) y **Líneas del asiento**
+con **Cuenta, Cuenta asociada, Socio de negocio, Descripción, Glosa, Débito, Crédito, Débito/Crédito
+M/E, Moneda, Tasa, impuesto, referencias, vencimiento, proyecto, contra-cuenta y norma de reparto**.
+
+El pie muestra **Cuadrado** y los **Totales Débito, Crédito y Diferencia**. Un asiento válido exige
+**Diferencia 0,00**.
+
+![Detalle de un asiento](img/11-asiento-detalle.png)
+
+### 2.3 Asiento manual
+
+**Finanzas → Asientos Contables → + Nuevo Asiento**:
+
+1. Complete **Fecha**, **Fecha contable** (el sistema muestra el período), **Referencia**, **Sucursal**,
+   **Moneda del asiento** y **Tasa de cambio**, la **Recurrencia** (No recurrente, Diario, Semanal,
+   Mensual, Anual) y la **Glosa**.
+2. En **Líneas del asiento**, agregue líneas con **+ Agregar línea**. Cada línea lleva **cuenta**
+   (buscador por nombre o código), **socio de negocio** si la cuenta lo exige, **descripción**,
+   **débito** o **crédito** (en la moneda del asiento), **proyecto**, **contra-cuenta**, **norma de
+   reparto**, **referencias** y **vencimiento**.
+3. Puede cargar líneas con **📋 Plantilla** (asientos recurrentes) o **📄 Importar CSV**.
+4. El pie valida **Cuadrado / Diferencia**. Guarde con **Crear asiento** (queda **Borrador**) y luego
+   use **Vista previa y postear** para revisar el asiento y **postearlo**; recién entonces afecta el
+   mayor.
+
+![Nuevo asiento manual](img/11-asiento-form.png)
+
+> **Reglas de corrección.** Un asiento generado por un documento comercial **no se edita ni se
+> cancela desde el asiento**: el mensaje es «No se puede editar un asiento generado por un documento
+> comercial. Anule el documento origen y vuelva a generarlo». Un asiento **manual en borrador** sí se
+> puede editar o cancelar; una vez **posteado**, no se edita: se corrige con un **asiento manual de
+> reversa** (los mismos importes con débito y crédito invertidos), nunca borrándolo.
+
+### 2.4 Asientos automáticos y trazabilidad
+
+Desde el asiento puede verse el documento de origen; y desde el documento, la pestaña **Trazabilidad**
+y el **Asiento Preliminar** muestran el asiento que generará o generó. Use **Ver Mapa** para ver la
+cadena documental completa.
+
+---
+
+## 3. Cierre de períodos y años fiscales
+
+**Finanzas → Años Fiscales** lista los ejercicios con **Código, Nombre, Inicio, Fin, Estado, Cerrado,
+Períodos**. En UAT2: **FY-2026** y **FY-2027**, ambos **Abiertos**, con 12 períodos cada uno.
+
+![Años fiscales](img/11-anios-fiscales.png)
+
+Al abrir un año fiscal (**Ver detalle**) se ve la tabla de **Períodos contables**:
+
+- **Nº, Nombre** (Enero 2026 … Diciembre 2026), **Inicio, Fin, Estado** (Abierto/Cerrado), **Cierre** y
+  **Acciones**.
+- Cada período se puede **cerrar** o **bloquear** (candado). Un período **cerrado/bloqueado no admite
+  asientos** con fecha dentro de él: los documentos con esa fecha contable se rechazan.
+- El año fiscal tiene las acciones **Generar asiento de cierre** y **Cerrar gestión**.
+
+![Detalle del año fiscal y sus períodos](img/11-anio-fiscal-detalle.png)
+
+> **Orden correcto del cierre:** (1) todos los documentos del período posteados; (2) conciliaciones y
+> diferencias de cambio resueltas; (3) **revisar los reportes** (libro IVA, retenciones, EEFF); (4)
+> **cerrar el período**; (5) recién entonces operar el período siguiente. Un período cerrado no se
+> reabre sin decisión del administrador.
+
+---
+
+## 4. Bitácora y auditoría
+
+**Administración → Acceso → Logs de auditoría** (o **Finanzas** según rol). Es un registro **inmutable**
+de los cambios: «qué cambió, con su valor anterior y nuevo, quién y cuándo. No se puede editar ni
+borrar».
+
+- Filtros por **ENTIDAD** (Factura de Venta, F. Reserva, Factura de Compra, Entrega, Recepción,
+  Devolución, Nota de Crédito, Cobro, Pago, Cotización, Pedido, Ajuste de Stock, etc.) y por **ACCIÓN**
+  (Creación, Modificación, Eliminación, Confirmación, Cancelación).
+- Columnas: **Fecha, Usuario, Acción, Entidad, ID, Cambios**. La columna **Cambios** resume («55
+  campos», «2 campos · 1 línea · con motivo»).
+- **Ver detalle** muestra el antes/después campo por campo.
+
+![Logs de auditoría](img/11-logs-auditoria.png)
+
+> Además de la bitácora global, cada documento tiene su **Trazabilidad** (historial del documento y su
+> cadena) y los asientos se pueden rastrear desde el documento origen.
+
+---
+
+## 5. Reportes
+
+**Informes → Reportes** es el menú central: tarjetas por tema, con buscador implícito del navegador.
+Los reportes se agrupan en operativos, fiscales y financieros.
+
+![Menú de reportes](img/11-reportes-menu.png)
+
+### 5.1 Reportes operativos
+
+| Reporte | Qué muestra |
+|---------|-------------|
+| **Ventas** | Resumen por período/cliente/artículo/sucursal/almacén, con filtros de fechas, cliente y **Agrupar por**. Gráfico + tabla + **totales** y **Exportar CSV**. |
+| **Compras** | Análogo, por proveedor/artículo/período. |
+| **Rentabilidad por Artículo** | **Cantidad, Ingresos, Costos, Utilidad y Margen %** por artículo en un período. Exportable a CSV. |
+| **Stock Valorizado** | Stock, costo y valoración por almacén (ver cap. 08). Exportable. |
+| **Balance de Clientes** | Crédito usado vs. límite por cliente. |
+| **Aging (Vencimientos)** | Cartera por antigüedad, con pestañas **Clientes / Proveedores** y tramos **0-30 / 31-60 / 61-90 / 90+**, total de cartera y **Exportar CSV**. |
+| **Rotación de Inventario**, **Vencimiento de Lotes** | Movimiento por artículo/almacén y lotes por vencer. |
+| **Descuentos por Pronto Pago**, **Comisiones** | Descuentos aplicados y comisiones por vendedor. |
+| **Retenciones Sufridas / Practicadas** | Ver §5.3. |
+| **Consultas personalizadas** | Query Manager: consultas guardadas, constructor visual o SQL directo, con exportación CSV/Excel. |
+
+![Reporte de ventas](img/11-ventas-reporte.png)
+
+![Reporte de compras](img/11-compras-reporte.png)
+
+![Rentabilidad por artículo](img/11-margenes.png)
+
+![Stock valorizado](img/11-stock-valorizado.png)
+
+![Aging de cartera](img/11-aging.png)
+
+### 5.2 Libro de IVA (compras y ventas)
+
+**Informes → Reportes → Libro Compras/Ventas** (o **`/reports/iva-books`**).
+
+1. Indique **Desde** y **Hasta** (rango del período) y pulse **Generar**.
+2. El reporte muestra el **resumen** (**Débito fiscal neto, Crédito fiscal neto, Total ventas, Total
+   compras**) y dos pestañas: **Ventas** (facturas FV + FRV, notas de crédito y débito) y **Compras**
+   (facturas, FRC, notas).
+3. Cada fila trae **Código, Fecha, Tipo, NIT, Razón social, Total, Base e IVA**.
+4. El libro se **cuadra contra el mayor** (`cuadraGl`): incluye las notas y considera la reserva/final
+   **una sola vez**; las facturas anuladas quedan fuera.
+
+![Libro de IVA con resultados](img/11-libro-iva.png)
+
+> **Si el libro no cuadra con el mayor:** revise facturas anuladas, el interruptor **Entra al libro**
+> de una factura de compra y las notas de crédito/débito del período. No edite asientos para
+> «arreglarlo»: corrija el documento.
+
+### 5.3 Libro de retenciones practicadas
+
+**Informes → Retenciones Practicadas** (permiso `withholding-taxes:view`). Es el libro de las
+retenciones que **la empresa practica a sus proveedores** en las facturas de compra.
+
+1. Filtre por **DESDE / HASTA**, **PERÍODO** (atajo `AAAA-MM`), **TIPO DE RETENCIÓN**, **PROVEEDOR**,
+   **MONEDA** y **SUCURSAL**. El rango por defecto es el mes en curso.
+2. El resumen muestra **TOTAL RETENIDO**, **BASE TOTAL** y **MONEDAS** (el cuadre se verifica por
+   moneda: no suma monedas distintas).
+3. La tabla lista **DOCUMENTO, FECHA, PROVEEDOR, TIPO, BASE, %, RETENIDO, CUENTA y ASIENTO**.
+4. **Cuadre contra el mayor:** el panel «Cuadre contra el mayor» muestra el criterio
+   (`POSTED_AND_REVERSED`, por cuenta y período) y el indicador **Cuadra GL** por moneda/cuenta. La
+   compra **exenta** queda fuera; una **anulada** queda fuera y su par revierte a 0.
+5. **Exportar CSV** descarga el libro completo con los filtros aplicados.
+
+![Retenciones practicadas con cuadre GL](img/11-retenciones-practicadas.png)
+
+### 5.4 Retenciones sufridas
+
+**Informes → Retenciones Sufridas**. Lista las retenciones que **el cliente practica** a la empresa al
+pagar una factura (IT, IUE, RC-IVA), con su base, porcentaje e importe, el cobro y la factura
+asociados.
+
+- Filtros: **Desde/Hasta, Tipo de retención, Cliente, Sucursal**; totales **TOTAL RETENIDO / BASE
+  TOTAL**.
+- Tabla: **Fecha, Cobro, Factura, Cliente, Tipo, Base, %, Retenido, Cuenta**.
+- Panel **Cuadre contra el mayor** (Informe / Mayor / Diferencia) por período y cuenta.
+- **Excel** y **PDF**: el certificado de retenciones se descarga en PDF o Excel.
+
+![Retenciones sufridas](img/11-retenciones-sufridas.png)
+
+### 5.5 Estados financieros y contables
+
+| Reporte | Contenido |
+|---------|-----------|
+| **Balance General** | Activos, Pasivos y Patrimonio con saldos acumulados a la fecha; total Activos, Resultado del ejercicio, Pasivo + Patrimonio + Resultado y el indicador **«Ecuación contable OK»**. |
+| **Estado de Resultados** | Ingresos, Costos y Gastos por rubro y **Resultado del período**. |
+| **Flujo de Efectivo** | Movimientos de caja/banco del período. |
+| **Libro Diario** | Fecha, asiento, cuenta, concepto, **Debe/Haber** de todos los asientos posteados. |
+| **Balance de Comprobación** | Movimiento y saldos por cuenta (cuadratura). |
+| **Mayor General** | Saldo inicial, movimientos y saldo final por cuenta. |
+| **Centros de Costo** | Mayor analítico por centro de costo y por norma de reparto. |
+
+![Balance general](img/11-balance-general.png)
+
+![Estado de resultados](img/11-estado-resultados.png)
+
+### 5.6 Exportación a CSV
+
+Dos caminos, según la pantalla:
+
+- **Listados** (documentos, artículos, partners, asientos, etc.): botón **Exportar** en la barra de la
+  tabla. Descarga un CSV con las columnas visibles y el nombre de la entidad (por ejemplo
+  `pedidos-venta.csv`, `facturas-venta.csv`, `cuentas.csv`).
+- **Reportes**: botón **Exportar CSV** (y en retenciones sufridas también **Excel/PDF**). Descarga el
+  reporte completo con los filtros aplicados (por ejemplo `kardex-ART-00001-*.csv`).
+
+> El CSV respeta los **filtros y columnas** del momento. Si cambia el rango de fechas, vuelva a
+> generar y a exportar.
+
+---
+
+## 6. Errores típicos y qué hacer
+
+| Mensaje / síntoma | Causa | Qué hacer |
+|-------------------|-------|-----------|
+| «No se puede editar un asiento generado por un documento comercial…» | El asiento es automático. | Anule/corrija el **documento origen** y vuelva a generarlo. |
+| «Solo se puede cancelar un asiento en borrador» | El asiento ya está posteado. | Use un asiento de reversa (o anule el documento origen). |
+| «El asiento no está cuadrado» / Diferencia ≠ 0 | Débitos ≠ créditos. | Corrija las líneas hasta Diferencia 0,00 antes de guardar/postear. |
+| «La fecha contable no puede ser anterior a la fecha del documento» | Fecha contable inválida. | Use una fecha contable igual o posterior. |
+| «El período está cerrado» | La fecha contable cae en un período cerrado/bloqueado. | Use una fecha de un período abierto o pida la reapertura al administrador. |
+| La cuenta exige socio de negocio | La cuenta está marcada `requiresPartner`. | Cargue el **socio** en la línea (se denormaliza el código). |
+| El libro IVA no coincide con el mayor | Documento anulado mal tratado, factura fuera de libros o nota no registrada. | Revise la pestaña Compras/Ventas, el interruptor **Entra al libro** y las notas del período. |
+| Retenciones practicadas con diferencia | Retención sin asiento, compra exenta incluida o documento anulado. | Revise el indicador **Cuadra GL** por moneda/cuenta y el criterio del cuadre. |
+| No veo las opciones de contabilidad | El tenant no tiene contabilidad activa. | Es una configuración del tenant (cap. 02); consulte al administrador. |
+| El reporte queda «Sin datos» | Filtros sin rango o sin generar. | Complete **Desde/Hasta** y pulse **Generar** (en algunos reportes hay que generarlo dos veces o volver a pulsar si la pantalla quedó en blanco). |
+
+---
+
+## 7. Checklist de cierre mensual contable
+
+1. **Documentos:** todas las facturas, notas, cobros, pagos, inventario y producción del mes
+   posteados; nada en borrador.
+2. **Conciliaciones bancarias** del mes con diferencia 0 y **diferencias de cambio** revaluadas.
+3. **Retenciones:** libro de **practicadas** con **Cuadra GL** y certificados de **sufridas**
+   descargados.
+4. **Libro IVA** generado y cuadrado contra el mayor; Form 200/110 preparado si aplica.
+5. **Estados financieros:** Balance General con «Ecuación contable OK», Estado de Resultados y Flujo
+   de Efectivo revisados.
+6. **Aging CxC/CxP** revisado y **ventas/compras** conciliados con los libros.
+7. **Cierre del período** en **Años Fiscales** (después de todo lo anterior).
+8. **Salud del tenant** sin desvíos (cap. 12) y **bitácora** revisada si hubo correcciones.
+
+---
+
+[← Anterior: 10 · Tesorería](10-tesoreria.md) · [Volver al índice del Tomo 2](indice-tomo-2.md) · [Siguiente: 12 · Administración →](12-administracion.md)

@@ -1,0 +1,513 @@
+# 06 · Ventas: de la cotización al cobro
+
+> **Tomo 2 — Operación y reportes.** Este capítulo describe el ciclo comercial completo en el ERP:
+> cotización, pedido, entrega, factura de reserva, factura de venta, notas de crédito y débito,
+> devoluciones, anulación, cobros y anticipos.
+>
+> Pantallas verificadas contra el entorno de UAT con la empresa **Comercial UAT2 S.R.L.**
+> (tenant `default`), sucursal **SUC-01 Casa Matriz**, usuario administrador. Las capturas son reales
+> (1440 × 900). Los documentos de ejemplo son **COT-3, PED-1, DEL-1, FRV-1, FVE-1, FVE-5, NCR-1,
+> DEV-1, RCB-3 y ANV-1**.
+
+---
+
+## 1. Antes de empezar
+
+### 1.1 Permisos necesarios
+
+Cada pantalla del módulo **Ventas** exige un permiso `módulo:acción`. Un usuario con rol `ADMIN`
+tiene el comodín `*:*` y ve todo; un usuario `USER` recibe los permisos que se le concedan en
+**Administración → Roles** (ver capítulo 05).
+
+| Pantalla | Permiso del módulo | Acciones típicas |
+|----------|--------------------|------------------|
+| Cotizaciones | `sales-quotations` | `view`, `create`, `edit`, `confirm`, `cancel`, `close` |
+| Pedidos | `sales-orders` | `view`, `create`, `edit`, `confirm`, `cancel`, `close` |
+| Entregas | `delivery-orders` | `view`, `create`, `edit`, `confirm`, `cancel`, `close` |
+| Facturas de venta | `sale-invoices` | `view`, `create`, `edit`, `confirm`, `cancel` |
+| Facturas de reserva | `sale-reserve-invoices` | `view`, `create`, `edit`, `confirm`, `cancel` |
+| Devoluciones | `sales-returns` | `view`, `create`, `edit`, `confirm`, `cancel` |
+| Notas de crédito | `sales-credit-notes` | `view`, `create`, `edit`, `confirm`, `cancel` |
+| Notas de débito | `sales-debit-notes`* | `view`, `create`, `edit`, `confirm`, `cancel` |
+| Cobros (Pagos recibidos) | `incoming-payments` | `view`, `create`, `edit`, `confirm`, `cancel` |
+| Cancelaciones (facturas anuladas) | `document-cancellations` | `view` |
+
+\* El módulo `sales-debit-notes` **no** viene en la configuración por defecto del rol `USER`: si su
+> rol no lo tiene, la opción **Notas Débito** no aparece. Pida que se lo concedan en la matriz de
+> **Roles**.
+
+> **Nota.** Si no tiene el permiso, la opción puede no aparecer en el menú y, si entra por URL, el
+> sistema muestra un aviso de permisos. No es un error del documento: pida el permiso a su
+> administrador.
+
+### 1.2 Condiciones que deben existir antes de facturar
+
+1. **Sucursal del usuario.** Todo documento se registra en la sucursal del usuario (`SUC-01` en UAT2).
+   El formulario la exige con `*`; no se puede guardar sin sucursal.
+2. **Serie de numeración.** El formulario propone la serie que corresponde al tipo de documento y al
+   período (por ejemplo `COT-2026`, `PED-2026`, `DEL-2026`, `FV-2026`). Si no hay serie, el documento
+   no se puede guardar.
+3. **Tipo de cambio del día.** Si la empresa opera con moneda secundaria (UAT2 usa **USD**), el sistema
+   exige la tasa **USD → BOB de hoy** antes de dejar operar. Si falta, al iniciar sesión el sistema
+   redirige a **Tesorería → Tipos de Cambio** con el aviso «Debes configurar el tipo de cambio USD →
+   BOB para hoy antes de operar». Cargue la tasa y vuelva a intentar (ver capítulo 10).
+4. **Cliente y artículos activos.** El cliente debe existir en **Datos Maestros → Partners** y los
+   artículos en **Inventario → Artículos**. Un servicio se carga con un artículo de tipo servicio o
+   como línea de cuenta contable.
+
+### 1.3 Cómo se navega el módulo
+
+![Navegación del módulo Ventas](img/06-navegacion-ventas.png)
+
+En la barra lateral, **Ventas → Documentos** agrupa las cotizaciones, pedidos, entregas, facturas,
+facturas de reserva, devoluciones y notas. **Ventas → Punto de venta** y **Ventas → Comisiones**
+contienen el POS y las comisiones.
+
+---
+
+## 2. El ciclo completo de venta
+
+| Paso | Documento | Para qué sirve | ¿Mueve stock? | ¿Genera asiento? | Estado final típico |
+|------|-----------|----------------|---------------|------------------|---------------------|
+| 1 | **Cotización** (COT) | Presupuesto al cliente; no compromete stock ni contabilidad. | No | No | Abierta → Cerrada |
+| 2 | **Pedido** (PED) | Compromiso de venta; permite entregar y facturar. | No | No | Abierto → Cerrado |
+| 3 | **Entrega** (DEL) | Salida física de la mercadería. | **Sí** (descuenta) | Sí | Cerrada |
+| 4 | **F. Reserva de Venta** (FRV) | Factura anticipada: registra la parte financiera/fiscal **sin mover stock**. | No | Sí | Abierta/Cerrada |
+| 5 | **Factura de Venta** (FV) | Documento fiscal definitivo. Si nace de una entrega o es directa, mueve stock; desde FRV es **documental**. | Según origen | Sí | Abierta → Cerrada/Cancelada |
+| 6 | **Cobro / Anticipo** (RCB) | Registra el dinero recibido y lo aplica a facturas. | No | Sí | Posteado |
+| 7 | **Nota de Crédito / Débito / Devolución** | Corrige importes o devuelve mercadería. | NC/ND según origen; devolución **sí** | Sí | Cerrada |
+| 8 | **Anulación** (ANV) | Deja sin efecto una factura **dentro del plazo**; es un documento propio. | Revierte | Revierte | Cancelada |
+
+> **Regla de oro.** El orden natural es **cotización → pedido → entrega → factura**. Puede saltarse
+> pasos (facturar directo, facturar desde una cotización, entregar sin pedido) pero no se puede
+> facturar más cantidad que la entregada/pedida, ni anular una factura ya cobrada. El sistema lo
+> impide con mensajes concretos (ver §12).
+
+---
+
+## 3. Cotizaciones
+
+### 3.1 Crear una cotización
+
+1. Abra **Ventas → Documentos → Cotizaciones**. La lista muestra las cotizaciones con **Número,
+   Sucursal, Cliente, Fecha, Estado, Moneda, Total** y **Dto. Cabecera**.
+2. Pulse **+ Nueva Cotización**.
+3. Complete la **Cabecera**:
+   - **Serie de numeración** (se propone la del período). El texto «Serie a usar…» confirma cuál se
+     aplicará y que el correlativo se asigna al guardar.
+   - **Cliente** (obligatorio), **Sucursal** (obligatoria), **Almacén** (opcional, se usa al convertir
+     a entrega).
+   - **Fecha del documento** y **F. Contab.** (fecha contable; define el período del asiento).
+   - **Válida hasta** (vigencia de la oferta).
+   - **Moneda** y **Tipo de cambio (1 USD → BOB)**. Si elige USD, la tasa se toma del día del
+     documento; puede ajustarla solo si su rol lo permite.
+   - **Vendedor**, **Nº Referencia**, **Referencia del cliente** y **Notas**.
+   - **Descuento %** o **Descuento monto** de cabecera (ver §10). El descuento de cabecera se
+     distribuye en las líneas y queda identificado en la lista con la columna **DTO. CABECERA**.
+4. En la pestaña **Detalle**, agregue las líneas con **Agregar línea**: artículo o cuenta contable,
+   cantidad, precio, **Dto. %** / **Dto. monto** por línea, unidad de medida, almacén y, si aplica,
+   proyecto/dimensiones y campos personalizados. Puede cambiar a **Cuenta contable** en una línea de
+   servicio con el conmutador de tipo de línea.
+5. Revise el pie: **Subtotal (sin IVA)**, **IVA**, **Total**. Guarde con **Crear Cotización**.
+
+![Lista de cotizaciones](img/06-cotizaciones-lista.png)
+
+![Cabecera de una cotización guardada](img/06-cotizacion-detalle.png)
+
+### 3.2 Consultar, copiar y cerrar
+
+- La lista permite filtrar por **estado** (Todas/Abiertas/Cerradas/Canceladas), **sucursal** y
+  **descuento** (con descuento de cabecera / solo de línea), y buscar por número o cliente.
+- Una cotización **guardada y abierta** muestra el botón **Copiar a** en el pie, con los destinos:
+  **Pedido de venta**, **Entrega**, **Factura de Reserva** y **Factura de Venta directa**. El sistema
+  crea el documento destino con la cabecera y las líneas de la cotización.
+- **Cerrar cotización** (menú de la fila o barra de acciones) la deja cerrada sin generar documentos;
+  úselo cuando el cliente no compra.
+- **Cancelar** deja la cotización anulada; no se puede cancelar si ya generó documentos activos.
+
+![Líneas de la cotización](img/06-cotizacion-lineas.png)
+
+> **Resultado esperado.** La cotización queda **Abierta** con su número correlativo, visible en la
+> lista. No afecta stock, cuentas por cobrar ni contabilidad.
+
+---
+
+## 4. Pedidos de venta
+
+### 4.1 Crear un pedido
+
+Se crea de dos formas:
+
+- **Desde una cotización:** abra la cotización y use **Copiar a → Pedido de venta**. El pedido hereda
+  cliente, moneda, líneas y descuentos.
+- **Manual:** **Ventas → Documentos → Pedidos → + Nuevo Pedido**. Complete cabecera y líneas igual
+  que en la cotización. Si el pedido no tiene cotización de origen, el campo **Cotización** queda
+  vacío.
+
+### 4.2 Consultar el avance del pedido
+
+La lista de pedidos muestra dos columnas de progreso: **PROGRESO → Entrega** (icono de camión) y
+**PROGRESO → Factura** (icono de comprobante), con los valores **Pendiente**, **Parcial** (
+«Parcial») o **Completa** (✓). El detalle del pedido muestra, además, **Entregas registradas**,
+**Facturas emitidas**, **Costo total**, **Peso total** y **Margen bruto**.
+
+> **Los estados son derivados**: no se editan a mano. Cambian cuando se confirman entregas y facturas
+> contra el pedido. Por eso un pedido con entrega parcial aparece como **Parcial** y sigue admitiendo
+> el resto.
+
+![Lista de pedidos con progreso](img/06-pedidos-lista.png)
+
+![Detalle del pedido](img/06-pedido-detalle.png)
+
+![Pestaña Detalle del pedido](img/06-pedido-lineas.png)
+
+### 4.3 Estados y acciones del pedido
+
+| Estado | Qué significa | Acciones disponibles |
+|--------|---------------|---------------------|
+| **Abierto** | Acepta entregas y facturas; se puede editar. | Editar, Copiar a (Entrega / Factura Cliente), Cerrar pedido, Cancelar |
+| **Cerrado** | El pedido se dio por terminado; no se modifica. | Solo consulta |
+| **Cancelado** | Anulado sin efectos. | Solo consulta |
+
+- **Cerrar pedido** deja de aceptar entregas/facturas sin cancelarlo. Úselo para pedidos que no se
+  van a completar.
+- **Cancelar pedido** solo está disponible si **no tiene entregas ni facturas activas**. Si ya tiene
+  una entrega, la pantalla avisa: «Este pedido tiene 1 entrega(s) activa(s). No se puede modificar ni
+  cancelar — pero sí cerrar manualmente».
+- **Copiar a → Entrega** genera una entrega con lo pendiente. **Copiar a → Factura Cliente** genera
+  la factura directa (mueve stock).
+
+![Trazabilidad del pedido](img/06-pedido-trazabilidad.png)
+
+El botón **Ver Mapa** (o el icono de ruta en la lista) abre el **mapa de trazabilidad**: muestra la
+cadena completa entre cotización, pedido, entregas y facturas. Es la forma más rápida de responder
+«¿qué pasó con este pedido?».
+
+---
+
+## 5. Entregas
+
+### 5.1 Crear una entrega
+
+- Desde el pedido: **Copiar a → Entrega**.
+- Desde la lista de entregas: **+ Nueva Entrega**, eligiendo el pedido de origen.
+- **Consolidar** (en la lista de pedidos) permite seleccionar **dos o más pedidos del mismo
+  cliente** y generar **una sola entrega** con todos.
+
+La entrega descuenta stock del almacén y genera el asiento de costo de ventas/inventario. Al
+confirmarla o cerrarla queda **Cerrada** y no se puede editar. Con la entrega cerrada, desde la lista
+(icono de factura) o desde el formulario puede usar **Generar Factura** para emitir la factura de
+venta: **simple** (solo esa entrega) o **consolidada** (varias entregas del mismo cliente).
+
+La lista de entregas muestra **Código, Sucursal, Pedido, Cliente, Fecha, Estado, Facturación,
+Moneda, Total, Costo total**. La columna **FACTURACIÓN** indica si la entrega ya fue facturada
+(**Facturado**) y la columna **ESTADO** alerta la devolución parcial («Parcial devuelto»).
+
+![Lista de entregas](img/06-entregas-lista.png)
+
+### 5.2 Asignar lote y serie en la entrega
+
+Los artículos con **lote** o **serie** (configurado en la ficha del artículo, campo *Valoración por
+lote/serie*) exigen asignar el lote o el número de serie al mover stock. En la entrega:
+
+1. Abra la pestaña **Detalle**. En la línea del artículo aparece el botón de asignación.
+2. Pulse **Asignar lotes/series**. Se abre el modal con la cantidad total de la línea y una fila por
+   lote o serie.
+3. Elija el **lote** (se muestran los disponibles, con vencimiento) o el **número de serie** y la
+   cantidad. Repita hasta cubrir la cantidad total.
+4. **Guardar asignación**. La línea queda con su asignación y el documento puede confirmarse.
+
+![Líneas con chip de lote y serie](img/06-entrega-lineas-lote-serie.png)
+
+### 5.3 Consultar la asignación después (solo lectura)
+
+Una vez creado el documento, la asignación **no desaparece**: cada línea con lote/serie muestra un
+**chip** con el código («Lote: LOTE-UAT2-001», «Serie: SER-UAT2-0001») y el botón **Ver asignación
+(solo lectura)**.
+
+1. Abra el documento (entrega, factura, recepción, etc.) en modo consulta. Si está editando, use
+   **Volver** o abra el documento desde la lista con el icono del ojo (Ver).
+2. Vaya a **Detalle**. Cada línea con tracking muestra su chip.
+3. Pulse **Ver asignación (solo lectura)**. El diálogo **Asignación de Lotes y Series** muestra, por
+   artículo: cantidad total, almacén, progreso **Asignado: 2 / 2 · Completo**, y la tabla **Lote/Serie,
+   Cantidad y Estado** (vencimiento para lote; *Disponible* para serie).
+4. Cierre con **Cerrar**. El diálogo no permite modificar nada.
+
+![Diálogo de asignación en solo lectura](img/06-asignacion-lote-serie.png)
+
+> **Artículos sin tracking** muestran la leyenda «Este artículo no requiere asignación de lote o
+> serie» dentro del mismo diálogo. Es informativo.
+
+### 5.4 Devolución desde la entrega
+
+La devolución de mercadería **nace de la entrega**: abra la entrega cerrada y use **Copiar a →
+Devolución**. El sistema crea la devolución de venta con las líneas y cantidades de la entrega. Ver
+§7.3.
+
+---
+
+## 6. Factura de Reserva de Venta (FRV)
+
+La FRV es una **factura anticipada** que registra la parte financiera y fiscal **sin mover stock**.
+Se usa cuando el cliente paga antes de que se despache la mercadería, o para facturar contra una
+entrega ya realizada.
+
+- Se crea desde una **cotización**, un **pedido** o una **entrega** (menú **Copiar a**), o desde
+  **Ventas → Documentos → F. Reserva Venta → + Nueva F. Reserva**.
+- La lista muestra **Código, Sucursal, Origen, Cliente, Fecha, Moneda, Total, Pagado, Saldo**.
+- Su detalle se comporta como una factura: muestra la cadena de origen (**Entrega DEL-1 → Factura
+  Reserva FRV-1**), el banner «Esta factura está cerrada y no puede modificarse», los totales y el
+  menú **Copiar a** con **Pago**, **Nota de Crédito** (deshabilitada con su motivo) y **Nota de
+  Débito**.
+- Desde la FRV se puede registrar el **pago** y las **notas**; la factura definitiva de la mercadería
+  se genera desde la **entrega** (**Generar Factura**), que es la que mueve stock.
+
+![Detalle de una FRV](img/06-frv-detalle.png)
+
+---
+
+## 7. Facturas de venta
+
+### 7.1 Formas de crear una factura
+
+| Origen | Cómo | Efecto |
+|--------|------|--------|
+| **Desde una entrega** | Entrega → **Generar Factura** (acción de la lista o botón del formulario; permite factura simple o consolidada) | Mueve stock y contabiliza; hereda las líneas entregadas |
+| **Desde un pedido** | Pedido → **Copiar a → Factura Cliente** | Mueve stock por lo pendiente |
+| **Desde una cotización** | Cotización → **Copiar a → Factura de Venta directa** | Mueve stock |
+| **Manual** | **Ventas → Facturas de Venta → + Nueva Factura** | Mueve stock al confirmar; sin documento de origen |
+
+> **F. Reserva vs. factura final.** La **F. Reserva de Venta** es la factura **anticipada**: registra
+> la parte financiera/fiscal **sin mover stock**. La factura definitiva de la mercadería se genera
+> desde la **entrega** con **Generar Factura**; la FRV no se «convierte» desde su propia barra de
+> acciones (su menú **Copiar a** ofrece Pago, Nota de Crédito y Nota de Débito).
+
+En la cabecera encontrará **Cliente, Sucursal, Almacén, Fecha, F. Contab., Moneda, Tipo de cambio,
+Condiciones de pago, Vencimiento**, los datos de contacto/envío y el interruptor **Venta de
+exportación** (tasa cero). La factura manual sin origen muestra un aviso y exige confirmar el modo
+manual.
+
+### 7.2 Consultar una factura
+
+La ficha de la factura tiene las pestañas **Cabecera / Detalle (n) / Otros datos / Anexos**. En el
+pie están los totales (**Subtotal, IVA, Total**), el botón **Imprimir** (PDF) y **Copiar a**.
+
+La lista de facturas muestra **Código, Sucursal, Pedido, Entrega, Cliente, Fecha, Moneda, Total,
+Dto. Cabecera, Pagado y Estado**. La columna **PAGADO** admite dos lecturas: un importe pagado o
+**«A favor: …»** cuando el cliente tiene crédito a favor (por ejemplo FVE-3).
+
+![Lista de facturas de venta](img/06-facturas-lista.png)
+
+![Líneas de la factura](img/06-factura-lineas.png)
+
+### 7.3 Descuentos de cabecera y de línea
+
+- **Descuento de línea:** cada línea admite **Dto. %** o **Dto. monto**. Se ve en las columnas de la
+  grilla (pestaña **Descuentos**).
+- **Descuento de cabecera:** en la cabecera de la cotización/pedido/factura se pacta como **%** o
+  **monto**; el sistema lo reparte en las líneas y la lista lo publica en **DTO. CABECERA** (por
+  ejemplo **10.00 %** en FVE-6). Si el documento nace de una FRV, la factura final materializa el
+  descuento de cabecera.
+- El pie muestra **Total descuentos aplicados**. El descuento no cambia el IVA por línea: se calcula
+  sobre el neto de la línea y el IVA se recalcula con el indicador.
+
+### 7.4 Moneda, tasa y «lista» de precios
+
+- **Moneda:** BOB (moneda base) o USD (moneda secundaria). La lista muestra el importe en la moneda
+  del documento y, debajo, su equivalente en BOB.
+- **Tasa:** la columna **Tipo de cambio (1 USD → BOB)** se resuelve por la **fecha del documento**
+  (no por la fecha de hoy). Si la tasa no existe para esa fecha, el documento no se puede guardar.
+- **Lista de precios:** el precio de la línea se resuelve por el motor de precios (lista del cliente,
+  precios especiales, descuentos por grupo). La columna **Precio lista (origen)** de la grilla
+  muestra de dónde salió el precio; el vendedor puede modificarlo si su rol lo permite, y el cambio
+  queda registrado.
+
+### 7.5 Servicio exento
+
+Un **servicio exento** se carga con un artículo cuyo **indicador de impuesto** es **EXENTO** (tasa
+0 %). En la pestaña **Detalle → Impuestos** se ve la columna **INDICADOR** con el código **EXENTO**,
+la **TASA** 0 % y **IVA LÍNEA 0,00**. El total de la factura suma ese importe sin IVA.
+
+Ejemplo real (FVE-5): línea `SERV-EXENTO` con 150,00 al 0 % y línea `SERV-INST` con 200,00 al 13 %;
+el pie muestra el IVA de la línea gravada (26,00) y el total 350,00.
+
+![Factura con servicio exento](img/06-factura-exenta.png)
+
+> El indicador se define en el **artículo** (o en el grupo de artículos) y no se digita en la línea.
+> Si necesita una exención puntual, cambie el artículo/indicador en el maestro; no fuerce la tasa a
+> mano.
+
+### 7.6 Estados de la factura
+
+| Estado | Significado |
+|--------|-------------|
+| **Borrador** | Solo en algunas altas; todavía no tiene efectos. |
+| **Abierta** | Emitida; admite cobros y notas. |
+| **Cerrada** | Totalmente cobrada o acreditada; no se edita. |
+| **Cancelada** | Anulada (ver §9). |
+
+---
+
+## 8. «Copiar a»: crear un documento a partir de otro
+
+«Copiar a» es el mecanismo normal para encadenar documentos. Hereda cabecera, líneas, descuentos,
+moneda y proyecto; **no** hereda la tasa ni el vencimiento: los vuelve a resolver el backend según la
+fecha del documento destino.
+
+![Menú Copiar a de una entrega](img/06-entrega-copiar-a.png)
+
+![Menú Copiar a de una factura](img/06-factura-copiar-a.png)
+
+| Documento de origen | Destinos disponibles |
+|---------------------|----------------------|
+| **Cotización** | Pedido de venta, Entrega, Factura de Reserva, Factura de Venta directa |
+| **Pedido** | Entrega, Factura Cliente |
+| **Entrega** | F. Reserva (si hay líneas pendientes de facturar), Devolución; y la acción **Generar Factura** (simple o consolidada) |
+| **F. Reserva (FRV)** | Entrega (si hay pendiente), Pago (cobro), Nota de Crédito, Nota de Débito |
+| **Factura de venta** | Pago (cobro), Nota de Crédito, Nota de Débito |
+| **Cotización / Pedido / Entrega (compras)** | Recepción, F. Reserva de compra, Factura de compra, Pago (ver capítulo 07) |
+
+Cada opción muestra una descripción y, si no está disponible, el **motivo** (por ejemplo «Todas las
+líneas ya fueron entregadas completamente» o «La factura está dentro del plazo de anulación…:
+corresponde ANULARLA»).
+
+---
+
+## 9. Notas de crédito, notas de débito y devoluciones
+
+### 9.1 Nota de crédito de venta (NCR)
+
+- Se crea desde la **factura** (**Copiar a → Nota de Crédito**) o con **+ Nueva Nota de Crédito**
+  eligiendo la factura.
+- Acredita total o parcialmente: devuelve saldo al cliente o deja un **crédito a favor**. La lista
+  muestra **FACTURA, CLIENTE, MONEDA, TOTAL, APLICADO, SALDO, ESTADO**.
+- No se edita una vez posteada: se corrige con otra nota o con su anulación.
+
+![Lista de notas de crédito](img/06-nc-lista.png)
+
+### 9.2 Nota de débito de venta (NDB)
+
+- Cargo posterior al cliente (ajuste al alza, intereses, diferencia de precio).
+- Se crea desde la factura (**Copiar a → Nota de Débito**) o manual. La lista y el formato son
+  análogos a la NC.
+
+### 9.3 Devolución de venta (DEV)
+
+- **Nace de la entrega**: entrega cerrada → **Copiar a → Devolución**. No se crea desde la nota de
+  crédito.
+- Registra el ingreso de la mercadería devuelta (mueve stock y contabiliza). La lista de devoluciones
+  permite consultar el documento y su origen.
+
+![Lista de devoluciones](img/06-devoluciones-lista.png)
+
+> **NC vs. Devolución.** La **devolución** devuelve **mercadería** (stock); la **nota de crédito**
+> corrige **importes**. Una devolución total suele acompañarse de una NC por el mismo importe, pero
+> son documentos distintos y se auditan por separado.
+
+---
+
+## 10. Anulación de facturas (y por qué no siempre se puede)
+
+La anulación es un **documento propio** (`ANV`) que revierte el asiento y el stock de la factura. Se
+hace desde la propia factura: menú **⋯ (Más acciones) → Anular factura**.
+
+![Confirmación de anulación de factura](img/06-anular-factura.png)
+
+El diálogo muestra el motivo y las reglas:
+
+- **Dentro del plazo de anulación** (RND 10-0016-17; en UAT la factura FRV-1 muestra «hasta
+  2027-01-09»): corresponde **ANULAR**. Se revierte el asiento contable y el stock; el **motivo es
+  obligatorio**.
+- **Fuera del plazo** o **con cobro aplicado**: no se anula; corresponde **Nota de Crédito**. El
+  menú **Copiar a → Nota de Crédito** sigue disponible y el de anulación no.
+- **Factura ya cobrada:** primero se revierte/anula el cobro; el sistema no permite anular con pagos
+  aplicados.
+- La anulación **no se puede deshacer**.
+
+Las anulaciones quedan visibles en **Ventas → Facturas de Venta → Cancelaciones** (documento
+**ANV-1**, con la factura que anula, cliente, fecha e importe).
+
+![Lista de facturas de cancelación](img/06-facturas-cancelacion.png)
+
+> **Criterio contable.** O se anula (reversa) o se acredita (nota de crédito): nunca las dos por el
+> mismo hecho. La factura anulada queda **CANCELADA**; la acreditada queda **CERRADA** con su saldo a
+> favor.
+
+---
+
+## 11. Cobros, anticipos y aplicación
+
+Los cobros se registran en **Tesorería → Pagos Recibidos** (capítulo 10, donde está el detalle de
+métodos, bancos, reembolsos y conciliación). Lo que interesa al ciclo de ventas:
+
+1. **Cobro normal:** **+ Nuevo Pago** → cliente, fecha, moneda/tasa, cuenta, método y banco; en el
+   detalle se eligen las **facturas pendientes** y se aplica el importe.
+2. **Anticipo:** si el cliente paga antes de que exista factura, el cobro se registra como
+   **Anticipo** (tipo «Anticipo»). Queda con **saldo a favor** y se aplica después a una o varias
+   facturas.
+3. **Aplicación:** la lista muestra las columnas **TOTAL, MÉTODO, BANCO, TIPO, ESTADO**. Desde la
+   fila **⋯ → Aplicaciones del abono** se ven las conciliaciones del cobro con cada factura.
+
+![Lista de cobros recibidos](img/06-cobros-lista.png)
+
+![Detalle de un cobro](img/06-cobro-detalle.png)
+
+![Aplicaciones del abono](img/06-cobro-aplicaciones.png)
+
+En el diálogo **Aplicaciones del …**: «Cada fila es una conciliación del abono con una factura.
+Quitarla revierte el asiento de aplicación y devuelve el saldo al abono; la factura vuelve a quedar
+como si no tuviera pago. La conciliación no se borra: queda marcada como revertida, con quién y
+cuándo».
+
+Factura cobrada parcialmente: en la lista de facturas verá el importe en **PAGADO** y el **Saldo**.
+Cuando el saldo llega a cero, la factura pasa a **Cerrada**.
+
+---
+
+## 12. Errores típicos y qué hacer
+
+| Mensaje / síntoma | Causa | Qué hacer |
+|-------------------|-------|-----------|
+| «Debes configurar el tipo de cambio USD → BOB para hoy antes de operar» | Falta la tasa del día. | Cárguela en **Tesorería → Tipos de Cambio** (cap. 10) y vuelva a entrar. |
+| La opción del menú no aparece o «No tienes permisos» | El rol no tiene el permiso del módulo. | Solicite el permiso en **Administración → Roles** (cap. 05). |
+| No se puede guardar: falta **Sucursal** | El usuario no tiene sucursal por defecto o el formulario la perdió. | Asigne sucursal al usuario (**Datos Maestros → Usuarios**) y vuelva a abrir el documento. |
+| «La fecha contable no puede ser anterior a la fecha del documento» | La **F. Contab.** es anterior a la fecha del documento. | Corrija la fecha contable; debe ser igual o posterior. |
+| «El almacén no pertenece a la sucursal del documento» | Se eligió un almacén de otra sucursal. | Elija un almacén de la sucursal del documento (o cambie la sucursal). |
+| No aparece **Copiar a** o una opción está deshabilitada | El documento no está guardado, tiene cambios sin guardar o el destino no aplica. | Guarde primero; pase el mouse sobre la opción para leer el motivo. Ej.: «Todas las líneas ya fueron entregadas completamente». |
+| «No se puede modificar ni cancelar — pero sí cerrar manualmente» | El pedido tiene entregas o facturas activas. | Cierre el pedido si ya no se usará; no lo cancele. |
+| No se puede anular la factura | Está fuera del plazo o tiene cobros aplicados. | Use **Nota de Crédito**; si hay cobro, revierta la aplicación primero. |
+| El artículo con lote/serie no deja confirmar | Falta asignar lote/serie en la línea. | Abra **Asignar lotes/series** y cubra la cantidad total. |
+| La factura no aparece en el libro de IVA | `entersPurchaseBooks`/`entersSalesBooks` desactivado o documento anulado. | Revise el interruptor **Entra al libro** del documento y su estado. |
+| El total en BOB no coincide con lo esperado | Tasa del documento distinta a la del día o descuento de cabecera aplicado. | Revise **Tipo de cambio** y **DTO. CABECERA**; el pie muestra el descuento total. |
+| El PDF no abre | Bloqueador de ventanas del navegador. | Permita ventanas emergentes para el dominio del ERP y repita **Imprimir**. |
+
+---
+
+## 13. PDF e impresión
+
+Cada documento guardado tiene el botón **Imprimir** en el pie (o en la barra superior). Abre el PDF
+del documento con el membrete de la empresa (Perfil de la empresa → logo y datos fiscales) y el
+formato carta. Para el ticket del POS use el formato de ticket del punto de venta (capítulo 10).
+
+- El PDF se genera desde el servidor con los datos del documento; no requiere guardar de nuevo.
+- Si el navegador bloquea la ventana, aparece una barra de «ventana emergente bloqueada»: habilite las
+  ventanas emergentes para el sitio.
+- El PDF de una factura anulada muestra su estado **CANCELADA** y referencia la anulación.
+
+---
+
+## 14. Checklist rápido de una venta completa
+
+1. Cotización creada y enviada al cliente (opcional).
+2. Pedido confirmado con el cliente.
+3. Entrega generada, lote/serie asignado y documento cerrado (stock descontado).
+4. Factura de venta emitida (desde entrega, FRV o manual) con moneda y descuentos revisados.
+5. PDF enviado al cliente.
+6. Cobro registrado y aplicado a la factura (total o parcial).
+7. Si hubo corrección: NC/ND o devolución según corresponda; si fue error dentro del plazo, anulación.
+8. Verifique en **Informes → Reportes → Ventas** y en **Aging** que la operación quedó reflejada
+   (capítulo 11).
+
+---
+
+[← Volver al índice del Tomo 2](indice-tomo-2.md) · [Siguiente: 07 · Compras →](07-compras.md)

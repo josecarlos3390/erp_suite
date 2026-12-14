@@ -1,0 +1,273 @@
+# 10 · Tesorería: cobros, pagos, anticipos y conciliación
+
+> **Tomo 2 — Operación y reportes.** Este capítulo cubre el dinero: **cobros de clientes** y **pagos a
+> proveedores**, **anticipos** y su **aplicación**, **reembolsos**, **diferencias de cambio**,
+> **bancos, extractos y conciliación bancaria**, y la **caja/POS**.
+>
+> Pantallas verificadas en UAT2. Documentos de ejemplo: **RCB-1** (cobro 100 USD), **RCB-3**
+> (anticipo 50 USD), **PAG-1** (anticipo 100 USD), **PAG-2** (pago normal 400 USD). Bancos:
+> **BNB / Cuenta Corriente BNB Bs**, **CAJA-BOB**, **CAJA-USD**.
+
+---
+
+## 1. Antes de empezar
+
+### 1.1 Permisos
+
+| Pantalla | Permiso | Acciones |
+|----------|---------|----------|
+| Pagos Recibidos (cobros) | `incoming-payments` | `view`, `create`, `edit`, `confirm`, `cancel` |
+| Pagos Efectuados | `outgoing-payments` | `view`, `create`, `edit`, `confirm`, `cancel` |
+| Bancos | `banks` | `view` (+ alta/edición según rol) |
+| Extractos bancarios | `bank-statements` | `view`, `create`, `edit`, `delete` |
+| Reconciliaciones | `bank-reconciliations` | `view`, `create`, `edit`, `delete` |
+| Monedas | `currencies` | `view`, `create`, `edit` |
+| Tipos de cambio | `exchange-rates` | `view`, `create`, `edit` |
+| POS (terminales y sesiones) | `pos` | `view`, `create`, `edit`, `delete` |
+
+### 1.2 Regla del tipo de cambio
+
+- La moneda base es **BOB**. La moneda secundaria (UAT2: **USD**) exige **tasa del día**.
+- **Si falta la tasa de hoy**, el sistema **bloquea la operación** y redirige a **Tesorería → Tipos de
+  Cambio** con el aviso «Debes configurar el tipo de cambio USD → BOB para hoy antes de operar».
+- La tasa se guarda por **fecha**. Un documento usa la tasa de **su** fecha, no la de hoy (pagos,
+  facturas, notas). Puede cargarse a mano, por **Asignación masiva** (rango de fechas) o **Importar
+  serie**.
+
+![Tipos de cambio](img/10-tipos-cambio-lista.png)
+
+---
+
+## 2. Cobros de clientes (Pagos Recibidos)
+
+### 2.1 Registrar un cobro
+
+1. **Tesorería → Pagos Recibidos → + Nuevo Pago**.
+2. Cabecera: **Fecha**, **F. Contab.**, **Cliente** (obligatorio; si el cobro viene de una factura, el
+   cliente es el de la factura y no se cambia), **Referencia** (nº de transferencia, cheque, etc.) y
+   **Notas**. Si la empresa está en modo sucursal, la **Sucursal** se exige.
+3. En la pestaña **Detalle → Métodos de pago**, use **+ Agregar método** para cargar el cobro. Cada
+   método tiene:
+   - **Método** (obligatorio): Efectivo, Transferencia, Cheque, QR o Tarjeta.
+   - **Banco** y **Cuenta** (caja o cuenta bancaria).
+   - Según el método: **Nº Cheque**, **Fecha cheque**, **Fecha vencimiento**, **Fecha depósito**.
+   - **Monto**, **Referencia** y **Notas**.
+   - **Aplicar anticipo** (opcional): si el cliente ya tenía un anticipo, se elige aquí.
+4. Si el cobro **no** se aplica a facturas concretas, marque **«Es un anticipo (no se asigna a
+   facturas específicas)»**. Queda como saldo a favor.
+5. Guarde y **Confirme**. El cobro se **postea** (asiento de caja/banco contra CxC o anticipo).
+
+![Lista de pagos recibidos](img/10-cobros-lista.png)
+
+![Detalle de un cobro](img/10-cobro-detalle.png)
+
+![Líneas y aplicación del cobro](img/10-cobro-lineas.png)
+
+### 2.2 Aplicar un cobro a facturas
+
+En la pestaña **Detalle** del cobro encontrará tres bloques:
+
+- **Métodos de pago** (total de métodos contra el total del documento; si no coinciden, la pantalla
+  marca la **Diferencia**).
+- **Distribución por cuenta contable** (líneas contables del cobro).
+- **Asignación a facturas**, con las pestañas **Manual**, **Facturas pendientes** y **Notas de
+  débito**; a la derecha se ve **Importe disponible / Asignado / Total**.
+
+La asignación distribuye el importe entre una o varias facturas del cliente. Cada aplicación:
+
+- reduce el **saldo** de la factura y aumenta el **aplicado** del cobro;
+- genera el asiento de aplicación (CxC contra el cobro/anticipo);
+- queda registrada como **conciliación** (visible y reversible).
+
+La cabecera del cobro muestra **MONTO / APLICADO / SALDO** (o **ANTICIPO** cuando es un anticipo).
+Cuando el saldo llega a cero el cobro queda totalmente aplicado.
+
+### 2.3 Ver y revertir aplicaciones
+
+Desde la lista, en la fila del cobro: **⋯ → Aplicaciones del abono**.
+
+![Aplicaciones del abono](img/10-cobro-aplicaciones.png)
+
+El diálogo muestra cada conciliación (**factura, importe, fecha, estado**) y el botón **Quitar
+conciliación**. Al quitarla:
+
+- se **revierte el asiento de aplicación**;
+- el saldo **vuelve al abono**;
+- la factura vuelve a quedar **como si no tuviera pago**;
+- la conciliación **no se borra**: queda marcada como **revertida**, con **quién y cuándo**.
+
+### 2.4 Reembolsar un abono (devolver el dinero al cliente)
+
+Cuando el cliente tiene un **anticipo/saldo a favor** y pide el dinero:
+
+1. En la lista de cobros, fila del abono: **⋯ → Devolver abono**.
+2. Complete **Importe a devolver** y **Destino del dinero**: **Caja (efectivo)** o **Transferencia
+   (banco)**.
+3. Confirme con **Devolver**. Se genera el movimiento de salida (y su asiento) por el importe
+   indicado; el abono reduce su saldo.
+
+> El reembolso **no borra** el cobro original: sale dinero de caja/banco contra el anticipo del
+> cliente.
+
+### 2.5 Cancelar un cobro
+
+**⋯ → Cancelar pago** anula el cobro y revierte su asiento. Si tiene aplicaciones vivas, primero se
+revierten (o el sistema lo impide). El cobro queda **Cancelado**.
+
+### 2.6 Retenciones que el cliente practica
+
+En la cabecera hay un bloque **Retención** (monto y **Tipo de retención**): sirve cuando el cliente
+retiene IT/IUE del cobro. El sistema usa la cuenta de retención por cobrar del asiento y el cobro se
+registra por el neto.
+
+---
+
+## 3. Pagos a proveedores (Pagos Efectuados)
+
+### 3.1 Registrar un pago
+
+1. **Tesorería → Pagos Efectuados → + Nuevo Pago**.
+2. Cabecera: **Fecha, F. Contab., Proveedor, Referencia, Notas, Sucursal** y el bloque **Retención**
+   (**Monto de retención** y **Tipo de retención**: IT 3 %, RC-IVA 13 %, etc.).
+3. **Detalle**: métodos de pago, banco/cuenta, monto, referencia y, cuando corresponda, **Nº Cheque** y
+   fechas. Se eligen las **facturas pendientes** del proveedor y se aplica el total.
+4. Si es un **anticipo**, se registra como tal y queda con saldo a favor.
+5. **Confirmar**: el pago se postea (gasto/proveedor contra caja/banco o anticipo). El asiento se
+   valora con la **tasa de la fecha del pago**.
+
+![Lista de pagos efectuados](img/10-pagos-lista.png)
+
+![Detalle del pago](img/10-pago-detalle.png)
+
+![Detalle del pago con sus líneas](img/10-pago-lineas.png)
+
+### 3.2 Anticipos y aplicación
+
+- La lista muestra **TOTAL, MÉTODO, BANCO, TIPO** (**Anticipo** / **Normal**) y **ESTADO**.
+- Fila **⋯ → Aplicaciones del anticipo** muestra las conciliaciones del anticipo con facturas; se
+  pueden revertir igual que en cobros.
+- Si el proveedor devuelve el anticipo, se registra un **cobro** (entrada de dinero) por ese importe.
+
+![Aplicaciones del anticipo](img/10-pago-aplicaciones.png)
+
+### 3.3 Diferencias de cambio
+
+- Cada pago/cobro se valoriza con la **tasa de su fecha**. Si entre la factura y el pago la tasa
+  cambió, la diferencia se registra automáticamente en las cuentas de **diferencia de cambio** que
+  estén mapeadas (**Mapeos contables → EXCHANGE_GAIN / EXCHANGE_LOSS**).
+- Para revaluar saldos en moneda extranjera al cierre, use **Informes → Reportes → Revaluación por
+  Diferencia de Cambio**: elija la **fecha de revaluación**, las **cuentas a revaluar** (si no
+  selecciona ninguna, toma todas las de moneda extranjera), una **nota** y **Previsualizar**. El
+  sistema propone el asiento de revaluación por la diferencia entre el saldo contable y el valor a la
+  tasa de la fecha.
+
+![Revaluación por diferencia de cambio](img/10-diferencias-cambio.png)
+
+> Las diferencias de cambio **no se editan a mano**: se generan por la valoración del documento o por
+> la revaluación de fin de período.
+
+---
+
+## 4. Bancos, extractos y conciliación bancaria
+
+### 4.1 Bancos y cuentas
+
+**Tesorería → Bancos** lista las entidades (**Código, Nombre, SWIFT/BIC, País, Cuentas**) y sus
+cuentas. Ejemplo: **BNB** (Banco Nacional de Bolivia) con **Cuenta Corriente BNB Bs**; **CAJA** con
+**Caja Moneda Nacional (CAJA-BOB)** y **Caja Moneda Extranjera (CAJA-USD)**.
+
+- **+ Nuevo Banco**: código, nombre, SWIFT/BIC y país.
+- **Ver Cuentas**: administra las cuentas (moneda, número, cuenta contable asociada).
+
+![Bancos](img/10-bancos-lista.png)
+
+### 4.2 Extractos bancarios
+
+**Tesorería → Extractos Bancarios**. El extracto es la foto de lo que informa el banco.
+
+1. **+ Nuevo Extracto** → **Cuenta bancaria**, **Fecha del extracto**, **Moneda**, **Inicio/Fin de
+   período**, **Saldo inicial/final** y **Notas**.
+2. Cargue las líneas con **Agregar Línea** o **Importar** desde **CSV/Excel** (.csv, .xlsx, .xls).
+   Columnas: **# , Fecha, Descripción, Referencia, Débito, Crédito, Monto, Cuenta contable, Tipo
+   cargo, Socio, Proyecto**.
+3. **Crear Extracto**.
+
+![Lista de extractos](img/10-extractos-lista.png)
+
+### 4.3 Reconciliaciones
+
+**Tesorería → Reconciliaciones**. La lista muestra **Cuenta bancaria, Período, Saldo extracto, Saldo
+conciliado, Diferencia, Estado**; el documento compara el extracto con los registros del sistema y
+permite **generar ajustes** si hace falta.
+
+1. **+ Nueva Reconciliación** → **Cuenta bancaria**, **Extracto bancario**, **Inicio/Fin de período**,
+   **Saldo inicial/final**.
+2. El sistema propone los movimientos del sistema del período. Marque los que aparecen en el extracto
+   (conciliados) y deje fuera los que no.
+3. Los movimientos del extracto **sin registro** en el sistema generan la **diferencia**; puede
+   crear el ajuste correspondiente (cargo/abono bancario) desde la misma pantalla.
+4. **Crear Reconciliación**. Queda en **Borrador** hasta conciliar; la **diferencia** debe quedar en
+   cero para cerrar el período.
+
+![Reconciliaciones](img/10-conciliaciones-lista.png)
+
+![Nueva reconciliación](img/10-conciliacion-form.png)
+
+> **Cierre mensual:** el saldo conciliado de cada cuenta debe coincidir con el mayor de la cuenta
+> bancaria. Si no coincide, revise movimientos sin conciliar y extractos incompletos.
+
+---
+
+## 5. Caja y POS
+
+### 5.1 Terminales y sesiones de caja
+
+- **Ventas → Punto de venta → Terminales POS**: alta y configuración de terminales (sucursal,
+  almacén, serie, impresora de tickets).
+- **Ventas → Punto de venta → Sesiones POS**: **Terminal, Usuario, Apertura, Cierre, Saldo inicial,
+  Saldo final, Estado, Facturas**. **Abrir caja** inicia una sesión con el saldo inicial; al cerrar se
+  declara el saldo final y el sistema calcula la diferencia.
+
+![Sesiones de caja](img/10-pos-sesiones.png)
+
+### 5.2 Punto de venta
+
+**Ventas → Punto de venta → POS** es la pantalla de venta rápida: búsqueda de artículos, carrito,
+medios de pago y emisión del documento (factura o ticket según configuración). Requiere una **sesión
+de caja abierta** en la terminal. El POS usa las mismas reglas de stock, precio, impuestos y permisos
+que el resto del sistema.
+
+> Si su empresa no usa POS, estas pantallas pueden estar sin datos; no afectan la operatoria del
+> resto de los módulos.
+
+---
+
+## 6. Errores típicos y qué hacer
+
+| Mensaje / síntoma | Causa | Qué hacer |
+|-------------------|-------|-----------|
+| «Debes configurar el tipo de cambio USD → BOB para hoy antes de operar» | Falta la tasa del día. | Cárguela en **Tesorería → Tipos de Cambio** (o Asignación masiva). |
+| El cobro no puede aplicarse a la factura | El cliente de la factura no coincide o la factura está cerrada/anulada. | Verifique el cliente y el estado de la factura; use el cobro del cliente correcto. |
+| No deja cancelar el cobro | Tiene aplicaciones vivas. | Revierta las aplicaciones (**⋯ → Aplicaciones del abono**) y luego cancele. |
+| El pago quedó con saldo a favor | Es un anticipo o el importe superó la deuda. | Aplíquelo a otra factura o reembólselo según corresponda. |
+| La diferencia de conciliación no baja a cero | Hay movimientos del extracto sin registrar o registros que no están en el extracto. | Cree el ajuste que falta o marque correctamente los conciliados. |
+| El extracto no importa | Formato/columnas del archivo no coinciden. | Use la plantilla del propio importador (.csv/.xlsx) y revise encabezados. |
+| El asiento del pago no coincide con el de la factura | Tasa de la fecha del pago distinta a la de la factura. | Es normal si hubo variación: la diferencia va a cuentas de diferencia de cambio. Verifique el mapeo. |
+| La sesión POS no abre | Terminal sin configuración o usuario sin permiso `pos`. | Configure la terminal y asigne el permiso. |
+| El reembolso no descuenta del abono correcto | Se eligió otro cobro/abono. | Repita **Devolver abono** desde la fila correcta. |
+
+---
+
+## 7. Checklist de cierre de tesorería
+
+1. Todos los cobros y pagos del período **posteados** (sin borradores).
+2. Anticipos **aplicados** o reembolsados; sin saldos a favor sin explicación.
+3. **Aplicaciones** revisadas: sin conciliaciones duplicadas ni facturas mal aplicadas.
+4. **Extractos bancarios** cargados y **reconciliaciones** con diferencia **0**.
+5. **Sesiones de caja** cerradas con su saldo final declarado.
+6. **Diferencia de cambio**: revaluación de fin de período ejecutada y revisada (si aplica).
+7. Saldos de bancos y caja contra el **Balance de comprobación** (cap. 11).
+
+---
+
+[← Anterior: 09 · Producción](09-produccion.md) · [Volver al índice del Tomo 2](indice-tomo-2.md) · [Siguiente: 11 · Contabilidad y reportes →](11-contabilidad-y-reportes.md)

@@ -1,0 +1,131 @@
+# Manual de Usuario — ERP Suite
+
+Este manual está escrito para **usuarios finales** del ERP: personas que configuran la empresa, cargan maestros y operan el día a día. No presupone conocimientos de programación ni de bases de datos.
+
+La documentación se organiza en **dos tomos**:
+
+| Tomo | Contenido | Capítulos |
+|------|-----------|-----------|
+| **Tomo 1 — Configuración y maestros** (este tomo) | Todo lo que hay que dejar listo **antes** de operar: acceso al sistema, centro de configuración, contabilidad e impuestos, socios y artículos, usuarios y permisos. | [`01-primeros-pasos.md`](01-primeros-pasos.md) · [`02-centro-de-configuracion.md`](02-centro-de-configuracion.md) · [`03-contabilidad-e-impuestos.md`](03-contabilidad-e-impuestos.md) · [`04-maestros.md`](04-maestros.md) · [`05-usuarios-roles-permisos.md`](05-usuarios-roles-permisos.md) |
+| **Tomo 2 — Operación diaria y reportes** | El ciclo operativo completo: ventas, compras, inventario, producción, tesorería, contabilidad/reportes y administración. | [`06-ventas.md`](06-ventas.md) · [`07-compras.md`](07-compras.md) · [`08-inventario.md`](08-inventario.md) · [`09-produccion.md`](09-produccion.md) · [`10-tesoreria.md`](10-tesoreria.md) · [`11-contabilidad-y-reportes.md`](11-contabilidad-y-reportes.md) · [`12-administracion.md`](12-administracion.md) |
+
+> **Alcance de este tomo.** Todas las pantallas, campos y mensajes fueron verificados contra el entorno de UAT con la empresa **Comercial UAT2 S.R.L.** (tenant `default`). Las capturas son reales. Si una función no existe en la interfaz, no se documenta; si algo depende de una configuración que no está activa en el entorno, se indica expresamente.
+
+---
+
+## 1. Cómo entrar al sistema
+
+1. Abra el navegador (Chrome, Edge o Firefox actualizados) en la dirección que le haya indicado su administrador. En el entorno de UAT es **http://localhost:4200**.
+2. Aparece la pantalla **«Seleccionar empresa»** con las empresas (tenants) disponibles. Haga clic en la tarjeta de la empresa, por ejemplo **Comercial UAT2 S.R.L.** (`default`). Puede filtrar con el buscador «Buscar empresa...».
+3. Escriba su **Usuario** y **Contraseña** y pulse **Acceder**.
+
+![Pantalla de selección de empresa](img/01-login-empresa.png)
+
+![Formulario de credenciales](img/02-login-credenciales.png)
+
+Credenciales de ejemplo del entorno de UAT (no usar en producción):
+
+| Usuario | Contraseña | Perfil |
+|---------|-----------|--------|
+| `admin` | `admin123` | Administrador |
+| `vendedor1` | `Vendedor123` | Usuario (vendedor) |
+| `comprador1` | `Comprador123` | Usuario (comprador) |
+
+> **Importante:** si la empresa tiene **moneda secundaria** configurada (en UAT2, USD), el sistema exige que exista la **tasa de cambio del día** (USD → BOB) antes de dejar operar. Si no existe, después de iniciar sesión el sistema lo lleva a **Tesorería → Tipos de Cambio** con el aviso «Bloqueo del sistema: Debes configurar el tipo de cambio USD → BOB para hoy antes de operar». Esto es normal: cargue la tasa del día y el resto del sistema se desbloquea (ver capítulo 2).
+
+---
+
+## 2. Convenciones de este manual
+
+- **Rutas de menú** se escriben como `Sección → Opción` (por ejemplo, `Datos Maestros → Partners`). El menú lateral se llama **barra de navegación** o **sidebar**.
+- Cada capítulo indica, cuando aplica, el **permiso** necesario (por ejemplo `items:create`) y el **rol** que lo tiene en el entorno de UAT. Si no tiene el permiso, el menú puede no mostrar la opción y la URL responde con un aviso de permisos.
+- **Capturas:** están en [`img/`](img/). Se tomaron a 1600 px de ancho con los datos reales de UAT2. Puede ampliarlas haciendo clic sobre la imagen.
+- Los recuadros **«Nota»**, **«Advertencia»** y **«Error típico»** resaltan lo que suele salir mal y cómo resolverlo.
+- Los estados **«no disponible»** significan que la función no está implementada o no está habilitada en el entorno y por eso no se documenta paso a paso.
+
+---
+
+## 3. Cómo está organizado el sistema
+
+La barra lateral agrupa las funciones por módulos. Al hacer clic en un grupo se despliegan sus opciones; el grupo activo queda resaltado.
+
+| Grupo del menú | Qué contiene (resumen) |
+|----------------|------------------------|
+| **Dashboard** y **Alertas** | Panel de inicio y avisos del sistema. |
+| **Trabajo** | Borradores y bandeja de aprobaciones. |
+| **Informes** | Reportes, retenciones sufridas/practicadas, consultas personalizadas y salud del tenant. |
+| **Ventas** | Cotizaciones, pedidos, entregas, facturas, devoluciones, notas de crédito/débito, POS y comisiones. |
+| **Compras** | Cotizaciones, solicitudes, órdenes, recibos, facturas, devoluciones, notas y precios de entrega. |
+| **Finanzas** | Asientos contables, plan de cuentas, mapeos contables, años fiscales y activos fijos. |
+| **Tesorería** | Pagos recibidos/efectuados, bancos, extractos, conciliaciones, monedas y tipos de cambio. |
+| **Producción** | Órdenes, emisiones/recibos, recetas (BOM), centros de trabajo, recursos y rutas. |
+| **Inventario** | Stock, traspasos, entradas/salidas, ajustes, revalorización, tomas, lotes, series, guías y maestros de almacén. |
+| **Datos Maestros** | Usuarios, empleados, cargos, partners, grupos de partners, sucursales y proyectos. |
+| **Catálogo Comercial** | Precios, listas, precios especiales, unidades de medida, grupos de artículos y motivos de devolución. |
+| **Ecommerce** | Pedidos web, promociones, reseñas, tienda, contenido y biblioteca de medios. |
+| **Carga Masiva** | Plantillas de importación de maestros (artículos, partners, stock inicial, etc.). |
+| **Administración** | Parametrización, centro de configuración, series, impuestos, retenciones, condiciones de pago, permisos, roles, auditoría y automatización. |
+
+![Barra de navegación con un grupo desplegado](img/04-menu-lateral.png)
+
+---
+
+## 4. Roles de los capítulos de este tomo
+
+| Capítulo | Para qué sirve | Permisos habituales |
+|----------|----------------|---------------------|
+| [01 — Primeros pasos](01-primeros-pasos.md) | Entrar, navegar, cambiar contraseña, apariencia y ayuda. | Cualquier usuario activo. |
+| [02 — Centro de configuración](02-centro-de-configuracion.md) | Puesta en marcha, empresa, sucursales, almacenes, monedas, tasas, gestiones, series, unidades, marcas, precios, pagos y bancos. | Administrador (configuración). |
+| [03 — Contabilidad e impuestos](03-contabilidad-e-impuestos.md) | Plan de cuentas, mapeos, maestros base, impuestos, retenciones y diferencia de cambio. | Administrador / contador. |
+| [04 — Maestros](04-maestros.md) | Clientes y proveedores, artículos, producción, vendedores/compradores, proyectos y activos fijos. | Administrador / encargado de maestros. |
+| [05 — Usuarios, roles y permisos](05-usuarios-roles-permisos.md) | Altas de usuarios, roles, matriz de permisos, sucursal y buenas prácticas de seguridad. | Administrador. |
+
+---
+
+## Tomo 2 — Operación y reportes
+
+El **Tomo 2** documenta el ciclo operativo completo sobre la empresa **Comercial UAT2 S.R.L.** (tenant `default`, sucursal `SUC-01 Casa Matriz`): ventas, compras, inventario, producción, tesorería, contabilidad/reportes y administración. Todas las pantallas, campos, mensajes y capturas fueron verificados en el entorno de UAT; cuando una función no existe o no es accesible con las credenciales del tenant, se declara expresamente en el capítulo.
+
+| Capítulo | Contenido | Pantallas principales |
+|----------|-----------|-----------------------|
+| [**06 · Ventas**](06-ventas.md) | Cotización → pedido → entrega → F. Reserva → factura → NC/ND/devolución; «Copiar a»; anulación; moneda/tasa/descuentos; **lote y serie** (asignación y consulta); servicio exento; PDF; cobros y anticipos. | Cotizaciones, Pedidos, Entregas, Facturas de venta, F. Reserva, NC/ND, Devoluciones, Pagos Recibidos |
+| [**07 · Compras**](07-compras.md) | Solicitud/cotización/orden → recepción → **FRC fiscal** (IVA según indicador, exenta) → factura final documental; NC/ND/devolución; **landed cost**; retenciones IT/RC-IVA; pagos y anticipos a proveedor. | Solicitudes, Cotizaciones, Órdenes, Recepciones, Facturas de compra, FRC, Precios de entrega, Pagos Efectuados |
+| [**08 · Inventario**](08-inventario.md) | Entradas, salidas, traspasos, ajustes, conteos y revalorizaciones; **lotes y series**; **salida valorizada al costo promedio** y por qué no se edita el costo; stock por almacén, **kardex** y trazabilidad. | Entradas/Salidas, Traspasos, Ajustes, Tomas, Revalorizaciones, Lotes, Series, Kardex, Stock Valorizado |
+| [**09 · Producción**](09-produccion.md) | Orden de producción (componentes, ruta/operaciones, recursos), emisión, recibo, merma, costo real vs. previsto, cierre y reapertura; **ensamblaje/desensamblaje de kits**. | Órdenes de Producción, Emisiones, Recibos, Reportes, Órdenes de Ensamblaje, Recetas (BOM) |
+| [**10 · Tesorería**](10-tesoreria.md) | Cobros, pagos, anticipos, aplicaciones, reembolsos, **conciliación bancaria**, caja/POS y **diferencias de cambio**. | Pagos Recibidos, Pagos Efectuados, Bancos, Extractos, Reconciliaciones, Tipos de Cambio, POS |
+| [**11 · Contabilidad y reportes**](11-contabilidad-y-reportes.md) | Asientos automáticos y manuales, consulta, cierre de períodos, bitácora/auditoría; **libro IVA**, **libro de retenciones practicadas** (filtros, `cuadraGl`, CSV), retenciones sufridas, **aging CxC/CxP**, estados financieros, kardex, existencias, ventas/compras, márgenes y **exportación CSV**. | Asientos contables, Años Fiscales, Logs de auditoría, Reportes |
+| [**12 · Administración**](12-administracion.md) | **Backup/restore** (procedimiento del usuario/admin), **cierre de gestión**, **carga masiva/importación**, buenas prácticas y rutina de cierre mensual. | Panel super-admin, Años Fiscales, Carga Masiva, Salud del tenant |
+
+**Cómo leer el Tomo 2**
+
+- Cada capítulo empieza por **permisos** y **condiciones previas**, sigue con los **pasos** de cada operación, muestra el **resultado esperado** y termina con **errores típicos y qué hacer**.
+- Las capturas están en [`img/`](img/) con el prefijo del capítulo (`06-…` a `12-…`) y corresponden a la ejecución real del flujo en UAT2.
+- Los **estados** se citan tal como los muestra la interfaz (Abierta/Cerrada/Cancelada, Borrador, Posteado, Confirmado, Aplicada, Completado, etc.).
+- Los permisos se citan como `módulo:acción`; el rol `ADMIN` tiene el comodín `*:*`.
+
+**Alcance declarado del Tomo 2**
+
+- La **restauración de la base de datos** se documenta como procedimiento técnico (no hay botón de restore en la interfaz) y el **backup desde consola** requiere el panel de super-administración o la consola del servidor.
+- No se documentan como funcionales: **multas/recargos** por mora (no existe en la interfaz), la **facturación electrónica** (fuera de alcance de este tomo) y la **integración SAP B1** (módulo aparte, se cita solo donde la pantalla lo muestra).
+- Las capturas se tomaron con el usuario administrador del tenant; las diferencias por **rol** se explican por permisos, no se ilustran con un segundo usuario en cada pantalla.
+
+---
+
+## 5. Ayuda dentro de la aplicación
+
+- El icono **?** de la cabecera abre el **Centro de ayuda** con buscador y temas agrupados (General, Ventas, Compras, Stock, Contab., Config., Herram.). Muchas pantallas tienen además un **icono de ayuda contextual** junto al título, que abre directamente el tema relacionado.
+- El atajo **Ctrl + K** abre la **búsqueda global** de partners, artículos y documentos.
+- El botón con su nombre, arriba a la derecha, abre el menú de usuario: **Mi perfil** y **Cerrar sesión**.
+
+Detalle en el capítulo [01 — Primeros pasos](01-primeros-pasos.md).
+
+---
+
+## 6. Si algo no coincide con este manual
+
+La interfaz evoluciona. Si un texto, un botón o un campo no coincide con lo aquí descrito:
+
+1. Verifique que está en la empresa correcta (arriba a la izquierda, junto al logo, se muestra la sucursal activa).
+2. Compruebe su rol y permisos con el administrador (capítulo 5).
+3. Abra el **Centro de ayuda** y busque el tema por su nombre.
+4. Reporte la diferencia indicando capítulo, pantalla y captura de pantalla.

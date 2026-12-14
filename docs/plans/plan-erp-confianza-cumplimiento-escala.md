@@ -158,6 +158,17 @@ Huecos detectados después del GO y cerrados:
 
 **Pendiente declarado**: concurrencia (cubierta por `concurrency-documents` y `delivery-reserve-concurrency`, sin hueco nuevo medido), staging/despliegue, paridad CI Linux, documentación de usuario y `e2e:visual`/`e2e:perf` del último lote.
 
+## Documentación y cierre de formularios (2026-12-14)
+
+| Frente | Estado |
+|---|---|
+| **Manual de Usuario** | **Entregado** (`docs/user-manual/`): 2 tomos, 13 capítulos, **186 capturas** verificadas contra UAT2; configuración/maestros, operación (ventas, compras, inventario, producción, tesorería, contabilidad/reportes) y administración; límites declarados |
+| **Re-auditoría F4b** | **324/325 rutas** (smoke 0 fallos), 21 rutas N/C cubiertas, 13 ediciones; **1 N/C**: `/web-orders/:id` (sólo entran por la tienda) |
+| **Activos Fijos** | **Corregido**: formulario/categoría guardan (`1e28cbbd`), `DELETE` con asiento ⇒ 409 y baja por `dispose` con asiento balanceado (`6f5a2902`); verificado en vivo (AF-000002 dado de baja, asiento 71 D=H 1.000) |
+| **Pendientes no bloqueantes** | `/web-orders/:id` N/C; UI de «Dar de baja» de activos; N-F4b-05 (401 cosmético super-admin); `GDR-1`/`BankReconciliation` DRAFT residuales de prueba; CSV de retenciones `,` vs `;`; producción/emisión/recibo/conteos/ensamblaje sin shell de lote/serie; exportación 8 listados; `document-copy-purchases` 7/14 preexistente por tasa |
+
+**Lectura para producción**: el ERP está en **GO técnico** (contable/fiscal/RBAC/inventario verificados), pero "sin bugs" no es una afirmación sostenible; antes de operar en real se recomienda **staging con `db:recreate` + replay**, **piloto acotado** con usuarios reales, y mantener el backlog declarado y el runbook de backup/restore a mano.
+
 ## Métricas de éxito (cuadro de mando)
 
 - **Exactitud:** documentos con tasa incorrecta = 0; cuadre de reportes fiscales al centavo.
