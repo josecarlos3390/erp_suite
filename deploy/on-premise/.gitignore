@@ -1,0 +1,10 @@
+# Secretos y estado local del stack on-premise (nunca versionar)
+.env
+.env.*
+!.env.example
+
+# Dumps de backup (incluyen datos del cliente)
+backups/
+
+# Logs locales de instalación/operación
+*.log

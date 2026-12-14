@@ -1,0 +1,172 @@
+# ============================================================================
+# ERP Suite — paquete ON-PREMISE (Cliente B)
+# ============================================================================
+# Un solo host con Docker: PostgreSQL 16 + API NestJS + frontend Angular (nginx).
+#
+#   cd deploy/on-premise
+#   cp .env.example .env      # editar secretos/URL (o dejar que install.sh lo genere)
+#   bash install.sh           # build + up + espera health (y seed de ejemplo la 1ª vez)
+#
+# Servicios y puertos (configurables en .env):
+#   frontend  → host ${FRONTEND_BIND:-0.0.0.0}:${FRONTEND_PORT:-4300} → :80 (nginx)
+#   backend   → host 127.0.0.1:${BACKEND_PORT:-3200} → :3000 (solo loopback/diagnóstico)
+#   db        → host 127.0.0.1:${DB_PORT:-55432} → :5432 (solo loopback/diagnóstico)
+#
+# El backend NO se publica a la LAN: el único punto de entrada para usuarios es
+# nginx, que sirve el frontend y proxea /api/ → backend:3000 (sin CORS, mismo
+# origen). Los puertos loopback de backend/db existen para healthchecks,
+# diagnóstico y `backup.sh`/`restore.sh` desde el host.
+#
+# El proyecto Compose es `erp-onprem` (no `erp_db`, no `:3000`/`:4200` del UAT):
+# se puede convivir con otros stacks en la misma máquina.
+# ============================================================================
+name: ${COMPOSE_PROJECT_NAME:-erp-onprem}
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    stop_grace_period: 30s
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-erp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Definir POSTGRES_PASSWORD en .env (generarlo con install.sh o aleatorio)}
+      POSTGRES_DB: ${POSTGRES_DB:-erp_onprem}
+      TZ: ${TZ:-America/La_Paz}
+    volumes:
+      # Volumen con nombre (erp-onprem_pgdata): sobrevive a `docker compose down`,
+      # a `update.sh` y a recrear contenedores. Solo se borra con `down -v` o
+      # `docker volume rm` (acción destructiva; NO hacerla sin backup).
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${DB_PORT:-55432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks:
+      - erp-net
+
+  backend:
+    build:
+      context: ${BACKEND_CONTEXT:-../../backend-erp}
+      dockerfile: Dockerfile
+    image: erp-onprem-backend:${ERPNET_VERSION:-local}
+    restart: unless-stopped
+    stop_grace_period: 30s
+    depends_on:
+      db:
+        condition: service_healthy
+    # Entrypoint del paquete (se monta read-only; no modifica la imagen del
+    # backend): migrate deploy + SQL manuales + seed de ejemplo SOLO la primera
+    # vez + arranque de la API. Replica scripts/start-prod.sh y añade el seed.
+    command: ["bash", "/app/onprem/backend-entrypoint.sh"]
+    volumes:
+      - ./backend-entrypoint.sh:/app/onprem/backend-entrypoint.sh:ro
+      - ./onprem-state.cjs:/app/onprem/onprem-state.cjs:ro
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      TZ: ${TZ:-America/La_Paz}
+      # DATABASE_URL se deriva de POSTGRES_*; `DATABASE_URL=` vacío en .env usa
+      # esta derivación. Si se define en .env, se respeta (base externa).
+      # `sslmode=disable`: la base vive en la red interna de Docker y no habla TLS.
+      # El adapter de Prisma 7 (backend-erp/src/prisma/prisma-client.factory.ts)
+      # activa TLS para hosts que no sean localhost/127.0.0.1; sin `sslmode=disable`
+      # falla con "The server does not support SSL connections". Si algún día la
+      # base es externa, quitar `sslmode=disable` (y usar TLS real).
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-erp}:${POSTGRES_PASSWORD:?Definir POSTGRES_PASSWORD en .env}@db:5432/${POSTGRES_DB:-erp_onprem}?schema=public&sslmode=disable&connection_limit=30}
+      JWT_SECRET: ${JWT_SECRET:?Definir JWT_SECRET en .env (generarlo con install.sh o aleatorio)}
+      # Origen público exacto del ERP (CORS). En on-premise el navegador llama
+      # al mismo origen a través de nginx, pero se exige y se declara igual.
+      FRONTEND_URL: ${FRONTEND_URL:?Definir FRONTEND_URL en .env (p. ej. https://erp.miempresa.com)}
+      # Hay un nginx de confianza delante (único acceso al backend): Express
+      # resuelve `req.ip` desde X-Forwarded-For para que el límite de login
+      # (5/min) y el público sean POR CLIENTE y no globales.
+      TRUST_PROXY: "true"
+      # Consola super-admin: opcional; vacío = login super-admin deshabilitado.
+      SUPERADMIN_USERNAME: ${SUPERADMIN_USERNAME:-admin}
+      SUPERADMIN_PASSWORD_HASH: ${SUPERADMIN_PASSWORD_HASH:-}
+      # Seed de ejemplo: solo primera instalación (ver backend-entrypoint.sh).
+      SEED_EXAMPLE: ${SEED_EXAMPLE:-true}
+      SEED_COUNTRY_CODE: ${SEED_COUNTRY_CODE:-BO}
+      SEED_BASE_CURRENCY: ${SEED_BASE_CURRENCY:-BOB}
+      SEED_FOREIGN_CURRENCY: ${SEED_FOREIGN_CURRENCY:-USD}
+      # Throttling (límites por tenant/IP) y health.
+      THROTTLE_LIMIT_SHARED: ${THROTTLE_LIMIT_SHARED:-600}
+      THROTTLE_LIMIT_DEDICATED: ${THROTTLE_LIMIT_DEDICATED:-2000}
+      THROTTLE_LIMIT_PUBLIC: ${THROTTLE_LIMIT_PUBLIC:-1000}
+      BULK_IMPORT_SAFE_MODE: "true"
+      # Fracciones 0..1 (0.9 = 90 % de memoria/disco). NO usar 90.
+      HEALTH_MEMORY_THRESHOLD_PERCENT: ${HEALTH_MEMORY_THRESHOLD_PERCENT:-0.9}
+      HEALTH_DISK_THRESHOLD_PERCENT: ${HEALTH_DISK_THRESHOLD_PERCENT:-0.9}
+      # Correo y biblioteca de medios: opcionales, vacío = apagados.
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_REPLY_TO: ${MAIL_REPLY_TO:-}
+      STOREFRONT_PUBLIC_URL: ${STOREFRONT_PUBLIC_URL:-}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_PUBLIC_BASE: ${R2_PUBLIC_BASE:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-3200}:3000"
+    healthcheck:
+      # node:22-slim trae fetch; /health comprueba Prisma + memoria + disco.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      # La primera instalación ejecuta migraciones + seed antes de escuchar en
+      # :3000; el arranque puede tardar varios minutos. Margen amplio.
+      start_period: 300s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks:
+      - erp-net
+
+  frontend:
+    build:
+      context: ${FRONTEND_CONTEXT:-../../erp-frontend}
+      dockerfile: Dockerfile
+    image: erp-onprem-frontend:${ERPNET_VERSION:-local}
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ:-America/La_Paz}
+    ports:
+      - "${FRONTEND_BIND:-0.0.0.0}:${FRONTEND_PORT:-4300}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks:
+      - erp-net
+
+volumes:
+  pgdata:
+    name: ${COMPOSE_PROJECT_NAME:-erp-onprem}_pgdata
+
+networks:
+  erp-net:
+    driver: bridge
+    name: ${COMPOSE_PROJECT_NAME:-erp-onprem}_erp-net

@@ -170,6 +170,17 @@ Huecos detectados después del GO y cerrados:
 
 **Lectura para producción**: el ERP está en **GO técnico** (contable/fiscal/RBAC/inventario verificados), pero "sin bugs" no es una afirmación sostenible; antes de operar en real se recomienda **staging con `db:recreate` + replay**, **piloto acotado** con usuarios reales, y mantener el backlog declarado y el runbook de backup/restore a mano.
 
+## Producción para clientes (2026-12-14)
+
+Con las definiciones del usuario (sin facturación electrónica, 2 clientes, ambos modelos, infra local por ahora, datos de ejemplo):
+
+| Frente | Estado |
+|---|---|
+| **Cliente A — multi-tenant** | **Validado extremo a extremo** sobre `erp_uat2`: alta desde consola super-admin, seed, operación completa (compra 1.130 y venta 226, 6 asientos D=H, stock 8@100), aislamiento real A↔UAT2 (0 filas cruzadas, 14/14 GET 404), backup 1,52 MB y restore en 21 s. Runbook en `docs/plans/runbook-cliente-a-multitenant.md`; defectos D1–D5/D7 corregidos (`7cf4e1d3`, `bf31d9db`) |
+| **Cliente B — on-premise** | **Paquete Docker probado en local** (`deploy/on-premise/`): frontend nginx `:4300` + backend `:3200` + Postgres `:55432`; instalación 68 s, seed de ejemplo, FVE-1 por UI, backup 2 s / restore 50 s / update 89–209 s / reinicio; `TRUST_PROXY`; runbook `docs/plans/runbook-onpremise.md` y evidencia `EVIDENCIA-INSTALACION.md` |
+| **Pendiente para go-live real** | TLS/dominio (cookies `Secure`), backup offsite y RTO con datos reales, carga/seguridad, importación de datos del cliente, contrato/SLA/soporte y capacitación; definir restore por tenant en multi-tenant (hoy full-instance; alternativa: BD dedicada por cliente) |
+| **Limitaciones de los paquetes** | On-premise sin TLS probado, dump sin cifrar, `SEED_EXAMPLE=false` no ejercitado, restore selectivo no existe, empaquetado offline y Windows no probados; multi-tenant: el backup es de toda la instancia |
+
 ## Métricas de éxito (cuadro de mando)
 
 - **Exactitud:** documentos con tasa incorrecta = 0; cuadre de reportes fiscales al centavo.
