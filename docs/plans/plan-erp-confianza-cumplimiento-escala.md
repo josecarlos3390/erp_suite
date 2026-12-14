@@ -181,6 +181,15 @@ Con las definiciones del usuario (sin facturación electrónica, 2 clientes, amb
 | **Pendiente para go-live real** | TLS/dominio (cookies `Secure`), backup offsite y RTO con datos reales, carga/seguridad, importación de datos del cliente, contrato/SLA/soporte y capacitación; definir restore por tenant en multi-tenant (hoy full-instance; alternativa: BD dedicada por cliente) |
 | **Limitaciones de los paquetes** | On-premise sin TLS probado, dump sin cifrar, `SEED_EXAMPLE=false` no ejercitado, restore selectivo no existe, empaquetado offline y Windows no probados; multi-tenant: el backup es de toda la instancia |
 
+## Carga, seguridad y concurrencia (2026-12-14)
+
+| Frente | Resultado |
+|---|---|
+| **Seguridad** | **P0 corregido**: escalada USER→ADMIN por `PUT /permissions` (3 capas). **P1 corregidos**: `?token=` en cualquier ruta, rol cacheado/sesiones al cambiar contraseña, SSRF por logo en PDF, SQL directo del Query Manager. Informe `docs/plans/informe-seguridad.md` |
+| **Carga** | k6 small 5 VUs: 0 % errores; venta 4,62 req/s p95 **1,72 s** (SLA 1,5 s), p99 2,18 s; kardex 63,5 req/s p95 99 ms; aislamiento sin fuga. **Veredicto 2 clientes: condicional/marginal** (≤5 usuarios concurrentes); cuello: hot row `DocumentSeries` (hasta 5,27 s de espera), `lastActivityAt` por request, ~26,6 tx/request. Informe `docs/plans/informe-carga.md` |
+| **Concurrencia** | **3 carreras P0/P1 corregidas** (`1c749551`): doble confirm de compra (2 asientos/2 movimientos/stock duplicado), doble confirm de salida, doble `apply-balance`; barrido de confirmaciones con lock + revalidación; **10 escenarios/13 invariantes en rojo → 0 fallos**; `lastActivityAt` máx. 1/min |
+| **Pendiente antes de producción** | Política de credenciales (cambio forzado/contraseñas robustas/bloqueo), default USER sobre-privilegiado, **TLS en on-premise**, `DocumentSeries` (secuencia/huecos o separar series) y **re-medir carga**; `apply-balance` vs `createOne` (mismo socio, facturas distintas); `production-issues/receipts.create`; `commission-settlements`; dependencias (1 critical/8 high backend, 1/3 FE); backups cifrados/offsite; CSP; `/metrics`/`/api-json` públicos; `JWT_SECRET` local corto; Railway 404 |
+
 ## Métricas de éxito (cuadro de mando)
 
 - **Exactitud:** documentos con tasa incorrecta = 0; cuadre de reportes fiscales al centavo.
