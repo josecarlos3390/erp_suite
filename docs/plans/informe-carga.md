@@ -503,3 +503,151 @@ Base desechable **`erp_fixconc`** (`db:recreate`; borrada al terminar) + backend
 ### Límites declarados
 
 `apply-balance` serializa por factura y por socio, pero `createOne` solo toma el lock de factura (facturas distintas del mismo socio, un cobro + una aplicación, podrían perder el saldo del socio). `production-issues/receipts.create` validan el pendiente fuera de la tx (sobre-consumo concurrente, carrera distinta). `commission-settlements.contabilizar` no se tocó. Throttle de `lastActivityAt` por proceso. No se corrió la suite E2E completa ni k6; no se midió con dos procesos backend.
+
+---
+
+## (h) Remedición post-`DocumentSeries` — 2026-12-14 (T-perf)
+
+**Base:** `backend-erp` **`ad9dd8be`** → commits `673713a9` (`perf(series)`), `339b9e4e` (`test(series)`), `d9826fdc` (`feat(series): audit:series-gaps`), `9c6f8b4e` (`fix(stock): orden determinista…`), `ecc70942` (`test(perf): p99 en k6`) y `0a563928` (`docs(changelog)`). Se empujan a `origin` y `deploy`; ambos espejos verificados con `git ls-remote` en **`0a563928c15f99f550ca74945fdcc475a49e6a83`** (el `pre-push` corrió la suite completa 381/4.682 en `origin` y el sello por contenido omitió la segunda pasada en `deploy`).
+**Entorno:** base desechable **`erp_k6_perf`** (`db:recreate`) + backend efímero **`:3301`**; mismo host compartido que la medición original; `:3000`, `:4200`, `:4300`/`:8443`, `erp_db` y `erp_uat2` intactos. Evidencia en **`%TEMP%\perf-series\`** (logs, resultados, scripts) y copia en **`erp-frontend\test-results\perf-series\`**. `erp_k6_perf` se eliminó y `:3301` se apagó al cierre.
+**Nota de línea base:** en `ad9dd8be` la venta ya rendía bastante mejor que en la fotografía de `bf31d9db` (sección B): entre medio entró el throttle de `User.lastActivityAt` (`8a9eeff0`) y la host estuvo menos cargada. La línea base de esta sección es la **re-medida** en `ad9dd8be` con las mismas condiciones que el «después»; no se compara contra las cifras de las 14:40.
+
+### H.1 Línea base medida (`ad9dd8be`, código anterior)
+
+| Escenario | Carga | Requests / iters | Throughput | p50 | p95 | p99 | Errores | Esperas de lock (DS) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| k6 `sale-invoice-load` (small, 5 VUs, rampas 10+30+10 s) | 5 VUs | 494 req / 493 it | 9,85 req/s | 383 ms | **790 ms** | **1,16 s** | 0 % | n/d en esta corrida |
+| ídem, repetición enfocada #1 | 5 VUs | 399 req / 398 it | 7,94 req/s | 444 ms | **1,05 s** | **1,32 s** | 0 % | **166/166** (solo DS), max **1,65 s**, p95 0,81 s |
+| ídem, repetición enfocada #2 | 5 VUs | 406 req / 405 it | 8,10 req/s | 453 ms | **1,07 s** | **1,42 s** | 0 % | **167/168**, max **1,32 s**, p95 0,72 s |
+| ídem, 5 VUs **constantes** 30 s | 5 VUs | 234 req / 233 it | 7,57 req/s | 543 ms | **1,34 s** | **1,83 s** | 0 % | **127/127**, max **1,89 s**, p95 1,04 s |
+| ídem, **10 VUs constantes** 30 s | 10 VUs | 234 req / 233 it | 7,47 req/s (no escala) | 1,14 s | **2,89 s ✗** | **4,36 s ✗** | 0 % | **309/309**, max **4,04 s**, p95 2,41 s |
+| k6 `kardex-report` (ítem 22, 0 mov.) | 5 VUs | 5.406 req / 5.405 it | 107,8 req/s | 36,8 ms | 58,0 ms | 71,8 ms | 0 % | — |
+| k6 `kardex-report` (ítem 4, 20 movimientos) | 5 VUs | 4.894 req / 4.893 it | 97,6 req/s | 42,0 ms | 64,5 ms | 80,8 ms | 0 % | — |
+| k6 `bulk-import-concurrency` (200 filas/VU) | 5 VUs | 21 req / 20 it | 0,37 req/s | 12,49 s | 13,45 s | 13,59 s | 0 % | — (locks de stock) |
+| k6 `multitenant-isolation` (2 tenants, 5 VUs) | 5 VUs | 578 req / 576 it | 11,51 req/s | 337 ms | 626 ms | 718 ms | 0 % | — |
+| `npm run perf`: venta | 5 conn | 137 | 9,14 req/s | 498 ms | — | 1.191 ms | 0 | — |
+| `npm run perf`: compra / traspaso | 5 conn | 353 / 366 | 23,5 / 24,4 req/s | 161 / 197 ms | — | 790 / 338 ms | 0 | — |
+| `npm run perf`: multitenant (1 partner/ítem por tenant) | 2×5 conn | 85 | 5,67 req/s | 772 ms | — | **2.137 ms** | 0 | — |
+| concurrencia `series` (20 altas en paralelo) | 20 | 20×201 | — | — | — | — | 0 | 20 códigos únicos y **contiguos**; `nextNumber` +20 |
+| `perf` completo | — | — | — | — | — | — | — | **exit 0**: todos los SLA pasaban ya en `ad9dd8be` |
+
+**Lectura de la base:** la fila de `DocumentSeries` seguía siendo el serializador: con 5 VUs constantes el throughput se estancaba en **7,6 req/s** y **127/127** esperas de lock eran el `UPDATE "DocumentSeries"`; al subir a 10 VUs el throughput **no subía** (7,47 req/s) y la espera máxima trepaba a **4,04 s** (p95 2,89 s, p99 4,36 s, umbral k6 roto). La CPU del proceso Node era 61–70 % de un núcleo: la cola era de lock, no de CPU.
+
+### H.2 Diseño elegido y por qué
+
+**Elegido: asignación del correlativo FUERA de la transacción del documento (autocommit, cliente raíz).** `DocumentSeriesService.nextDocumentCode` conserva su firma (`tx` por compatibilidad: el código se sigue generando antes de insertar), pero `_consumeSeries` y `_healSeriesCounter` ejecutan el `UPDATE "DocumentSeries" SET "nextNumber" = "nextNumber" + 1 … RETURNING "nextNumber" - 1` contra `this.prisma` (cliente raíz, **autocommit**): la sentencia es su propia transacción, el lock de fila se libera al terminar la sentencia (microsegundos) y **`nextNumber` se actualiza en la misma operación atómica** (la UI y `peekNextDocumentCode` siguen viendo el próximo número coherente). El chequeo de colisión (`SELECT 1 … AS taken`) y el auto-sanado (`AS maxnum` + `UPDATE … WHERE nextNumber <= max`) pasan también a autocommit; el reintento por rondas (T131) y el cache por proceso se conservan.
+
+Evaluación de alternativas:
+
+- **(a) fuera de la tx / autocommit** — **elegida**. Cambio mínimo (un servicio), sin DDL, `nextNumber` coherente, único por construcción (`UPDATE … RETURNING` atómico), sin deadlocks con la tx del documento (la sentencia solo toca la fila de la serie y no espera por ninguna tx de documento). Coste: **huecos** si el documento falla después de reservar (política en H.3).
+- **(b) secuencia PostgreSQL por serie (`nextval`)** — `nextval` no es transaccional y es libre de lock, pero exige DDL por serie (crear/borrar/renumerar al editar `startNumber`/continuar), `setval` para sanar colisiones, y `nextNumber` para la UI deja de estar en la misma operación atómica (habría que actualizarlo aparte, con otra escritura a la fila caliente). Misma política de huecos que (a). Más superficie y migración por un beneficio que (a) ya da.
+- **(c) bloques / allocator por proceso (`+N` una vez cada N)** — menos escrituras a la fila, pero **pierde bloques enteros** al reiniciar/crashear (huecos de N) y complica la coherencia de `nextNumber`/preview y multi-proceso. Peor contigüidad sin beneficio medible: la fila ya no es el cuello con (a).
+- **(d) reducir el tiempo de la tx** (mover trabajo no crítico) — ortogonal; se atacó lo que el benchmark justificó: la serie (a) y el orden de locks de stock (H.5). No se tocaron includes del kardex ni índices: el kardex no cambió (H.4) y el resto no era cuello en `ad9dd8be`.
+
+**Motor único / cobertura.** Todos los llamadores de `nextDocumentCode` (ventas, compras, NC/ND, devoluciones, cobros/pagos, inventario, producción, cancelaciones, landed cost, revalorización) pasan por el mismo método y heredan el cambio. Se completó `DOC_TYPE_TABLE` (movido a `document-series.constants.ts`): faltaban **4 tipos** de `ALL_SERIES_DOC_TYPES` y quedaban fuera del auto-sanado y del `taken`: `SALE_CANCELLATION`/`PURCHASE_CANCELLATION` → `DocumentCancellation`, `LANDED_COST` → `LandedCost`, `STOCK_REVALUATION` → `StockRevaluation`. Ahora el mapa cubre los 31 tipos con serie. Las numeraciones que **no** usan serie (asientos `ASI`, grupos `RCN`, empleados, activos fijos, artículos, login/`posInvoices` de venta menor, cobro del POS) siguen con `generateCode`/secuencias; **no se cambiaron** (no son la fila de `DocumentSeries` y cambiar el POS sería cambio de contrato).
+
+### H.3 Política de huecos (decisión declarada)
+
+- **Operación normal: correlativo contiguo por serie.** Cada reserva incrementa `nextNumber` de a uno y el documento inserta ese mismo número. 20 altas concurrentes ⇒ 20 códigos únicos y contiguos; `nextNumber` +20 exacto (medido antes y después: H.4/H.6).
+- **Fallo DESPUÉS de reservar: hueco permitido.** La tx del documento puede fallar tras recibir el código (p. ej. `Stock físico insuficiente` al confirmar la factura, que valida stock **después** de generar el código). El número ya consumido **no se devuelve**: queda un hueco. No se renumera ni se reutiliza (reutilizarlo bajo concurrencia rompería la unicidad; renumerar rompería códigos ya impresos/enviados). **No hay facturación electrónica de por medio**; si en el futuro se exige correlativo fiscal estricto, la alternativa es volver a retener el lock (aceptando la serialización) o una secuencia fiscal por serie con su propia política.
+- **Cómo se audita:** `npm run audit:series-gaps` (script nuevo, **solo lectura**, `--self-test` 5/5; **no es gate**: los huecos son un hecho operativo). Por `(tenantId, tabla, prefijo)` reporta: (1) **huecosDentro** = números ausentes entre el mínimo y el máximo emitidos; (2) **colaReservada** por serie = `nextNumber - 1 - maxEmitido` (>0 si el último intento falló; vuelve a 0 con el siguiente documento); (3) **reservadosSinEmitidos** informativo (contador avanzado sin ningún documento: puede ser limpieza/borrado en bases de prueba, no entra en el veredicto); (4) **duplicados** (fallo de integridad; sale con 1). `--fail-on-gaps` convierte los huecos en rojo si se usa como control puntual. **Límite declarado:** un hueco *anterior al primer documento emitido* de un prefijo no es distinguible de una serie que arrancó más tarde (continuada, saneada o con `startNumber` alto); si hay un documento posterior, el hueco sí aparece como `huecosDentro`.
+- **Evidencia (base `erp_k6_perf`):** sonda con factura de venta sobre ítem con stock 0 ⇒ `400 Stock físico insuficiente…`; `nextNumber` 4162 → 4163 (reservado), siguiente factura correcta `FVE-4163`, `nextNumber` 4164; emitidos `…4161, 4163`. `npm run audit:series-gaps -- --tenant=1` ⇒ `SALE_INVOICE FVE … emitidos=41 min=4122 max=4163 huecosDentro=1 [4162] duplicados=0`. El caso está fijado en `test/document-series-numbering.e2e-spec.ts` (en rojo antes del arreglo: `Expected: 22, Received: 21`).
+
+### H.4 Comparativa antes / después (mismas condiciones)
+
+**k6 `small` completo** (`npm run perf:k6`, 5 VUs, 4 escenarios + bulk + multitenant; `K6_LATENCY_MODE=enforce`):
+
+| Escenario | Antes (`ad9dd8be`) | Después (final) | Δ |
+|---|---|---|---|
+| `sale-invoice-load` | 493 it · 9,85 req/s · p50 383 ms · p95 **790 ms** · p99 **1,16 s** | 592 it · 11,80 req/s · p50 365 ms · p95 **486 ms** · p99 **540 ms** | +20 % throughput · p95 −38 % · p99 −53 % |
+| `kardex-report` (ítem 22) | 5.405 it · 107,8 req/s · p95 58 ms · p99 72 ms | 5.218 it · 103,9 req/s · p95 61 ms · p99 76 ms | sin cambio significativo (ruta no tocada; ruido) |
+| `bulk-import-concurrency` | 20 it · p50 12,49 s · p95 13,45 s · p99 13,59 s · 0 % err | 16 it · p50 17,39 s · p95 18,36 s · p99 18,61 s · **0 % err** | dentro de SLA (45 s/55 s); ver H.5 |
+| `multitenant-isolation` | 576 it · 11,51 req/s · p50 337 ms · p95 626 ms · p99 718 ms · 0 fugas | 461 it · 9,21 req/s · p50 477 ms · p95 583 ms · p99 624 ms · 0 fugas | throughput/p50 con ruido del host; p95/p99 mejor; 0 fugas |
+| **exit** | 0 | **0** (7 escenarios, todos los SLA) | — |
+
+**Venta enfocada, 5 VUs** (rampas 10+30+10 s, dos repeticiones):
+
+| Corrida | Iters | req/s | p50 | p95 | p99 | Esperas de lock (DS) |
+|---|---:|---:|---:|---:|---:|---|
+| antes #1 | 398 | 7,94 | 444 ms | 1,05 s | 1,32 s | 166/166, max 1,65 s |
+| antes #2 | 405 | 8,10 | 453 ms | 1,07 s | 1,42 s | 167/168, max 1,32 s |
+| después #1 | 473 | 9,25 | 405 ms | 785 ms | 1,04 s | **0** |
+| después #2 | 679 | 13,51 | 291 ms | 487 ms | 699 ms | **0** |
+
+**Venta con VUs constantes 30 s (techo; `K6_VUS`/`K6_DURATION`, sin rampas):**
+
+| Carga | Antes | Después | Δ |
+|---|---|---|---|
+| **5 VUs** | 233 it · 7,57 req/s · p50 543 ms · p95 1,34 s · p99 1,83 s · 127 locks DS (max 1,89 s) | 358 it · 11,82 req/s · p50 411 ms · p95 **513 ms** · p99 **1,04 s** · **0 locks** | **+56 %** throughput · p95 −62 % · p99 −43 % |
+| **10 VUs** | 233 it · 7,47 req/s · p50 1,14 s · p95 **2,89 s ✗** · p99 **4,36 s ✗** · 309 locks DS (max 4,04 s) | 430 it · 14,24 req/s · p50 723 ms · p95 **820 ms** · p99 **857 ms** · **0 locks** | **+91 %** throughput · p95 −72 % · p99 −80 % · pasa de **rojo a verde** (SLA 1,5 s / 3 s) |
+| **20 VUs** | no medido (10 VUs ya rompía) | 400 it · 13,22 req/s · p50 1,52 s · p95 **1,73 s ✗ (umbral 1,5 s)** · p99 **1,90 s ✓** · 0 errores · **0 locks** | — |
+
+**`npm run perf` (autocannon, 5 conexiones / 15 s):**
+
+| Escenario | Antes | Después |
+|---|---|---|
+| venta | 9,14 req/s · p50 498 ms · p99 1.191 ms | **11,0 req/s · p50 387 ms · p99 1.133 ms** |
+| compra | 23,5 req/s · p99 790 ms | **28,0 req/s · p99 273 ms** |
+| traspaso | 24,4 req/s · p99 338 ms | 25,9 req/s · p99 415 ms |
+| kardex | 151,3 req/s · p99 67 ms | 150,0 req/s · p99 65 ms |
+| multitenant (1 partner/ítem) | 5,67 req/s · p50 772 ms · p99 **2.137 ms** | 6,34 req/s · p50 782 ms · p99 **1.001 ms** |
+
+**Kardex poblado (ítem 4):** antes 4.893 it · 97,6 req/s · p50 42 ms · p95 64 ms · p99 81 ms (20 movimientos) → después 4.279 it · 85,3 req/s · p50 49 ms · p95 77 ms · p99 96 ms (40 movimientos; más trabajo por request). La ruta del kardex **no se tocó**; no se atribuye a la serie.
+
+**Recursos y locks (`pg_locks` muestreado cada 400 ms + CPU/RSS del proceso):**
+
+| Corrida | CPU (de 1 núcleo) | RSS máx | Conexiones máx | Locks en espera | De ellos `DocumentSeries` |
+|---|---|---:|---:|---:|---:|
+| antes 5 VUs const. | 69,9 % | 624 MB | 6 | 4 (pico muestreo) | **127/127** (qsampler) |
+| antes 10 VUs const. | 63,5 % | 634 MB | 20 | 9 | **309/309**, max 4,04 s |
+| después 5 VUs const. | 98,7 % | 782 MB | 9 | 0 | **0** |
+| después 10 VUs const. | 93,6 % | 643 MB | 50* | 0 | **0** |
+| después 20 VUs const. | 94,3 % | 643 MB | 50* | 0 | **0** |
+| después k6 small (final) | 58,8 % (193 s/328 s) | 1.111 MB | 57 (pool 50 + orquestador) | 4 | **0** (184 locks de stock advisory en bulk) |
+
+(*) El pool creció a 50 con 10/20 VUs (se reutilizaron conexiones ociosas); en las enfocadas de 5 VUs el pico fue 9–10. El RSS de las enfocadas de 5 VUs "antes" (1,45 GB) refleja el pool de 50 ya calentado por la corrida `small` previa; en la comparación enfocada limpia (const. 5 VUs) fue 624 MB antes vs 782 MB después.
+
+**Concurrencia de numeración (script `concurrencia.cjs series`):** antes 20×201, 20 códigos únicos y contiguos, `nextNumber` +20. Después, dos corridas: `FVE-4122…4141` y `FVE-4142…4161`, 20 únicos/contiguos, `nextNumber` +20 exacto, 0 errores, 0 duplicados. **La contigüidad en operación normal se conserva.**
+
+### H.5 Hallazgo colateral del benchmark: deadlock de locks de stock en `bulk-import-concurrency`
+
+En la **primera** corrida posterior (solo con el cambio de series), el `small` completo falló **solo** en `bulk-import-concurrency`: **3 de 15** importaciones con `500` y `40P01 se ha detectado un deadlock` en `lockStockKey` → `upsertStock` → `applyIncomingStock` (`stock-entries.confirm`). El `DETALLE` de PostgreSQL mostró dos transacciones esperándose mutuamente sobre los advisory locks `7:227:11` y `7:235:11` (dos artículos del mismo tenant/almacén): cada confirm recorre sus líneas y toma el lock de stock línea a línea; si dos entradas concurrentes recorren sus líneas en **orden distinto**, se produce el abrazo mortal. Se reprodujo de forma determinista con una sonda propia: 5 entradas de 200 líneas concurrentes en órdenes opuestos ⇒ **2 de 5 con `40P01`**.
+
+**Arreglo (commit `9c6f8b4e`):** en `stock-entries.confirm`, antes de `applyIncomingStock`, se ordenan las líneas por `(almacén, artículo, id)` (`stockItems`). Todas las transacciones adquieren los locks de stock en el mismo orden; no cambia qué se escribe ni los importes (solo puede cambiar el id relativo de los movimientos de kardex de una misma entrada). A/B: misma sonda en órdenes opuestos ⇒ **5/5 `201`, 0 deadlocks**; `bulk-import-concurrency` del `small` final ⇒ **16/16, 0 % errores** y **exit 0**. Es un defecto **preexistente** de ordenación de locks (no de la numeración), expuesto al quitar la serialización que la fila de `DocumentSeries` imponía en la creación de borradores; queda declarado porque el benchmark lo justificó.
+
+### H.6 Tests, gates y A/B rojo→verde
+
+- **Unitario (rojo antes):** `document-series.service.spec.ts` con la prueba «el correlativo se consume en autocommit contra el cliente raíz, NO dentro de la tx» ⇒ **1 failed / 51 passed**; tras el cambio **52/52**. Mocks de `$queryRaw`/`$executeRaw` movidos al cliente raíz; se afirma que `tx.$queryRaw`/`tx.$executeRaw` no se llaman.
+- **E2E de numeración (rojo antes):** `test/document-series-numbering.e2e-spec.ts` ⇒ **4 passed / 1 failed** (`fallo tras reservar el número…`: `Expected: 22, Received: 21`); tras el cambio **5/5**: 20 altas concurrentes únicas y contiguas + `nextNumber` +20; hueco por fallo con `huecosDentro=[4162]`; serie por sucursal (la default de la sucursal gana a la global); serie por tipo (FRV no consume FVE); serie por año (la que cubre la fecha).
+- **Regresión E2E dirigida (16 suites, todas verdes):** `document-series-numbering` (5), `concurrency-confirmations`, `f2-reserva-factura-final`, `purchase-flow`, `sale-credit-note-iva`, `concurrency-documents`, `sales-flow`, `incoming-payments`, `payment-concurrency`, `landed-costs`, `stock-revaluations`, `production-orders`, `production-issues`, `production-receipts`, `delivery-reserve-concurrency`, `branch-required`. La tanda de 15 se partió en dos: 12 PASS y el worker de Jest murió por heap (6 GB) tras la 12.ª (**no** es fallo de producto; el proceso salió 134); las 3 restantes PASS aparte (3 suites / 7 tests). Tras el arreglo de stock se repitieron `stock-flow`, `purchase-flow`, `concurrency-confirmations`, `concurrency-documents`, `document-series-numbering` (**5 suites / 61 tests**) y `inventory-exchange-rate`, `stock-initial-tracking`, `batch-serial-flow`, `n07-compra-no-fiscal-descuento`, `production-receipts`, `landed-costs` (**6 suites / 44 tests**), todas en verde.
+- **`npm test` (suite completa):** primera pasada **380/381 suites, 4.681/4.682 tests**; el único fallo fue `SetupService › T536: toda cita engineGuard resuelve a un throw REAL`, porque el recorte de `document-series.service.ts` movió la línea citada (`:158` → `:111`). Corregida la cita (y el comentario de `concurrency-documents` que atribuía la serialización de E6 a la numeración), `setup.service.spec` queda **40/40** y la suite completa final ⇒ **381 suites / 4.682 tests en verde** (exit 0).
+- **Gates:** `npm run gate:rapido` **7/7 en verde** (96 s); `npm run typecheck:all` **0**; `npm run lint:ci` **0 errores / 0 avisos**; `npm run build` **0**; `audit:series-gaps:self-test` **5/5**; `audit:series-gaps` contra `erp_k6_perf` reporta el hueco 4162; `audit:non-null`, `suppressions`, `collection-caps`, `spec-clock`, `explicit-any`, `fixtures`, `branch-required`, `day-helpers`, `date-class`, `money`, `census:bulk`, `census:inmemory` en verde. `census:bulk:update-baseline` **no** se aplicó: arrastraba deriva ajena (ficheros 914→956) y la cifra que vigila el gate (281 sitios / 0 movibles) no cambia.
+
+### H.7 Veredicto de capacidad actualizado (2 clientes)
+
+- **Antes (`ad9dd8be`):** el techo práctico con SLA p95 < 1,5 s era **~5 escritores concurrentes** (5 VUs const. p95 1,34 s ✓; 10 VUs p95 2,89 s / p99 4,36 s ✗, throughput estancado en 7,5 req/s por la fila de serie).
+- **Después:** **10 VUs constantes** pasan con holgura (**p95 820 ms, p99 857 ms, 0 errores, 14,24 req/s**); **20 VUs** sostienen **p99 1,90 s y 0 errores** (13,22 req/s) pero **p95 1,73 s** cruza el umbral de 1,5 s. El proceso Node va al **94–99 % de un núcleo** ya con 5–10 VUs: el cuello ya **no es `DocumentSeries`** sino la CPU de un solo proceso (y el trabajo por request). La fila de serie dejó de aparecer en `pg_locks` (**0** esperas en todas las corridas posteriores; 166–309 antes).
+- **Veredicto para 2 clientes:** **APTO con holgura para la operación normal** — hasta **~10 usuarios concurrentes facturando a la vez** con p95 < 1,5 s y p99 < 3 s (2–3× el techo anterior), y hasta **~20 concurrentes** con p99 < 2 s y 0 errores si se acepta p95 ~1,7 s. El throughput de un backend es **~14 req/s** de venta (vs ~7,5 antes) y las lecturas siguen holgadas (kardex 104–150 req/s). Los bloqueantes de integridad de (c) ya estaban cerrados en `1c749551`; el «import masivo» sigue siendo la operación más lenta (200 filas ≈ 13–19 s por archivo, 5 VUs compiten entre sí; sin deadlocks tras `9c6f8b4e`). **Siguiente cuello si se quiere más:** CPU del proceso Node (un núcleo) — el `large` (25 VUs) y el multi-proceso/instancias quedan **no medidos**; `medium` (10 VUs) queda validado por esta medición con VUs constantes (30 s, no el perfil de 60 s del README).
+
+### H.8 Limitaciones y lo no medido
+
+1. **Host compartido y ruidoso:** las repeticiones de 5 VUs variaron 9,25–13,51 req/s y p99 0,70–1,04 s; `multitenant-isolation` del `small` bajó de 11,5 a 9,2 req/s en una corrida (p95/p99 mejoraron). Los números son orientativos, no benchmark certificado.
+2. **La línea base de esta sección se re-midió en `ad9dd8be`**; las cifras de B (14:40, `bf31d9db`) no son comparables (host más cargado y sin el throttle de `lastActivityAt`).
+3. **`K6_VUS`/`K6_DURATION` son variables nativas de k6:** al usarlas para el techo, los escenarios corren con VUs **constantes** (sin rampas) y `K6_PROFILE` no aplica; las corridas de 5 VUs con rampas y las de 5/10/20 constantes se reportan por separado. `medium` (60 s) no se corrió; `large` (25) y `enterprise` (50) tampoco.
+4. **20 VUs:** p95 1,73 s > 1,5 s (umbral del repo); p99 1,90 s ✓. No se probó 15 VUs ni se afinó el punto exacto de cruce (entre 10 y 20).
+5. **Bulk:** la línea base pasó 20 imports y la primera corrida posterior falló 3/15 por deadlock de stock (H.5); no es una tasa de fallo estable (sonda 5×200: 2/5 en órdenes opuestos antes; 0/5 después). El arreglo cubre el orden en `stock-entries.confirm`; **no** se ordenan las líneas en el resto de flujos (`applyOutgoingStock`, traspasos, etc.) — un deadlock entre una entrada y otro flujo con orden distinto queda fuera de lo medido.
+6. **Huecos:** la política se probó con un fallo de stock; no se enumeran los fallos posibles de cada familia. Un hueco anterior al primer documento emitido no es distinguible por `audit:series-gaps` (declarado). No hay facturación electrónica.
+7. **Línea base de `census:bulk`:** no se actualizó (deriva ajena); el gate pasó (281/0) y las claves de `document-series` en el baseline quedan con la forma `tx.` anterior (el gate no compara contenido, solo cifras). No se tocó para no mezclar cambios ajenos.
+8. **Bajo el capó de la 1.ª corrida posterior:** no se aisló por qué el `StockEntryItem` de un import quedó en un orden distinto del otro (Prisma inserta las líneas anidadas en orden inverso al array y la lectura de `confirm` no fija `orderBy`); el arreglo hace el orden determinista **en la lectura/lock** y no depende de esa causa.
+9. **No medido:** dos procesos backend (multi-instancia), WAN/TLS, soak, `bulk-import` de artículos (`perf`) que sigue siendo falso verde (`created: 0`), y el resto de familias de documentos en carga (solo venta/compra/traspaso/kardex/bulk/multitenant).
+
+### H.9 Limpieza y estado de servicios
+
+| Acción | Resultado |
+|---|---|
+| Backend efímero `:3301` | **Detenido** al cierre; puerto libre |
+| Base `erp_k6_perf` (+ shadow) | **Eliminada** (`DROP DATABASE`); `erp_db`/`erp_uat2`/on-premise no se tocaron |
+| `:3000` / `:4200` / `:4300` / `:8443` | Vivos y sin reiniciar; `erp-onprem` no se tocó |
+| `erp_test` | Solo el uso normal de `npm run test:e2e` (sincronización de esquema y suites dirigidas) |
+| Evidencia | `%TEMP%\perf-series\` + copia `erp-frontend\test-results\perf-series\` |
+| `docs/plans/informe-carga.md` | Actualizado en la raíz, **sin commitear** (lo hará el root) |
