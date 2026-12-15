@@ -12,6 +12,11 @@
 #   backend   → host 127.0.0.1:${BACKEND_PORT:-3200} → :3000 (solo loopback/diagnóstico)
 #   db        → host 127.0.0.1:${DB_PORT:-55432} → :5432 (solo loopback/diagnóstico)
 #
+# Con TLS (TLS_MODE=internal|acme en .env) los scripts añaden
+# `docker-compose.tls.yml`: Caddy publica 443/80 (o TLS_HTTPS_PORT/TLS_HTTP_PORT)
+# y es el único punto de entrada; el frontend queda en 127.0.0.1 y nginx deja de
+# ser público. Ver README §6.
+#
 # El backend NO se publica a la LAN: el único punto de entrada para usuarios es
 # nginx, que sirve el frontend y proxea /api/ → backend:3000 (sin CORS, mismo
 # origen). Los puertos loopback de backend/db existen para healthchecks,
@@ -60,6 +65,12 @@ services:
     image: erp-onprem-backend:${ERPNET_VERSION:-local}
     restart: unless-stopped
     stop_grace_period: 30s
+    # Endurecimiento: la API corre como usuario `node` (uid/gid 1000, ya existe
+    # en node:22-slim), no como root. La imagen no escribe en /app en runtime:
+    # las migraciones/seed solo escriben en PostgreSQL y los scripts montados se
+    # leen read-only. Si una versión futura necesitara escribir en /app, definir
+    # BACKEND_USER=0:0 en .env (ver README §6/§12).
+    user: "${BACKEND_USER:-1000:1000}"
     depends_on:
       db:
         condition: service_healthy
@@ -146,6 +157,11 @@ services:
         condition: service_healthy
     environment:
       TZ: ${TZ:-America/La_Paz}
+      # nginx confía en X-Forwarded-For solo si la conexión viene de este CIDR.
+      # Por defecto 127.0.0.1/32 (modo directo: no confía en nadie). Con el
+      # overlay TLS pasa a 172.16.0.0/12 (red Docker de Caddy); ver
+      # docker-compose.tls.yml y onprem/nginx.conf.
+      ONPREM_TRUSTED_PROXY_CIDR: ${ONPREM_TRUSTED_PROXY_CIDR:-127.0.0.1/32}
     ports:
       - "${FRONTEND_BIND:-0.0.0.0}:${FRONTEND_PORT:-4300}:80"
     healthcheck:

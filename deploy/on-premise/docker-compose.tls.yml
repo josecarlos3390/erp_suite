@@ -1,0 +1,94 @@
+# ============================================================================
+# ERP Suite — overlay ON-PREMISE con TLS (Caddy delante del frontend nginx)
+# ============================================================================
+# NO se usa solo: se superpone al compose base. Los scripts del paquete
+# (install.sh / update.sh / backup.sh / restore.sh) lo añaden automáticamente
+# cuando `.env` tiene TLS_MODE=internal o TLS_MODE=acme. Para comandos manuales:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.tls.yml ps
+#   docker compose -f docker-compose.yml -f docker-compose.tls.yml logs -f caddy
+#
+# (o definí COMPOSE_FILE=docker-compose.yml:docker-compose.tls.yml en .env —
+# en Windows el separador es `;`).
+#
+# Qué añade:
+#   caddy → publica ${TLS_BIND}:${TLS_HTTP_PORT} (redirect) y
+#           ${TLS_BIND}:${TLS_HTTPS_PORT} (HTTPS) → proxy a frontend:80.
+#           Termina TLS (ACME o CA interna), redirige HTTP→HTTPS y quita la
+#           cabecera Server. Las cabeceras de seguridad las emite nginx.
+#
+# Qué cambia del base:
+#   frontend → ONPREM_TRUSTED_PROXY_CIDR pasa a 172.16.0.0/12 (red Docker) para
+#              que nginx resuelva la IP real del cliente desde el
+#              X-Forwarded-For que añade Caddy. En modo TLS el frontend debe
+#              quedar en 127.0.0.1 (FRONTEND_BIND=127.0.0.1; lo fija
+#              install.sh y lo valida _lib.sh): el único puerto público es Caddy.
+#   backend/db → siguen en 127.0.0.1 (loopback), sin cambios.
+#
+# Puertos por defecto en producción: 443 (HTTPS) y 80 (redirect). En pruebas
+# locales se pueden mover con TLS_HTTPS_PORT/TLS_HTTP_PORT (p. ej. 8443/8080)
+# y PUBLIC_DOMAIN=localhost sin tocar el stack de :4300.
+# ============================================================================
+services:
+  caddy:
+    image: ${CADDY_IMAGE:-caddy:2.10-alpine}
+    restart: unless-stopped
+    stop_grace_period: 10s
+    depends_on:
+      frontend:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ:-America/La_Paz}
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?Definir PUBLIC_DOMAIN en .env (dominio o localhost; ver README §6)}
+      TLS_EMAIL: ${TLS_EMAIL:-}
+      TLS_HTTPS_PORT: ${TLS_HTTPS_PORT:-443}
+    ports:
+      # HTTP: solo redirige a HTTPS (y responde los challenges ACME).
+      - "${TLS_BIND:-0.0.0.0}:${TLS_HTTP_PORT:-80}:80"
+      # HTTPS: el puerto de cliente es también el puerto interno del contenedor
+      # (Caddy escucha en https_port=$TLS_HTTPS_PORT) para que el redirect
+      # conserve :8443 en local; en producción $TLS_HTTPS_PORT=443.
+      - "${TLS_BIND:-0.0.0.0}:${TLS_HTTPS_PORT:-443}:${TLS_HTTPS_PORT:-443}"
+    volumes:
+      # El Caddyfile se elige por TLS_MODE: internal (CA propia) o acme (dominio real).
+      - ./caddy/Caddyfile.${TLS_MODE:-internal}:/etc/caddy/Caddyfile:ro
+      - ./caddy/common.caddy:/etc/caddy/common.caddy:ro
+      # Persistencia de la CA interna, certificados, claves y cuenta ACME.
+      # `docker compose down` NO los borra; `down -v` sí (no hacerlo sin querer).
+      - caddy_data:/data
+      - caddy_config:/config
+    healthcheck:
+      # Prueba TLS real + proxy hasta nginx (/healthz). --resolve usa el SNI del
+      # dominio público aunque conecte a 127.0.0.1; -k tolera la CA interna y la
+      # emisión inicial de ACME. Si el certificado no se puede servir, falla.
+      test:
+        [
+          "CMD-SHELL",
+          "curl -ksf --resolve \"${PUBLIC_DOMAIN}:${TLS_HTTPS_PORT:-443}:127.0.0.1\" \"https://${PUBLIC_DOMAIN}:${TLS_HTTPS_PORT:-443}/healthz\" >/dev/null || exit 1",
+        ]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      # En ACME la primera emisión puede tardar (DNS + challenge); margen amplio.
+      start_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks:
+      - erp-net
+
+  frontend:
+    environment:
+      # nginx confía en X-Forwarded-For solo desde la red Docker (Caddy). El
+      # nginx del frontend queda en 127.0.0.1 en modo TLS; ningún cliente
+      # externo lo alcanza. Si la red Docker no está en 172.16.0.0/12, definí
+      # ONPREM_TRUSTED_PROXY_CIDR en .env con el CIDR real (ver README §6).
+      ONPREM_TRUSTED_PROXY_CIDR: ${ONPREM_TRUSTED_PROXY_CIDR:-172.16.0.0/12}
+
+volumes:
+  caddy_data:
+    name: ${COMPOSE_PROJECT_NAME:-erp-onprem}_caddy_data
+  caddy_config:
+    name: ${COMPOSE_PROJECT_NAME:-erp-onprem}_caddy_config

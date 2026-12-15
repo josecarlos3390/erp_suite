@@ -258,6 +258,11 @@ echo ""
 echo "→ Arrancando de nuevo el stack (migraciones idempotentes; el seed NO se repite)…"
 compose up -d --remove-orphans
 wait_stack_healthy "${HEALTH_TIMEOUT:-900}"
+TLS_MODE_NOW="$(read_env TLS_MODE off)"
+if [[ "$TLS_MODE_NOW" != "off" ]]; then
+  wait_tls_healthy "${TLS_TIMEOUT:-180}"
+  verify_tls_public
+fi
 
 # ── 8. Verificación de datos ───────────────────────────────────────────────
 COUNTS_AFTER="$(db_counts 2>/dev/null || echo 'n/a')"

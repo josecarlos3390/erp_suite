@@ -1,0 +1,19 @@
+# ============================================================================
+# Directivas comunes del vhost HTTPS (se importan desde Caddyfile.internal y
+# Caddyfile.acme).
+# ============================================================================
+# Caddy SOLO termina TLS, redirige HTTP→HTTPS y proxea al nginx interno
+# (`frontend:80`). Las cabeceras de seguridad (HSTS, CSP, Permissions-Policy,
+# X-Content-Type-Options, X-Frame-Options, Referrer-Policy) las emite el nginx
+# interno para TODOS los caminos (con Caddy delante y en modo directo); Caddy
+# reenvía `X-Forwarded-Proto: https`, que es lo que activa HSTS en nginx. Así
+# hay una sola definición de cabeceras (onprem/nginx.conf) y no se duplican.
+#
+# `-Server`: quita la cabecera Server (Caddy no la añade y también elimina la
+# de nginx: "nginx" sin versión; server_tokens off en nginx).
+
+reverse_proxy frontend:80 {
+	# La IP real del cliente la resuelve nginx con `real_ip` a partir de la
+	# cabecera X-Forwarded-For que añade Caddy (ver onprem/nginx.conf).
+	header_up X-Real-IP {remote_host}
+}

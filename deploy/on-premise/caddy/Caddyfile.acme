@@ -1,0 +1,44 @@
+# ============================================================================
+# Caddyfile — TLS_MODE=acme (dominio real; certificado automático)
+# ============================================================================
+# Caddy obtiene y renueva el certificado automáticamente por ACME (por defecto
+# Let's Encrypt y, si falla, ZeroSSL) usando los challenges HTTP-01 (puerto 80)
+# y TLS-ALPN-01 (puerto 443). Requisitos:
+#   - DNS del dominio (A/AAAA) apuntando al servidor;
+#   - puertos 80 y 443 accesibles desde Internet (o reenviados a Caddy);
+#   - TLS_HTTP_PORT=80 y TLS_HTTPS_PORT=443 (o el NAT externo reenvía 80→80 y
+#     443→443 del contenedor).
+# El certificado y la cuenta ACME se guardan en el volumen `caddy_data`: un
+# recreate/update no pierde la emisión y la renovación es automática.
+#
+# Variables (las pasa docker-compose.tls.yml desde .env):
+#   PUBLIC_DOMAIN  dominio real (sin esquema ni puerto)
+#   TLS_EMAIL      email de la cuenta ACME (obligatorio en este modo)
+#   TLS_HTTPS_PORT puerto HTTPS (443 en producción)
+#
+# `auto_https disable_redirects` solo desactiva el redirect automático; los
+# challenges ACME siguen activos (Caddy los atiende en el puerto 80/443 antes
+# de las rutas del sitio). El redirect lo declaramos nosotros para respetar
+# TLS_HTTPS_PORT.
+# ============================================================================
+{
+	http_port 80
+	https_port {$TLS_HTTPS_PORT:443}
+	admin off
+	email {$TLS_EMAIL}
+	auto_https disable_redirects
+}
+
+# HTTP → HTTPS (301).
+http://{$PUBLIC_DOMAIN} {
+	@defaultPort expression {env.TLS_HTTPS_PORT} == "443"
+	redir @defaultPort https://{$PUBLIC_DOMAIN}{uri} permanent
+	redir https://{$PUBLIC_DOMAIN}:{$TLS_HTTPS_PORT:443}{uri} permanent
+	header -Server
+}
+
+# Vhost HTTPS: certificado automático por ACME (Let's Encrypt / ZeroSSL).
+{$PUBLIC_DOMAIN} {
+	header -Server
+	import /etc/caddy/common.caddy
+}

@@ -25,7 +25,7 @@ El listado muestra **Usuario** (nombre), **Usuario** (login), **Email**, **Rol**
    - **Nombre** (cómo se muestra en la aplicación).
    - **Usuario** (el login; sin espacios).
    - **Email (opcional)**.
-   - **Contraseña \*** (mínimo 6 caracteres).
+   - **Contraseña \*** — **temporal**: debe cumplir la política (mínimo 10 caracteres, al menos 3 de 4 clases —mayúscula, minúscula, número y símbolo—, distinta del usuario y del correo, y no común). El usuario **debe cambiarla en su primer acceso**.
    - **Rol \*** — perfil base: **Usuario** o **Administrador**.
    - **Sucursal por defecto** — «La sucursal a la que está asignado este usuario». **Asígnela siempre**: los documentos se crean con la sucursal del usuario y sin sucursal el sistema no puede determinarla.
    - **Almacén por defecto** — almacén que usará al crear documentos (se elige dentro de la sucursal).
@@ -39,19 +39,21 @@ El listado muestra **Usuario** (nombre), **Usuario** (login), **Email**, **Rol**
 
 ![Nuevo usuario](img/66-usuario-nuevo.png)
 
-**Resultado esperado:** el usuario aparece **Activo** en el listado y puede iniciar sesión con la contraseña definida.
+**Resultado esperado:** el usuario aparece **Activo** en el listado; en su primer inicio de sesión entra con la contraseña temporal y el sistema lo lleva a **Cambiar contraseña** antes de dejarlo operar. Hasta que la cambie, el resto de pantallas responde **«Debes cambiar tu contraseña antes de continuar»**.
 
 ### 1.2 Editar, desactivar y restablecer contraseña
 
 1. Abra el usuario desde el listado (acción **Ver/Editar**).
 2. La ficha se abre en modo **«Ver usuario»**. Pulse **Editar** para modificarla.
 3. La ficha muestra los mismos bloques que el alta, más **ESTADO** con el interruptor **Usuario activo** («Controla si el usuario puede iniciar sesión en el sistema»).
-4. **Nueva contraseña (dejar vacío para no cambiar):** escriba una nueva solo si va a restablecerla.
+4. **Nueva contraseña (dejar vacío para no cambiar):** escriba una nueva solo si va a restablecerla. Debe cumplir la política (mínimo 10, 3 de 4 clases, distinta del usuario/correo y no común ni igual a la actual). Al guardarla, la cuenta queda marcada con **cambio obligatorio** y se revocan las sesiones abiertas del usuario.
 5. Guarde los cambios y vuelva al listado.
 
 ![Ficha de usuario (vendedor1)](img/67-usuario-detalle.png)
 
 > **Recomendación:** en lugar de eliminar usuarios, **desactívelos** con el interruptor de estado. Así conserva la trazabilidad de los documentos que emitieron.
+
+> **Reset desde el panel de superadministrador:** el botón **Resetear contraseña** de la ficha de usuarios del tenant aplica la misma política y también deja la contraseña como **temporal** (cambio obligatorio en el siguiente acceso).
 
 ### 1.3 Errores típicos de usuarios
 
@@ -59,7 +61,11 @@ El listado muestra **Usuario** (nombre), **Usuario** (login), **Email**, **Rol**
 |---------|-------|----------|
 | «El botón Crear usuario está deshabilitado» | Faltan campos obligatorios (Nombre, Usuario, Contraseña, Rol). | Completar los campos marcados con \*. |
 | «El usuario ya existe» | El login está repetido. | Elegir otro nombre de usuario. |
-| «La contraseña debe tener al menos 6 caracteres» | Contraseña demasiado corta. | Usar una contraseña de 6 o más caracteres. |
+| «La contraseña debe tener al menos 10 caracteres» / «…al menos 3 de estas 4 clases…» | La contraseña no cumple la política. | Usar una contraseña de 10+ caracteres con mayúsculas, minúsculas, números y algún símbolo (por ejemplo `Temporal#2026`). |
+| «La contraseña no puede ser igual al nombre de usuario / al correo electrónico» | La contraseña coincide con la identidad de la cuenta. | Elegir una contraseña que no sea el usuario, el correo ni la parte anterior a la `@`. |
+| «La contraseña es demasiado común…» | La contraseña está en la lista corta de contraseñas frecuentes (`Password123!`, `Admin1234!`, `bienvenida123`, …). | Elegir una contraseña distinta y propia. |
+| El usuario entra con la contraseña temporal y no puede abrir ninguna pantalla | Tiene **cambio obligatorio** pendiente (alta, reset o seed). | Pedirle que complete **Cambiar contraseña**; el aviso indica «Debes cambiar tu contraseña antes de continuar». |
+| «Tu cuenta está bloqueada temporalmente…» | **10 intentos fallidos** en esa cuenta. | Esperar **15 minutos**; el mensaje indica el tiempo restante. Revisar con el usuario si está escribiendo bien la contraseña. |
 | El usuario no puede crear documentos | No tiene **sucursal por defecto** u **almacén** asignado, o no tiene permiso sobre el módulo. | Asignar sucursal/almacén y revisar el rol (apartado 2). |
 | El usuario no ve una pantalla | Su rol no tiene el permiso del módulo. | Agregar el permiso al rol o asignarle un rol adecuado. |
 | El usuario no puede ver costos/descuentos en artículos | Los controles de **VISIBILIDAD DE PESTAÑAS** están apagados. | Activarlos en la ficha del usuario. |
@@ -75,9 +81,15 @@ Un rol agrupa permisos por módulo y acción («estilo licencia ERP: Profesional
 | Rol | Código | Descripción | Permisos |
 |-----|--------|-------------|----------|
 | Administrador | `ADMIN` | Acceso total al sistema | 1 permiso (`*:*`) |
-| Usuario | `USER` | Rol base del usuario | 0 permisos propios |
+| Usuario | `USER` | Rol base del usuario | 0 permisos **adicionales** en el AccessRole; el rol legacy `USER` concede el **mínimo operativo** (ver nota) |
 
 Los roles de sistema **no se pueden renombrar ni borrar**; **sí se editan sus permisos** (salvo el acceso total del `ADMIN`, que no requiere permisos individuales).
+
+> **Qué trae el rol base `USER` (mínimo operativo desde 2026-12-14).** El rol legacy `USER` concede lo necesario para operar: **dashboard**; **socios** (ver/crear/editar) y lectura de artículos, grupos, unidades, listas de precios, impuestos, condiciones de pago, tipos de cambio, sucursales, almacenes, bancos y cuentas; **documentos de venta** (cotizaciones, pedidos, entregas, facturas, facturas de reserva, devoluciones y notas de crédito), **compras**, **inventario** (entradas, salidas, transferencias, ajustes, revalorizaciones, lotes y seriados), **producción**, **cobros y pagos**, **POS**, **costos de importación** y los módulos operativos del canal (pedidos web, promociones, reseñas, solicitudes). Conserva además la **lectura** de `settings`, `users` y `document-series` (los formularios y selectores la necesitan) y `search`/`document-flow`.
+>
+> **Lo que ya NO trae por defecto** (se concede con un **rol de acceso** desde `/roles`, o con `ADMIN`): `audit-logs`, `tenant-health`, `tenants`, `query-manager`, `approvals`, `billing`, `reports`, `journal-entries`, `sap-integration`, `permissions`, la **escritura** de `settings`, `document-series`, `warehouses` y `branches`, ni `users:create/edit`.
+>
+> **Implicancia para `vendedor1` / `comprador1`:** siguen operando con el rol base (ventas, compras, inventario, tesorería y maestros de lectura) y dejan de ver auditoría, configuración, reportes, asientos, SAP y administración. Si necesitan una pantalla extra (por ejemplo **Informes** o **Asientos**), asígneles el rol de acceso correspondiente (`CRM`, `FINANCIERA`, `LOGISTICA`, `PROFESIONAL` o uno a medida). En el seed, `vendedor1`/`vendedor2` reciben además el AccessRole **CRM**.
 
 ![Roles de acceso](img/68-roles.png)
 
@@ -143,7 +155,7 @@ Hay **dos niveles de acceso distintos**:
 
 1. **Mínimo privilegio:** asigne a cada usuario solo los módulos y acciones que necesita. Prefiera roles por función (ventas, compras, contabilidad, almacén) antes que dar `ADMIN`.
 2. **Una cuenta por persona:** no comparta usuarios; la trazabilidad (quién emitió cada documento y los **Logs de auditoría**) depende de ello.
-3. **Contraseñas:** mínimo 6 caracteres; use contraseñas largas y distintas de las de otros sistemas; cámbielas ante cualquier sospecha.
+3. **Contraseñas:** mínimo **10 caracteres** y al menos **3 de 4 clases** (mayúscula, minúscula, número y símbolo); distintas del usuario/correo, de las comunes y de la anterior; use contraseñas largas y distintas de las de otros sistemas; cámbielas ante cualquier sospecha. El sistema bloquea la cuenta **15 minutos** tras **10 intentos fallidos** y obliga a cambiar toda contraseña temporal en el primer acceso.
 4. **Cuentas de servicio:** para usuarios de consulta o integración, cree cuentas propias con permisos de solo lectura y desactívelas cuando ya no se usen.
 5. **Desactivar en lugar de borrar:** conserva el historial y evita documentos huérfanos.
 6. **Revisar accesos periódicamente:** repase usuarios activos, roles y la matriz de permisos; revoque lo que ya no corresponda.
@@ -156,7 +168,10 @@ Hay **dos niveles de acceso distintos**:
 
 | Síntoma | Solución rápida |
 |---------|-----------------|
-| Un usuario nuevo no puede entrar | Verificar que esté **Activo** y que la contraseña cumpla el mínimo. |
+| Un usuario nuevo no puede entrar | Verificar que esté **Activo**, que la contraseña temporal cumpla la política y que la escriba tal cual. |
+| Un usuario nuevo entra y no ve pantallas / «Debes cambiar tu contraseña antes de continuar» | Es su **primer acceso** con contraseña temporal: debe cambiarla en la pantalla de cambio obligatorio. |
+| «Tu cuenta está bloqueada temporalmente…» | 10 intentos fallidos: espere 15 minutos; un login correcto posterior limpia el contador. |
+| El usuario no ve Auditoría, Reportes, Asientos, SAP o Administración | Esos módulos salieron del default de `USER` (mínimo operativo): asigne un **rol de acceso** que los conceda. |
 | Un usuario ve el menú pero una pantalla le da error de permisos | Revisar el permiso del módulo/acción en su rol (2.2–2.3). |
 | Un usuario no puede emitir documentos | Asignar **sucursal** y **almacén** por defecto; revisar restricción de almacenes. |
 | Cambié permisos y el usuario sigue igual | Pedirle que **cierre sesión y vuelva a entrar** para refrescar sus permisos. |

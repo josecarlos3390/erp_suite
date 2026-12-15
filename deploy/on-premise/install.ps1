@@ -30,14 +30,53 @@
 .PARAMETER NoBuild
   No reconstruir imágenes (usa las ya construidas).
 
+.PARAMETER Tls
+  Activa TLS con Caddy: "internal" (CA propia; local/IP/LAN), "acme" (dominio
+  real) u "off". Con -EnableTls (sin valor) install.sh elige acme si -Domain es
+  un dominio público y hay -Email; si no, internal.
+
+.PARAMETER Domain
+  Dominio público (PUBLIC_DOMAIN), sin esquema ni puerto.
+
+.PARAMETER Email
+  Email de la cuenta ACME (obligatorio con -Tls acme).
+
+.PARAMETER HttpsPort
+  Puerto HTTPS publicado (TLS_HTTPS_PORT; por defecto 443).
+
+.PARAMETER HttpPort
+  Puerto HTTP para el redirect (TLS_HTTP_PORT; por defecto 80).
+
+.PARAMETER ProjectName
+  Proyecto Compose (por defecto erp-onprem).
+
+.PARAMETER BackendPort
+  Puerto loopback del backend (BACKEND_PORT). Por defecto 3200.
+
+.PARAMETER DbPort
+  Puerto loopback de PostgreSQL (DB_PORT). Por defecto 55432.
+
+.PARAMETER EnableTls
+  Equivale a `--tls` sin valor (modo automático: acme si -Domain es público y
+  hay -Email; si no, internal).
+
 .PARAMETER Bash
   Ruta explícita a bash.exe (si Git no está en las rutas habituales).
 #>
 param(
     [string]$Url = "",
     [string]$Port = "",
+    [string]$Tls = "",
+    [string]$Domain = "",
+    [string]$Email = "",
+    [string]$HttpsPort = "",
+    [string]$HttpPort = "",
+    [string]$ProjectName = "",
+    [string]$BackendPort = "",
+    [string]$DbPort = "",
     [switch]$Yes,
     [switch]$NoBuild,
+    [switch]$EnableTls,
     [string]$Bash = ""
 )
 
@@ -68,6 +107,15 @@ if (-not $Bash -or -not (Test-Path -LiteralPath $Bash)) {
 $bashArgs = @()
 if ($Url) { $bashArgs += @("--url", $Url) }
 if ($Port) { $bashArgs += @("--port", $Port) }
+if ($Tls) { $bashArgs += @("--tls=$Tls") }
+elseif ($EnableTls) { $bashArgs += "--tls" }
+if ($Domain) { $bashArgs += @("--domain", $Domain) }
+if ($Email) { $bashArgs += @("--email", $Email) }
+if ($HttpsPort) { $bashArgs += @("--https-port", $HttpsPort) }
+if ($HttpPort) { $bashArgs += @("--http-port", $HttpPort) }
+if ($ProjectName) { $bashArgs += @("--project-name", $ProjectName) }
+if ($BackendPort) { $bashArgs += @("--backend-port", $BackendPort) }
+if ($DbPort) { $bashArgs += @("--db-port", $DbPort) }
 if ($Yes) { $bashArgs += "--yes" }
 if ($NoBuild) { $bashArgs += "--no-build" }
 

@@ -11,6 +11,29 @@ en local con Docker**. El stack queda **corriendo y sano** en el proyecto `erp-o
 (puertos 4300/3200/55432). Evidencia cruda (logs, capturas, resumen JSON) en
 `erp-frontend/test-results/onpremise/` (gitignored) y copia en `%TEMP%\onpremise\`.
 
+> **Nota de continuidad — lote TLS / endurecimiento (mismo 2026-12-14).** Este documento
+> conserva íntegra la evidencia del **lote base** (instalación sin TLS, backup/restore,
+> update, reinicio, rollback). El lote posterior añadió **Caddy/TLS** (overlay
+> `docker-compose.tls.yml`, `TLS_MODE=internal|acme`), **HSTS/CSP/Permissions-Policy**,
+> cierre de `/metrics`/`/api-docs`/`/api-json` en el vhost público, **backend no root** y
+> secretos fuertes generados/validados; su evidencia medida está en
+> [`EVIDENCIA-TLS.md`](EVIDENCIA-TLS.md). Las limitaciones de la §11 sobre «TLS no va
+> incluido» quedan **superadas** por ese lote; el resto de limitaciones sigue vigente.
+> El stack `erp-onprem` de :4300 **no se tocó** durante el lote TLS: sigue con las
+> imágenes `…cliente-b.1` de este documento; el lote TLS se probó en un stack aislado
+> `erp-onprem-tls` (8443/8080) y construyó la etiqueta `…cliente-b.2`.
+>
+> **Cierre credenciales + TLS (2026-12-14, noche).** Un lote posterior aplicó el
+> **código final** (`backend-erp` `ad9dd8be` + `erp-frontend` `c125d21a` + fix de
+> bootstrap `8ed3ba95`): migración `20261214120000_p1_credentials_policy`, cambio
+> obligatorio de contraseña en el primer acceso, política, bloqueo por cuenta 423,
+> y la verificación final del paquete (update de `:4300` a `.b.3`, instalación
+> limpia TLS con `.b.4`, primer acceso débil→fuerte, FVE-1, PDF, rate-limit,
+> bloqueo, update TLS, backup/restore). Su evidencia está en
+> [`EVIDENCIA-FINAL-ONPREM.md`](EVIDENCIA-FINAL-ONPREM.md); el stack `:4300`
+> quedó actualizado y sano. Lo medido en este documento (lote base) se conserva
+> como historia; las cifras de imágenes/commits de este documento son del lote base.
+
 ---
 
 ## 1. Entorno de la prueba

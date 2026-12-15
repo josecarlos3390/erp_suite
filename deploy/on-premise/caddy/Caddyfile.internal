@@ -1,0 +1,38 @@
+# ============================================================================
+# Caddyfile — TLS_MODE=internal (CA propia de Caddy; local, IP o LAN)
+# ============================================================================
+# Para local / IP / nombres internos que NO tienen certificado público. Caddy
+# genera su propia CA raíz ("Caddy Local Authority") y firma el certificado del
+# sitio; la CA raíz queda persistida en el volumen `caddy_data`
+# (/data/caddy/pki/authorities/local/root.crt) y se instala en los clientes que
+# deban confiar (ver README §6).
+#
+# Variables (las pasa docker-compose.tls.yml desde .env):
+#   PUBLIC_DOMAIN  host del sitio (por defecto localhost)
+#   TLS_HTTPS_PORT puerto HTTPS (443 en producción; 8443 en pruebas locales)
+#
+# `auto_https disable_redirects`: el redirect HTTP→HTTPS lo declaramos nosotros
+# abajo para que respete TLS_HTTPS_PORT (el redirect automático de Caddy asume
+# el 443 "de cliente"; con http_port/https_port internos no sirve para :8443).
+# ============================================================================
+{
+	http_port 80
+	https_port {$TLS_HTTPS_PORT:443}
+	admin off
+	auto_https disable_redirects
+}
+
+# HTTP → HTTPS (301). Conserva host, ruta y query. Solo para el host público.
+http://{$PUBLIC_DOMAIN:localhost} {
+	@defaultPort expression {env.TLS_HTTPS_PORT} == "443"
+	redir @defaultPort https://{$PUBLIC_DOMAIN:localhost}{uri} permanent
+	redir https://{$PUBLIC_DOMAIN:localhost}:{$TLS_HTTPS_PORT:443}{uri} permanent
+	header -Server
+}
+
+# Vhost HTTPS con certificado emitido por la CA interna de Caddy.
+{$PUBLIC_DOMAIN:localhost} {
+	tls internal
+	header -Server
+	import /etc/caddy/common.caddy
+}

@@ -13,6 +13,9 @@ out/
 .env.local
 .env.*.local
 
+# Evidencia local de agentes (logs/capturas; no versionar)
+test-results/
+
 # IDE
 .vscode/
 .idea/

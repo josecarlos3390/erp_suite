@@ -12,7 +12,10 @@
 #   3. `docker compose up -d`: recrea backend/frontend si cambió la imagen o el
 #      entorno. El entrypoint del backend corre `prisma migrate deploy` + SQL
 #      manuales; el seed de ejemplo NO se repite (marcador `_onprem_state`).
-#   4. Espera health y compara conteos de tablas clave antes/después.
+#      Si `.env` tiene TLS_MODE=internal|acme, los scripts añaden el overlay
+#      docker-compose.tls.yml: Caddy se crea/recrea y sirve HTTPS.
+#   4. Espera health, verifica TLS (si aplica) y compara conteos de tablas
+#      clave antes/después.
 #
 # El volumen `erp-onprem_pgdata` no se toca: `up`/`down` (sin -v) lo conservan.
 # Rollback: ver README §"Actualización y rollback" (restaurar dump + volver a
@@ -101,6 +104,11 @@ compose up -d --remove-orphans
 
 # ── 4. Health ──────────────────────────────────────────────────────────────
 wait_stack_healthy "${HEALTH_TIMEOUT:-900}"
+TLS_MODE_NOW="$(read_env TLS_MODE off)"
+if [[ "$TLS_MODE_NOW" != "off" ]]; then
+  wait_tls_healthy "${TLS_TIMEOUT:-180}"
+  verify_tls_public
+fi
 
 # ── 5. Verificación de datos ───────────────────────────────────────────────
 COUNTS_AFTER="$(db_counts 2>/dev/null || echo 'n/a')"
@@ -119,6 +127,9 @@ echo " Actualización completada en $((SECONDS - STARTED))s"
 echo "============================================================================"
 echo "  Versión de imagen: $(read_env ERPNET_VERSION local)"
 echo "  ERP: $(read_env FRONTEND_URL)"
+if [[ "$TLS_MODE_NOW" != "off" ]]; then
+  echo "  TLS: ${TLS_MODE_NOW} · https://$(read_env PUBLIC_DOMAIN):$(read_env TLS_HTTPS_PORT 443) · redirect :$(read_env TLS_HTTP_PORT 80)"
+fi
 echo "  Si algo no funciona: revisá 'docker compose logs backend' y, si hace falta,"
 echo "  restaurá el backup 'pre-update' con: bash restore.sh --latest"
 echo "============================================================================"

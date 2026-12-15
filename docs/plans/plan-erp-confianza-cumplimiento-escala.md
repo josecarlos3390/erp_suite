@@ -190,6 +190,15 @@ Con las definiciones del usuario (sin facturación electrónica, 2 clientes, amb
 | **Concurrencia** | **3 carreras P0/P1 corregidas** (`1c749551`): doble confirm de compra (2 asientos/2 movimientos/stock duplicado), doble confirm de salida, doble `apply-balance`; barrido de confirmaciones con lock + revalidación; **10 escenarios/13 invariantes en rojo → 0 fallos**; `lastActivityAt` máx. 1/min |
 | **Pendiente antes de producción** | Política de credenciales (cambio forzado/contraseñas robustas/bloqueo), default USER sobre-privilegiado, **TLS en on-premise**, `DocumentSeries` (secuencia/huecos o separar series) y **re-medir carga**; `apply-balance` vs `createOne` (mismo socio, facturas distintas); `production-issues/receipts.create`; `commission-settlements`; dependencias (1 critical/8 high backend, 1/3 FE); backups cifrados/offsite; CSP; `/metrics`/`/api-json` públicos; `JWT_SECRET` local corto; Railway 404 |
 
+## Credenciales y TLS (2026-12-14)
+
+| Frente | Estado |
+|---|---|
+| **Credenciales** | **P1 cerrados** (`ad9dd8be`, `c125d21a`; migración `20261214120000_p1_credentials_policy`): cambio obligatorio en primer acceso (403 `PASSWORD_CHANGE_REQUIRED`), política (mín. 10, 3 de 4 clases, no usuario/común/anterior; 400 `PASSWORD_POLICY_VIOLATION`), bloqueo 10 fallos→423 15 min, `JWT_SECRET` fuerte obligatorio en producción, USER por defecto mínimo; pantalla `/change-password`; verificado en vivo con tenant `cli-pwd` (limpiado) |
+| **TLS on-premise** | **Implementado y probado** (`474ec3a2` + `deploy/on-premise/`): Caddy overlay (`internal`/`acme`), redirect 301, HSTS/CSP/Permissions-Policy, cookies `Secure`, backend no root, `/metrics`+`/api-json`+`/api-docs` cerrados en vhost público, secretos generados, `validate_env` 12/12; stack TLS aislado 8443/8080 con FVE-1/FVE-2 y PDF OK |
+| **Verificación final on-premise** | **Verde** (`deploy/on-premise/EVIDENCIA-FINAL-ONPREM.md`): instalación limpia TLS con seed real y **cambio obligatorio en el primer acceso** (débil→400, fuerte→200, `admin123`→401, re-login, FVE-1 250,00, PDF, **0 errores de consola**), rate limit por IP real (429), lockout 423, update TLS 79 s (Caddy/CA intactos), backup/restore 77 s; **fix `8ed3ba95`**: el bootstrap ya no pide `/settings`/`/currencies` con `mustChangePassword` (Karma 4.013). Demo `:4300` `.b.4` (admin/admin123) y TLS `:8443` `.b.5` (`admin`/`OnPrem2026!Prueba`) |
+| **Pendiente** | ACME real (requiere dominio+DNS+80/443), proxy TLS externo, `restore.sh` con TLS ya probado, CSP nonce/hash, dump cifrado/offsite, `settings:view`/`users:view` (a decisión de producto), dependencias critical/high, superadmin sin lockout, `DocumentSeries` + re-medir carga, importación de datos reales y despliegue productivo de Cliente B |
+
 ## Métricas de éxito (cuadro de mando)
 
 - **Exactitud:** documentos con tasa incorrecta = 0; cuadre de reportes fiscales al centavo.

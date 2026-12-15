@@ -33,13 +33,17 @@ El ingreso tiene **dos pasos**: primero se elige la empresa y después se escrib
 
 **Resultado esperado:** el sistema abre el **Dashboard** con el mensaje de bienvenida y su nombre en la esquina superior derecha.
 
-> **Credenciales de ejemplo del entorno de UAT** (no usar en producción): `admin` / `admin123`, `vendedor1` / `Vendedor123`, `comprador1` / `Comprador123`.
+> **Primer acceso con contraseña temporal (cambio obligatorio desde 2026-12-14).** Cuando la contraseña la fijó otra persona —el administrador al crear la cuenta, el superadministrador al dar de alta la empresa, un restablecimiento o el seed de instalación on-premise—, el sistema **no deja operar** hasta cambiarla: tras entrar se abre la pantalla **«Cambiar contraseña»** y cualquier otra pantalla responde con el aviso **«Debes cambiar tu contraseña antes de continuar»**. Escriba la contraseña temporal actual y una nueva que cumpla la política (ver apartado 4). Al guardarla, la sesión se cierra y se vuelve a entrar con la contraseña nueva.
+
+> **Credenciales de ejemplo del entorno de UAT** (solo UAT; no usar en producción): `admin` / `admin123`, `vendedor1` / `Vendedor123`, `comprador1` / `Comprador123`. En una instalación on-premise el seed crea `admin` / `admin123` como **contraseña temporal**: el primer acceso obliga a cambiarla.
 
 ### Errores típicos al entrar
 
 | Síntoma | Causa | Solución |
 |---------|-------|----------|
 | Mensaje **«Credenciales inválidas»** en rojo bajo los campos | Usuario o contraseña incorrectos. | Vuelva a escribir la contraseña (verifique mayúsculas y que el teclado no esté en otro idioma). Si persiste, pida al administrador un restablecimiento. |
+| Mensaje **«Tu cuenta está bloqueada temporalmente…»** | Se acumularon **10 intentos fallidos** en la misma cuenta. | Espere **15 minutos** y vuelva a intentar; el mensaje indica el tiempo restante. Un inicio de sesión correcto posterior limpia el contador. No siga probando: cada intento durante el bloqueo no lo extiende, pero tampoco lo acorta. |
+| Tras entrar aparece **«Debes cambiar tu contraseña antes de continuar»** | La cuenta tiene una **contraseña temporal** (alta, reset o seed). | Complete la pantalla **Cambiar contraseña**; hasta hacerlo no se puede abrir ninguna otra pantalla. |
 | La pantalla de empresas no muestra su empresa | La empresa está inactiva, el usuario pertenece a otra empresa o la dirección del sistema es incorrecta. | Confirme con el administrador el identificador de la empresa y la dirección correcta. |
 | Mensaje **«Límite de solicitudes excedido»** tras varios intentos | El inicio de sesión admite un máximo de 5 intentos por minuto desde la misma red. | Espere un minuto y vuelva a intentar. No repita el intento en bucle. |
 | Después de entrar aparece **«Tasas de cambio»** con un aviso de bloqueo | Falta la tasa de cambio del día (USD → BOB). | Ver el apartado 7 de este capítulo y el capítulo 2, sección de monedas y tasas. |
@@ -104,7 +108,7 @@ Haga clic en el botón con su **avatar y nombre** (arriba a la derecha) para abr
 La pantalla muestra la tarjeta del usuario (nombre, rol, fecha de alta y estado **Activo**) y dos bloques:
 
 - **Datos personales:** Nombre, Usuario, Email y Rol. El usuario y el rol los administra el administrador; aquí se consultan.
-- **Cambiar contraseña:** tres campos — **Contraseña actual**, **Nueva contraseña** («Mínimo 6 caracteres») y **Confirmar nueva contraseña**.
+- **Cambiar contraseña:** tres campos — **Contraseña actual**, **Nueva contraseña** y **Confirmar nueva contraseña**, con un indicador en vivo de los requisitos de la política.
 
 ![Mi perfil y cambio de contraseña](img/12-mi-perfil.png)
 
@@ -112,11 +116,17 @@ La pantalla muestra la tarjeta del usuario (nombre, rol, fecha de alta y estado 
 
 1. Abra **Mi perfil**.
 2. En **Cambiar contraseña**, escriba su **contraseña actual**.
-3. Escriba la **nueva contraseña** (mínimo 6 caracteres).
+3. Escriba la **nueva contraseña** cumpliendo la política:
+   - **Mínimo 10 caracteres** (máximo 72; el límite técnico de bcrypt).
+   - Al menos **3 de estas 4 clases**: mayúscula, minúscula, número y símbolo.
+   - **No igual** a su usuario, a su correo (ni a la parte anterior a la `@`) ni a una contraseña común de la lista corta (`Password123!`, `Admin1234!`, `bienvenida123`, …).
+   - **No igual a la contraseña actual**.
 4. Repítala en **Confirmar nueva contraseña**.
 5. Pulse **OK** (barra inferior) para guardar.
 
-**Resultado esperado:** el sistema confirma el cambio y la nueva contraseña se usa en el próximo inicio de sesión.
+**Resultado esperado:** el sistema confirma el cambio, cierra la sesión y la nueva contraseña se usa en el próximo inicio de sesión. La política se aplica **solo a contraseñas nuevas**: una contraseña anterior corta (por ejemplo `admin123`) sigue sirviendo para entrar hasta que se cambie.
+
+> **Cambio obligatorio:** si la pantalla se abrió sola tras el login (contraseña temporal), el botón **Volver** no lleva al Dashboard: primero hay que guardar la contraseña nueva. La pantalla muestra su usuario y correo para que el indicador de requisitos pueda avisar si la nueva coincide con ellos.
 
 > **Nota de verificación:** en este manual *no* se cambió la contraseña de `admin` para no alterar el entorno de UAT. Los campos y el botón se verificaron en la pantalla real.
 
@@ -124,8 +134,10 @@ La pantalla muestra la tarjeta del usuario (nombre, rol, fecha de alta y estado 
 
 | Síntoma | Causa | Solución |
 |---------|-------|----------|
-| El botón de guardar no responde | La contraseña nueva tiene menos de 6 caracteres o la confirmación no coincide. | Revise la longitud y que los dos campos nuevos sean idénticos. |
+| El botón de guardar no responde | La contraseña nueva no cumple la política (menos de 10 caracteres, menos de 3 clases, igual al usuario/correo, común o igual a la actual) o la confirmación no coincide. | Revise los requisitos marcados en la pantalla y que los dos campos nuevos sean idénticos. |
 | «Contraseña actual incorrecta» | La contraseña actual no es la vigente (por ejemplo, otro administrador la cambió). | Use la contraseña vigente o pida el restablecimiento al administrador. |
+| «La contraseña debe tener al menos 10 caracteres» / «…al menos 3 de estas 4 clases…» | La contraseña nueva no cumple la política. | Use una contraseña larga con mayúsculas, minúsculas, números y algún símbolo (por ejemplo `Nueva#Clave2026`). |
+| «La nueva contraseña no puede ser igual a la actual» | Se escribió la misma contraseña vigente. | Elija una distinta; no se permite repetir la anterior. |
 
 ---
 
