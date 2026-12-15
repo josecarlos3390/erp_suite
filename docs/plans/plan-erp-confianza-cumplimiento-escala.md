@@ -201,6 +201,16 @@ Con las definiciones del usuario (sin facturación electrónica, 2 clientes, amb
 | **Dependencias críticas/altas** | **Cerrado** (`5b3f883e`, `9f118429`): backend `npm audit --omit=dev` **1C/8H → 0/0** y frontend **1C/3H → 0/0**; dev 0C/0H (backend) y solo 3 altas dev de Storybook (frontend, fix major no aplicado); lock normalizado con npm del contenedor y Docker build OK en ambos; overrides mínimos (`effect 3.22.6`, `zod 4.6.7`, `vite`, `http-proxy-middleware`, `@modelcontextprotocol/server`) |
 | **Pendiente** | ACME real (requiere dominio+DNS+80/443), proxy TLS externo, CSP nonce/hash, dump cifrado/offsite, `settings:view`/`users:view` (a decisión de producto), superadmin sin lockout, `apply-balance`/`production-issues`/comisiones, `medium`/`large`/multi-instancia/soak, moderadas dev-only, importación de datos reales y despliegue productivo de Cliente B |
 
+## Batería funcional de cierre (2026-12-15)
+
+| Frente | Resultado |
+|---|---|
+| **Método** | 3 tenants nuevos con seed (`bateria-pos`, `bateria-contab`, `bateria-proc`) + `bateria-aux` inactivo; camino de escritura por API y UI; 157 capturas; informes `erp-frontend/test-results/bateria-*/INFORME*.md` |
+| **Ejercitado** | POS/caja (contado, mixto, descuento, arqueo, ticket, cierre UI), comisiones (planes, informe, liquidación, devengo), crédito (off/warn/block, override, aging), precios/descuentos; activos fijos (cronograma, depreciación, baja), saldos iniciales, FX, revaluación, IUE/RC-IVA, reportes; aprobaciones, alertas, UDF/reglas/automatización, compras desde solicitud y cotización, ventas desde cotización, guías, importación xlsx, consola superadmin |
+| **Defectos** | 2 P0 + 24 P1 + 21 P2 + 15 P3 detectados; **corregidos** en `5ad1207d` (backend) y `e2776374` (frontend): FX seguro/idempotente, comisiones POSTED, IUE en moneda base, mayor sin solape, sucursal en apertura/reval, reporte de activos, kardex, POS anulable, importaciones idempotentes, alertas/WARN/automatización, aproximaciones UX/visual (alertas, h1, picker FX, comisiones, sesiones, precios, carga masiva, POS, fechas/labels, móvil) |
+| **Diferido declarado** | NC POS del mismo día (la vía es la anulación, ya revierte cobros), WARN en todos los `createFrom*`, service requests sin tienda, apertura solo stock, IUE/RC-IVA declarativos sin arrastres, P2/P3 menores de producto, `e2e:visual` (no ejecutado; declarado) |
+| **Pendiente** | Importación de datos reales, despliegue productivo (Railway/VM + dominio/TLS), ACME real, `settings:view`/`users:view`, dump cifrado/offsite, `medium`/`large`/soak, dependencias dev-only (Storybook 3 altas), superadmin sin lockout, `apply-balance`/`production-issues`/comisiones bordes |
+
 ## Métricas de éxito (cuadro de mando)
 
 - **Exactitud:** documentos con tasa incorrecta = 0; cuadre de reportes fiscales al centavo.
