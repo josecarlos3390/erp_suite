@@ -25,6 +25,13 @@ Regla de oro:
 > recepción): no se emite una FV/FCP posterior. El flujo «factura final desde reserva» se retiró el
 > 2026-12-16; los documentos legados que lo usaron siguen legibles y no duplican stock/asiento/libros.
 
+> **POS (Fase 0, 2026-12-16).** El POS no agrega un flujo de facturación: emite **FVE directa**
+> (flujo V2, mueve stock en la propia factura) o **FRV con entrega pendiente** (flujo V1/V3, no
+> mueve stock; lo mueve la **Entrega** posterior). Usa los mismos motores de precio, impuesto,
+> stock, contabilidad y libros. La Fase 1 incorporará devoluciones/cambios parciales desde el POS
+> reutilizando **DEV + NC** (sin duplicar la lógica de este documento); está planificada y no
+> implementada. Ver [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md) y manual cap. 13.
+
 ---
 
 ## 2. VENTAS
@@ -83,6 +90,10 @@ COT → FRV (no mueve stock) → DEL (mueve stock ↓) → [NC / ND] + [Devoluci
 - **Van juntas** cuando el cliente devuelve físicamente mercadería que ya estaba
   facturada: Devolución (stock) + NC (financiero).
 - En el flujo directo (V2), la devolución revierte el stock que movió la FV.
+- **Desde el POS (Fase 1, planificada):** la devolución/cambio parcial reutiliza esta misma
+  separación (devolución logística + NC financiera); el POS no crea un documento de devolución
+  ni un asiento propios. En Fase 0 el POS solo ofrece anulación/NC completa con supervisor; la
+  devolución física se hace desde el módulo de ventas.
 
 ### Anulación de facturas (vs. nota de crédito)
 

@@ -61,8 +61,8 @@ tiene el comodín `*:*` y ve todo; un usuario `USER` recibe los permisos que se 
 ![Navegación del módulo Ventas](img/06-navegacion-ventas.png)
 
 En la barra lateral, **Ventas → Documentos** agrupa las cotizaciones, pedidos, entregas, facturas,
-facturas de reserva, devoluciones y notas. **Ventas → Punto de venta** y **Ventas → Comisiones**
-contienen el POS y las comisiones.
+facturas de reserva, devoluciones y notas. **Ventas → Punto de venta** contiene el POS, las
+terminales y las sesiones de caja (capítulo 13); **Ventas → Comisiones** contiene las comisiones.
 
 ---
 
@@ -295,6 +295,12 @@ La FRV registra la parte financiera y fiscal **sin mover stock**. Se usa como **
 > cancelables**; no se borran y **no duplican stock, asiento ni libros**. El flujo **ya no se emite**
 > (retirado el 2026-12-16); las instalaciones nuevas y la producción nacen limpias.
 
+> **Ventas desde el POS.** El POS emite **Factura directa** (FVE: mueve inventario, entrega
+> inmediata) o **Factura con entrega pendiente** (FRV: no mueve inventario; la entrega posterior
+> descarga stock). Usa los mismos motores de precio, impuesto, stock, contabilidad, cobros y
+> libros que el resto de Ventas; no es un flujo de facturación distinto. El detalle operativo,
+> pagos, ticket PDF, Corte X y Cierre Z están en el [capítulo 13](13-pos.md).
+
 En la cabecera encontrará **Cliente, Sucursal, Almacén, Fecha, F. Contab., Moneda, Tipo de cambio,
 Condiciones de pago, Vencimiento**, los datos de contacto/envío y el interruptor **Venta de
 exportación** (tasa cero). La factura manual sin origen muestra un aviso y exige confirmar el modo
@@ -504,7 +510,9 @@ Cuando el saldo llega a cero, la factura pasa a **Cerrada**.
 
 Cada documento guardado tiene el botón **Imprimir** en el pie (o en la barra superior). Abre el PDF
 del documento con el membrete de la empresa (Perfil de la empresa → logo y datos fiscales) y el
-formato carta. Para el ticket del POS use el formato de ticket del punto de venta (capítulo 10).
+formato carta. El **ticket del POS** es el **PDF de la factura/FRV en formato rollo**; se obtiene
+desde el POS o desde la factura/FRV (capítulo 13). El POS no configura impresora ni formato
+ESC/POS en v1.
 
 - El PDF se genera desde el servidor con los datos del documento; no requiere guardar de nuevo.
 - Si el navegador bloquea la ventana, aparece una barra de «ventana emergente bloqueada»: habilite las

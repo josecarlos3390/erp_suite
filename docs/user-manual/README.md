@@ -7,7 +7,7 @@ La documentación se organiza en **dos tomos**:
 | Tomo | Contenido | Capítulos |
 |------|-----------|-----------|
 | **Tomo 1 — Configuración y maestros** (este tomo) | Todo lo que hay que dejar listo **antes** de operar: acceso al sistema, centro de configuración, contabilidad e impuestos, socios y artículos, usuarios y permisos. | [`01-primeros-pasos.md`](01-primeros-pasos.md) · [`02-centro-de-configuracion.md`](02-centro-de-configuracion.md) · [`03-contabilidad-e-impuestos.md`](03-contabilidad-e-impuestos.md) · [`04-maestros.md`](04-maestros.md) · [`05-usuarios-roles-permisos.md`](05-usuarios-roles-permisos.md) |
-| **Tomo 2 — Operación diaria y reportes** | El ciclo operativo completo: ventas, compras, inventario, producción, tesorería, contabilidad/reportes y administración. | [`06-ventas.md`](06-ventas.md) · [`07-compras.md`](07-compras.md) · [`08-inventario.md`](08-inventario.md) · [`09-produccion.md`](09-produccion.md) · [`10-tesoreria.md`](10-tesoreria.md) · [`11-contabilidad-y-reportes.md`](11-contabilidad-y-reportes.md) · [`12-administracion.md`](12-administracion.md) |
+| **Tomo 2 — Operación diaria y reportes** | El ciclo operativo completo: ventas, compras, inventario, producción, tesorería, contabilidad/reportes, administración y **POS/caja**. | [`06-ventas.md`](06-ventas.md) · [`07-compras.md`](07-compras.md) · [`08-inventario.md`](08-inventario.md) · [`09-produccion.md`](09-produccion.md) · [`10-tesoreria.md`](10-tesoreria.md) · [`11-contabilidad-y-reportes.md`](11-contabilidad-y-reportes.md) · [`12-administracion.md`](12-administracion.md) · [`13-pos.md`](13-pos.md) |
 
 > **Alcance de este tomo.** Todas las pantallas, campos y mensajes fueron verificados contra el entorno de UAT con la empresa **Comercial UAT2 S.R.L.** (tenant `default`). Las capturas son reales. Si una función no existe en la interfaz, no se documenta; si algo depende de una configuración que no está activa en el entorno, se indica expresamente.
 
@@ -84,7 +84,7 @@ La barra lateral agrupa las funciones por módulos. Al hacer clic en un grupo se
 
 ## Tomo 2 — Operación y reportes
 
-El **Tomo 2** documenta el ciclo operativo completo sobre la empresa **Comercial UAT2 S.R.L.** (tenant `default`, sucursal `SUC-01 Casa Matriz`): ventas, compras, inventario, producción, tesorería, contabilidad/reportes y administración. Todas las pantallas, campos, mensajes y capturas fueron verificados en el entorno de UAT; cuando una función no existe o no es accesible con las credenciales del tenant, se declara expresamente en el capítulo.
+El **Tomo 2** documenta el ciclo operativo completo sobre la empresa **Comercial UAT2 S.R.L.** (tenant `default`, sucursal `SUC-01 Casa Matriz`): ventas, compras, inventario, producción, tesorería, contabilidad/reportes, administración y **POS/caja**. Todas las pantallas, campos, mensajes y capturas fueron verificados en el entorno de UAT; cuando una función no existe o no es accesible con las credenciales del tenant, se declara expresamente en el capítulo.
 
 | Capítulo | Contenido | Pantallas principales |
 |----------|-----------|-----------------------|
@@ -92,14 +92,16 @@ El **Tomo 2** documenta el ciclo operativo completo sobre la empresa **Comercial
 | [**07 · Compras**](07-compras.md) | Solicitud/cotización/orden → recepción → **FRC fiscal** (IVA según indicador, exenta; **es la factura final** del circuito con recepción); compra directa sin recepción (**FCP**); NC/ND/devolución; **landed cost**; retenciones IT/RC-IVA; pagos y anticipos a proveedor. | Solicitudes, Cotizaciones, Órdenes, Recepciones, Facturas de compra, FRC, Precios de entrega, Pagos Efectuados |
 | [**08 · Inventario**](08-inventario.md) | Entradas, salidas, traspasos, ajustes, conteos y revalorizaciones; **lotes y series**; **salida valorizada al costo promedio** y por qué no se edita el costo; stock por almacén, **kardex** y trazabilidad. | Entradas/Salidas, Traspasos, Ajustes, Tomas, Revalorizaciones, Lotes, Series, Kardex, Stock Valorizado |
 | [**09 · Producción**](09-produccion.md) | Orden de producción (componentes, ruta/operaciones, recursos), emisión, recibo, merma, costo real vs. previsto, cierre y reapertura; **ensamblaje/desensamblaje de kits**. | Órdenes de Producción, Emisiones, Recibos, Reportes, Órdenes de Ensamblaje, Recetas (BOM) |
-| [**10 · Tesorería**](10-tesoreria.md) | Cobros, pagos, anticipos, aplicaciones, reembolsos, **conciliación bancaria**, caja/POS y **diferencias de cambio**. | Pagos Recibidos, Pagos Efectuados, Bancos, Extractos, Reconciliaciones, Tipos de Cambio, POS |
+| [**10 · Tesorería**](10-tesoreria.md) | Cobros, pagos, anticipos, aplicaciones, reembolsos, **conciliación bancaria**, caja/POS (resumen) y **diferencias de cambio**. | Pagos Recibidos, Pagos Efectuados, Bancos, Extractos, Reconciliaciones, Tipos de Cambio |
 | [**11 · Contabilidad y reportes**](11-contabilidad-y-reportes.md) | Asientos automáticos y manuales, consulta, cierre de períodos, bitácora/auditoría; **libro IVA**, **libro de retenciones practicadas** (filtros, `cuadraGl`, CSV), retenciones sufridas, **aging CxC/CxP**, estados financieros, kardex, existencias, ventas/compras, márgenes y **exportación CSV**. | Asientos contables, Años Fiscales, Logs de auditoría, Reportes |
 | [**12 · Administración**](12-administracion.md) | **Backup/restore** (procedimiento del usuario/admin), **cierre de gestión**, **carga masiva/importación**, buenas prácticas y rutina de cierre mensual. | Panel super-admin, Años Fiscales, Carga Masiva, Salud del tenant |
+| [**13 · POS**](13-pos.md) | **POS genérico estándar (Fase 0)**: terminales, apertura/cierre de caja, venta, **factura directa** vs. **factura con entrega pendiente**, pagos mixtos/vuelto/abono, pedidos, facturas, **Corte X** y **Cierre Z**, ventas menores Art. 16, rol `CAJERO` vs. `POS_SUPERVISOR`. La Fase 1 (movimientos de caja, devoluciones parciales, crédito/QR, etc.) está planificada y no implementada. | POS, Terminales POS, Sesiones POS, Parametrización (POS) |
 
 **Cómo leer el Tomo 2**
 
 - Cada capítulo empieza por **permisos** y **condiciones previas**, sigue con los **pasos** de cada operación, muestra el **resultado esperado** y termina con **errores típicos y qué hacer**.
 - Las capturas están en [`img/`](img/) con el prefijo del capítulo (`06-…` a `12-…`) y corresponden a la ejecución real del flujo en UAT2.
+- El capítulo **13 (POS)** documenta la **Fase 0** del POS genérico estándar; las capturas de sesiones de capítulos anteriores pueden mostrar la interfaz previa (sin las columnas **Esperado**/**Diferencia**). La Fase 1 se planifica en [`docs/plans/plan-pos-estandar.md`](../plans/plan-pos-estandar.md) y **no** se documenta como existente.
 - Los **estados** se citan tal como los muestra la interfaz (Abierta/Cerrada/Cancelada, Borrador, Posteado, Confirmado, Aplicada, Completado, etc.).
 - Los permisos se citan como `módulo:acción`; el rol `ADMIN` tiene el comodín `*:*`.
 

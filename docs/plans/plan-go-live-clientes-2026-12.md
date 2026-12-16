@@ -134,6 +134,10 @@ La remedición de [`informe-carga.md`](informe-carga.md) H.7 fija el techo prác
 > `from-reserve-invoice` y la rama `?reserveInvoiceId=`). Los documentos legados de UAT2 creados por
 > ese flujo (p. ej. `FVE-1` de `default`/`cliente-a`, `FCP-1`/`FCP-4`) quedan como **históricos**:
 > legibles y cancelables, sin duplicar stock/asiento/libros. **Producción nace limpia.**
+>
+> **POS genérico estándar: Fase 0 implementada (2026-12-16) y Fase 1 planificada** (ver [`plan-pos-estandar.md`](plan-pos-estandar.md)).
+> La **Fase 0** quedó implementada y documentada el 2026-12-16 (backend `98ac2f91`, frontend `8645214c`: arqueo visible, Corte X/Cierre Z en PDF, consumidor final, rol `CAJERO`, reimpresión, correcciones de terminal/almacén/ticket; evidencia en el plan §4.4/§8.2.1 y ledger T1180); la **Fase 1**
+> (caja completa, post-venta, crédito/QR, terminal/reportes) está **planificada y no implementada**.
 
 ---
 
@@ -966,6 +970,8 @@ Canales: correo/WhatsApp/telefonía definidos por el PO (no inventar herramienta
 | 18 | **Webhook billing sin firma, logout sin revocación, CSV injection, `@Body` sin DTO, SSE token, superadmin sin lockout** | P2/P3 de seguridad | Ver §7.1; aceptar por escrito o corregir en lote posterior | PO | Aceptar o planificar |
 | 19 | **`apply-balance` vs `createOne`, `production-issues/receipts.create`, `commission-settlements`** | Bordes de concurrencia/negocio | No bloquean la operación estándar; documentar; corregir si aparecen | Backend / PO | Aceptar o planificar |
 | 20 | **`ListUrlSync`** en listados fuera de `DocumentListBase` | Patrón latente de carrera de URL | No bloquea; corregir en lote posterior | Frontend / PO | Aceptar |
+
+> **POS genérico estándar (seguimiento):** Fase 0 **implementada** (2026-12-16; ver [`plan-pos-estandar.md`](plan-pos-estandar.md) §4.4/§8.2.1 y ledger T1180) y Fase 1 planificada (8–12 días hábiles en 4 incrementos). No se declara disponible hasta el cierre de cada incremento.
 
 ---
 

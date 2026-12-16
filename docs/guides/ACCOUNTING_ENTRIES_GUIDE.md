@@ -222,6 +222,15 @@ Línea 5:
 > documentos históricos sigue mostrando su cadena, pero el flujo no está disponible.
 > Producción nace limpia.
 
+> **POS (Fase 0, 2026-12-16).** El POS no tiene un asiento propio distinto del de ventas y
+> cobros: emite **FVE directa** (factura normal, mueve stock) o **FRV con entrega pendiente**
+> (factura de reserva; el stock lo mueve la entrega) y registra cada medio de pago como **pago
+> entrante** aplicado a la factura, con las reglas de esta guía. En la **Fase 1** (planificada, no
+> implementada) los **movimientos de caja** (ingreso/egreso/retiro/entrega) se contabilizarán con
+> el mismo `AccountingEngine`; el **crédito/pago parcial** deja saldo en CxC (no crea un cobro por
+> la parte fiada) y el **QR** se registrará con su cuenta/mapeo, sin integración bancaria. Nada de
+> eso está implementado en Fase 0. Ver [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
+
 > ⚠️ **NC sobre factura YA COBRADA (abono / saldo a favor) — split CxC + Anticipo (2026-08-18):**
 > cuando la NC de venta supera la deuda pendiente de la factura (`debtCovered =
 > min(total NC, balanceDue)`), la parte reembolsable NO sobre-acredita la CxC: el

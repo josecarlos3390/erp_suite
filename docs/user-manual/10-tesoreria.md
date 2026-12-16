@@ -220,22 +220,65 @@ permite **generar ajustes** si hace falta.
 
 ## 5. Caja y POS
 
+> **Alcance.** Esta sección resume la caja y el POS; el detalle operativo del capítulo está en
+> [**13 · POS**](13-pos.md). El POS es **genérico** y su **Fase 0** (2026-12-16) es la vigente; la
+> Fase 1 (movimientos de caja, arqueo ciego, devoluciones parciales, crédito/pago parcial, QR,
+> alta rápida de clientes, topes de descuento y reportes de caja) está **planificada y no
+> implementada** (ver [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md)).
+
 ### 5.1 Terminales y sesiones de caja
 
-- **Ventas → Punto de venta → Terminales POS**: alta y configuración de terminales (sucursal,
-  almacén, serie, impresora de tickets).
+- **Ventas → Punto de venta → Terminales POS**: alta y edición de terminales con **código,
+  nombre, sucursal, estado y usuarios asignados**. El terminal **no** define almacén, serie ni
+  impresora: el **almacén** es el **almacén por defecto del usuario** (debe pertenecer a la
+  sucursal del terminal), la **serie** la resuelve el sistema de numeración y la **impresión** es
+  **PDF** desde el navegador (rollo o carta). Los usuarios se asignan en la ficha del usuario
+  (**TERMINALES POS ASIGNADAS**); al crear un terminal, el creador queda asignado.
 - **Ventas → Punto de venta → Sesiones POS**: **Terminal, Usuario, Apertura, Cierre, Saldo inicial,
-  Saldo final, Estado, Facturas**. **Abrir caja** inicia una sesión con el saldo inicial; al cerrar se
-  declara el saldo final y el sistema calcula la diferencia.
+  Saldo final, Estado, Facturas** y las columnas **Esperado** y **Diferencia** (en sesiones
+  abiertas ambas son **«—»** porque el arqueo aún no está cerrado; en cerradas se muestran los
+  valores persistidos). **Abrir caja** inicia una sesión con el saldo inicial; al cerrar se
+  declara el saldo final contado y el sistema calcula **esperado**, **contado**, **diferencia** y
+  **desglose por método de pago**.
+- La fila de una sesión **abierta** ofrece **Cerrar caja** y **Corte X**; la de una **cerrada**,
+  **Ver detalle**. El **detalle** muestra ventas totales, efectivo esperado, contado, diferencia y
+  desglose por método; el de una cerrada ofrece **Imprimir cierre** (Z). Tras cerrar, se abre el
+  detalle de la sesión. El **esperado en vivo** de una abierta se ve en el Corte X, en el modal de
+  cierre y en su detalle.
 
 ![Sesiones de caja](img/10-pos-sesiones.png)
 
+> La captura es **anterior a la Fase 0**: la tabla actual muestra además **Esperado** y
+> **Diferencia**, y las acciones de la sesión permiten **Corte X** o **Imprimir cierre (Z)** según
+> el estado.
+
 ### 5.2 Punto de venta
 
-**Ventas → Punto de venta → POS** es la pantalla de venta rápida: búsqueda de artículos, carrito,
-medios de pago y emisión del documento (factura o ticket según configuración). Requiere una **sesión
-de caja abierta** en la terminal. El POS usa las mismas reglas de stock, precio, impuestos y permisos
-que el resto del sistema.
+**Ventas → Punto de venta → POS** es la pantalla de venta rápida: búsqueda de artículos o lectura
+de código de barras, carrito, unidad de medida, descuento de línea, lote/serie, cliente (o
+**consumidor final** por defecto si está configurado), medios de pago y emisión del documento.
+Requiere una **sesión de caja abierta** en la terminal. El POS usa las mismas reglas de stock,
+precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
+
+- **Tipo de factura:** **Factura directa** (FVE; mueve inventario y la entrega es inmediata) o
+  **Factura con entrega pendiente** (FRV; no mueve inventario; se entrega después con una
+  **Entrega**). La FRV es la factura final de ese circuito: no hay una FVE posterior.
+- **Pagos:** efectivo (con **recibido** y **vuelto**), tarjeta, transferencia y **abono del
+  cliente**; se pueden mezclar y registrar **referencia** en tarjeta/transferencia. En la Fase 0
+  el pago debe cubrir el total exacto (aún no hay crédito/fiado, pago parcial ni QR).
+- **Ticket:** es el **PDF de la factura/FRV en formato rollo**; el PDF **carta** también está
+  disponible. Se imprime desde el navegador (no hay impresora configurada en el terminal ni
+  ESC/POS en v1).
+- **Corte X / Cierre Z:** con caja abierta, **Corte X** (en la cabecera del POS o en el detalle)
+  muestra ventas y esperado en vivo, con contado/diferencia **«—»**; al cerrar, **Cierre Z** fija
+  contado, esperado y diferencia. El esperado de caja es **saldo inicial + efectivo imputado a
+  las ventas de la sesión** (no incluye tarjeta, transferencia ni abono); las ventas totales son
+  las no anuladas, sin la consolidada de ventas menores.
+
+> **Fase 1 (no disponible aún):** movimientos de caja, arqueo ciego, devoluciones/cambios
+> parciales desde el POS, NC parcial, crédito/fiado y pago parcial, QR, alta rápida de clientes,
+> tope de descuento/precio manual, terminal con almacén/serie/impresión y reporte de caja por
+> cajero/método/producto. El detalle está en el [capítulo 13](13-pos.md) y en el plan.
 
 > Si su empresa no usa POS, estas pantallas pueden estar sin datos; no afectan la operatoria del
 > resto de los módulos.
@@ -253,7 +296,9 @@ que el resto del sistema.
 | La diferencia de conciliación no baja a cero | Hay movimientos del extracto sin registrar o registros que no están en el extracto. | Cree el ajuste que falta o marque correctamente los conciliados. |
 | El extracto no importa | Formato/columnas del archivo no coinciden. | Use la plantilla del propio importador (.csv/.xlsx) y revise encabezados. |
 | El asiento del pago no coincide con el de la factura | Tasa de la fecha del pago distinta a la de la factura. | Es normal si hubo variación: la diferencia va a cuentas de diferencia de cambio. Verifique el mapeo. |
-| La sesión POS no abre | Terminal sin configuración o usuario sin permiso `pos`. | Configure la terminal y asigne el permiso. |
+| La sesión POS no abre | Terminal inactiva, usuario sin terminal asignada o sin permiso `pos`. | Active la terminal, asígnela al usuario y asigne el permiso/rol. |
+| El terminal POS no deja vender | Usuario sin almacén por defecto, almacén de otra sucursal, caja cerrada o falta la tasa del día. | Asigne almacén de la sucursal del terminal, abra caja y cargue la tasa (cap. 13). |
+| No se puede cerrar la sesión: «La sesión ya está cerrada» | Cierre doble o la sesión la cerró otro usuario. | Refresque; el arqueo ya quedó fijado y no se modifica. |
 | El reembolso no descuenta del abono correcto | Se eligió otro cobro/abono. | Repita **Devolver abono** desde la fila correcta. |
 
 ---
@@ -264,7 +309,8 @@ que el resto del sistema.
 2. Anticipos **aplicados** o reembolsados; sin saldos a favor sin explicación.
 3. **Aplicaciones** revisadas: sin conciliaciones duplicadas ni facturas mal aplicadas.
 4. **Extractos bancarios** cargados y **reconciliaciones** con diferencia **0**.
-5. **Sesiones de caja** cerradas con su saldo final declarado.
+5. **Sesiones de caja** cerradas con su arqueo: **esperado**, **contado**, **diferencia** y
+   **desglose por método** revisados (cap. 13).
 6. **Diferencia de cambio**: revaluación de fin de período ejecutada y revisada (si aplica).
 7. Saldos de bancos y caja contra el **Balance de comprobación** (cap. 11).
 

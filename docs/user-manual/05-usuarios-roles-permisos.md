@@ -30,7 +30,7 @@ El listado muestra **Usuario** (nombre), **Usuario** (login), **Email**, **Rol**
    - **Sucursal por defecto** — «La sucursal a la que está asignado este usuario». **Asígnela siempre**: los documentos se crean con la sucursal del usuario y sin sucursal el sistema no puede determinarla.
    - **Almacén por defecto** — almacén que usará al crear documentos (se elige dentro de la sucursal).
    - **Empleado** (opcional) — la persona que usa la cuenta; se puede cambiar sin cambiar el usuario.
-3. En **ROLES DE ACCESO** active los roles adicionales que necesite (los roles definen qué formularios puede usar; un usuario puede tener varios).
+3. En **ROLES DE ACCESO** active los roles adicionales que necesite (los roles definen qué formularios puede usar; un usuario puede tener varios). Para un **cajero**, asigne el rol `CAJERO`; para quien autoriza anulaciones, notas de crédito o devoluciones sin documento, `POS_SUPERVISOR` (cap. 13).
 4. En **RESTRICCIÓN DE ALMACENES** marque los almacenes permitidos. Solo aplica cuando la restricción por almacén está habilitada en la configuración; **los administradores no están restringidos**.
 5. En **TERMINALES POS ASIGNADAS** marque las terminales que podrá usar y elija la **Terminal POS por defecto** (debe estar entre las asignadas).
 6. En **PERMISOS DE FACTURACIÓN** active **Permite vender sin factura** y/o **Permite comprar sin factura** solo a quien corresponda; permiten desmarcar «Con factura» en cotizaciones.
@@ -76,14 +76,24 @@ El listado muestra **Usuario** (nombre), **Usuario** (login), **Email**, **Rol**
 
 **Ruta:** `Administración → Acceso → Roles` (URL `/roles`).
 
-Un rol agrupa permisos por módulo y acción («estilo licencia ERP: Profesional, Financiera, Logística, CRM…»). En UAT2 existen dos roles de **sistema**:
+Un rol agrupa permisos por módulo y acción («estilo licencia ERP: Profesional, Financiera, Logística, CRM…»). En UAT2 existen dos roles **base** de sistema y roles de acceso de sistema para funciones concretas:
 
 | Rol | Código | Descripción | Permisos |
 |-----|--------|-------------|----------|
 | Administrador | `ADMIN` | Acceso total al sistema | 1 permiso (`*:*`) |
 | Usuario | `USER` | Rol base del usuario | 0 permisos **adicionales** en el AccessRole; el rol legacy `USER` concede el **mínimo operativo** (ver nota) |
+| Cajero | `CAJERO` | Opera el POS: vender, abrir/cerrar caja, imprimir tickets y devolver abono; **no** autoriza anulaciones ni notas de crédito (Fase 0 del POS, 2026-12-16) | `pos` (view/create/edit); lectura de `items`, `item-groups`, `partners`, `warehouses`, `uoms`, `price-lists`, `tax-indicators`, `exchange-rates`, `sales-orders`, `sale-invoices`, `sale-reserve-invoices`, `settings`; `incoming-payments` (view/create, para abonos/devolver abono). Sin `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel` ni `sales-credit-notes:create` |
+| Supervisor de caja | `POS_SUPERVISOR` | Autoriza operaciones sensibles del POS (anular, NC, devoluciones sin documento de origen) | `pos` (view/create/cancel/supervisor), `sale-invoices` (view/cancel), `sale-reserve-invoices` (view/cancel), `sales-credit-notes` (view/create/cancel), `returns` (manual/replacement) |
 
 Los roles de sistema **no se pueden renombrar ni borrar**; **sí se editan sus permisos** (salvo el acceso total del `ADMIN`, que no requiere permisos individuales).
+
+> **Límite declarado del RBAC actual (Fase 0 del POS, 2026-12-16).** Los permisos efectivos son
+> la **unión** del rol base legacy (`User.role`: `ADMIN` o `USER`) y los roles de acceso activos.
+> El default de `USER` conserva `sale-invoices:cancel`, `sales-credit-notes:create`, `pos:delete`
+> e `incoming-payments:create`; asignar `CAJERO` **no los quita**. En el POS, anular facturas y
+> emitir notas de crédito exigen credenciales de un usuario con `pos:supervisor` (que `CAJERO` no
+> tiene), de modo que el mostrador queda cubierto; para una separación estricta **fuera del POS**
+> hay que revisar la matriz/rol base (decisión de seguridad aparte).
 
 > **Qué trae el rol base `USER` (mínimo operativo desde 2026-12-14).** El rol legacy `USER` concede lo necesario para operar: **dashboard**; **socios** (ver/crear/editar) y lectura de artículos, grupos, unidades, listas de precios, impuestos, condiciones de pago, tipos de cambio, sucursales, almacenes, bancos y cuentas; **documentos de venta** (cotizaciones, pedidos, entregas, facturas, facturas de reserva, devoluciones y notas de crédito), **compras**, **inventario** (entradas, salidas, transferencias, ajustes, revalorizaciones, lotes y seriados), **producción**, **cobros y pagos**, **POS**, **costos de importación** y los módulos operativos del canal (pedidos web, promociones, reseñas, solicitudes). Conserva además la **lectura** de `settings`, `users` y `document-series` (los formularios y selectores la necesitan) y `search`/`document-flow`.
 >
@@ -115,7 +125,7 @@ Los roles de sistema **no se pueden renombrar ni borrar**; **sí se editan sus p
 
 **Ruta:** `Administración → Acceso → Permisos` (URL `/permissions`).
 
-Muestra una **matriz de solo lectura** con una pestaña por rol (`ADMIN`, `USER`) y, en las filas, los módulos agrupados por área (**Administración**, etc.). Las columnas son las **acciones**: **VER**, **CREAR**, **EDITAR**, **ACTUALIZAR**, **ELIMINAR**, **CONFIRMAR**, **CANCELAR**, **CERRAR**, **EXPORTAR**, **GESTIONAR**, **ENVIAR**, **ENTREGAR**, **CONTAR**, **AJUSTAR**, **APROBAR**, **RECHAZAR**, **SINCRONIZAR**, **AUTORIZAR** y **TODO**. Las casillas marcadas indican los permisos efectivos del rol.
+Muestra una **matriz de solo lectura** con una pestaña por rol (los roles del tenant, con sus códigos) y, en las filas, los módulos agrupados por área (**Administración**, etc.). Las columnas son las **acciones**: **VER**, **CREAR**, **EDITAR**, **ACTUALIZAR**, **ELIMINAR**, **CONFIRMAR**, **CANCELAR**, **CERRAR**, **EXPORTAR**, **GESTIONAR**, **ENVIAR**, **ENTREGAR**, **CONTAR**, **AJUSTAR**, **APROBAR**, **RECHAZAR**, **SINCRONIZAR**, **AUTORIZAR** y **TODO**. Las casillas marcadas indican los permisos efectivos del rol.
 
 ![Matriz de permisos por rol](img/70-permisos-matriz.png)
 
@@ -176,4 +186,5 @@ Hay **dos niveles de acceso distintos**:
 | Un usuario no puede emitir documentos | Asignar **sucursal** y **almacén** por defecto; revisar restricción de almacenes. |
 | Cambié permisos y el usuario sigue igual | Pedirle que **cierre sesión y vuelva a entrar** para refrescar sus permisos. |
 | No puedo borrar un rol | Es un rol de sistema: solo se editan sus permisos. |
+| Un cajero puede vender pero no autorizar anulación ni NC desde el POS | Es el comportamiento esperado de `CAJERO`: en el POS esas acciones requieren credenciales de `POS_SUPERVISOR`/administrador. Llamar al supervisor para que autorice (cap. 13); no dar `ADMIN` al cajero. |
 | Se perdió la contraseña de un administrador | Otro administrador debe restablecerla desde la ficha del usuario. |
