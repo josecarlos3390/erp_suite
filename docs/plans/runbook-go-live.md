@@ -1,5 +1,9 @@
 # Runbook de Go-Live — ERP Suite
 
+> ⚠️ **Documento histórico.** El plan vigente para la puesta en producción de los dos clientes es
+> [`plan-go-live-clientes-2026-12.md`](plan-go-live-clientes-2026-12.md) (2026-12-16). Este runbook
+> (2026-09-05) se conserva como registro del despliegue anterior; no usarlo como guía principal.
+
 > **Última actualización:** 2026-09-05.
 > Procedimiento operativo de despliegue, verificación, alineación de datos y
 > rollback para producción. Complementa `AGENTS.md` (estado del proyecto) y

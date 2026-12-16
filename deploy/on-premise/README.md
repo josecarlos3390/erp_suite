@@ -748,8 +748,25 @@ frame-ancestors 'none'; worker-src 'self' blob:; manifest-src 'self'
 
 El backend expone `/metrics` (prom-client) **sin autenticación**, y
 `/api-docs` + `/api-json` publican Swagger/spec. En on-premise **no se
-publican** a través de nginx/Caddy: devuelven **404** en el vhost público
-(`location ~ ^/(?:metrics|api-docs|api-json)(?:/|$)`).
+publican** a través de nginx/Caddy: devuelven **404** en el vhost público,
+tanto las rutas directas (`/metrics`, `/api-docs`, `/api-json`, `/api-yaml`)
+como **los alias bajo `/api/`** (`/api/metrics`, `/api/api-json`,
+`/api/api-yaml`, `/api/api-docs`, `/api/api`). El bloqueo está en
+`onprem/nginx.conf`:
+
+```nginx
+location ~* ^/(?:metrics|api-docs|api-json|api-yaml)(?:/|$){ return 404; }
+location ~* ^/api/(?:metrics|api-docs|api-json|api-yaml|api)(?:/|$){ return 404; }
+```
+
+Las regex se evalúan **antes** de `location /api/`, así que el 404 sale de
+nginx **sin llegar al backend** (no lleva `X-Request-Id`), y el `~*` cubre
+mayúsculas. Se comprobó que las rutas legítimas que empiezan igual
+(`/api/api-keys`, `/api/metrics-report`, etc.) **no** se bloquean. Nota: el
+backend (Express) enruta sin distinguir mayúsculas, así que `/api/METRICS`
+también quedaba expuesto; `~*` lo cierra. El bloqueo anterior
+(`^/(?:metrics|api-docs|api-json)`) no cubría los alias porque `location /api/`
+quita el prefijo y reenvía al backend; se corrigió el 2026-12-16 (`9c5f4cc6`).
 
 Se consultan **solo por loopback al backend** (publicado en `127.0.0.1:3200`):
 
@@ -1165,11 +1182,14 @@ causa exacta: `$DC logs --tail=120 caddy`.
   o usar el desbloqueo SQL de §4.2. El único admin del seed no tiene consola
   super-admin que lo resetee en on-premise; si se pierde su contraseña, ver
   «¿Admin olvidado?» en §4.2.
-- **Alias de Swagger:** en el vhost público `/metrics`, `/api-docs` y
-  `/api-json` son 404; `/api-yaml`, `/api-docs-json` y `/swagger` caen en el
-  fallback de la SPA (HTML, no la spec) y `/api/` devuelve el saludo del backend
-  (26 B); la spec YAML queda solo por loopback. Si se quiere 404 también para
-  esos alias, añadirlos al `location` de `onprem/nginx.conf` y reconstruir.
+- **Alias de Swagger:** en el vhost público son **404** `/metrics`, `/api-docs`,
+  `/api-json`, `/api-yaml` y los alias bajo `/api/` (`/api/metrics`,
+  `/api/api-json`, `/api/api-yaml`, `/api/api-docs`, `/api/api`), con/sin barra
+  final y en mayúsculas/minúsculas (corregido `9c5f4cc6`; 22 rutas + 47
+  variantes de bypass verificadas en demo y TLS). `/api/` devuelve el saludo del
+  backend (26 B, sin datos); la spec y Swagger quedan solo por loopback. Si se
+  quiere reabrir alguno, quitar su regex de `onprem/nginx.conf` y reconstruir;
+  no es la configuración recomendada.
 - **No incluye el storefront** (Next.js) ni integraciones de correo/R2: el
   paquete es el ERP (frontend + API + PostgreSQL). Las variables `RESEND_*`,
   `R2_*` y `STOREFRONT_PUBLIC_URL` se pasan si el cliente las contrata. Con R2
