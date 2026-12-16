@@ -197,8 +197,9 @@ Los reportes se agrupan en operativos, fiscales y financieros.
    compras**) y dos pestañas: **Ventas** (facturas FV + FRV, notas de crédito y débito) y **Compras**
    (facturas, FRC, notas).
 3. Cada fila trae **Código, Fecha, Tipo, NIT, Razón social, Total, Base e IVA**.
-4. El libro se **cuadra contra el mayor** (`cuadraGl`): incluye las notas y considera la reserva/final
-   **una sola vez**; las facturas anuladas quedan fuera.
+4. El libro se **cuadra contra el mayor** (`cuadraGl`): incluye las notas y considera la **factura una
+   sola vez** (la FRC/FRV es la factura final del circuito con recepción/entrega); las facturas
+   anuladas quedan fuera.
 
 ![Libro de IVA con resultados](img/11-libro-iva.png)
 

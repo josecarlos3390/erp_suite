@@ -7,7 +7,8 @@
 > Pantallas verificadas contra el entorno de UAT con la empresa **Comercial UAT2 S.R.L.**
 > (tenant `default`), sucursal **SUC-01 Casa Matriz**, usuario administrador. Las capturas son reales
 > (1440 × 900). Los documentos de ejemplo son **COT-3, PED-1, DEL-1, FRV-1, FVE-1, FVE-5, NCR-1,
-> DEV-1, RCB-3 y ANV-1**.
+> DEV-1, RCB-3 y ANV-1**. (**FVE-1** es un documento legado de UAT2, creado por el flujo retirado
+> «factura final desde la FRV»; ver §7.1.)
 
 ---
 
@@ -72,16 +73,18 @@ contienen el POS y las comisiones.
 | 1 | **Cotización** (COT) | Presupuesto al cliente; no compromete stock ni contabilidad. | No | No | Abierta → Cerrada |
 | 2 | **Pedido** (PED) | Compromiso de venta; permite entregar y facturar. | No | No | Abierto → Cerrado |
 | 3 | **Entrega** (DEL) | Salida física de la mercadería. | **Sí** (descuenta) | Sí | Cerrada |
-| 4 | **F. Reserva de Venta** (FRV) | Factura anticipada: registra la parte financiera/fiscal **sin mover stock**. | No | Sí | Abierta/Cerrada |
-| 5 | **Factura de Venta** (FV) | Documento fiscal definitivo. Si nace de una entrega o es directa, mueve stock; desde FRV es **documental**. | Según origen | Sí | Abierta → Cerrada/Cancelada |
+| 4 | **F. Reserva de Venta** (FRV) | Factura del circuito **con entrega** (y anticipada si se emite antes de la entrega): reconoce CxC/ingreso/IVA/IT **sin mover stock**. En el circuito con entrega **es la factura final**: no hay una FVE posterior. | No | Sí | Abierta/Cerrada |
+| 5 | **Factura de Venta** (FV) | Factura de la venta **directa o sin entrega** (desde cotización, pedido sin entrega o manual): mueve stock y contabiliza. | **Sí** (descarga) | Sí | Abierta → Cerrada/Cancelada |
 | 6 | **Cobro / Anticipo** (RCB) | Registra el dinero recibido y lo aplica a facturas. | No | Sí | Posteado |
 | 7 | **Nota de Crédito / Débito / Devolución** | Corrige importes o devuelve mercadería. | NC/ND según origen; devolución **sí** | Sí | Cerrada |
 | 8 | **Anulación** (ANV) | Deja sin efecto una factura **dentro del plazo**; es un documento propio. | Revierte | Revierte | Cancelada |
 
-> **Regla de oro.** El orden natural es **cotización → pedido → entrega → factura**. Puede saltarse
-> pasos (facturar directo, facturar desde una cotización, entregar sin pedido) pero no se puede
-> facturar más cantidad que la entregada/pedida, ni anular una factura ya cobrada. El sistema lo
-> impide con mensajes concretos (ver §12).
+> **Regla de oro.** El orden natural es **cotización → pedido → entrega → factura**. Con **entrega**,
+> la factura es la **FRV** (y la cadena termina ahí: no se emite una FVE posterior); **sin entrega**,
+> la **FV** es directa (desde cotización, pedido sin entrega o manual) y mueve el stock. Puede saltarse
+> pasos (facturar directo, entregar sin pedido) pero no se puede facturar más cantidad que la
+> entregada/pedida, ni anular una factura ya cobrada. El sistema lo impide con mensajes concretos
+> (ver §12).
 
 ---
 
@@ -175,7 +178,8 @@ La lista de pedidos muestra dos columnas de progreso: **PROGRESO → Entrega** (
   una entrega, la pantalla avisa: «Este pedido tiene 1 entrega(s) activa(s). No se puede modificar ni
   cancelar — pero sí cerrar manualmente».
 - **Copiar a → Entrega** genera una entrega con lo pendiente. **Copiar a → Factura Cliente** genera
-  la factura directa (mueve stock).
+  la **factura directa** (FV, mueve stock) cuando el pedido no tiene entrega; si ya tiene una entrega
+  viva, la factura que corresponde es la **F. Reserva** (FRV) y la factura directa queda deshabilitada.
 
 ![Trazabilidad del pedido](img/06-pedido-trazabilidad.png)
 
@@ -196,8 +200,10 @@ cadena completa entre cotización, pedido, entregas y facturas. Es la forma más
 
 La entrega descuenta stock del almacén y genera el asiento de costo de ventas/inventario. Al
 confirmarla o cerrarla queda **Cerrada** y no se puede editar. Con la entrega cerrada, desde la lista
-(icono de factura) o desde el formulario puede usar **Generar Factura** para emitir la factura de
-venta: **simple** (solo esa entrega) o **consolidada** (varias entregas del mismo cliente).
+(icono de factura) o desde el formulario puede usar **Generar Factura** para emitir la **factura de la
+entrega**, que es una **F. Reserva de Venta (FRV)**: **simple** (solo esa entrega) o **consolidada**
+(varias entregas del mismo cliente). La FRV es la factura final del circuito con entrega y no mueve
+stock (ya lo hizo la entrega).
 
 La lista de entregas muestra **Código, Sucursal, Pedido, Cliente, Fecha, Estado, Facturación,
 Moneda, Total, Costo total**. La columna **FACTURACIÓN** indica si la entrega ya fue facturada
@@ -248,9 +254,9 @@ Devolución**. El sistema crea la devolución de venta con las líneas y cantida
 
 ## 6. Factura de Reserva de Venta (FRV)
 
-La FRV es una **factura anticipada** que registra la parte financiera y fiscal **sin mover stock**.
-Se usa cuando el cliente paga antes de que se despache la mercadería, o para facturar contra una
-entrega ya realizada.
+La FRV registra la parte financiera y fiscal **sin mover stock**. Se usa como **factura anticipada**
+(cuando el cliente paga antes de que se despache la mercadería) o como **factura final** del circuito
+**con entrega** (se emite desde la entrega y es la factura de la operación: no hay una FVE posterior).
 
 - Se crea desde una **cotización**, un **pedido** o una **entrega** (menú **Copiar a**), o desde
   **Ventas → Documentos → F. Reserva Venta → + Nueva F. Reserva**.
@@ -259,8 +265,8 @@ entrega ya realizada.
   Reserva FRV-1**), el banner «Esta factura está cerrada y no puede modificarse», los totales y el
   menú **Copiar a** con **Pago**, **Nota de Crédito** (deshabilitada con su motivo) y **Nota de
   Débito**.
-- Desde la FRV se puede registrar el **pago** y las **notas**; la factura definitiva de la mercadería
-  se genera desde la **entrega** (**Generar Factura**), que es la que mueve stock.
+- Desde la FRV se registra el **pago** y las **notas**. La mercadería sale con la **entrega**, que es
+  la que mueve stock; la FRV es la factura de esa entrega y **no se convierte** en otra factura.
 
 ![Detalle de una FRV](img/06-frv-detalle.png)
 
@@ -272,15 +278,22 @@ entrega ya realizada.
 
 | Origen | Cómo | Efecto |
 |--------|------|--------|
-| **Desde una entrega** | Entrega → **Generar Factura** (acción de la lista o botón del formulario; permite factura simple o consolidada) | Mueve stock y contabiliza; hereda las líneas entregadas |
-| **Desde un pedido** | Pedido → **Copiar a → Factura Cliente** | Mueve stock por lo pendiente |
-| **Desde una cotización** | Cotización → **Copiar a → Factura de Venta directa** | Mueve stock |
+| **Desde una entrega** | Entrega → **Generar Factura** (acción de la lista o botón del formulario; permite factura simple o consolidada) | Emite la **FRV** (F. Reserva): es la factura final del circuito con entrega; reconoce CxC/ingreso/IVA/IT y **no mueve stock** (ya lo hizo la entrega); hereda las líneas entregadas |
+| **Desde un pedido** | Pedido → **Copiar a → Factura Cliente** | Emite una **FV** directa (mueve stock por lo pendiente). Solo si el pedido no tiene entrega; con entrega viva, la factura es la FRV |
+| **Desde una cotización** | Cotización → **Copiar a → Factura de Venta directa** | Emite una **FV** directa (sin entrega): mueve stock |
 | **Manual** | **Ventas → Facturas de Venta → + Nueva Factura** | Mueve stock al confirmar; sin documento de origen |
 
-> **F. Reserva vs. factura final.** La **F. Reserva de Venta** es la factura **anticipada**: registra
-> la parte financiera/fiscal **sin mover stock**. La factura definitiva de la mercadería se genera
-> desde la **entrega** con **Generar Factura**; la FRV no se «convierte» desde su propia barra de
-> acciones (su menú **Copiar a** ofrece Pago, Nota de Crédito y Nota de Débito).
+> **F. Reserva vs. FV: cuál es la factura.** En el circuito **con entrega**, la factura es la
+> **F. Reserva de Venta (FRV)**: se emite desde la entrega (acción **Generar Factura**) y **es la
+> factura final** —no se emite una FVE posterior—; registra la parte financiera/fiscal sin mover stock.
+> La **FV** es la factura de la venta **directa o sin entrega** (desde cotización, pedido sin entrega
+> o manual): mueve stock y contabiliza. La FRV no se «convierte» desde su barra de acciones: su menú
+> **Copiar a** ofrece Entrega (si queda pendiente), Pago, Nota de Crédito y Nota de Débito.
+>
+> **Legado.** Los documentos de UAT2 que nacieron del flujo retirado «factura final desde la FRV»
+> (por ejemplo la **FVE-1** de `default` y la **FVE-1** de `cliente-a`) siguen siendo **legibles y
+> cancelables**; no se borran y **no duplican stock, asiento ni libros**. El flujo **ya no se emite**
+> (retirado el 2026-12-16); las instalaciones nuevas y la producción nacen limpias.
 
 En la cabecera encontrará **Cliente, Sucursal, Almacén, Fecha, F. Contab., Moneda, Tipo de cambio,
 Condiciones de pago, Vencimiento**, los datos de contacto/envío y el interruptor **Venta de
@@ -300,14 +313,18 @@ Dto. Cabecera, Pagado y Estado**. La columna **PAGADO** admite dos lecturas: un 
 
 ![Líneas de la factura](img/06-factura-lineas.png)
 
+> Las capturas de **FVE-1** de esta sección corresponden a un documento legado de UAT2, creado por el
+> flujo retirado «factura final desde la FRV»; se conserva legible y cancelable y no duplica stock,
+> asiento ni libros.
+
 ### 7.3 Descuentos de cabecera y de línea
 
 - **Descuento de línea:** cada línea admite **Dto. %** o **Dto. monto**. Se ve en las columnas de la
   grilla (pestaña **Descuentos**).
 - **Descuento de cabecera:** en la cabecera de la cotización/pedido/factura se pacta como **%** o
   **monto**; el sistema lo reparte en las líneas y la lista lo publica en **DTO. CABECERA** (por
-  ejemplo **10.00 %** en FVE-6). Si el documento nace de una FRV, la factura final materializa el
-  descuento de cabecera.
+  ejemplo **10.00 %** en FVE-6). En el circuito con entrega, el descuento de cabecera se materializa
+  en la **FRV** (la factura de la entrega).
 - El pie muestra **Total descuentos aplicados**. El descuento no cambia el IVA por línea: se calcula
   sobre el neto de la línea y el IVA se recalcula con el indicador.
 
@@ -361,11 +378,11 @@ fecha del documento destino.
 | Documento de origen | Destinos disponibles |
 |---------------------|----------------------|
 | **Cotización** | Pedido de venta, Entrega, Factura de Reserva, Factura de Venta directa |
-| **Pedido** | Entrega, Factura Cliente |
-| **Entrega** | F. Reserva (si hay líneas pendientes de facturar), Devolución; y la acción **Generar Factura** (simple o consolidada) |
+| **Pedido** | Entrega, F. Reserva Cliente, Factura Cliente (directa; se deshabilita si el pedido ya tiene entrega) |
+| **Entrega** | F. Reserva (si hay líneas pendientes de facturar), Devolución; y la acción **Generar Factura** (emite la FRV, simple o consolidada) |
 | **F. Reserva (FRV)** | Entrega (si hay pendiente), Pago (cobro), Nota de Crédito, Nota de Débito |
 | **Factura de venta** | Pago (cobro), Nota de Crédito, Nota de Débito |
-| **Cotización / Pedido / Entrega (compras)** | Recepción, F. Reserva de compra, Factura de compra, Pago (ver capítulo 07) |
+| **Cotización / Pedido / Recepción (compras)** | Recepción (desde cotización/pedido), F. Reserva de compra, Factura de compra (solo compra directa, sin recepción), Pago (ver capítulo 07) |
 
 Cada opción muestra una descripción y, si no está disponible, el **motivo** (por ejemplo «Todas las
 líneas ya fueron entregadas completamente» o «La factura está dentro del plazo de anulación…:
@@ -501,7 +518,8 @@ formato carta. Para el ticket del POS use el formato de ticket del punto de vent
 1. Cotización creada y enviada al cliente (opcional).
 2. Pedido confirmado con el cliente.
 3. Entrega generada, lote/serie asignado y documento cerrado (stock descontado).
-4. Factura de venta emitida (desde entrega, FRV o manual) con moneda y descuentos revisados.
+4. Factura emitida con moneda y descuentos revisados: **FRV** si hubo entrega (es la factura final del
+   circuito) o **FV** directa/manual si no hubo entrega.
 5. PDF enviado al cliente.
 6. Cobro registrado y aplicado a la factura (total o parcial).
 7. Si hubo corrección: NC/ND o devolución según corresponda; si fue error dentro del plazo, anulación.

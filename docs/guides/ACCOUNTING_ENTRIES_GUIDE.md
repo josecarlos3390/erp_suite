@@ -54,6 +54,10 @@ Cada línea incluye:
 
 **Momento:** Al confirmar la factura
 
+> **Alcance.** La **FV** normal es la factura de la venta **directa o sin entrega**: mueve
+> inventario en la propia factura (líneas COGS/INVENTORY de abajo). En el circuito **con
+> entrega** la factura es la **FRV** (reserva), que no mueve inventario; ver «FRV vs FV».
+
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │  FACTURA DE VENTA: FV-001 | Cliente: ABC Corp | Total: $1,150    │
@@ -196,7 +200,7 @@ Línea 5:
 >
 > | Documento | Mueve inventario | Acompaña a | NC / reversa |
 > |---|---|---|---|
-> | **FRV** (Factura de Reserva de Venta, `isReserve='Y'`) | ❌ **NO** — la mercadería ya salió por la entrega (la FRV es solo financiera: `Dr CxC / Cr Ingresos / Cr IVA Débito`) | **SIEMPRE una entrega** | La NC/Devolución no revierte stock por la factura; el COGS lo revierte la **Devolución de Venta** (documento logístico) |
+> | **FRV** (Factura de Reserva de Venta, `isReserve='Y'`) | ❌ **NO** — la mercadería ya salió por la entrega; la FRV reconoce `CxC / Ingreso / IVA Débito / IT` (`Dr CxC / Cr Ingresos / Cr IVA Débito`) y **es la factura final** del circuito con entrega | **SIEMPRE una entrega** | La NC/Devolución no revierte stock por la factura; el COGS lo revierte la **Devolución de Venta** (documento logístico) |
 > | **FV** (Factura de Venta normal, `isReserve='N'`) | ✅ **SÍ** — descarga inventario (COGS / INVENTORY) en la propia factura | Venta **sin entrega** (factura directa) | La **NC de venta** revierte el stock si `returnsStock` (Dr INVENTORY / Cr COGS) |
 >
 > **Regla operativa:** la factura de **reserva** acompaña SIEMPRE al documento logístico
@@ -206,6 +210,17 @@ Línea 5:
 > entrega debe usar la **FRV**, y el circuito de compras con recepción debe usar la
 > **FRC** — mezclar factura normal con documento logístico rompe el balance de inventario
 > (doble descarga) y deja GRIR con residual.
+>
+> **La «factura final desde reserva» ya no se emite (flujo retirado el 2026-12-16).** La
+> **FRV es la factura final** del circuito con entrega (la misma factura de reserva; no se
+> emite una FVE posterior) y la **FRC es la factura final** del circuito con recepción (no
+> se emite una FCP posterior). Los endpoints `sale-invoices/from-reserve-invoice/:id` y
+> `purchase-invoices/from-reserve-invoice/:id` (y la rama `?reserveInvoiceId=`) se
+> retiraron. Los documentos **legados** de UAT2 creados por ese flujo siguen siendo
+> legibles y cancelables y **no duplican stock, asiento ni libros**: el backend conserva
+> `notFinalFromReserve` y las ramas de lectura del legado; el mapa de trazabilidad de esos
+> documentos históricos sigue mostrando su cadena, pero el flujo no está disponible.
+> Producción nace limpia.
 
 > ⚠️ **NC sobre factura YA COBRADA (abono / saldo a favor) — split CxC + Anticipo (2026-08-18):**
 > cuando la NC de venta supera la deuda pendiente de la factura (`debtCovered =
@@ -384,6 +399,11 @@ Línea 2:
 
 **Momento:** Al confirmar la factura
 
+> **Alcance.** En el circuito **con recepción**, la factura que registra este asiento
+> (GRIR → CxP) es la **FRC** (reserva), que **es la factura final**. La **FCP** normal
+> corresponde a la compra **directa sin recepción** y capitaliza inventario directamente
+> (ver el bloque «FRC vs FCP» más abajo).
+
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │  FACTURA DE COMPRA: FC-001 | Proveedor: XYZ Ltda | $1,130     │
@@ -474,7 +494,7 @@ Cr  CxP Proveedores M/N                     1,350.00   (bruto − descuento)
 >
 > | Documento | Mueve inventario | Acompaña a | NC / reversa |
 > |---|---|---|---|
-> | **FRC** (Factura de Reserva de Compra, `isReserve='Y'`) | ❌ **NO** — la mercadería ya entró por la recepción (solo cierra GRIR con `Dr GRIR / Dr IVA / Cr CxP`) | **SIEMPRE una recepción** (`from-receipt`) | La NC **NO** revierte stock (`returnsStock=false`): **reabre GRIR** (`Cr GRIR`) para que la **Devolución de Compra** posterior lo cierre (`Dr GRIR / Cr INVENTORY`) |
+> | **FRC** (Factura de Reserva de Compra, `isReserve='Y'`) | ❌ **NO** — la mercadería ya entró por la recepción (solo cierra GRIR con `Dr GRIR / Dr IVA / Cr CxP`) y **es la factura final** del circuito con recepción | **SIEMPRE una recepción** (`from-receipt`) | La NC **NO** revierte stock (`returnsStock=false`): **reabre GRIR** (`Cr GRIR`) para que la **Devolución de Compra** posterior lo cierre (`Dr GRIR / Cr INVENTORY`) |
 > | **FCP** (Factura de Compra normal, `isReserve='N'`) | ✅ **SÍ** — capitaliza/descarga inventario directamente | Compra **sin recepción** (factura directa) | La NC **SÍ** revierte stock (`returnsStock=true`): **descarga inventario** (`Cr INVENTORY`) |
 >
 > **Regla operativa:** en el circuito con recepción (`cotización → PO → recepción → FRC → NC → devolución`)
@@ -482,6 +502,15 @@ Cr  CxP Proveedores M/N                     1,350.00   (bruto − descuento)
 > descarga inventario Y la devolución lo vuelve a descargar → **inventario doblemente descargado y
 > GRIR con residual**. El circuito verificado cuadra solo con la FRC de reserva:
 > GRIR = 0, INVENTORY = 704.70 (3 uds × 234.90), CxP = 810, stock físico = 3, avgCost = 234.90.
+> La **FRC es la factura final** del circuito con recepción: no se emite una FCP posterior. La FCP
+> normal queda para la compra **directa sin recepción**; la FCP desde una recepción está
+> deshabilitada (T865).
+>
+> **La «factura final desde reserva» ya no se emite (flujo retirado el 2026-12-16).** Los
+> documentos legados de UAT2 creados por ese flujo (p. ej. `FCP-1` y `FCP-4` desde su FRC) siguen
+> siendo legibles y cancelables y **no duplican stock, asiento ni libros** (se conservan
+> `notFinalFromReserve` y las ramas de legado); el mapa de trazabilidad histórico sigue mostrando su
+> cadena, pero el flujo no está disponible. Producción nace limpia.
 
 ---
 

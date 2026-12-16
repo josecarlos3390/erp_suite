@@ -56,15 +56,17 @@ no ve una opción del menú es por permisos, no por falta de datos.
 | 2 | **Cotización de compra** (COC) | Oferta del proveedor; se compara y se convierte. | No | No |
 | 3 | **Orden de compra** (PDC) | Compromiso con el proveedor. | No | No |
 | 4 | **Recepción** (REC) | Ingreso físico de la mercadería. | **Sí** (ingresa) | Sí: D Inventario / C GRIR (neto) |
-| 5 | **F. Reserva de Compra** (FRC) | Documento **fiscal** de la compra: registra el IVA crédito y la deuda. | No (ya ingresó en la recepción) | Sí: D GRIR (neto) + D IVA Crédito / C CxP |
-| 6 | **Factura de compra final** (FCP) | Factura definitiva. Si nace de una FRC es **documental**: no mueve stock ni vuelve a postear. | Según origen | Sí si es manual/desde recepción |
+| 5 | **F. Reserva de Compra** (FRC) | Documento **fiscal** de la compra: registra el IVA crédito y la deuda. Es la **factura final** del circuito con recepción. | No (ya ingresó en la recepción) | Sí: D GRIR (neto) + D IVA Crédito / C CxP |
+| 6 | **Factura de compra** (FCP) | Factura de la compra **directa, sin recepción**: mueve stock y contabiliza. Con recepción no se emite: la factura es la **FRC**. | Sí (compra directa) | Sí (compra directa) |
 | 7 | **Notas / devolución** | Corrigen importes o devuelven mercadería. | Devolución sí | Sí |
 | 8 | **Precio de entrega** (PDE) | Capitaliza flete, seguro, aduana en el costo. | Ajusta costo | Sí |
 | 9 | **Pago** (PAG) | Cancela la deuda o deja anticipo. | No | Sí |
 
-> **Regla de oro.** La **FRC es la factura fiscal** de la compra: entra al libro de IVA de compras y
-> reconoce el crédito fiscal **según el indicador de impuesto de cada línea**. La factura final que se
-> genere desde la FRC es **documental** (no duplica asientos ni libro).
+> **Regla de oro.** La **FRC es la factura** de la compra **con recepción**: entra al libro de IVA de
+> compras, reconoce el crédito fiscal **según el indicador de impuesto de cada línea** y **cierra la
+> cadena** (no hay una factura final posterior). La **FCP** es la factura de la compra **directa, sin
+> recepción**: mueve el stock y contabiliza. La FCP desde una recepción está **deshabilitada** (T865):
+> con recepción, emita la **FRC**.
 
 ---
 
@@ -85,8 +87,9 @@ no ve una opción del menú es por permisos, no por falta de datos.
 
 - **Compras → Documentos → Cotizaciones → + Nueva Cotización**: proveedor, fecha, moneda, validez y
   líneas con precio. Registra la oferta; no compromete nada.
-- Desde una cotización aprobada use **Copiar a → Orden de compra** (o **Recepción** si la compra es
-  directa).
+- Desde una cotización aprobada use **Copiar a** al destino del circuito: **Orden de compra**,
+  **Recepción** (circuito con recepción), **F. Reserva de compra** o **Factura de compra** (compra
+  directa sin recepción).
 - La lista y el formulario son análogos al ciclo de ventas: estados **Abierta / Cerrada /
   Cancelada**.
 
@@ -117,9 +120,10 @@ Con la orden guardada, el pie muestra **Copiar a**:
 
 - **Recepción de mercadería:** ingresa el stock de lo pendiente.
 - **F. Reserva de compra (FRC):** registra la factura fiscal sin mover stock (la mercadería ya
-  ingresó por la recepción).
-- **Factura de compra:** disponible cuando corresponde; si la orden ya tiene FRC, la factura final
-  debe nacer de la FRC.
+  ingresó por la recepción). Es la **factura final** del circuito con recepción.
+- **Factura de compra:** para la compra **directa, sin recepción** (mueve stock y contabiliza). Si la
+  orden ya tiene recepción, la factura es la **FRC**: la factura de compra desde recepción está
+  deshabilitada (T865).
 
 ![Menú Copiar a de una orden de compra](img/07-orden-copiar-a.png)
 
@@ -165,8 +169,8 @@ diálogo muestra cantidad, almacén, progreso y vencimiento/estado, sin permitir
 
 ## 6. Factura de Reserva de Compra (FRC) — el documento fiscal
 
-La FRC es la **factura fiscal de la compra**. Se crea desde la **recepción** (**Copiar a → F. Reserva
-de Compra**) o desde la orden/cotización.
+La FRC es la **factura fiscal de la compra** y la **factura final del circuito con recepción**. Se crea
+desde la **recepción** (**Copiar a → F. Reserva de Compra**) o desde la orden/cotización.
 
 ### 6.1 Qué registra
 
@@ -200,18 +204,23 @@ Fecha, Total, Pagado, Estado**.
 
 ![Detalle de la FRC](img/07-frc-detalle.png)
 
-### 6.4 Factura final desde la FRC (documental)
+### 6.4 La cadena termina en la FRC
 
-Cuando el proceso genera la **factura de compra final** a partir de la FRC (con la FRC como documento
-de origen), esa final es **documental**:
+En el circuito **con recepción**, la **FRC es la factura final**: es la misma factura de reserva de
+compra; **no existe una FCP posterior**. La FRC:
 
 - **No mueve stock** (ya lo hizo la recepción).
-- **No postea un segundo asiento** ni duplica el libro de IVA.
-- Se usa para completar el circuito documental/administrativo y para registrar retenciones o pagos
-  asociados a la factura final.
+- **Contabiliza una sola vez** la deuda y el IVA crédito (no duplica asiento ni libro).
+- Cierra el GRIR que abrió la recepción; los pagos, notas de crédito y devoluciones se cuelgan de ella.
 
-> **Para no duplicar:** si su proveedor entrega factura fiscal y usted ya emitió la FRC, la factura
-> que corresponde cargar es la **final documental**, no una factura manual nueva.
+> **Para no duplicar:** si su proveedor entrega factura fiscal y usted ya emitió la FRC, **no cargue
+> otra factura** por el mismo hecho: la FRC es la factura.
+>
+> **Legado.** Los documentos de UAT2 que nacieron del flujo retirado «factura final desde la FRC» (por
+> ejemplo **FCP-1** y **FCP-4**, creados desde su FRC) siguen siendo **legibles y cancelables**; no se
+> borran y **no duplican stock, asiento ni libros**. El mapa de trazabilidad de esos documentos
+> históricos sigue mostrando su cadena, pero ese flujo **ya no se emite** (retirado el 2026-12-16).
+> Las instalaciones nuevas y la producción nacen limpias.
 
 ---
 
@@ -219,11 +228,11 @@ de origen), esa final es **documental**:
 
 ### 7.1 Creación
 
-- **Desde recepción** (**Copiar a → Factura de Compra**): factura fiscal normal contra la recepción;
-  el ingreso físico ya lo hizo la recepción, así que no lo duplica.
-- **Desde una FRC** (factura final del flujo de facturación, con la FRC como origen): final
-  **documental** (sin stock ni asiento nuevo).
-- **Desde orden/cotización:** según el flujo disponible.
+La **FCP** es la factura de la **compra directa, sin recepción**: mueve stock y contabiliza. Con
+recepción, la factura es la **FRC**; la FCP desde recepción está **deshabilitada** (T865).
+
+- **Compra directa desde orden/cotización** (**Copiar a → Factura de compra**): factura fiscal normal
+  de una compra sin recepción; mueve stock y contabiliza.
 - **Manual:** **Compras → Documentos → Facturas de Compra → + Nueva Factura**, con
   `entersPurchaseBooks` y `creditUse` configurables.
 
@@ -243,6 +252,7 @@ aparece en el libro de compras/IVA.
 
 ### 7.3 Retenciones IT y RC-IVA
 
+Las retenciones se cargan en la factura: **FRC** cuando hubo recepción o **FCP** en la compra directa.
 En la pestaña **Otros datos → Retenciones** se agregan las retenciones que la empresa practica al
 proveedor. Cada retención es una línea con:
 
@@ -264,6 +274,9 @@ factura con retenciones sigue mostrando su **total**; las retenciones se ven den
 en el **libro de retenciones practicadas** (capítulo 11).
 
 ![Lista de facturas de compra](img/07-facturas-lista.png)
+
+> La lista incluye **FCP-1** y **FCP-4**, documentos legados de UAT2 creados por el flujo retirado
+> «factura final desde la FRC»; siguen legibles y cancelables y no duplican stock, asiento ni libros.
 
 ### 7.4 Copiar a desde la factura
 
@@ -354,8 +367,9 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
 | No aparece la opción del menú | Falta el permiso del módulo. | Pida el permiso en **Roles** (cap. 05). |
 | No se puede guardar la recepción: «El almacén no pertenece a la sucursal» | Almacén de otra sucursal. | Elija un almacén de SU sucursal. |
 | No deja confirmar la recepción de un artículo con lote/serie | Falta asignar lote/serie. | **Asignar lotes/series** en la línea y cubrir la cantidad. |
-| «La final de compra exige FRC confirmada» (400) | Se intentó facturar desde una FRC no confirmada. | Confirme primero la FRC y luego genere la factura final. |
-| La factura final movió stock o duplicó el asiento | Se cargó una factura manual en lugar de la final documental desde la FRC. | Genere la final con la **FRC como origen**; no cree una manual para el mismo hecho. |
+| «La recepción ya movió el inventario: emita una FACTURA DE RESERVA…» (400, T865) | Se intentó emitir una FCP normal desde una recepción. | Emita la **F. Reserva de Compra (FRC)** desde la recepción: es la factura del circuito con recepción. |
+| La compra movió stock o duplicó el asiento | Se cargó una factura manual/FCP para un hecho que ya tenía recepción y FRC. | Con recepción, la factura es la **FRC** (no se emite FCP posterior); no cree otra factura por el mismo hecho. |
+| No aparece «factura final» en la FRC | El flujo «factura final desde reserva» **se retiró** (2026-12-16): la FRC **es** la factura final. | Use la FRC para pagos y notas; los documentos legados siguen legibles y cancelables. |
 | «El costo de la salida debe ser el promedio» (400 `STOCK_EXIT_COST_MUST_BE_AVG`) | Se intentó fijar un costo distinto en una salida de stock. | No edite el costo de la salida: use **Revalorización** (cap. 08). |
 | El IVA no aparece en el libro de compras | El interruptor **Entra al libro de compras** está desactivado o la factura está anulada. | Actívelo en la cabecera o revise el estado. |
 | La retención no se calcula | Tipo de retención sin tasa o base en cero. | Elija el tipo, cargue la base con **Usar total factura** y verifique tasa y monto. |
@@ -369,12 +383,17 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
 1. Solicitud aprobada (si el proceso la exige).
 2. Cotización/orden con proveedor y precios.
 3. Recepción confirmada con lote/serie asignado (stock ingresado).
-4. FRC emitida (IVA crédito según indicador; revisar líneas exentas).
-5. Factura final **documental** desde la FRC (si corresponde) y retenciones IT/RC-IVA cargadas.
+4. FRC emitida (IVA crédito según indicador; revisar líneas exentas). Es la **factura final**: la
+   cadena termina aquí.
+5. Retenciones IT/RC-IVA cargadas en la factura: **FRC** si hubo recepción; **FCP** si la compra fue
+   directa.
 6. Precio de entrega aplicado si hubo gastos de importación.
 7. Pago registrado y aplicado; anticipo si pagó antes de factura.
 8. Verifique en **Informes → Reportes → Compras**, **Aging CxP**, **Libro IVA** y **Retenciones
    Practicadas** (capítulo 11).
+
+> **Compra directa (sin recepción):** no hay recepción ni FRC; la **FCP** mueve el stock y contabiliza,
+> y la cadena termina en ella.
 
 ---
 

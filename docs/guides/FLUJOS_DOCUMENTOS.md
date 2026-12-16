@@ -21,6 +21,10 @@ Regla de oro:
 > **El stock lo mueve un solo documento por mercancía:** o la entrega/recepción
 > (flujo logístico), o la factura directa (flujo inmediato). Nunca ambos.
 
+> **La factura de reserva es la factura final del flujo logístico** (FRV con entrega, FRC con
+> recepción): no se emite una FV/FCP posterior. El flujo «factura final desde reserva» se retiró el
+> 2026-12-16; los documentos legados que lo usaron siguen legibles y no duplican stock/asiento/libros.
+
 ---
 
 ## 2. VENTAS

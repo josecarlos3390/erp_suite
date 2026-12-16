@@ -6,6 +6,13 @@
 > **Resultado:** alta, configuración mínima, operación, aislamiento y backup/restore **verificados**. Se documentan **7 defectos/rozaduras** (§8); ninguno impide el alta ni la operación. **No se aplicó ningún cambio de código** (ver §8.0: árbol de `erp-frontend` ocupado por el lote paralelo Docker/on-premise sin commitear y `main` despliega a producción).
 > **Evidencia:** `%TEMP%\cliente-a\` y copia gitignored en `erp-frontend\test-results\cliente-a\` (§10).
 > **Tenant creado:** id **2**, slug `cliente-a`, admin `admin` (user id 4), sucursal `PRIN` (id 3), almacén `ALM-01` (id 5).
+>
+> **Nota de vigencia (2026-12-16).** El flujo «factura final desde reserva» que documenta §4.1 (paso 4)
+> y §4.2 (paso 5) —y del que hablan los defectos D2/D3— **se retiró**: la FRV/FRC es la factura final
+> del circuito con entrega/recepción. Los documentos legados que creó ese flujo (`FVE-1`/`FCP-1` de
+> Cliente A y los equivalentes de `default` en UAT2) siguen siendo **legibles y cancelables** y no
+> duplican stock/asiento/libros. El runbook se conserva como registro de la ejecución del 2026-12-14;
+> no describe un flujo disponible y producción nace limpia.
 
 ---
 

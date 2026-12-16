@@ -7,6 +7,14 @@
 > **Cómo se midió.** Los `endpoint` salen de los `*.controller.ts`; las opciones de «Copiar a» de los
 > `*-form.component.html`. Es una lectura **exhaustiva del código**, no una impresión de pantalla. La
 > columna **«Probado en UI»** dice qué se ejecutó de verdad, y solo eso se declara probado.
+>
+> **Flujo final-desde-reserva retirado (2026-12-16).** Las aristas «FRV → FVE»
+> (`sale-invoices/from-reserve-invoice/:id`) y «FRC → FCP» (`purchase-invoices/from-reserve-invoice/:id`)
+> ya no existen: la **FRV es la factura final** del circuito con entrega y la **FRC** la del circuito
+> con recepción (no se emite una factura posterior). Los documentos legados de UAT2 creados por ese
+> flujo siguen siendo legibles y cancelables y no duplican stock/asiento/libros; producción nace
+> limpia. Se conservan las aristas logísticas `delivery-orders/from-reserve-invoice` y
+> `purchase-receipts/from-reserve-invoice|multi`.
 
 ---
 
@@ -16,17 +24,21 @@
 |---|---|---|---|---|
 | Cotización de venta | `SALES_QUOTATION` | — | — | `COT-2026` |
 | Pedido de venta | `SALES_ORDER` | — | — | `PED-2026` |
-| **Factura de Venta** | `SALE_INVOICE` | **CxC + IVA + IT** | **sí (salida)** | `FVE-2026` |
-| **Factura de Reserva de Venta** | `SALE_RESERVE_INVOICE` | **solo CxC** | **no** | `FVR-2026` |
+| **Factura de Venta** | `SALE_INVOICE` | **CxC + ingreso + IVA + IT** | **sí (salida)** | `FVE-2026` |
+| **Factura de Reserva de Venta** | `SALE_RESERVE_INVOICE` | **CxC + ingreso + IVA + IT** | **no** | `FVR-2026` |
 | Orden de Entrega | `DELIVERY_ORDER` | costo de venta | **sí (salida)** | `ENT-2026` |
 | Pago Recibido | `INCOMING_PAYMENT` | caja / banco | — | `REC-2026` |
 
-**La regla que ordena todo el resto**: la **FVE hace dos movimientos en uno** (CxC e inventario); la
-**FRV hace uno solo** (CxC) y **siempre va acompañada de una entrega**, que es la que saca el
-inventario. Por eso **el pago cuelga siempre de una FACTURA** (FVE o FRV) y **nunca de la entrega**.
+**La regla que ordena todo el resto**: la **FVE es la factura de la venta directa/sin entrega**:
+mueve CxC/ingreso/IVA/IT **y** el inventario. La **FRV es la factura del circuito con entrega**:
+reconoce CxC/ingreso/IVA/IT **sin mover stock** (lo saca la entrega) y **es la factura final** de ese
+circuito — no se emite una FVE posterior. Por eso **el pago cuelga siempre de una FACTURA** (FVE o
+FRV) y **nunca de la entrega**.
 
-En compras el espejo es exacto: **FCP** (factura de compra) mueve CxP **y** stock; **FPR** (factura de
-reserva de compra) mueve **solo CxP** y siempre va con su **recepción** (`RCP`).
+En compras el espejo es exacto: **FCP** (factura de compra) es la factura de la compra **directa sin
+recepción** y mueve CxP **y** stock; **FPR** (factura de reserva de compra; **FRC** en el manual de
+usuario) es la factura del circuito con **recepción** (`RCP`): mueve CxP/IVA/GRIR **sin mover stock**
+(lo ingresa la recepción) y **es la factura final** de ese circuito.
 
 ---
 
@@ -46,12 +58,14 @@ Cada fila es una arista real: el documento destino **se genera desde** el origen
 | Pedido | **FRV** | `sale-reserve-invoices/from-order/:id` | `from-multi-order` |
 | Pedido | **FVE** | `sale-invoices/from-order/:id` | `from-multi-order` |
 | **FRV** | **Entrega** | `delivery-orders/from-reserve-invoice/:id` | `from-multi-reserve-invoice` |
-| **FRV** | **FVE** | `sale-invoices/from-reserve-invoice/:id` | — |
 | **Entrega** | **FRV** | `sale-reserve-invoices/from-delivery/:id` | `from-multi-delivery` |
-| **Entrega** | **FVE** | `sale-invoices/from-delivery/:id` | `from-multi-delivery` |
 | FVE / FRV | **Pago** | `POST /incoming-payments` con la factura **asignada** en el cuerpo (sección «Facturas pendientes» del formulario) | — |
 | FVE / FRV | **NC** | `POST /sales-credit-notes/from-invoice/:invoiceId` | — |
 | FVE / FRV | **ND** | `POST /sales-debit-notes` con la factura referenciada en el cuerpo | — |
+
+> Con **entrega**, la factura es la **FRV** (`sale-reserve-invoices/from-delivery`): la ruta
+> `sale-invoices/from-delivery/:id` responde **400** desde **T865**. La arista `FRV → FVE`
+> (`sale-invoices/from-reserve-invoice/:id`) se retiró (2026-12-16).
 
 ### Compras
 
@@ -67,10 +81,14 @@ Cada fila es una arista real: el documento destino **se genera desde** el origen
 | Orden | **FCP** | `purchase-invoices/from-order/:id` | `from-multi-order` |
 | **FPR** | **Recepción** | `purchase-receipts/from-reserve-invoice/:id` | `from-multi-reserve-invoice` |
 | **Recepción** | **FPR** | `purchase-reserve-invoices/from-receipt/:id` | — |
-| **Recepción** | **FCP** | `purchase-invoices/from-receipt/:id` | `from-multi-receipt` |
 | **FCP** | **Pago** | `POST /outgoing-payments` con la factura **asignada** en el cuerpo | — |
 | **FCP** | **NC** | `POST /purchase-credit-notes/from-invoice/:invoiceId` | — |
 | **FCP** | **ND** | `POST /purchase-debit-notes` con la factura referenciada | — |
+
+> Con **recepción**, la factura es la **FPR/FRC** (`purchase-reserve-invoices/from-receipt`): la ruta
+> `purchase-invoices/from-receipt/:id` (y `/from-multi-receipt`) responde **400** desde **T865**; la
+> arista `FPR → FCP` se retiró (2026-12-16). La compra **directa sin recepción** sigue yendo
+> `Cotización/Orden → FCP` (`from-quotation`/`from-order`).
 
 **Sobre el método de cada arista** (medido, para que no se confunda con un hueco): unas tienen
 endpoint propio de origen (`from-order/:id`, `from-delivery/:id`, `from-receipt/:id`,
@@ -95,17 +113,17 @@ inventar ninguna: están en el controlador.
 | **COT** | Pedido · Entrega · Fact. Reserva Cliente · Factura de Cliente |
 | **PED** | Entrega · Fact. Reserva Cliente · Factura Cliente |
 | **FVE** | Pago · Nota de Crédito · Nota de Débito |
-| **FRV** | **Entrega** · Pago · Nota de Crédito |
-| **ENT** | Fact. Reserva Cliente · Devolución · Cancelar entrega |
+| **FRV** | **Entrega** · Pago · Nota de Crédito · Nota de Débito |
+| **ENT** | Fact. Reserva Cliente (si hay pendiente) · Devolución · Cancelar entrega; y la acción **Generar Factura** (emite la FRV) |
 
 ### Compras
 
 | Documento | «Copiar a» |
 |---|---|
 | **SOL** (solicitud) | Orden de compra · Cerrar · Cancelar |
-| **CCP** (cotización) | Orden de compra · Recepción de compra · Fact. Reserva Compra · Factura de compra |
-| **OCP** (orden) | Recepción de compra · Fact. Reserva Compra · Factura de compra · Cerrar orden |
-| **RCP** (recepción) | Factura de Compra · **Precio de Entrega** · Fact. Reserva Compra · Devolución de Compra |
+| **CCP** (cotización) | Orden de compra · Recepción de compra · Fact. Reserva Compra · Factura de compra (compra directa) |
+| **OCP** (orden) | Recepción de compra · Fact. Reserva Compra · Factura de compra (compra directa) · Cerrar orden |
+| **RCP** (recepción) | Factura de Compra (**deshabilitada**: use Fact. Reserva Compra) · **Precio de Entrega** · Fact. Reserva Compra · Devolución de Compra |
 | **FCP** (factura) | Pago · Nota de Crédito · Nota de Débito · Cancelar factura |
 | **FPR** (reserva) | **Recepción de Mercadería** · Pago · Nota de Crédito · Cancelar factura |
 
@@ -114,6 +132,11 @@ inventar ninguna: están en el controlador.
 2. **La ENT no ofrece «Factura de Cliente», solo «Fact. Reserva Cliente»** — el stock ya salió con la
    entrega; facturarla como FVE lo movería dos veces.
 3. **La ENT no ofrece «Pago»** — el pago va contra la factura.
+
+> **Nota (T865 y retiro 2026-12-16).** Con entrega/recepción la factura es la **F. Reserva**
+> (FRV/FRC): «Factura de Compra» en la recepción se muestra deshabilitada y
+> `sale-invoices/from-delivery` / `purchase-invoices/from-receipt` responden **400**. La factura final
+> desde reserva no se emite.
 
 ---
 
@@ -168,8 +191,9 @@ orígenes**. El destino es un documento único que agrupa las líneas de todos.
 `multi-reserve-invoice`.
 
 **Y todas respetan la regla contable**: consolidar no cambia **qué mueve** el destino. Una FVE
-consolidada sigue moviendo **CxC + stock una vez**; una FRV consolidada sigue moviendo **solo CxC**, y
-su consolidación **descuenta de las entregas** lo ya facturado.
+consolidada sigue moviendo **CxC + ingreso + IVA + IT y el stock una vez**; una FRV consolidada mueve
+**CxC + ingreso + IVA + IT sin stock**, y su consolidación **descuenta de las entregas** lo ya
+facturado; con entrega, la FRV es la factura final (no hay FVE posterior).
 
 ---
 

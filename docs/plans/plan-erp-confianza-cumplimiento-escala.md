@@ -135,6 +135,12 @@ operación de compras/ventas/inventario/producción/pagos, cuadratura y barrido 
 | `StockBatch.avgCost` en reversa | **Declarado informativo**: consistente con kardex, no entra en GL/valoración |
 | D12 UI / libro | **Cerrado** (`f40428f5`) |
 
+> **Nota de vigencia (2026-12-16).** El «final documental» que citan OBS-6 y D7 (la factura final
+> desde la FRC/FRV) **se retiró**: la FRC/FRV **es** la factura final del circuito con
+> recepción/entrega y no se emite una FCP/FVE posterior. Los documentos legados de UAT2 (p. ej.
+> `FCP-1`, `FCP-4`, `FVE-1`) quedan como históricos y no duplican stock/asiento/libros; producción
+> nace limpia.
+
 ## Cierre de regresión (2026-12-13)
 
 Huecos detectados después del GO y cerrados:

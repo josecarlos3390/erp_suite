@@ -419,7 +419,7 @@ HAVING COALESCE(SUM(pi."balanceDue"), 0) <> 0
 ORDER BY p.code;
 ```
 
-Criterio: coincide con `/reports/aging` y con el mayor de CxC/CxP; `audit:reconcile` R4 (aproximación declarada: el mayor puede incluir anticipos/ajustes). Recordar que en el flujo con reserva el saldo vive en `FRV`/`FRC` (`isReserve`), no en las finales documentales `FVE`/`FCP`.
+Criterio: coincide con `/reports/aging` y con el mayor de CxC/CxP; `audit:reconcile` R4 (aproximación declarada: el mayor puede incluir anticipos/ajustes). Recordar que en el circuito con reserva el saldo vive en `FRV`/`FRC` (`isReserve`), que **es la factura final**: no hay una `FVE`/`FCP` posterior (flujo «final desde reserva» retirado el 2026-12-16; los legados de UAT2 quedan como históricos y producción nace limpia).
 
 ### 5.7 Verificación integrada y manejo de una carga fallida
 

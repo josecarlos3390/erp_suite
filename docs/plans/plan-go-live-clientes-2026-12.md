@@ -41,8 +41,8 @@
 **Módulos incluidos** (verificados en la batería funcional de 3 tenants y en la UAT2; ver §2):
 
 - Configuración y maestros: empresa, sucursales, almacenes, monedas/tasas, impuestos y retenciones, condiciones de pago, listas de precios, UoMs, grupos de artículos, socios, artículos (lote/serie/servicio/kit), plan de cuentas y mapeos, gestión/períodos, series.
-- Ventas: cotización → pedido → entrega → factura de reserva → factura final → cobro; POS/caja; notas de crédito/anulaciones; comisiones; crédito y aging; precios/descuentos; guías de transporte.
-- Compras: solicitud → cotización → pedido → recepción → factura de reserva → factura final → pago; retenciones; importaciones (landed cost).
+- Ventas: cotización → pedido → entrega → **factura de reserva (FRV, la factura final** del circuito con entrega) → cobro; venta directa sin entrega (**FV**); POS/caja; notas de crédito/anulaciones; comisiones; crédito y aging; precios/descuentos; guías de transporte.
+- Compras: solicitud → cotización → pedido → recepción → **factura de reserva (FRC, la factura final** del circuito con recepción) → pago; compra directa sin recepción (**FCP**); retenciones; importaciones (landed cost).
 - Inventario y producción: stock, kardex, lotes/series, traspasos, ajustes, revaluación, ensamblaje, órdenes de producción, activos fijos y depreciación/baja.
 - Tesorería y contabilidad: caja/bancos, cobros/pagos, asientos, cierre de ejercicio, reportes (balance de comprobación, estado de resultados, balance general, mayor, libros de IVA, declaraciones, IUE/RC-IVA declarativos, retenciones).
 - Administración: usuarios/roles/permisos, consola super-admin (para A), alertas, aprobaciones, reglas/UDF, automatización, para la UAT.
@@ -128,6 +128,12 @@ La remedición de [`informe-carga.md`](informe-carga.md) H.7 fija el techo prác
 | Importación | Idempotencia de importaciones; lotes/series en stock inicial (`UAT-F1`); plantillas y dry-run de socios | Saldos iniciales solo stock; **sin plantilla de mapeos**; sin empleados/bancos/series/usuarios; dry-run solo en socios; re-subida de stock no idempotente |
 | Seguridad | P0/P1; credenciales; TLS; dependencias prod | P2/P3 de §7; 3 altas dev de Storybook; CSP sin nonce; dump sin cifrar; ACME real |
 | Cobertura de pruebas | **Gate final verde (T1178)**: backend 154/154 suites y 937/937 tests; FE funcional 921 pass / 0 fail / 60 skip / 0 no ejecutados; visual 57/57; Karma 4.097; móvil 91/0/6 (T1173) | 60 skipped funcionales; `e2e:mobile` no repetido tras los últimos fixes; `all-browsers`/`ssr`/`perf` no corridos |
+
+> **Flujo final-desde-reserva retirado (2026-12-16).** La factura final **es** la factura de reserva:
+> con entrega, la **FRV**; con recepción, la **FRC**. No se emite una FVE/FCP posterior (se retiran
+> `from-reserve-invoice` y la rama `?reserveInvoiceId=`). Los documentos legados de UAT2 creados por
+> ese flujo (p. ej. `FVE-1` de `default`/`cliente-a`, `FCP-1`/`FCP-4`) quedan como **históricos**:
+> legibles y cancelables, sin duplicar stock/asiento/libros. **Producción nace limpia.**
 
 ---
 
@@ -612,7 +618,7 @@ HAVING COALESCE(SUM(pi."balanceDue"), 0) <> 0
 ORDER BY p.code;
 ```
 
-Criterio: coincide con `/reports/aging` y con el mayor de CxC/CxP; el `audit:reconcile` R4 (aproximación declarada: el mayor puede incluir anticipos/ajustes) debe estar en verde o con diferencias explicadas. Recordar que las facturas finales documentales (`FVE`/`FCP`) no asientan: el saldo vive en la reserva (`FRV`/`FRC`).
+Criterio: coincide con `/reports/aging` y con el mayor de CxC/CxP; el `audit:reconcile` R4 (aproximación declarada: el mayor puede incluir anticipos/ajustes) debe estar en verde o con diferencias explicadas. Recordar que en el circuito con reserva el saldo vive en la **factura** (`FRV`/`FRC`, `isReserve`), que **es la factura final**; no hay una FVE/FCP posterior (flujo «final desde reserva» retirado el 2026-12-16).
 
 **f) IVA y retenciones**: `/reports/iva-books` (libro de IVA compras/ventas), `/reports/tax-declaration`, `/reports/withholding-practiced` (`GET /withholding-reports/practiced`), `/reports/withholding-suffered` (`GET /withholding-reports/suffered`), `/reports/iue`, `/reports/rc-iva-dependientes`, `/reports/rc-iva-terceros`; control cruzado contra el mayor (`cuadraGl`) cuando el reporte lo expone (D12). Criterios: débito/crédito fiscal del período = cuentas del mayor; retenciones practicadas/sufridas cuadran; declaraciones revisadas por el contador.
 
@@ -814,8 +820,8 @@ curl -sS https://api.<dominio-a>/api/tenants/active
 | 3 | Cambio obligatorio | `GET /items` (o `/api/settings`) con la sesión | **403 `PASSWORD_CHANGE_REQUIRED`** |
 | 4 | Política | `PATCH /users/me/password` con débil (`corta123`, `abcdefghij`) | **400 `PASSWORD_POLICY_VIOLATION`** |
 | 5 | Contraseña fuerte | `PATCH /users/me/password` con una fuerte; re-login | 200 → re-login **201** `mustChangePassword=false`; la anterior **401** |
-| 6 | FVE por UI | `/sale-invoices/new` (o flujo de reserva documentado), confirmar; ver detalle y PDF | Documento creado; numeración; asiento D=H si corresponde; PDF `%PDF-` |
-| 7 | FCP por UI | `/purchase-invoices/new` / flujo de compra; confirmar | Documento creado; stock/kardex y asiento según flujo; sin errores |
+| 6 | Factura de venta directa (FVE) por UI | `/sale-invoices/new` (sin entrega), confirmar; ver detalle y PDF | Documento creado; numeración; asiento D=H si corresponde; PDF `%PDF-` |
+| 7 | Factura de compra directa (FCP) por UI | `/purchase-invoices/new` (sin recepción); confirmar | Documento creado; stock/kardex y asiento según flujo; sin errores |
 | 8 | Asiento D=H | `/journal-entries` y `/reports/trial-balance` | ΣD=ΣH por asiento; TB sin diferencias; reporte R1 en verde |
 | 9 | Stock/kardex | `/items/:id/kardex`, `/reports/stock-valuation`; SQL §5.5(b) | Kardex = stock físico; 0 diferencias |
 | 10 | Backup/restore | backup → mutar un dato → restore en base desechable → verificar | Dato vuelve al estado del dump; tiempos registrados |
@@ -892,7 +898,7 @@ Canales: correo/WhatsApp/telefonía definidos por el PO (no inventar herramienta
 ### 9.7 Capacitación
 
 - Material: [`docs/user-manual/`](../user-manual/README.md), 2 tomos/13 capítulos/186 capturas; guías de configuración y parametrización de cuentas; runbooks operativos.
-- Sesiones por rol: administración (usuarios/roles, configuración, backups), ventas (cotización→pedido→entrega→FRV→FVE→cobro, POS), compras (solicitud→pedido→recepción→FRC→FCP→pago), inventario/producción, contabilidad/reportes.
+- Sesiones por rol: administración (usuarios/roles, configuración, backups), ventas (cotización→pedido→entrega→FRV→cobro, y venta directa FVE; POS), compras (solicitud→pedido→recepción→FRC→pago, y compra directa FCP), inventario/producción, contabilidad/reportes.
 - Práctica obligatoria en staging: cada usuario crea/consulta un documento real de su rol; cambiar contraseña; conocer el canal de soporte.
 - Registro de asistencia y acta; entregar el manual y los runbooks al cliente.
 
