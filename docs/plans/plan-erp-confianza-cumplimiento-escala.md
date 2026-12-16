@@ -211,6 +211,17 @@ Con las definiciones del usuario (sin facturación electrónica, 2 clientes, amb
 | **Diferido declarado** | NC POS del mismo día (la vía es la anulación, ya revierte cobros), WARN en todos los `createFrom*`, service requests sin tienda, apertura solo stock, IUE/RC-IVA declarativos sin arrastres, P2/P3 menores de producto, `e2e:visual` (no ejecutado; declarado) |
 | **Pendiente** | Importación de datos reales, despliegue productivo (Railway/VM + dominio/TLS), ACME real, `settings:view`/`users:view`, dump cifrado/offsite, `medium`/`large`/soak, dependencias dev-only (Storybook 3 altas), superadmin sin lockout, `apply-balance`/`production-issues`/comisiones bordes |
 
+## Re-verificación de la batería (2026-12-15)
+
+| Frente | Resultado |
+|---|---|
+| **Método** | 3 tenants limpios (`reverif-pos` 9, `reverif-contab` 10, `reverif-proc` 11; `reverif-aux` 12 inactivo). Comercial: 3/3 P0/P1 PASS; contable: todos los fixes PASS; procesos: 15/19 PASS; sin regresiones imputables. Informes `erp-frontend/test-results/reverif-*/` |
+| **Hallazgos nuevos** | **Backend** (`1444f96b`, 19/19 verde): ND-1 `branchId` string→int en `GET /journal-entries` (500), ND-2 anclaje `00:00Z` de asientos FX/activos vs día del tenant, O-1 sucursal en cabeceras de activos, D-N1 kardex de un día, D-N2 devengo+liquidación duplicados (409 simétrico), D-N3 reversa de asiento POSTED (`POST /journal-entries/:id/reverse` + alias PATCH), R-01/R-02 close/cancel con estado nuevo, R-03 `avisos` WARN de CONFIRM, R-04 reglas SAVE de pedido desde cotización |
+| **Frontend** (`dcf291b9` + baseline `1135f548`) | D-10 vigencia del plan en día del tenant (+ no borrar `pct` al guardar), V-3/V-4 tablas y acciones visibles + indicador de scroll, OBS-01 resumen móvil, OBS-02 ayuda 61/61 y 46/46, D-17 textos/miga, **interceptor de `avisos` WARN**; Karma 4.093; `e2e:visual` 57/57 con baseline `transport-guides` regenerado |
+| **Regresión E2E backend** (`5ad1207d`, `erp_test`) | **153 suites: 151 pass / 2 fail; 932 tests: 923 pass / 9 fail**, 1 h 21 min; los 2 fallos eran **preexistentes** (`mustChangePassword` en 2 specs de sucursales; fallan igual en `5b3f883e`) y se corrigieron en `ead377c7` (9/9) ⇒ **no regresión de la batería** |
+| **Regresión E2E frontend** | `e2e:visual` **57/57** (baseline `transport-guides` regenerado, `1135f548`); `e2e:mobile` **91 passed / 0 failed / 6 skipped**; `e2e:functional` **885 pass / 9 fail / 60 skipped / 26 no ejecutados** — 4 causas: expectativas E2E por UI nueva, 3 specs que aprobaban con el mismo creador (T896), **deadlock real de onboarding de tenant vacío** (preexistente) y 1 flake de red. **Corregido**: `c6c7ed60` (fix onboarding + E2E 5/5) y `98d409c9` (specs actualizadas; **dirigido 39/39**; Karma 4.093) |
+| **Pendiente declarado** | R-04 en otras conversiones `createFrom*` de compras; acción «reversar» en formulario Angular; R-03 sin unitario aislado; UI de avisos WARN solo toast; «El condición de pago» (`partners.service.ts:761`); D-14 (FVE acreditada 100% OPEN) y fallback F1 (pct=5) a decisión de producto; cobertura E2E de comisiones/importaciones; **`e2e:functional` completo no re-ejecutado** tras actualizar specs (dirigido 39/39) y **suite E2E backend completa no re-ejecutada** tras el fix de onboarding (dirigido 5 suites/24 + onboarding 5/5; línea base 151/153 con las 2 specs corregidas) |
+
 ## Métricas de éxito (cuadro de mando)
 
 - **Exactitud:** documentos con tasa incorrecta = 0; cuadre de reportes fiscales al centavo.
