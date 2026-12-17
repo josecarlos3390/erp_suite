@@ -362,9 +362,9 @@ Dto. Cabecera, Pagado y Estado**. La columna **PAGADO** admite dos lecturas: un 
   queda registrado. El cambio de precio exige el permiso **`sales:price-override`** (o `*:*`) y un
   **motivo** (`priceOverride` + `priceOverrideReason`): sin `priceOverride` el precio del payload se
   ignora y manda el motor; sin motivo el backend responde 400; sin permiso, 403. El POS reutiliza
-  esta misma política: el cajero no fija precios y el cambio lo autoriza un usuario con
-  `sales:price-override` (un supervisor con `pos:supervisor` + `sales:price-override`, o admin
-  `*:*`) y motivo obligatorio. Con `priceOverride`, el precio autorizado es el precio final: el
+  esta misma política: el cajero no fija precios y el cambio lo autoriza un **autorizador
+  supervisor** (`pos:supervisor` + `sales:price-override`; o admin `*:*`) y motivo obligatorio; un
+  vendedor con solo `sales:price-override` no autoriza (403). Con `priceOverride`, el precio autorizado es el precio final: el
   descuento automático del motor no se aplica encima (un descuento manual capturado sí)
   ([cap. 13 §5](13-pos.md#5-vender)).
 

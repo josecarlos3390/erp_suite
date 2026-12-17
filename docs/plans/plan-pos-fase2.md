@@ -1,0 +1,422 @@
+# Plan del POS genérico estándar — Fase 2 (post-v1)
+
+> **Estado:** **propuesto por el root y presentado al usuario el 2026-12-17**, con el orden de
+> incrementos pedido («todas las funcionalidades, con un orden para ver por cuál empezar»).
+> **Habilitadores 2.0 implementados** (T1188, 2026-12-17: mapeos contables explícitos, excepciones solo supervisor, restore drill y este plan). **Pendiente de aprobación explícita del orden y del arranque del primer incremento (2.1).**
+>
+> **Base:** Fase 0 y Fase 1 **cerradas** el 2026-12-17 (acta en
+> [`plan-pos-estandar.md`](plan-pos-estandar.md) §8.4; ledger T1180–T1187). El alcance de Fase 2
+> es el que [`plan-pos-estandar.md`](plan-pos-estandar.md) §6 dejó fuera de v1, más los ítems
+> que la Fase 1 declaró fuera de su alcance (pedido/cotización desde el POS, propinas, delivery).
+>
+> **Decisión del usuario (2026-12-17):** el POS es **genérico**: **todas** las funcionalidades de
+> Fase 2 entran en el programa; este documento fija **el orden** y el criterio de arranque. Los
+> **gates completos** (`test:e2e` completa del backend, `e2e:functional` completa y `e2e:mobile`)
+> se corren **al cierre de Fase 2** (y en CI si está disponible), no en cada incremento.
+>
+> **Regla de oro:** nada de Fase 2 se implementa antes de que el incremento tenga su alcance,
+> decisiones abiertas resueltas, criterios de aceptación y pruebas escritos; y ningún incremento
+> se cierra sin manual, guía, ayuda, ledger y verificación on-premise (mismas reglas que Fase 1).
+
+---
+
+## 0. Resumen del orden propuesto
+
+| # | Incremento | Qué resuelve | Tamaño indicativo | Riesgo | Depende de | Decisión previa |
+|---|---|---|---|---|---|---|
+| **2.0** | **Habilitadores previos** (en curso, T1188) | Cuentas contables del POS explícitas (mapeos, modal de movimiento, Ajustes, guía); autorización de excepciones **solo por supervisor** (`pos:supervisor` + permiso); ensayo de restore del backup on-premise; baseline de gates | S | Bajo | — | — |
+| **2.1** | **Venta en espera** | Aparcar y retomar carritos en el mostrador, con expiración y sin tocar stock/numeración | S/M | Bajo | 2.0 | — |
+| **2.2** | **Pedido y cotización desde el POS** | Tomar pedido/cotización en el mostrador y convertirlo a factura/entrega reutilizando Ventas | M | Medio | 2.1 | — |
+| **2.3** | **Propinas** | Cobrar propina (efectivo/tarjeta/QR/transferencia), su asiento, arqueo y reporte | M | Medio | 2.2 | — |
+| **2.4** | **Impresión ESC/POS + cajón** | Ticket/X/Z por impresora térmica y apertura de cajón, por terminal, con fallback PDF | M/L | Medio-alto | 2.3 | **Hardware confirmado por los clientes** (puede adelantarse) |
+| **2.5** | **Lealtad, cupones y regalos** | Puntos/cupones/regalos canjeables en el POS, con reglas, topes y trazabilidad | L | Medio | 2.4 | Política comercial |
+| **2.6** | **Delivery** | Pedido con reparto: dirección, repartidor, estados, cobro y tarifa de envío | L | Medio-alto | 2.5 | Alcance con los clientes (¿reparto propio o terceros?) |
+| **2.7** | **Multi-moneda** | Cobro en moneda extranjera con tasa, vuelto, caja por moneda y contabilidad | L | Alto | 2.6 | Cliente lo requiere |
+| **2.8** | **QR bancario / pasarela** | QR dinámico con confirmación automática, webhooks, conciliación y reversas | L/XL | Alto | 2.7 | Banco/proveedor y credenciales |
+| **2.9** | **Offline** | Venta sin conexión, cola local, sincronización, conflictos, numeración y stock diferidos | XL | Muy alto | 2.8 | Requisito de conectividad y diseño dedicado |
+| **2.10** | **Verticales** | Restaurante (mesas/comandas), farmacia (lotes/recetas), etc. | — | Alto | 2.9 | Cliente concreto + plan propio por vertical |
+
+**Total indicativo:** ~45–70 días hábiles de desarrollo + pruebas, sin contar 2.10 (cada vertical
+es un plan aparte). Es una estimación de orden, no un compromiso de fecha.
+
+**Por qué este orden**
+
+1. **2.0 primero** porque los mapeos contables son la primera duda real de quien opera el POS y la
+   autorización de excepciones es el único hueco RBAC que quedó documentado en Fase 1.
+2. **2.1–2.3** son las de mayor uso diario en mostrador y no dependen de terceros: aparcar el
+   carrito, tomar pedido/cotización y cobrar propina. Cada una se puede pilotar en UAT al día
+   siguiente.
+3. **2.4** depende de hardware y de una decisión del cliente (¿PDF a impresora térmica alcanza?).
+   Si los clientes confirman impresora/cajón, **puede adelantarse a 2.2** sin romper el orden.
+4. **2.5–2.6** son programas comerciales (lealtad, delivery): entran cuando el negocio los pide y
+   con política definida; no bloquean al mostrador.
+5. **2.7–2.9** son los de mayor riesgo contable/técnico y los de menor urgencia para una caja en
+   Bolivia: multi-moneda solo si el cliente lo exige, QR bancario cuando el banco esté listo y
+   **offline al final**, con diseño propio (cola local, sincronización, numeración y stock
+   diferidos).
+6. **2.10 (verticales)** queda fuera del POS genérico: cada vertical es un producto con su propio
+   alcance; no se mezcla con los incrementos anteriores.
+
+**Arranque recomendado:** **2.1 Venta en espera**; en paralelo, pedir a los clientes la respuesta
+sobre hardware (2.4) y conectividad (2.9) para reordenar si hace falta.
+
+---
+
+## 1. Habilitadores previos (2.0, implementados — T1188)
+
+**Estado: completado el 2026-12-17** (backend `4826df06`, frontend `a4cc0a84`; ledger T1188). No es un incremento de producto: es la deuda operativa que conviene cerrar antes de Fase 2.
+
+- **Mapeos contables explícitos**: el POS no tiene plan de cuentas propio; la **Caja** sale del
+  mapeo `INCOMING_PAYMENT / CASH` (Configuración → Mapeos contables), el **Banco/QR** de
+  `INCOMING_PAYMENT / BANK`, la **CxC** de `ACCOUNTS_RECEIVABLE` y los ingresos/IVA/devoluciones de
+  `SALE_INVOICE`/`SALES_CREDIT_NOTE`/`SALES_RETURN`. Se hace visible la cuenta de Caja en el modal
+  de movimiento (`GET /pos/config.cashAccount`), se avisa si falta el mapeo, se revisan
+  hints/tooltips/descripciones de `/account-mappings`, se agrega la nota en Ajustes → POS y se
+  actualizan guía/manual/contable.
+- **Autorización de excepciones solo por supervisor**: toda excepción (crédito sobre cupo con
+  motivo, descuento manual sobre tope, precio manual) exige autorizador **supervisor**
+  (`pos:supervisor` **+** el permiso específico; admin `*:*` pasa), incluso si el vendedor se
+  autoautoriza. Un vendedor con solo el permiso específico (p. ej. `discounts:authorize` vía rol
+  legacy `USER`) recibe 403. Cierra el hueco RBAC documentado en Fase 1 sin tocar la matriz legacy.
+- **Ensayo de restore on-premise**: restaurar el backup pre-actualización en un stack **aislado**
+  (proyecto/puertos/volumen propios) con `restore.sh`, verificar SHA-256, conteos, migraciones y
+  roles, y dejar constancia; el stack real no se toca.
+- **Baseline de gates**: Fase 1 cierra con unit completo, Karma, E2E dirigidos POS/roles y
+  Playwright POS/visual/targeted; las suites completas quedan agendadas para el cierre de Fase 2
+  (ver §4).
+
+**Evidencia de cierre 2.0 (2026-12-17, T1188):** backend `4826df06` (unit 393 suites / 4.995 tests; E2E dirigidos 14 suites / 202 tests; sin migración; `cashAccount` vivo en UAT2 y on-premise = `Caja M/N`); frontend `a4cc0a84` (Karma 4.530; bundle 2.106,9/2.115; `api.d.ts` sin cambios); restore drill en stack aislado `erp-onprem-drill` con `restore.sh` (2 pasadas; SHA-256 verificado; 79 s; conteos antes = después; 122 migraciones al arrancar; `POS_SUPERVISOR` con las 3 autorizaciones; drill desmontado; on-premise real intacto); Playwright dirigido del root; documentación (9 `.md` + guía §3 nueva) y `audit:encoding`/`audit:agents-figures` verdes. Límites: `SALES_REVENUE`/`SALES_CREDIT`/`SALES_RETURN` son cuentas de artículo (mapeo de respaldo; `source` T816/T817 marcado `MAPPING` es deuda preexistente); Caja única por empresa; en base vacía el safety backup se rechaza (usar `--no-safety-backup`); el drill restauró el backup pre-1.4 del stack TLS (no el demo).
+
+---
+
+## 2. Incrementos de Fase 2
+
+Cada incremento sigue el mismo contrato de entrega que Fase 1: alcance y decisiones en este plan
+(actualizado al abrirlo), backend + frontend + docs, pruebas unitarias/E2E/Karma/Playwright,
+verificación UAT2 y on-premise, ledger en `AUDIT.md`, CHANGELOG por repo y commit/push. La
+estimación es de orden de magnitud.
+
+### 2.1 Venta en espera
+
+**Objetivo.** Que el cajero pueda **aparcar** un carrito (con cliente y líneas) y **retomarlo**
+después, sin perderlo si atiende a otro cliente.
+
+- **UI/UX:** botón «En espera» en el carrito/checkout; lista de ventas en espera (hora, cliente,
+  total, ítems, cajero/terminal); «Retomar» carga el carrito y «Descartar» lo elimina; aviso si
+  expiró; indicador de ventas en espera en la cabecera del POS. Sin cambio de atajos ni de
+  densidad.
+- **Backend:** `PosParkedSale` (tenant, terminal, cajero, cliente opcional, líneas en JSON
+  validado o tablas hijas, total estimado, estado ACTIVE/EXPIRED/CONSUMED/DISCARDED, expiración
+  configurable `posParkedSaleTtlMinutes`). Nada de stock, numeración, asientos ni caja hasta
+  retomar y completar la venta. Retomar revalida precios/stock/cupo como una venta nueva.
+  Aislamiento por tenant/terminal/cajero; permiso `pos:create` para aparcar/retomar y `pos:edit`
+  o `pos:cancel` para descartar (definir con la casa).
+- **Decisiones abiertas:** TTL por defecto (p. ej. 24 h); si un carrito en espera **reserva
+  stock** (propuesta: no); si un cajero puede retomar el de otro (propuesta: no, salvo supervisor);
+  si se ven desde otras terminales (propuesta: solo la terminal/cajero).
+- **Aceptación:** aparcar no crea factura, ni movimiento de caja, ni asiento, ni mueve stock; la
+  lista solo muestra las ACTIVE del ámbito; retomar conserva líneas y recalcula; expirar/desechar
+  no deja basura; no se puede completar la venta dos veces; test de concurrencia (dos retomar a la
+  vez → uno gana); limpieza de expirados.
+- **Pruebas:** unit (TTL, ámbitos, estados), E2E (aparcar→retomar→vender; expiración; permisos;
+  tenant), Karma (botón/lista/modal), Playwright POS (flujo feliz).
+- **Riesgos:** carritos huérfanos y limpieza; precios desactualizados al retomar (se revalidan);
+  expectativas de «apartar» producto (declarar que no reserva stock).
+- **Tamaño:** S/M (2–3 días).
+
+### 2.2 Pedido y cotización desde el POS
+
+**Objetivo.** Tomar en el mostrador un **pedido** o una **cotización** y convertirlo después a
+factura/entrega, reutilizando los documentos de Ventas (sin tocar el flujo retirado de factura
+final desde reserva).
+
+- **UI/UX:** en el POS, elegir «Vender» / «Pedido» / «Cotización»; el carrito se convierte en
+  líneas del documento; cliente obligatorio para pedido/cotización; botón «Convertir a venta» al
+  retomar un pedido o desde el listado; impresión de la cotización/confirmación.
+- **Backend:** reutilizar `SalesOrder`/`SalesQuotation` y su conversión existente; el origen POS
+  guarda `posSessionId`/terminal/cajero; numeración y sucursal por el motor; sin asiento hasta
+  facturar; la factura resultante sigue el camino único `POST /pos`/factura de venta (definir:
+  convertir por el mismo servicio de factura para no duplicar reglas de stock/impuestos).
+- **Decisiones abiertas:** si el pedido admite cobro/anticipo en el POS (propuesta: sí, como
+  cobro de cliente/anticipo existente, no como venta); si la cotización vence por fecha; si se
+  puede editar el pedido desde el POS (propuesta: sí, solo en estado editable); permisos
+  (`pos:create` + los de Ventas que correspondan).
+- **Aceptación:** pedido/cotización del POS visibles en Ventas con su numeración; conversión a
+  factura/entrega sin duplicar stock, impuestos ni asientos; anulación/cancelación sigue las
+  reglas del documento; la venta normal no cambia; no se toca reserva-final.
+- **Pruebas:** unit (origen POS, conversión), E2E (pedido→factura, cotización→pedido→factura,
+  stock/kardex, contabilidad, permisos), Karma, Playwright POS.
+- **Riesgos:** duplicar la lógica de facturación (prohibido: un solo motor); permisos de Ventas
+  que el CAJERO no tiene (definir alcance acotado o autorización); conversión parcial.
+- **Tamaño:** M (4–6 días).
+
+### 2.3 Propinas
+
+**Objetivo.** Cobrar **propina** en el POS (mostrador/restaurante) y reflejarla en el pago, la
+contabilidad, el arqueo y los reportes.
+
+- **UI/UX:** en el checkout, campo «Propina» (monto o % del total, configurable/editable) por
+  método de pago o sobre el total; el resumen muestra Total, Propina, Total a pagar; en el ticket
+  y en el PDF; en caja, la propina en efectivo forma parte del efectivo cobrado y del esperado.
+- **Backend:** definir el modelo (propina como importe de la factura o línea separada; cuenta
+  contable de propina ingresos vs pasivo si se reparte); devengar la propina sin IVA (la propina
+  no es base imponible) y con su asiento; cobro con el mismo motor de pagos; arqueo/reporte
+  distinguen propina; reintegro/devolución de la propina en NC/anulación (regla a definir).
+- **Decisiones abiertas:** ¿propina en la factura o documento aparte?; ¿cuenta de ingreso o pasivo
+  (si se reparte entre el personal)?; ¿propina sobre el total con IVA o neto?; ¿efectivo/tarjeta/QR
+  por separado o una sola?; ¿tope o motivo?; ¿quién la registra/edita?; ¿propina en venta a
+  crédito? (propuesta: no).
+- **Aceptación:** la propina no altera la base de IVA ni el total de la venta sin propina; el
+  asiento cuadra; el arqueo en efectivo la incluye y el reporte la muestra; NC/anulación la
+  reversa según regla; tickets/PDF la muestran; el checkout sin propina no cambia.
+- **Pruebas:** unit (cálculo, redondeo, asiento), E2E (cobro con propina efectivo/QR/tarjeta,
+  arqueo, reporte, NC/anulación), Karma, Playwright POS.
+- **Riesgos:** contabilidad de la propina (ingreso vs pasivo); redondeo; doble conteo en arqueo;
+  cambios en el asiento de venta (un solo motor).
+- **Tamaño:** M (3–5 días).
+
+### 2.4 Impresión ESC/POS + cajón
+
+**Objetivo.** Imprimir ticket, Corte X y Cierre Z en **impresora térmica ESC/POS** y abrir el
+**cajón** desde el POS, por terminal, con caída a PDF si no hay impresora.
+
+- **UI/UX:** en el terminal: impresora (modelo/red/puerto), ancho (58/80 mm), copias, si abre
+  cajón, y botón «Probar impresión»; en Ajustes POS: impresión por terminal o por preferencia;
+  indicador de estado (sin impresora → se usa PDF).
+- **Backend/integración:** definir el transporte: (a) **agente local** en la PC de caja que habla
+  con la impresora (USB/red) y recibe trabajos del POS; (b) impresión directa del navegador
+  (driver del sistema) con PDF/HTML térmico; (c) backend a IP:9100 (solo si la red lo permite).
+  Recomendación inicial: **PDF/HTML al driver** si el cliente ya imprime térmico; ESC/POS nativo
+  vía agente local solo si hace falta cajón/velocidad. Configuración por terminal (extender
+  `PosTerminal` con `printer`/`drawer` opcionales; migración aditiva). Ticket/X/Z con el mismo
+  contenido que el PDF (un solo generador de datos); apertura de cajón en cobro en efectivo y en
+  «Abrir cajón» manual (permiso y auditoría).
+- **Decisiones abiertas:** transporte (agente local vs navegador vs red); modelos soportados;
+  si el cajón se abre en cada cobro o solo en efectivo; reintentos y cola si la impresora falla;
+  fallback PDF automático vs error.
+- **Aceptación:** terminal con impresora configurada imprime ticket/X/Z por ESC/POS y abre cajón
+  según regla; sin impresora o error → PDF y aviso; la venta no se bloquea si la impresora falla
+  (el comprobante legal sigue siendo el PDF/PDF electrónico); configuración por terminal validada;
+  pruebas con emulador/mock del transporte; on-premise con impresora de prueba o emulador.
+- **Pruebas:** unit (comandos ESC/POS, ancho, corte, cajón, fallback), E2E (config terminal,
+  impresión simulada, auditoría), Karma (formulario, probar impresión), Playwright (flujo con
+  mock), on-premise (emulador).
+- **Riesgos:** hardware diverso; seguridad del agente local; impresión parcial; expectativa de
+  «factura electrónica impresa» (el PDF sigue siendo el comprobante; e-facturación fuera).
+- **Tamaño:** M/L (4–6 días). **Gate:** confirmar con los clientes impresora/cajón; si el PDF
+  térmico alcanza, se puede reducir a «impresión térmica por navegador» y posponer ESC/POS.
+
+### 2.5 Lealtad, cupones y regalos
+
+**Objetivo.** Programa de fidelidad canjeable en el POS: **puntos**, **cupones** de descuento y
+**regalos** (artículo bonificado).
+
+- **UI/UX:** en el POS, identificación del socio y saldo de puntos; aplicar cupón; agregar regalo
+  (línea a precio 0 con motivo); aviso de reglas (mínimo, vigencia, acumulable o no); en el
+  checkout, descuento cubierto por cupón/puntos separado del descuento manual; en el ticket,
+  detalle.
+- **Backend:** modelo de programa (reglas de acumulación por importe/producto/campaña; cupones
+  con código, vigencia, usos, monto/%; puntos con saldo y movimientos); canje como descuento o
+  regalo **trazable** (no un precio manual); contabilidad (descuento comercial/regalo como
+  gasto o reducción de ingreso, según política); topes y autorización (reutilizar `pos:supervisor`
+  si excede); devolución/NC devuelve puntos/cupón según regla; vigencia y expiración.
+- **Decisiones abiertas:** acumulación (por monto neto, por producto, por campaña); canje de
+  puntos (monto fijo o %); cupones (código, monto/%/regalo, mínimo, usos, vigencia, acumulable);
+  tratamiento contable del regalo y del cupón; si el regalo consume stock con costo y cómo se
+  contabiliza; autorizaciones; multi-sucursal.
+- **Aceptación:** el descuento por cupón/puntos no se confunde con el descuento manual ni cuenta
+  contra el tope del cajero (o regla explícita); regalo mueve stock y kardex con costo; asiento
+  correcto y trazable; NC/anulación revierte; reportes muestran canje; no afecta ventas sin
+  programa.
+- **Pruebas:** unit (reglas, acumulación, canje, vencimiento), E2E (venta con puntos/cupón/regalo,
+  NC, contabilidad, stock), Karma, Playwright POS.
+- **Riesgos:** complejidad de reglas y contable; abuso de cupones; expiración; alcance comercial
+  cambiante (fijar reglas mínimas y configurables).
+- **Tamaño:** L (6–9 días).
+
+### 2.6 Delivery
+
+**Objetivo.** Pedido con **reparto**: datos de entrega, repartidor, estados y cobro (incluida
+tarifa de envío o contra entrega).
+
+- **UI/UX:** en el POS, «Delivery»: cliente, dirección/zonas, teléfono, referencia, repartidor,
+  tarifa de envío, hora prometida; estados (Pendiente/En preparación/En camino/Entregado/No
+  entregado); listado de repartos; comprobante de entrega; cobro al entregar (efectivo/QR) o
+  pagado al pedir.
+- **Backend:** reutilizar pedidos/entregas y/o un modelo de reparto (repartidor, ruta, estado,
+  intentos); la venta nace al confirmar/entregar según política (contado contra entrega vs
+  prepago); stock/contabilidad por el motor; tarifa de envío como ingreso/servicio con su
+  tratamiento de IVA; anulación/no entregado (reingreso de stock, devolución del cobro).
+- **Decisiones abiertas:** ¿reparto propio o terceros?; ¿cobro contra entrega o prepago?; ¿zonas
+  y tarifas por zona?; ¿integración con delivery apps? (propuesta: no en este incremento);
+  ¿propina al repartidor? (enlaza 2.3); ¿direcciones como maestro o texto libre?; ¿estados y
+  notificaciones al cliente? (fuera: WhatsApp/SMS si no hay proveedor).
+- **Aceptación:** pedido delivery con dirección/repartidor/tarifa; estados y transiciones
+  auditadas; venta/cobro/stock/contabilidad correctos según política; no entregado revierte;
+  reportes y ticket; el mostrador no cambia.
+- **Pruebas:** unit (estados, tarifa, cobro, reversa), E2E (delivery prepago y contra entrega,
+  no entregado), Karma, Playwright POS.
+- **Riesgos:** alcance logístico (no es un TMS); integraciones de mensajería; direcciones;
+  conciliación de cobros contra entrega.
+- **Tamaño:** L (6–9 días).
+
+### 2.7 Multi-moneda
+
+**Objetivo.** Cobrar en moneda extranjera (p. ej. USD) con la tasa del día, vuelto y caja por
+moneda, manteniendo BOB como moneda base contable.
+
+- **UI/UX:** en el checkout, elegir moneda de pago y mostrar la tasa aplicada; pagos mixtos
+  (BOB + USD); cálculo de vuelto en la moneda elegida o en BOB; en caja, apertura/esperado/arqueo
+  por moneda; en reportes, desglose; en el ticket, moneda/tasa.
+- **Backend:** tasa desde el motor de tipos de cambio ya existente (tasa del día, ventana);
+  `PosCashMovement`/sesión con moneda/importe original + equivalente BOB; contabilidad en BOB
+  (diferencia de cambio si aplica, según política); arqueo por moneda; reporte por moneda;
+  redondeo; límites.
+- **Decisiones abiertas:** monedas soportadas; qué tasa (compra/venta/oficial); vuelto en BOB o
+  en la moneda; ¿caja física por moneda o solo registro?; diferencia de cambio (ingreso/gasto);
+  ¿precios en moneda extranjera? (propuesta: precios siempre en BOB, pago en otra moneda);
+  ¿crédito en otra moneda? (propuesta: no).
+- **Aceptación:** venta en USD con tasa del día, total BOB correcto, asiento en BOB, vuelto
+  correcto, arqueo/reporte por moneda, ticket con tasa; sin multi-moneda el comportamiento
+  actual no cambia.
+- **Pruebas:** unit (tasa, redondeo, vuelto, asiento), E2E (pago USD/mixto, arqueo, reporte),
+  Karma, Playwright POS.
+- **Riesgos:** contable (diferencia de cambio), redondeo, expectativas de precios en USD, caja
+  física; normativa.
+- **Tamaño:** L (5–8 días). **Gate:** solo si un cliente lo requiere.
+
+### 2.8 QR bancario / pasarela
+
+**Objetivo.** **QR dinámico** con confirmación automática del banco/pasarela, conciliación y
+reversas, sustituyendo el QR «registrado con referencia» de Fase 1 cuando el banco lo permita.
+
+- **UI/UX:** el checkout muestra el QR (imagen/URL) y el estado (pendiente/confirmado/expirado);
+  confirmación automática sin intervención del cajero; botón «Consultar estado»; en el reporte y
+  la conciliación, los pagos QR con su referencia bancaria; reintento/cancelación.
+- **Backend:** integración con la API del banco/pasarela (crear cobro, webhook/consulta, estado,
+  reversa), idempotencia, seguridad de credenciales, mapeo de cuentas de Banco por método;
+  conciliación con `IncomingPayment`/`PaymentReconciliation`; reintentos y timeouts; el pago solo
+  se aplica cuando el banco confirma; conciliación manual como respaldo.
+- **Decisiones abiertas:** banco/proveedor y API; credenciales/entorno; QR estático vs dinámico;
+  expiración; comisiones (gasto o neto); reversas; si convive con el QR actual (feature flag);
+  multi-cuenta; webhooks (URL pública, TLS, reintentos); on-premise con salida a internet.
+- **Aceptación:** cobro QR confirmado por webhook/consulta aplica el pago y cierra la venta;
+  expirado/cancelado libera; reversa genera el movimiento/devolución; la conciliación cuadra;
+  sin integración activa, el QR actual sigue igual; credenciales fuera del repo; auditoría.
+- **Pruebas:** unit (estados, idempotencia, firma webhook), E2E con **simulador/mock** del banco
+  (no credenciales reales en CI), Karma (QR/estado), Playwright (mock), on-premise (smoke con
+  sandbox si existe).
+- **Riesgos:** dependencia externa y tiempos del banco; seguridad de webhooks/credenciales;
+  conciliación; condiciones comerciales; no hay banco definido aún.
+- **Tamaño:** L/XL (5–10 días; depende del banco). **Gate:** banco/proveedor elegido y acceso a
+  sandbox.
+
+### 2.9 Offline
+
+**Objetivo.** Permitir **vender sin conexión** en la caja y sincronizar después, sin corromper
+numeración, stock, caja ni contabilidad.
+
+- **UI/UX:** indicador de conexión (en línea/sin conexión); el POS permite vender en modo
+  offline con las reglas que se definan (¿solo contado? ¿efectivo?); cola de pendientes visible
+  con estado (pendiente/sincronizando/error); reintento manual; aviso de límites (no crédito,
+  no QR, no consulta de cupo/stock en tiempo real); al volver la conexión, sincroniza y avisa.
+- **Backend:** **diseño dedicado antes de codificar** (documento de arquitectura): cola local
+  cifrada/íntegra en la terminal, identificadores idempotentes, numeración diferida (rangos
+  reservados por terminal/serie o numeración temporal + asignación al sincronizar), stock
+  (reserva local/negativos permitidos con política), caja (sesiones offline y arqueo), conflictos
+  y resolución, auditoría, seguridad (dispositivo/terminal, expiración), límites y recuperación.
+  Sincronización por lotes/streaming; idempotencia por clave de operación; validación completa
+  al aplicar; nada de doble contabilización.
+- **Decisiones abiertas:** alcance offline (¿solo contado en efectivo?; ¿crédito con cupo
+  cacheado?; ¿QR?); numeración (rangos por terminal vs temporal); stock (reservar vs permitir
+  negativo); sesiones/arqueo offline; conflicto de precios/impuestos; seguridad del almacén
+  local; tiempo máximo offline; multi-terminal en la misma caja; recuperación tras crash.
+- **Aceptación:** venta offline en efectivo se registra localmente sin duplicar al sincronizar;
+  numeración legal correcta (sin huecos/duplicados); stock y caja cuadran; conflictos se
+  detectan y resuelven con regla explícita; tickets/PDF offline; pruebas de caos (corte a mitad
+  de sync, doble envío, reintentos); documentado y con límites visibles.
+- **Pruebas:** unit (idempotencia, numeración, conflictos), E2E (simulación offline→sync,
+  doble envío, caos), Playwright (indicador/cola), on-premise; pruebas de carga si aplica.
+- **Riesgos:** **el más alto del programa**: integridad fiscal/contable, numeración legal,
+  conflictos, soporte en campo. No se empieza sin diseño aprobado y sin un requisito real de
+  conectividad.
+- **Tamaño:** XL (10–15 días + diseño). **Gate:** requisito de conectividad confirmado por el
+  cliente y diseño aprobado.
+
+### 2.10 Verticales
+
+**Objetivo.** Especializaciones sobre el POS genérico: **restaurante** (mesas, comandas,
+cocina, cuentas divididas), **farmacia** (lotes/vencimientos, recetas, controlados), etc.
+
+- No forman parte del núcleo genérico: cada vertical es un **plan propio** con su alcance,
+  decisiones de producto, modelo de datos, UI y pruebas; se apoyan en el POS genérico y en los
+  incrementos 2.1–2.9 según lo que use cada uno.
+- **Gate:** cliente concreto + plan aprobado. **No** se mezcla con los incrementos anteriores.
+
+---
+
+## 3. Fuera de Fase 2
+
+- **e-facturación electrónica** (fuera del roadmap del usuario; el comprobante sigue siendo el
+  PDF/impreso del sistema).
+- Integraciones de delivery apps, mensajería (WhatsApp/SMS), TMS/logística, e-commerce más allá
+  del storefront existente.
+- Pasarela de pagos sin banco/proveedor definido.
+- Cambios de arquitectura de la Fase 1 (un solo motor de precios/impuestos/contabilidad/series,
+  sucursal del documento, multi-tenant) — se respetan; no se reabren.
+- Reabrir el flujo retirado de factura final desde reserva.
+
+---
+
+## 4. Reglas de ejecución y cierre
+
+**Por incremento (igual que Fase 1):**
+- Alcance y decisiones cerradas en este plan antes de codificar; lote con backend/frontend/docs
+  en paralelo cuando aplique; ledger en `AUDIT.md` (T siguiente) y actualización de este plan y
+  del manual/guía/ayuda.
+- Backend: `npm test`, `gate:rapido`, `typecheck:all`, `lint:ci`, `build`, **E2E dirigidos** del
+  incremento y de los flujos POS que toque, pre-push completo, migraciones aditivas con backup y
+  verificación en `erp_uat2` (nunca `erp_db`), push a **origin y deploy** verificando espejos.
+- Frontend: Karma completo, lint, tsc app/spec/e2e, `audit:ci`, build, bundle con techo medido,
+  smoke de rutas, pre-push, push a origin.
+- Playwright POS (`pos-ui`/`pos-density`) y el spec nuevo del incremento; baseline visual solo si
+  cambia una pantalla de `FORM_CASES` (con atribución medida).
+- On-premise: `update.sh` (con backup) demo/TLS, verificación en vivo de solo lectura y, si hay
+  migración/backup, ensayo de restore en stack aislado cuando corresponda.
+- Docs: manual (cap. 13 y guía del cajero), 05 roles, 10-tesoreria, contable y flujos según
+  aplique, README; `audit:encoding:check` y `audit:agents-figures` verdes; raíz con commit/push.
+
+**Al cierre de Fase 2 (decisión del usuario, 2026-12-17):**
+- `backend-erp`: `npm run test:e2e` **completa** (~2,2 h; una suite a la vez).
+- `erp-frontend`: `npm run e2e:functional` **completa** (~2,5 h), `npm run e2e:visual` y
+  `npm run e2e:mobile` (~1,5–2 h); idealmente en CI si los workflows están disponibles.
+- `npm run ci:local` de la raíz; on-premise smoke de cierre (roles, PDF, reportes, migraciones,
+  restore); acta de cierre de Fase 2 con límites y pendientes.
+- RBAC y mapeos contables ya quedaron cerrados en 2.0; si un incremento los toca, se actualizan
+  en el mismo lote.
+
+**Criterios de terminado de Fase 2:** todos los incrementos 2.1–2.10 implementados y cerrados
+con su evidencia; gates completos verdes (o rojos de entorno declarados y repetidos); manual,
+guía y ayuda alineados con lo vigente; on-premise actualizado y restore verificado; ledger y
+acta; ningún pendiente de Fase 2 sin declarar.
+
+---
+
+## 5. Decisiones que necesito de los clientes / del usuario antes de cada incremento
+
+1. **Hardware (2.4):** ¿la caja usa impresora térmica y cajón? ¿Modelo/conexión? ¿Alcanza con
+   PDF/HTML térmico por el driver o se necesita ESC/POS nativo?
+2. **Delivery (2.6):** ¿reparto propio o terceros? ¿cobro contra entrega o prepago? ¿zonas/tarifas?
+3. **Multi-moneda (2.7):** ¿algún cliente cobra en USD u otra moneda? ¿Qué tasa y vuelto?
+4. **QR bancario (2.8):** ¿banco/proveedor elegido? ¿Hay sandbox/credenciales?
+5. **Offline (2.9):** ¿hay cortes de conectividad reales que justifiquen offline? ¿Qué debe
+   poder venderse sin conexión?
+6. **Verticales (2.10):** ¿restaurante, farmacia u otra? ¿Con qué cliente y alcance?
+
+---
+
+*Plan propuesto el 2026-12-17. Orden recomendado: 2.0 (en curso) → **2.1 Venta en espera** →
+2.2 Pedido/cotización → 2.3 Propinas → 2.4 ESC/POS+cajón (gate hardware; puede adelantarse) →
+2.5 Lealtad/cupones/regalos → 2.6 Delivery → 2.7 Multi-moneda → 2.8 QR bancario → 2.9 Offline →
+2.10 Verticales. Cada incremento actualiza este plan y el ledger al abrirse y cerrarse. Fase 1
+cerrada en [`plan-pos-estandar.md`](plan-pos-estandar.md) §8.4.*

@@ -132,7 +132,7 @@ nuevo ni sustituyen a un cobro, un pago, una NC o una devolución:
 | ¿Mueve stock / CxC / CxP? | **No** |
 | ¿Genera IVA o entra a libros? | **No**; no entra a los libros de compras ni de ventas |
 | ¿Dónde se refleja? | En el **arqueo** de la sesión (esperado) y en el **reporte de caja** |
-| Contabilidad | Los cuatro tipos manuales: con contabilidad activa, asiento **Caja ↔ contrapartida** en la misma transacción (si falta cuenta/mapeo o falla el asiento, no se registra); con contabilidad inactiva, solo operativo, sin asiento. El **Reembolso de abono** (`REFUND`) **no genera asiento propio**: enlaza el `ADVANCE_REFUND` del reembolso (ver abajo) |
+| Contabilidad | Los cuatro tipos manuales: con contabilidad activa, asiento **Caja ↔ contrapartida** en la misma transacción, donde **Caja = mapeo `INCOMING_PAYMENT / CASH`** (el modal muestra la cuenta de Caja resuelta y la **contrapartida** es la que se elige; si falta mapeo/cuenta o falla el asiento, no se registra); con contabilidad inactiva, solo operativo, sin asiento. El **Reembolso de abono** (`REFUND`) **no genera asiento propio**: enlaza el `ADVANCE_REFUND` del reembolso (ver abajo) |
 | Anulación | Solo con sesión abierta, motivo y supervisor; asiento espejo si contabilizó; conserva traza y deja de afectar el arqueo. **Salvo el `REFUND`**, que **no se anula desde caja** |
 | Cierre | El **cierre/arqueo** (Corte X / Cierre Z) no genera asiento; los movimientos se listan y su efecto ya está en el esperado |
 
@@ -143,6 +143,14 @@ nuevo ni sustituyen a un cobro, un pago, una NC o una devolución:
 > **Dr Anticipo de clientes / Cr Caja**; el movimiento **no genera un segundo asiento**, solo lo
 > enlaza. Con destino **Transferencia (banco)** no hay movimiento de caja ni efecto en el arqueo;
 > con contabilidad inactiva, el `REFUND` afecta igual el arqueo sin asiento.
+
+> **Cuentas del POS: el POS no tiene plan de cuentas propio.** La **Caja** es el mapeo
+> `INCOMING_PAYMENT / CASH` (una sola por empresa; no distingue terminal ni caja física), el
+> **Banco/QR** es `INCOMING_PAYMENT / BANK`, la **CxC** del fiado es la del socio (o el mapeo
+> `ACCOUNTS_RECEIVABLE`), y el ingreso/IVA/devoluciones salen del artículo y del indicador de
+> impuesto. Si falta el mapeo de Caja, la contrapartida o el asiento, el movimiento **no se
+> registra** (rollback). Detalle:
+> [guía de parametrización de cuentas](guia-parametrizacion-cuentas.md) §3.
 
 Ver [cap. 13 §4 — Movimientos de caja](../user-manual/13-pos.md#4-movimientos-de-caja) y
 [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §12.
@@ -219,7 +227,7 @@ cambia es **cómo se cobra**. El POS no agrega un documento de venta ni un asien
 | **Pagado** con **abono del cliente** | Aplica un anticipo existente (no crea cobro nuevo) | **Dr Anticipo de clientes / Cr CxC** |
 | **Crédito (fiado)** | **No es documento**: es el saldo de la factura | **No crea cobro ni asiento**: queda en **CxC**; el socio refleja lo facturado y lo cobrado |
 | **QR** | Incoming Payment con `PaymentMethod.QR` y `referenceNo` (obligatorio; se guarda **recortado**) | **Dr Banco** (mapeo `INCOMING_PAYMENT / BANK`) / Cr CxC; **sin integración bancaria**: conciliación manual con el extracto |
-| **Override** (política `block` + exceso de cupo) | Autorización de supervisor con `pos:supervisor` + `credit:override` + **motivo** | `AuditLog` **`CREDIT_OVERRIDE`**; **no cambia el asiento** |
+| **Override** (política `block` + exceso de cupo) | Autorización de supervisor con `pos:supervisor` + `credit:override` + **motivo**; un vendedor con solo `credit:override` (sin `pos:supervisor`) recibe **403** | `AuditLog` **`CREDIT_OVERRIDE`**; **no cambia el asiento** |
 | **Saldo pendiente** | Factura **OPEN** con `balanceDue` | Se cobra después en **Tesorería → Pagos Recibidos** (cobro normal, cap. 10 §2): **Dr Caja/Banco / Cr CxC**; no se cobra desde el POS en 1.3-a |
 
 - **Consumidor final, cliente inactivo o bloqueado:** no accede a crédito. La venta al consumidor
@@ -260,9 +268,9 @@ autorizado). El POS no agrega un documento ni un asiento propios:
 |---|---|---|
 | **Cliente nuevo** («+ Nuevo cliente») | **Partner** en el maestro de socios (`POST /pos/customers` con `pos:create`) | Crea el socio con nombre/razón social, NIT/documento, teléfono y email (solo esos datos), tipo cliente, cuentas **CxC/anticipo por defecto**, condición de pago Contado e indicador de impuesto por defecto; **sin asiento propio** ni documento comercial. Duplicado por NIT/documento → **409** y no crea. No edita el maestro ni captura cupo/cuentas/condiciones. `AuditLog` `CREATE`/`Partner` |
 | **Descuento manual de línea** (`%` o monto, `discountPct`/`discountAmt`) | **Sale Invoice** (la misma venta) | Se aplica con el motor de línea: baja la base, el IVA se calcula sobre el neto y el total baja; el asiento de la venta es el de siempre por el total descontado. El **automático** del motor de precios (grupos, acuerdos, listas) **no cuenta** contra el tope y el POS no lo envía como manual |
-| **Descuento manual sobre el tope** (`posLineDiscountMaxPct`, tope por empresa, 0 por defecto) | **Sale Invoice** (la misma venta) | Exige autorización de un supervisor con `pos:supervisor` + `discounts:authorize`; el **motivo** es opcional. Sin autorización, la venta no se registra (403); el cajero no puede autorizar. La autorización **no cambia el asiento**; queda en `AuditLog` (`discountOverrides`: línea, `%` manual, tope, motivo y autorizador) |
-| **Precio manual autorizado** (`priceOverride` + `priceOverrideReason` + `price`) | **Sale Invoice** (la misma venta) | Solo con un autorizador con `sales:price-override` (supervisor con `pos:supervisor` o admin `*:*`) y **motivo obligatorio**; el precio debe ser > 0. Sin `priceOverride` el `price` se ignora y manda el motor; sin permiso → 403; sin motivo → 400. El **precio autorizado** se usa en la línea, subtotal, IVA, total y **asiento de venta**; el **kardex/COGS** de la FVE directa sigue al costo promedio (la cantidad no cambia); el **descuento automático** de esa línea deja de aplicarse (un descuento manual capturado sí se calcula sobre el autorizado); la traza `precioOrigen → precioAplicado`, motivo y autorizador queda en `AuditLog` (`priceOverrides`), **sin columnas nuevas** en la factura; el ticket muestra el precio autorizado |
-| **Mismo supervisor para varias excepciones** | — | Un solo `supervisor` autoriza crédito (`credit:override`), descuento (`discounts:authorize`) y precio (`sales:price-override`) en la misma venta; el backend valida las credenciales una vez y exige cada permiso; si falta uno → **403 nombrando el permiso** |
+| **Descuento manual sobre el tope** (`posLineDiscountMaxPct`, tope por empresa, 0 por defecto) | **Sale Invoice** (la misma venta) | Exige autorización de un supervisor con `pos:supervisor` + `discounts:authorize`; el **motivo** es opcional. Un vendedor con solo `discounts:authorize` (p. ej. `USER` con la matriz legacy) **no autoriza** (403) y debe pedir supervisor. Sin autorización, la venta no se registra (403); el cajero no puede autorizar. La autorización **no cambia el asiento**; queda en `AuditLog` (`discountOverrides`: línea, `%` manual, tope, motivo y autorizador) |
+| **Precio manual autorizado** (`priceOverride` + `priceOverrideReason` + `price`) | **Sale Invoice** (la misma venta) | Solo con un **autorizador supervisor**: `pos:supervisor` + `sales:price-override` (o admin `*:*`) y **motivo obligatorio**; el precio debe ser > 0. Un vendedor con solo `sales:price-override` **no autoriza** (403); el checkout pide credenciales salvo que el usuario tenga ambos. Sin `priceOverride` el `price` se ignora y manda el motor; sin permiso → 403; sin motivo → 400. El **precio autorizado** se usa en la línea, subtotal, IVA, total y **asiento de venta**; el **kardex/COGS** de la FVE directa sigue al costo promedio (la cantidad no cambia); el **descuento automático** de esa línea deja de aplicarse (un descuento manual capturado sí se calcula sobre el autorizado); la traza `precioOrigen → precioAplicado`, motivo y autorizador queda en `AuditLog` (`priceOverrides`), **sin columnas nuevas** en la factura; el ticket muestra el precio autorizado |
+| **Mismo supervisor para varias excepciones** | — | Un solo `supervisor` autoriza crédito (`credit:override`), descuento (`discounts:authorize`) y precio (`sales:price-override`) en la misma venta; el backend valida las credenciales una vez y exige `pos:supervisor` + cada permiso; si falta uno → **403 nombrando `pos:supervisor` y el permiso**. Toda excepción exige un autorizador **supervisor** (`pos:supervisor` + permiso; `*:*` pasa); el vendedor sin `pos:supervisor` no autoriza |
 
 - **Autorización atada al valor:** cambiar el descuento manual (o la cantidad/precio que cambie el
   `%` de un descuento por monto) invalida la autorización de descuento; cambiar el cliente invalida

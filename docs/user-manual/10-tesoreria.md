@@ -276,6 +276,26 @@ permite **generar ajustes** si hace falta.
 > (offline, ESC/POS + cajón, venta en espera, lealtad/cupones, multi-moneda, QR bancario,
 > e-facturación, verticales). Ver [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
 
+> **Habilitadores previos a Fase 2 (no es un incremento de Fase 1).** Dos cambios transversales
+> del POS que tocan la tesorería:
+>
+> - **Cuentas del POS explícitas.** El POS **no tiene plan de cuentas propio**: la **Caja** es el
+>   mapeo **`INCOMING_PAYMENT / CASH`** de **Configuración → Mapeos contables** (no un ajuste del
+>   POS ni de la terminal), el **Banco/QR** es **`INCOMING_PAYMENT / BANK`**, la **CxC** del fiado
+>   es la del socio (o el mapeo `ACCOUNTS_RECEIVABLE`), y el ingreso/IVA/devoluciones salen del
+>   artículo y del indicador de impuesto. El **modal de movimiento** muestra la **Cuenta de Caja**
+>   resuelta por el backend (`GET /pos/config.cashAccount`) y avisa si falta el mapeo; la
+>   **contrapartida** se elige ahí. En **Ajustes → POS** hay una sección informativa **POS —
+>   Cuentas contables** con el enlace a **Mapeos contables** (el POS no tiene plan de cuentas
+>   propio). La Caja es **una sola por empresa**: el mapeo no distingue terminal ni caja física.
+> - **Excepciones solo por supervisor.** Toda excepción del POS (crédito sobre cupo, descuento
+>   manual sobre el tope y precio manual) exige un **autorizador supervisor**: **`pos:supervisor`
+>   + el permiso específico** (`credit:override`, `discounts:authorize` o
+>   `sales:price-override`; el admin `*:*` pasa). Un vendedor con solo el permiso específico
+>   recibe **403** y debe pedir credenciales de supervisor. Detalle en
+>   [cap. 13 §12](13-pos.md#12-roles-cajero-pos_supervisor-y-administrador) y en la
+>   [guía de parametrización de cuentas](../guides/guia-parametrizacion-cuentas.md) §3.
+
 ### 5.1 Terminales y sesiones de caja
 
 - **Ventas → Punto de venta → Terminales POS**: alta y edición de terminales con **código,
@@ -286,7 +306,9 @@ permite **generar ajustes** si hace falta.
   terminal si está definida (si no, la del motor de series; la **venta menor** conserva `POS-`) y
   **formato** del terminal si está definido (si no, rollo), aplicado al **ticket** y al **Corte X
   / Cierre Z**. Un terminal **sin** configuración nueva se comporta como en la Fase 0; el almacén
-  y la serie se validan contra la sucursal. La **impresión** sigue siendo **PDF** desde el
+  y la serie se validan contra la sucursal. La terminal **no define cuentas contables**: la Caja y
+  el Banco/QR salen de los mapeos `INCOMING_PAYMENT / CASH` y `INCOMING_PAYMENT / BANK` (el POS no
+  tiene plan de cuentas propio ni por caja física). La **impresión** sigue siendo **PDF** desde el
   navegador (no hay impresora física ni ESC/POS en la Fase 1). La lista muestra la configuración
   efectiva. Los usuarios se asignan en la ficha del usuario (**TERMINALES POS ASIGNADAS**); al
   crear un terminal, el creador queda asignado. El detalle está en [cap. 13 §2](13-pos.md#2-terminales-pos).
@@ -371,9 +393,11 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
   cupo el POS avisa y no inventa un cupo), **`warn`** (Avisar: avisa y permite) o **`block`**
   (Bloquear: rechaza si el crédito excede el cupo disponible). Con **`block`** y exceso, el
   checkout pide **Autorización de excepción**: **Motivo de la excepción** obligatorio + **Usuario
-  del supervisor** y **Contraseña** de un `POS_SUPERVISOR` con **`credit:override`** (o un
-  administrador `*:*`), y se confirma con **Autorizar excepción (supervisor)**; queda `AuditLog`
-  **`CREDIT_OVERRIDE`**. El **crédito no toca el cajón** y **no es un cobro**; el saldo pendiente
+  del supervisor** y **Contraseña** de un supervisor con **`pos:supervisor`** **+**
+  **`credit:override`** (o un administrador `*:*`), y se confirma con **Autorizar excepción
+  (supervisor)**; queda `AuditLog` **`CREDIT_OVERRIDE`**. Un vendedor con solo `credit:override`
+  (sin `pos:supervisor`) recibe **403** y debe pedir credenciales de supervisor. El **crédito no
+  toca el cajón** y **no es un cobro**; el saldo pendiente
   se cobra después en **Tesorería → Pagos Recibidos** (cap. 10 §2), no desde el POS en este
   incremento.
 - **Alta rápida de cliente («+ Nuevo cliente»):** junto al selector de cliente del POS (barra de
@@ -393,16 +417,19 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
   Sobre el tope, el checkout activa **«Autorización de excepción»** de un supervisor con
   **`pos:supervisor`** y **`discounts:authorize`** (motivo **opcional**, «Motivo del descuento
   (opcional)»); sin autorización la venta no se completa (403) y las credenciales del cajero
-  responden 403. El descuento baja la base y el IVA se calcula sobre el neto; el total baja; la
+  responden 403. Un vendedor con solo `discounts:authorize` (sin `pos:supervisor`, p. ej. un
+  `USER` con la matriz legacy marcada) **tampoco autoriza**: recibe **403** y debe pedir
+  credenciales de supervisor. El descuento baja la base y el IVA se calcula sobre el neto; el total baja; la
   **autorización no cambia el asiento** y queda en `AuditLog` (`discountOverrides`: líneas, `%`
   manual, tope, motivo y autorizador). Solo existe descuento **manual de línea**; el POS no captura
   descuento de cabecera. Detalle en [cap. 13 §5](13-pos.md#5-vender).
 - **Precio manual autorizado:** el campo de precio queda **bloqueado** para el cajero; el botón
   **«Cambiar precio (supervisor)»** pide **Nuevo precio** (> 0), **Motivo del precio manual**
-  (obligatorio) y, si quien captura no tiene `sales:price-override`, las credenciales de un
-  supervisor con **`pos:supervisor`** y **`sales:price-override`** (o admin `*:*`; con el permiso
-  basta el motivo). Sin `priceOverride` el `price` se ignora y manda el motor; con
-  `priceOverride` sin permiso → **403**; sin motivo → **400**. El precio autorizado se aplica a la
+  (obligatorio) y, si quien captura no tiene **`pos:supervisor` + `sales:price-override`**
+  (admin `*:*`), las credenciales de un supervisor que tenga **ambos**; con ambos basta el motivo.
+  Un vendedor con `sales:price-override` pero **sin `pos:supervisor` no autoriza**: recibe **403**
+  y debe pedir credenciales de supervisor. Sin `priceOverride` el `price` se ignora y manda el
+  motor; con `priceOverride` sin autorizador supervisor → **403**; sin motivo → **400**. El precio autorizado se aplica a la
   línea, subtotal, IVA, total y **asiento de venta**; el ticket/PDF muestra el precio autorizado.
   El **kardex/COGS** de la FVE directa sigue al costo promedio (la cantidad no cambia). El
   **descuento automático** de esa línea deja de aplicarse (un descuento manual capturado sí se
@@ -441,7 +468,12 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 - **Movimientos de caja:** **Movimiento de caja** en el POS con caja abierta (o **Registrar
   movimiento** en el detalle de la sesión): **Ingreso**, **Egreso**, **Retiro** y **Entrega de
   turno**, con **importe**, **motivo** obligatorio, **cuenta de contrapartida** (obligatoria con
-  contabilidad activa), referencia y observaciones. **Retiro y Entrega de turno** exigen
+  contabilidad activa), referencia y observaciones. Con contabilidad activa, el modal muestra la
+  **Cuenta de Caja (mapeo INCOMING_PAYMENT / CASH)** que resuelve el backend
+  (`GET /pos/config.cashAccount`) y aclara que **la Caja no se elige ahí**: el selector es para la
+  **contrapartida**; si falta el mapeo, avisa «Falta el mapeo de Caja (INCOMING_PAYMENT / CASH) en
+  Configuración → Mapeos contables; el movimiento no se podrá registrar.» y el backend rechaza el
+  alta (rollback). **Retiro y Entrega de turno** exigen
   autorización de supervisor; **Ingreso/Egreso** los registra el cajero. Un movimiento no se
   edita ni se borra: se **anula** solo con la caja abierta, motivo y supervisor; los anulados
   conservan traza y no afectan el arqueo. El quinto tipo, **Reembolso de abono** (`REFUND`), **no
@@ -466,7 +498,10 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 - **Contabilidad de los movimientos:** con contabilidad activa, cada movimiento exige cuenta de
   contrapartida y genera un asiento posteado (**Ingreso:** Dr Caja / Cr contrapartida;
   **Egreso/Retiro/Entrega:** Dr contrapartida / Cr Caja); si falta la cuenta o el mapeo de Caja,
-  o el asiento falla, **el movimiento no se registra**. Con contabilidad inactiva es solo
+  o el asiento falla, **el movimiento no se registra**. La cuenta de **Caja** sale del mapeo
+  `INCOMING_PAYMENT / CASH` (la misma que el modal muestra como «Cuenta de Caja»); es **una sola
+  por empresa** (no distingue terminal ni caja física) y el POS no tiene un plan de cuentas
+  propio. Con contabilidad inactiva es solo
   operativo (afecta el arqueo, sin asiento). El **Reembolso de abono** (`REFUND`) no genera un
   asiento propio: **enlaza** el asiento del reembolso del abono (Dr Anticipo de clientes / Cr
   Caja o Banco); si la contabilidad está inactiva, el movimiento igual afecta el arqueo. No es
@@ -496,17 +531,30 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 > no genera un anticipo nuevo y no ofrece financiación en cuotas
 > (los términos de pago son los de la factura/ERP). El **QR** no tiene integración bancaria ni
 > cuenta contable propia (mapeo de Banco) y su conciliación es manual. La política `warn` no
-> bloquea y `off` no evalúa el cupo. La excepción de crédito exige **supervisor + motivo** y queda
+> bloquea y `off` no evalúa el cupo. **Toda excepción (crédito, descuento sobre el tope y precio
+> manual) exige un autorizador supervisor** (`pos:supervisor` + el permiso específico; el admin
+> `*:*` pasa): un vendedor con solo el permiso específico (sin `pos:supervisor`) recibe **403** y
+> debe pedir credenciales de supervisor. La excepción de crédito exige **supervisor + motivo** y queda
 > auditada; la migración de datos de 1.4 backfillea `credit:override`, `discounts:authorize` y
 > `sales:price-override` en los `POS_SUPERVISOR` existentes y las publica en `/roles`; si en un
 > tenant migrado faltara alguna, re-siembre o use un administrador `*:*`. El **tope de
 > descuento manual** (`posLineDiscountMaxPct`) es **por empresa (tenant)**, no por cajero
 > individual, y **0 por defecto** implica que todo descuento manual exige supervisor; solo existe
 > descuento **manual de línea** (no hay descuento manual de cabecera en el POS) y el automático del
-> motor no cuenta contra el tope. El **precio manual** exige **motivo** y `sales:price-override`;
-> el cajero no lo fija por UI ni por API; la traza (precio original → autorizado, motivo y
+> motor no cuenta contra el tope. El **precio manual** exige **motivo** y **`pos:supervisor` +
+> `sales:price-override`** (admin `*:*` pasa); un vendedor con solo `sales:price-override` no
+> autoriza (403); el cajero no lo fija por UI ni por API; la traza (precio original → autorizado, motivo y
 > autorizador) y la del descuento sobre el tope viven en `AuditLog` (sin columnas nuevas en la
 > factura) y **no cambian el asiento**.
+>
+> **Cuentas del POS y una sola Caja por empresa:** la **Caja** del POS es el mapeo
+> `INCOMING_PAYMENT / CASH` (la misma cuenta que el modal muestra como «Cuenta de Caja»; no se
+> elige en el modal, que solo elige la **contrapartida**); una sola cuenta por empresa, sin
+> distinción de terminal ni caja física. El **Banco/QR** es `INCOMING_PAYMENT / BANK`. El POS **no
+> tiene un plan de cuentas propio**. Si falta el mapeo de Caja, la cuenta de contrapartida o el
+> asiento, **el movimiento no se registra** (rollback). La autorización de un supervisor **no
+> cambia el asiento**; el detalle está en la
+> [guía de parametrización de cuentas](../guides/guia-parametrizacion-cuentas.md) §3.
 >
 > La **configuración del terminal** (almacén/serie/formato) es **opcional** y no cambia la
 > **sucursal** del documento ni el **asiento/libros**: solo el **almacén del kardex** de la venta
@@ -541,7 +589,8 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 | En el Reporte de caja no aparece un filtro por **método de pago** / no se puede abrir la sesión desde el reporte | Son límites declarados del 1.4: el desglose **Por método** muestra todos los métodos y el detalle/reimpresión se hace en **Sesiones POS**. | Lea la fila del método en **Por método**; para el detalle, abra la sesión en **Sesiones POS** (cap. 13 §10). |
 | No se puede cerrar la sesión: «La sesión ya está cerrada» | Cierre doble o la sesión la cerró otro usuario. | Refresque; el arqueo ya quedó fijado y no se modifica. |
 | «No se pueden registrar movimientos en una sesión cerrada» / «No se puede anular un movimiento de una sesión cerrada…» | La sesión ya se cerró: el arqueo está congelado. | Abra una nueva sesión; los movimientos de una sesión cerrada no se registran ni se anulan. |
-| «La cuenta de contrapartida es obligatoria cuando la contabilidad está activa» / «No se pudo recuperar la cuenta de CASH…» | Contabilidad activa y falta la cuenta de contrapartida o el mapeo contable de Caja (`INCOMING_PAYMENT / CASH`). | Elija una cuenta de contrapartida válida; si falta el mapeo, configure la fila `INCOMING_PAYMENT / CASH` en Contabilidad → Mapeos contables. |
+| «La cuenta de contrapartida es obligatoria cuando la contabilidad está activa» / «No se pudo recuperar la cuenta de CASH…» | Contabilidad activa y falta la cuenta de contrapartida o el mapeo contable de Caja (`INCOMING_PAYMENT / CASH`). | Elija una cuenta de contrapartida válida; si falta el mapeo, configure la fila `INCOMING_PAYMENT / CASH` en Configuración → Mapeos contables. |
+| Aviso en el modal **«Falta el mapeo de Caja (INCOMING_PAYMENT / CASH) en Configuración → Mapeos contables; el movimiento no se podrá registrar.»** / no se ve la **Cuenta de Caja** | Contabilidad activa y el mapeo `INCOMING_PAYMENT / CASH` falta, está **inactivo** o su cuenta no sirve; el backend publica `cashAccount: null`. | Configure o reactive **`INCOMING_PAYMENT / CASH`** en **Configuración → Mapeos contables** (cuenta activa, de detalle, que acepte asientos automáticos); el aviso no bloquea el envío, pero el backend rechazará el movimiento. |
 | «Se requiere autorización de supervisor…» al registrar Retiro/Entrega o anular un movimiento | La operación exige un usuario con `pos:supervisor`. | Llame al supervisor para que autorice con sus credenciales (cap. 13 §4). |
 | 403 «No tienes permiso para supervisor en pos» / no aparece la pestaña **Reporte de caja** | El usuario no tiene `pos:supervisor`. | Use un usuario con rol `POS_SUPERVISOR` o un administrador. |
 | El reembolso no descuenta del abono correcto | Se eligió otro cobro/abono. | Repita **Devolver abono** desde la fila correcta. |
@@ -557,9 +606,11 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 | «El cliente no está activo: no se puede vender a crédito.» / «El socio "…" está bloqueado para operaciones.» / «… venció el AAAA-MM-DD y ya no puede operar.» (en pantalla: «El cliente no está activo; el crédito no está disponible.» / «El cliente está bloqueado; el crédito no está disponible.») | El cliente del crédito está **inactivo**, **bloqueado** o fuera de vigencia. | Elija un cliente activo o cobre con otros medios; regularice la ficha del socio en **Datos Maestros → Partners** (cap. 04). |
 | «El pago QR requiere una referencia para conciliar.» | Faltó la **Referencia** del pago QR (N° de operación) o quedó en blanco / solo espacios. | Escriba la referencia en **Referencia \*** y reintente; el POS no envía el pago QR sin ella. |
 | «El pago QR está deshabilitado en la configuración del POS.» (o el botón **QR** no aparece) | El ajuste **Permitir pago QR** (`posQrEnabled`) está desactivado en **Ajustes → POS**. | Actívelo en **Administración → Configuración → Parametrización**, sección **POS — Pago QR** (requiere `settings:edit`), o cobre con otro medio. |
-| «El motivo de la excepción de crédito es obligatorio» / «La excepción de crédito requiere autorización de supervisor con motivo» / «El supervisor no tiene permiso para autorizar excepciones de crédito (credit:override).» | Con política `block` y exceso de cupo, falta el **motivo**, las credenciales del supervisor o el permiso **`credit:override`** del supervisor. | Complete **Motivo de la excepción** y pida a un `POS_SUPERVISOR` con `credit:override` (o un administrador `*:*`) que autorice con **Autorizar excepción (supervisor)**; vea cap. 13 §5.6 y cap. 05. |
-| «El cliente supera su límite de crédito: no se puede crear …» (con límite, consumo, disponible y exceso) | La política del tenant es **`block`** y el crédito excede el **cupo disponible** del cliente. | Cobre una parte mayor, reduzca el crédito, registre el cobro que libera cupo o pida la **autorización de excepción** (motivo + supervisor con `credit:override`). |
-| «No se pudo recuperar la cuenta de BANK del documento INCOMING_PAYMENT…» al cobrar por **QR** | Falta el mapeo contable de **Banco** (`INCOMING_PAYMENT / BANK`), que el QR comparte con la transferencia. | Configure la fila `INCOMING_PAYMENT / BANK` en **Contabilidad → Mapeos contables**; la venta no se registra si el asiento falla. |
+| «El motivo de la excepción de crédito es obligatorio» / «La excepción de crédito requiere autorización de supervisor con motivo (pos:supervisor + credit:override).» / «El supervisor no tiene permiso para autorizar excepciones de crédito (credit:override).» | Con política `block` y exceso de cupo, falta el **motivo** o las credenciales de un supervisor con **`pos:supervisor` + `credit:override`**; o el vendedor intentó autoautorizar sin ser supervisor. | Complete **Motivo de la excepción** y pida a un supervisor con **`pos:supervisor` + `credit:override`** (o un administrador `*:*`) que autorice con **Autorizar excepción (supervisor)**; vea cap. 13 §5.6 y cap. 05. |
+| «El cliente supera su límite de crédito: no se puede crear …» (con límite, consumo, disponible y exceso) | La política del tenant es **`block`** y el crédito excede el **cupo disponible** del cliente. | Cobre una parte mayor, reduzca el crédito, registre el cobro que libera cupo o pida la **autorización de excepción** (motivo + supervisor con `pos:supervisor` + `credit:override`). |
+| «El descuento manual de la línea <n> (<pct>%) supera el tope del cajero (<cap>%): requiere autorización de supervisor (pos:supervisor + discounts:authorize).» | El descuento manual superó el tope y no lo autorizó un **supervisor** con `pos:supervisor` + `discounts:authorize` (un vendedor con solo `discounts:authorize` tampoco autoriza). | Pida credenciales de un supervisor con `pos:supervisor` + `discounts:authorize` (o admin `*:*`) o baje el descuento al tope. |
+| «La línea <n> pide un precio manual y su usuario no es supervisor (pos:supervisor + sales:price-override); requiere autorización de supervisor.» | Un vendedor sin **`pos:supervisor` + `sales:price-override`** intentó fijar el precio (por API o sin credenciales de supervisor). | Pida credenciales de un supervisor con `pos:supervisor` + `sales:price-override` (o admin `*:*`); el cajero no fija precios por UI ni por API. |
+| «No se pudo recuperar la cuenta de BANK del documento INCOMING_PAYMENT…» al cobrar por **QR** | Falta el mapeo contable de **Banco** (`INCOMING_PAYMENT / BANK`), que el QR comparte con la transferencia. | Configure la fila `INCOMING_PAYMENT / BANK` en **Configuración → Mapeos contables**; la venta no se registra si el asiento falla. |
 | La factura del POS queda **Abierta** con **saldo pendiente** y no se cobra desde el POS | El checkout cobró una parte y el resto quedó **a crédito (fiado)**: el crédito **no es un cobro** y no se cobra en el POS en este incremento. | Cobre el saldo en **Tesorería → Pagos Recibidos** (cap. 10 §2): **+ Nuevo Pago**, aplíquelo a la factura; o corríjalo con anulación/NC (cap. 13 §7). La factura y el aging lo muestran en **CxC**. |
 | Se cree que el **QR** ya acreditó en el banco | El POS **registra** el pago con su referencia; **no hay integración bancaria ni confirmación automática**. | Concilie manualmente con el **extracto bancario** (cap. 10 §4); el reporte de caja lo muestra en **Por método → QR**. |
 
@@ -575,7 +626,9 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
    **diferencia**, **desglose por método** y **movimientos de caja** revisados; Z impreso o
    reimpreso con su sello y archivado (cap. 13). Si la empresa lo usa, revise el **Reporte de
    caja** del período (por cajero, método y producto) con los filtros de **Sucursal**, **Estado
-   de sesión** y **Producto**; exporte CSV/PDF con los filtros vigentes (cap. 13 §10).
+   de sesión** y **Producto**; exporte CSV/PDF con los filtros vigentes (cap. 13 §10). Verifique
+   también que el mapeo **`INCOMING_PAYMENT / CASH`** (cuenta de **Caja** del POS) esté activo y
+   que, con contabilidad activa, el modal de movimiento muestre la **Cuenta de Caja**.
 6. **Diferencia de cambio**: revaluación de fin de período ejecutada y revisada (si aplica).
 7. Saldos de bancos y caja contra el **Balance de comprobación** (cap. 11).
 

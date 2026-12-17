@@ -76,7 +76,13 @@ cuentas **de cabecera** de documento (un descuento global no tiene artículo al 
 
 > **Cómo saber qué rol es cuál, sin leer el código**: en **Configuración → Mapeos contables**, cada
 > fila muestra **«Cuándo se usa · Dónde aparece»** y, cuando el rol es de artículo, la insignia
-> **«Se toma del artículo · respaldo»** — ese mapeo **no** es la fuente principal.
+> **«Se toma del artículo · respaldo»** — ese mapeo **no** es la fuente principal: en una línea de
+> artículo manda la cuenta del artículo y el motor **no hace fallback automático** al mapeo
+> (política sin respaldo, T248).
+>
+> **El POS usa cuentas de mapeo para Caja y Banco** (`INCOMING_PAYMENT / CASH` y
+> `INCOMING_PAYMENT / BANK`), y para el resto de sus cuentas sigue los mismos orígenes de §1 y
+> §2. El detalle por uso está en **§3**.
 
 ### 2.4 Cuentas de **diferencia de cambio** (ganancia / pérdida)
 
@@ -105,7 +111,122 @@ Contabilidad).
 
 ---
 
-## 3. «Fijar Cuenta de Mayor según» — el campo que decide **dónde** dentro del artículo
+## 3. POS: qué cuenta usar y dónde se configura
+
+El **POS no tiene un plan de cuentas propio** ni cuentas por terminal, por caja física o por
+sesión: usa el **mismo plan de cuentas de la empresa** y los **mismos orígenes** de §1 y §2. La
+pantalla **Ajustes → POS** no parametriza cuentas; las cuentas nacen en **Configuración → Mapeos
+contables** (`/account-mappings`), en la **ficha del artículo** (según su «Fijar Cuenta de Mayor
+según», §4), en la **ficha del socio** y en el **indicador de impuesto**. En particular, la
+**cuenta de Caja** del POS es la fila **`INCOMING_PAYMENT / CASH`** de **Mapeos contables** — no
+se configura en Ajustes POS ni en la terminal.
+
+| Uso en el POS | Rol contable | De dónde sale la cuenta | Dónde se configura |
+|---|---|---|---|
+| **Cobro en efectivo**; **movimientos de caja** (Ingreso, Egreso, Retiro, Entrega de turno); **Reembolso de abono** en efectivo; **devolución de efectivo** | `CASH` | Mapeo **`INCOMING_PAYMENT / CASH`** | **Mapeos contables** (`/account-mappings`), categoría **Ventas → Pago Recibido (`INCOMING_PAYMENT`)**, rol **Caja (`CASH`)** |
+| **Cobro por QR** y **transferencia** | `BANK` | Mapeo **`INCOMING_PAYMENT / BANK`**; el QR **no** tiene cuenta contable propia | **Mapeos contables**, categoría **Ventas → Pago Recibido (`INCOMING_PAYMENT`)**, rol **Banco (`BANK`)** |
+| **Venta a crédito (fiado)** → factura **Abierta (`OPEN`)** con saldo | `ACCOUNTS_RECEIVABLE` | Cuenta del **socio** (`receivableAccountId`); si no la tiene, el mapeo `SALE_INVOICE / ACCOUNTS_RECEIVABLE` | **Ficha del socio** (o **Mapeos contables** como respaldo) |
+| **Ingreso por venta** de la factura o FRV del POS | `SALES_REVENUE` | Cuenta del **artículo** (`salesRevenueAccountId`) en el nivel que el artículo declara; la fila `SALE_INVOICE / SALES_REVENUE` es **respaldo documental** | **Artículo / grupo / almacén** (§4), no el mapeo |
+| **IVA débito** de la factura o NC del POS | `TAX_OUTPUT` | **Indicador de impuesto** del artículo/documento; si no está, el mapeo `TAX_OUTPUT` | **Impuestos** (indicador) o **Mapeos contables** |
+| **Devolución / descuento** que revierte el ingreso en la **NC** del POS (`SALES_CREDIT`) y en la **Devolución de Venta** (`SALES_RETURN`; la devolución física no la crea el POS: va en **Ventas → Devoluciones**) | `SALES_CREDIT` / `SALES_RETURN` | Cuenta del **artículo** (`salesCreditAccountId` / `returnAccountId`) en su nivel; los mapeos `SALES_CREDIT` y `SALES_RETURN` son **respaldo documental** | **Artículo / grupo / almacén** (§4), no el mapeo |
+| **Contrapartida** de un movimiento de caja | — | La cuenta **elegida en el modal** del movimiento (activa, de detalle, de la empresa, que acepte asiento automático) | Modal **Movimiento de caja** → **Cuenta de contrapartida** |
+
+> **La Caja no se elige en el modal.** El modal muestra la **Cuenta de Caja** que resuelve el
+> backend (`GET /pos/config.cashAccount`, con la misma cuenta que usa el asiento): «**Cuenta de
+> Caja (mapeo INCOMING_PAYMENT / CASH): `<código>` — `<nombre>`**». El selector **Cuenta de
+> contrapartida** es para la **otra** pata del asiento; la Caja la pone el sistema.
+
+### 3.1 Cómo verificar que el mapeo de Caja está activo
+
+1. Abra **Configuración → Mapeos contables** (`/account-mappings`) y entre en la pestaña **Ventas**.
+2. En **Pago Recibido (`INCOMING_PAYMENT`)**, revise la fila del rol **Caja (`CASH`)**:
+   - tiene una **cuenta asignada** (no «Sin cuenta»);
+   - la fila está **activa** (el botón dice **Desactivar**; si dice **Activar**, está desactivada y
+     el motor la ignora);
+   - la cuenta es **activa**, **de detalle** (no agrupadora), de la empresa y **acepta asientos
+     automáticos**.
+3. En el POS, con **contabilidad activa**, abra **Movimiento de caja**: el modal debe mostrar la
+   **Cuenta de Caja (mapeo INCOMING_PAYMENT / CASH)** con su código y nombre. Si no la muestra y
+   aparece el aviso de que falta el mapeo, vuelva al paso 1.
+
+> La fila **`INCOMING_PAYMENT / BANK`** (rol **Banco**) se verifica igual: la usan la transferencia
+> y el **QR**. La **CxC**, el **ingreso**, el **IVA débito** y la **devolución** no se verifican en
+> `INCOMING_PAYMENT`: salen del socio, del indicador de impuesto y del artículo (§4).
+
+### 3.2 Qué pasa si falta la Caja o la contrapartida
+
+- **Sin contabilidad activa** (`accountingEnabled` desactivado): el movimiento es solo operativo
+  (afecta el arqueo) y **no** exige cuenta de contrapartida ni mapeo de Caja; no se genera asiento.
+  `GET /pos/config.cashAccount` devuelve `null` y el modal **no** muestra el aviso de mapeo faltante.
+- **Con contabilidad activa y mapeo de Caja ausente, inactivo o con cuenta inválida**:
+  `GET /pos/config.cashAccount` devuelve `null` y el modal muestra el aviso **«Falta el mapeo de
+  Caja (INCOMING_PAYMENT / CASH) en Configuración → Mapeos contables; el movimiento no se podrá
+  registrar.»**; si se intenta registrar, el backend rechaza con «No se pudo recuperar la cuenta
+  de CASH del documento INCOMING_PAYMENT: …» y **el movimiento no se registra** (rollback
+  completo: no queda el movimiento ni el asiento).
+- **Falta la cuenta de contrapartida**: el modal la exige con contabilidad activa; si se intenta
+  por API, el backend responde «La cuenta de contrapartida es obligatoria cuando la contabilidad
+  está activa» o «La cuenta de contrapartida …» (no existe, inactiva, agrupadora, no acepta
+  asientos automáticos, exige socio/proyecto/dimensiones) y **el movimiento no se registra**.
+- El **Corte X**, el **Cierre Z** y el **arqueo** no generan asiento: los asientos los generan la
+  venta, el cobro y cada movimiento (ver [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md)
+  §12 y §14). La autorización de un supervisor (`pos:supervisor` + el permiso específico:
+  `discounts:authorize`, `credit:override` o `sales:price-override`; `*:*` pasa) **no cambia el
+  asiento**: solo deja traza en `AuditLog`.
+
+> **Una sola Caja por empresa.** El mapeo `INCOMING_PAYMENT / CASH` tiene **una** cuenta por
+> empresa: no distingue terminal ni caja física. Si la operación usa varios cajones, la cuenta de
+> Caja sigue siendo una; el detalle por caja/sesión vive en el arqueo y el reporte de caja, no en
+> el plan de cuentas. Tampoco hay un plan de cuentas propio del POS, y la **terminal** no define
+> cuentas (solo almacén, serie de facturación y formato de impresión, §2 del cap. 13).
+
+### 3.3 La pantalla de Mapeos contables, explicada
+
+**Configuración → Mapeos contables** (`/account-mappings`) es la pantalla donde se ve y edita todo
+esto. Para el POS se le agregaron ayuda y un resumen:
+
+- **Banner «El POS no tiene un plan de cuentas propio.»** Resume qué mapeos usa el POS: **Caja** =
+  `INCOMING_PAYMENT / CASH` (la toma el movimiento de caja; la contrapartida se elige en el modal),
+  **Banco/QR** = `INCOMING_PAYMENT / BANK`, **CxC** de la venta a crédito = `ACCOUNTS_RECEIVABLE`,
+  **ingresos** = `SALE_INVOICE / SALES_REVENUE`, **IVA** = `SALE_INVOICE / TAX_OUTPUT` y
+  **devoluciones/NC** = `SALES_CREDIT_NOTE / SALES_CREDIT` y `SALES_RETURN / SALES_RETURN`. Aclara
+  que **en ingresos y devoluciones manda la cuenta del artículo, en CxC la del socio y en IVA la
+  del indicador de impuestos: el mapeo es el respaldo cuando la línea no trae cuenta**, y que
+  **si falta el mapeo de Caja, el movimiento de caja del POS no se registra**.
+- **Diagnóstico «¿De dónde sale esta cuenta?»:** sirve para los roles **de artículo** (inventario,
+  costo, contrapartidas…), no para los de documento. La ayuda lo aclara y, al final de la sección,
+  el bloque **«Cuentas del POS: qué mapeo usa cada una»** muestra cada rol del POS con su **cuenta
+  vigente del tenant**, su **origen** («Del mapeo», «Socio primero; el mapeo es el respaldo»,
+  «Artículo primero; el mapeo es el respaldo», «Indicador de impuesto primero; el mapeo es el
+  respaldo») y, si no hay mapeo, **«Sin mapeo configurado»** (o la etiqueta **«Mapeo inactivo»** si
+  está desactivado). Los campos del diagnóstico tienen su
+  propia ayuda: **Artículo** («Artículo de prueba para resolver su cuenta por la jerarquía del
+  artículo. No guarda nada.»), **Rol contable** («Solo los roles de cuenta de ARTÍCULO…»), **Almacén**
+  («Opcional: filtra la matriz artículo-almacén del diagnóstico…»).
+- **Filas de mapeo:** cada fila muestra **«Cuándo: … · Dónde aparece: …»** con el texto completo del
+  rol (y el mismo texto en el *tooltip*); si el rol es de artículo, la insignia **«Se toma del
+  artículo · respaldo»**; si un rol heredado o personalizado no está en el catálogo, lo dice
+  («Rol heredado o personalizado: no tiene explicación en el catálogo…») en vez de quedar mudo. La
+  descripción de las categorías **Ventas** y **General** nombra el uso del POS.
+- **Controles con ayuda:** el selector de cuenta de cada fila y el botón **Activar/Desactivar**
+  llevan título («Seleccionar cuenta contable para …»; «Desactivar este mapeo: la determinación lo
+  ignorará» / «Activar este mapeo»). Un mapeo **inactivo** no lo toma el motor (T864): la pantalla
+  lo dice y el resumen del POS lo marca **«Mapeo inactivo»**.
+- **Aviso de la sospecha frecuente:** el **ingreso**, la **devolución/descuento** y la **CxC**
+  dependen del **artículo**, del **indicador de impuesto** y del **socio** respectivamente; las
+  filas de mapeo de `SALES_REVENUE`, `SALES_CREDIT` y `SALES_RETURN` existen como **respaldo
+  documental** (el motor no hace fallback automático a ellas cuando hay línea de artículo), y la
+  CxC del socio se usa antes que el mapeo. Si el mapeo no cambia el asiento de una venta, revise
+  primero el nivel del artículo (§4) y el indicador de impuesto.
+
+Para el recorrido operativo, los campos del modal y los errores:
+[cap. 13 · POS §4](../user-manual/13-pos.md#4-movimientos-de-caja); para las cuentas y asientos:
+[`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §12 y §14; para la parametrización
+general: §5 de esta guía.
+
+---
+
+## 4. «Fijar Cuenta de Mayor según» — el campo que decide **dónde** dentro del artículo
 
 En la ficha del artículo (sección **Contabilidad**), el selector **«Fijar Cuenta de Mayor según»**
 elige **de dónde** se leen las cuentas de artículo. **Siempre manda esta configuración**; el mapeo
@@ -130,7 +251,7 @@ contable no interviene en esta decisión.
 
 ---
 
-## 4. Orden de parametrización (con verificación en cada paso)
+## 5. Orden de parametrización (con verificación en cada paso)
 
 El orden importa: cada paso supone que el anterior está bien. **No avance sin cerrar el anterior.**
 
@@ -203,7 +324,7 @@ mal.
 
 ---
 
-## 5. Qué valida el sistema, y qué solo avisa
+## 6. Qué valida el sistema, y qué solo avisa
 
 | Mecanismo | Qué hace | Dónde se ve |
 |---|---|---|
@@ -218,7 +339,7 @@ negocio; el sistema informa, no sustituye al contador.
 
 ---
 
-## 6. Errores típicos, con su síntoma
+## 7. Errores típicos, con su síntoma
 
 Los cinco salieron de medir asientos reales en este repositorio; sirven de catálogo de síntomas.
 
@@ -238,11 +359,14 @@ está ahí.**
 
 ---
 
-## 7. Checklist de cierre
+## 8. Checklist de cierre
 
 - [ ] Todas las cuentas del plan tienen su **naturaleza** correcta.
 - [ ] Año fiscal abierto y períodos que cubren las fechas de operación.
 - [ ] Mapeos de **documento** completos (banco, caja, IVA débito, IVA crédito, redondeos).
+- [ ] Si opera **POS con contabilidad activa**: `INCOMING_PAYMENT / CASH` (Caja) y
+      `INCOMING_PAYMENT / BANK` (Banco/QR) están **activos**, con cuenta válida; el modal de
+      movimiento muestra la **Cuenta de Caja** y la contrapartida se elige ahí.
 - [ ] Socios con sus cuentas por cobrar / pagar.
 - [ ] Cada artículo tiene **«Fijar Cuenta de Mayor según»** decidido a conciencia.
 - [ ] En el nivel declarado, **están** las cuentas de `INVENTORY`, `COGS`, `SALES_REVENUE`,

@@ -67,6 +67,16 @@
 > `SALE_INVOICE`; la **venta menor** conserva `POS-`). El **Reporte de caja** con sus filtros
 > (Sucursal, Estado de sesión, Producto, etc.) **no genera asiento** ni cambia las fórmulas de
 > ventas/esperado/desglose. Ver **§15**.
+>
+> **Habilitadores previos a Fase 2 del POS (mapeos explícitos y autorización solo por
+> supervisor):** **no cambian los asientos**. La **Caja** del POS ya era —y sigue siendo— el mapeo
+> **`INCOMING_PAYMENT / CASH`**; lo nuevo es que el **modal de movimiento la muestra** (resuelta
+> por el backend con el mismo motor que el asiento) y que la **contrapartida** es la única cuenta
+> que se elige ahí. La **autorización de excepciones** —crédito sobre cupo, descuento manual sobre
+> el tope y precio manual— exige ahora un **autorizador supervisor** (`pos:supervisor` + el
+> permiso específico; `*:*` pasa): **sigue sin cambiar el asiento**, solo deja traza en
+> `AuditLog`. El POS **no tiene plan de cuentas propio** y la Caja es **una sola por empresa** (no
+> por terminal/caja física). Ver **§12**, **§14** y **§15**.
 
 ---
 
@@ -1052,6 +1062,15 @@ asiento automático). El asiento se registra con `sourceDocumentType = POS_CASH_
 `sourceDocumentId = movement.id`, con la **fecha del día del tenant** y la **sucursal de la
 sesión**.
 
+**Lo que muestra el modal (habilitadores previos a Fase 2).** El modal de movimiento muestra la
+**Cuenta de Caja** resuelta por el backend (`GET /pos/config.cashAccount`, con el mismo motor que
+este asiento) como texto informativo; el cajero **no la elige**: el selector del modal es para la
+**contrapartida**. La **Caja es una sola cuenta por empresa**: el mapeo `INCOMING_PAYMENT / CASH`
+no distingue terminal ni caja física, y el POS no tiene un plan de cuentas propio ni por caja. Si
+el mapeo falta/está inactivo (o la contabilidad está inactiva), `cashAccount` es `null`, el modal
+avisa que falta el mapeo y el movimiento **no se registra** (rollback) si se intenta confirmar con
+contabilidad activa. **Los asientos no cambian** por este habilitador.
+
 | Tipo | Débito | Crédito |
 |---|---|---|
 | **Ingreso** | Caja (`CASH`) | Cuenta de contrapartida |
@@ -1247,7 +1266,9 @@ la línea cuando hay un **descuento manual** o un **precio manual autorizado**.
    cantidad) × 100`, acotado al bruto. Si supera `posLineDiscountMaxPct` (`+ 1e-9`), exige
    autorización de un supervisor con `pos:supervisor` + `discounts:authorize` (o `*:*`); el
    **motivo** (`discountOverrideReason`) es opcional. Sin autorización, la venta no se registra
-   (403); el cajero no tiene `discounts:authorize`.
+   (403); el cajero no tiene `discounts:authorize`. **Solo un supervisor autoriza**: un vendedor
+   con `discounts:authorize` pero sin `pos:supervisor` (p. ej. `USER` con la matriz legacy
+   marcada) recibe **403** y debe pedir credenciales de supervisor.
 3. La autorización queda en `AuditLog`; el asiento y el IVA se calculan igual que sin autorización:
    **la autorización no cambia el asiento**.
 4. El descuento manual de línea **no** es el descuento de cabecera del ERP: el POS no captura
@@ -1261,11 +1282,11 @@ la línea cuando hay un **descuento manual** o un **precio manual autorizado**.
 1. Sin `priceOverride`, el `price` que envíe la pantalla **se ignora**: manda el motor de precios.
    Un cajero no puede fijar un precio arbitrario por API.
 2. Con `priceOverride: true` el backend exige **motivo** (`priceOverrideReason`, 400 si falta o
-   queda en blanco) y un **precio > 0** (400), y un autorizador con `sales:price-override` (o
-   `*:*`): el **supervisor** con `pos:supervisor` si vienen sus credenciales; si el vendedor no
-   tiene el permiso y no hay supervisor, 403. El checkout del POS pide **siempre** el motivo para
+   queda en blanco) y un **precio > 0** (400), y un **autorizador supervisor**: **`pos:supervisor`
+   + `sales:price-override`** (o `*:*`). Si el vendedor no tiene ambos y no hay supervisor, 403; un
+   vendedor con solo `sales:price-override` **no autoriza**. El checkout del POS pide **siempre** el motivo para
    «Cambiar precio (supervisor)»; las credenciales de supervisor solo cuando el usuario que captura
-   no tiene `sales:price-override` (con el permiso o `*:*` basta el motivo).
+   no tiene **`pos:supervisor` + `sales:price-override`** (con ambos o `*:*` basta el motivo).
 3. El precio autorizado se usa en la línea y en **subtotal, IVA, total y asiento de venta**; el
    **kardex/COGS** de la FVE directa sigue al costo promedio (la cantidad no cambia). En el
    ticket/PDF el precio unitario de la línea es el autorizado. La traza del precio **original**,
@@ -1285,7 +1306,11 @@ la línea cuando hay un **descuento manual** o un **precio manual autorizado**.
 (`sales:price-override`). Un **mismo supervisor** con `pos:supervisor` puede autorizarlas todas con
 sus credenciales; el backend valida las credenciales una vez y exige **cada** permiso que la venta
 necesite. Si le falta alguno, responde **403 nombrando el permiso**. El cajero no puede autorizar
-ninguna de las tres con sus credenciales.
+ninguna de las tres con sus credenciales. **Regla de los habilitadores previos a Fase 2:** toda
+excepción exige un **autorizador supervisor** (`pos:supervisor` + el permiso específico; `*:*`
+pasa), tanto si vienen credenciales de supervisor como si el vendedor se autoautoriza por API. Un
+vendedor con solo el permiso específico **no autoriza**: recibe **403** y debe pedir credenciales
+de supervisor.
 
 **Ejemplo (precio manual).** Línea de 2 unidades con precio resuelto Bs 100,00: el supervisor
 autoriza precio Bs 80,00 con motivo «acuerdo comercial». La línea se arma con Bs 80,00 (2 × 80 =
@@ -1305,6 +1330,12 @@ base y el IVA se calculan sobre el precio autorizado ya descontado.
   `CxC`, `COGS`, `Inventario`). El descuento manual no crea cuentas nuevas. El **COGS y el kardex**
   de la FVE directa siguen al **costo promedio**; el precio manual autorizado cambia el importe de
   la venta y del asiento, no el costo de la mercadería ni la cantidad.
+- **Autorización de excepciones (solo supervisor):** que el autorizador sea un supervisor
+  (`pos:supervisor` + el permiso específico) **no cambia el asiento** ni las cuentas; solo cambia
+  quién puede autorizar y la traza de auditoría (`discountOverrides` / `priceOverrides` /
+  `CREDIT_OVERRIDE`). El **ingreso**, la **devolución/descuento** y la **CxC** salen del
+  artículo, del indicador de impuesto y del socio; el mapeo es respaldo documental donde aplica
+  ([guía de parametrización de cuentas](guia-parametrizacion-cuentas.md) §3).
 - **Arqueo y cobros:** el descuento y el precio cambian el **total** de la venta (y por tanto lo
   que se cobra y, si hay efectivo, el esperado); **no** cambian cómo se cobra ni cómo se arquea.
   El crédito, si lo hay, es el saldo sobre el total ya descontado/autorizado.
@@ -1338,6 +1369,25 @@ existentes.** El POS sigue siendo una **Sale Invoice** normal (§1) —o una **S
 | **Serie de facturación del terminal** (`documentSeriesId`, opcional, `SALE_INVOICE`) | **Ninguno**: la factura sigue siendo una Sale Invoice (§1) | La **numeración** de las facturas POS (la serie del terminal si está definida y no es venta menor; si no, el motor de series) | La **venta menor** (Art. 16) conserva `POS-` y **no** usa la serie del terminal; los documentos históricos no se renumeran |
 | **Formato de impresión del terminal** (`printFormat` `ROLLO`/`CARTA`/`null`) | **Ninguno**: es presentación del PDF | El formato del **ticket** y del **Corte X / Cierre Z** (o rollo por defecto) | Importes, arqueo, asiento, libros |
 | **Reporte de caja** (`GET /pos/reports/cash` con filtros) | **No genera asiento** ni es un estado de resultados | La lectura por **Sucursal**, **Terminal**, **Cajero**, **Estado de sesión** y **Producto**; CSV/PDF con los filtros | Las **fórmulas** de ventas/esperado/desglose y las exclusiones (anuladas, consolidadas, `POSTED`, `CLOSED` con esperado persistido y contado/diferencia solo de `CLOSED`); los movimientos de caja no generan IVA; no hay contabilidad paralela |
+
+**Habilitadores previos a Fase 2 (mapeos explícitos del POS y excepciones solo por supervisor) —
+sin cambio de asientos.**
+
+- **La Caja del POS es `INCOMING_PAYMENT / CASH`**, la misma cuenta que ya usaban el efectivo
+  cobrado, el movimiento de caja y el reembolso de abono en efectivo: **no se crea una cuenta
+  nueva ni un plan de cuentas del POS**. El **modal de movimiento muestra la Cuenta de Caja
+  resuelta** (`GET /pos/config.cashAccount`, mismo motor que el asiento) y la **contrapartida** es
+  la cuenta que se elige en el modal; si falta el mapeo, el modal lo avisa y el movimiento **no se
+  registra**. La Caja es **una sola por empresa** (no por terminal/caja física). El **Banco/QR**
+  sigue siendo `INCOMING_PAYMENT / BANK` y el QR no tiene cuenta propia.
+- **La autorización de excepciones (solo supervisor)** —crédito sobre cupo (`credit:override`),
+  descuento manual sobre el tope (`discounts:authorize`) y precio manual
+  (`sales:price-override`), siempre con `pos:supervisor` (o `*:*`)— **no cambia el asiento ni los
+  importes**: solo cambia quién puede autorizar y la traza en `AuditLog`. Un vendedor con solo el
+  permiso específico recibe **403** y debe pedir supervisor.
+- **Qué no cambia:** la venta sigue siendo una **Sale Invoice** normal (§1), la NC/devolución sigue
+  su motor (§2/§4), los movimientos de caja conservan su asiento (§12) y el arqueo/Corte X/Cierre Z
+  no generan asiento. **Sin migración de esquema ni de datos** por estos habilitadores.
 
 **Reglas y límites declarados (1.4):**
 
@@ -1431,7 +1481,10 @@ existentes.** El POS sigue siendo una **Sale Invoice** normal (§1) —o una **S
    Mapeo `CASH` de `INCOMING_PAYMENT` (el mismo del efectivo cobrado en el POS);
    la contrapartida es la cuenta elegida en el movimiento (validada: activa,
    de detalle, de la empresa y que acepte asiento automático). El asiento usa
-   `sourceDocumentType = POS_CASH_MOVEMENT`.
+   `sourceDocumentType = POS_CASH_MOVEMENT`. Es UNA sola cuenta de Caja por
+   empresa (el mapeo no distingue terminal ni caja física); el modal de
+   movimiento la muestra resuelta (`GET /pos/config.cashAccount`) y el cajero
+   no la elige: solo elige la contrapartida.
 
 6. REEMBOLSO DE ABONO EN EFECTIVO DEL POS (REFUND):
    NO tiene asiento propio: el asiento es el del reembolso del abono
@@ -1474,6 +1527,7 @@ Cada línea de asiento DEBE incluir:
 | **POS — alta rápida de cliente** (`POST /pos/customers`) (1.3-b) | ❌ **No genera asiento** | Crea un `Partner` (tipo cliente) con cuentas CxC/anticipo por defecto, condición Contado e indicador de impuesto por defecto; no hay asiento ni documento comercial nuevos | — (solo maestro de socios; `AuditLog` `CREATE`/`Partner`) |
 | **POS — terminal con almacén/serie/formato** (1.4) | ❌ **No genera asiento propio**: la venta es la Sale Invoice normal (§1) | La configuración solo decide el **almacén del kardex**, la **numeración de la serie configurada** (`SALE_INVOICE`; la venta menor conserva `POS-`) y el **formato del PDF**; no cambia la sucursal del documento, las cuentas ni el IVA | — (configuración del terminal; los documentos históricos no se tocan) |
 | **POS — Reporte de caja con filtros** (1.4) | ❌ **No genera asiento** | Consulta de lectura (Sucursal, Terminal, Cajero, Estado de sesión, Producto, etc.); mismas fórmulas y exclusiones; no es un estado de resultados ni reemplaza a los libros | — (solo lectura) |
+| **POS — habilitadores previos a Fase 2** (cuenta de Caja visible en el modal y excepciones solo por supervisor) | ❌ **No genera asiento nuevo ni cambia los existentes** | La **Caja** es `INCOMING_PAYMENT / CASH` (el modal la muestra resuelta; la contrapartida se elige ahí; una sola por empresa). La **autorización de excepciones** (crédito, descuento sobre el tope, precio manual) exige `pos:supervisor` + el permiso específico y solo deja traza en `AuditLog` | — (visibilidad/ayuda y autorización; sin cambio de cuentas, importes ni libros) |
 
 \* *Delivery Order solo si no está facturado*
 
@@ -1516,6 +1570,14 @@ Cada línea de asiento DEBE incluir:
 > caja** con sus filtros (Sucursal, Estado de sesión, Producto, etc.) **no genera asiento** ni
 > cambia las fórmulas de ventas/esperado/desglose. Ver §15 y
 > [cap. 13 §10](../user-manual/13-pos.md#10-reporte-de-caja).
+>
+> **Habilitadores previos a Fase 2 (Caja visible y excepciones solo por supervisor):** **no cambian
+> los asientos**. La Caja del POS es `INCOMING_PAYMENT / CASH` (una sola por empresa; el modal de
+> movimiento la muestra resuelta y la contrapartida se elige ahí; si falta el mapeo, el movimiento
+> no se registra). La autorización de excepciones exige `pos:supervisor` + el permiso específico
+> (`*:*` pasa); un vendedor con solo el permiso específico recibe 403. La autorización solo deja
+> traza en `AuditLog` (`discountOverrides`, `priceOverrides`, `CREDIT_OVERRIDE`); no toca cuentas,
+> importes ni libros. Ver §12, §14 y §15.
 
 ---
 
