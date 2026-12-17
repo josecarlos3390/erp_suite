@@ -1,20 +1,23 @@
 # 13 · POS: punto de venta, caja y tickets
 
 > **Tomo 2 — Operación y reportes.** Este capítulo documenta el **POS genérico estándar** del
-> ERP en su **Fase 0** y su **Incremento 1.1 «caja completa»** (vigentes desde el lote del
-> **2026-12-16**): terminales, apertura y cierre de caja, **movimientos de caja**, venta,
-> **factura directa** y **factura con entrega pendiente**, pedidos, facturas y reservas,
-> **Corte X** y **Cierre Z** con reimpresión sellada, **arqueo ciego**, **reporte de caja**,
-> ventas menores y roles del cajero.
+> ERP en su **Fase 0**, su **Incremento 1.1 «caja completa»** y su **Incremento 1.2-a
+> «post-venta financiera (NC parcial desde el POS)»** (vigentes desde el lote del **2026-12-16**):
+> terminales, apertura y cierre de caja, **movimientos de caja**, venta, **factura directa** y
+> **factura con entrega pendiente**, pedidos, facturas y reservas, **anular vs NC por plazo**,
+> **NC parcial** (líneas y cantidades, motivo, supervisor y saldo a favor), **Corte X** y
+> **Cierre Z** con reimpresión sellada, **arqueo ciego**, **reporte de caja**, ventas menores y
+> roles del cajero.
 >
-> **Alcance de esta edición.** Los incrementos 2–4 de la Fase 1 —devoluciones y cambios parciales
-> desde el POS, NC parcial, crédito/fiado y pago parcial, QR, alta rápida de clientes, tope de
-> descuento y precio manual, terminal con almacén/serie/impresión— **están planificados y no
-> están implementados**. No los use como si existieran; el detalle está en
+> **Alcance de esta edición.** Siguen **planificados y no implementados**: **devoluciones
+> físicas y cambio** desde el POS, reembolso en tarjeta desde el modal de post-venta y elección
+> de «no reingresar stock» por línea (incremento 1.2-b); crédito/fiado y pago parcial, QR, alta
+> rápida de clientes, tope de descuento y precio manual (incremento 1.3); terminal con
+> almacén/serie/impresión (incremento 1.4). No los use como si existieran; el detalle está en
 > [`docs/plans/plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
 >
 > **Capturas.** Las capturas de este capítulo no se regeneraron en los lotes de Fase 0 e
-> Incremento 1.1. Las capturas de capítulos anteriores (por ejemplo la de sesiones en el
+> incrementos 1.1 y 1.2-a. Las capturas de capítulos anteriores (por ejemplo la de sesiones en el
 > capítulo 10) pueden mostrar la interfaz previa —etiquetas «Normal»/«Reserva», la tabla de
 > sesiones sin las columnas **Esperado** y **Diferencia** o sin los movimientos y la
 > reimpresión—. Los textos, botones y columnas descritos aquí son los vigentes; cuando no hay
@@ -43,6 +46,14 @@ cobros y libros que el resto del sistema.
   (**Ingreso**, **Egreso**, **Retiro** y **Entrega de turno**) que se registran en la sesión
   abierta y ajustan el **esperado**; un movimiento no se edita ni se borra, se **anula** con
   motivo y supervisor.
+- **Post-venta financiera (Devolver / Acreditar):** sobre una factura o reserva **activa** de la
+  pestaña **Facturas** se puede emitir una **Nota de Crédito parcial** (líneas y cantidades,
+  motivo y autorización de supervisor). La regla de plazo es la del ERP: **dentro del plazo de
+  anulación** (por defecto hasta el día 9 del mes siguiente) corresponde **Anular**; **fuera del
+  plazo** corresponde la **NC** (con el tope configurable de días). La NC reutiliza el motor de
+  NC (mismo asiento e IVA; no hay asiento propio del POS); si la factura estaba cobrada, la parte
+  cobrada queda como **saldo a favor** del cliente, reembolsable con **Devolver abono** o
+  aplicable como **Abono del cliente** (§7.4).
 - **Arqueo ciego (opcional):** si se activa en Ajustes → POS (`Administración → Configuración →
   Parametrización`), el cajero no ve el esperado, la
   diferencia ni el desglose por método antes de contar y cerrar; el supervisor sí.
@@ -68,10 +79,12 @@ cobros y libros que el resto del sistema.
 > **No confunda el POS con el módulo de ventas.** La factura, la nota de crédito y el cobro que
 > nacen en el POS quedan en los mismos listados y reportes que los documentos creados desde
 > **Ventas → Documentos** y **Tesorería → Pagos Recibidos**. La venta con entrega pendiente se
-> completa después en el módulo de ventas; la devolución física, hoy, también se registra allí
-> (la devolución/cambio parcial desde el POS llega en el incremento 2). Los **movimientos de
-> caja** no son ventas ni compras: afectan el **arqueo** de la sesión y el **reporte de caja** y,
-> con contabilidad activa, generan su asiento de Caja contra la contrapartida (§4).
+> completa después en el módulo de ventas. La **NC parcial** ya se emite desde el POS en la
+> pestaña **Facturas** (§7.4); la **devolución física** y el **cambio** desde el POS llegan en el
+> incremento 1.2-b: hoy la devolución física se registra en **Ventas → Devoluciones** (cap. 06).
+> Los **movimientos de caja** no son ventas ni compras: afectan el **arqueo** de la sesión y el
+> **reporte de caja** y, con contabilidad activa, generan su asiento de Caja contra la
+> contrapartida (§4).
 
 ### 1.2 Requisitos para operar
 
@@ -79,7 +92,7 @@ Antes de abrir caja y vender, verifique:
 
 | Requisito | Qué debe existir | Dónde se configura |
 |---|---|---|
-| **Rol** | `CAJERO` para operar (incluye `accounts:view`, necesario para elegir la **cuenta de contrapartida** de los movimientos de caja); `POS_SUPERVISOR` (o un administrador) para autorizar anulaciones, notas de crédito, **Retiros/Entregas de turno**, **anulación de movimientos** y ver el **arqueo ciego** y el **Reporte de caja**. | Administración → Acceso → Roles y ficha del usuario (cap. 05). |
+| **Rol** | `CAJERO` para operar (incluye `accounts:view`, necesario para elegir la **cuenta de contrapartida** de los movimientos de caja); `POS_SUPERVISOR` (o un administrador) para autorizar anulaciones, notas de crédito (incluida la **NC parcial** de **Devolver / Acreditar**), **Retiros/Entregas de turno**, **anulación de movimientos** y ver el **arqueo ciego** y el **Reporte de caja**. | Administración → Acceso → Roles y ficha del usuario (cap. 05). |
 | **Terminal asignada** | Una terminal POS activa de la sucursal, asignada al usuario; el POS solo muestra las terminales asignadas (los administradores ven todas las activas, pero para abrir caja deben estar asignados). | Datos Maestros → Usuarios → **TERMINALES POS ASIGNADAS**; y Ventas → Punto de venta → Terminales POS. |
 | **Sucursal y almacén** | El usuario debe tener **sucursal** y **almacén por defecto**. El almacén del POS es el **almacén por defecto del usuario** y debe pertenecer a la **sucursal del terminal**. | Ficha del usuario; Datos Maestros → Sucursales/Almacenes. |
 | **Caja abierta** | Una **sesión** abierta en la terminal (saldo inicial en efectivo). | POS (botón **Abrir caja**) o Sesiones POS. |
@@ -102,7 +115,9 @@ Antes de abrir caja y vender, verifique:
 | POS, terminales, sesiones (ver/operar) | `pos` con `view`, `create`, `edit` |
 | Abrir/cerrar caja | `pos:create` / `pos:edit` |
 | Vender | `pos:create` |
-| Anular/NC desde el POS | `pos:create` + credenciales de un supervisor con `pos:supervisor` y `sale-invoices:cancel` / `sales-credit-notes:create` |
+| Anular desde el POS (dentro del plazo) | `pos:create` + credenciales de un supervisor con `pos:supervisor` y `sale-invoices:cancel` |
+| **Devolver / Acreditar** (NC parcial desde el POS) | `pos:create` + credenciales de un supervisor con `pos:supervisor` y `sales-credit-notes:create`; el `CAJERO` no la ejecuta |
+| Configurar plazo de anulación y días de la NC | `settings` (escritura): Parametrización, sección **Anulación y notas de crédito** |
 | Terminales POS (administrar) | `pos` (y los permisos de administración que correspondan) |
 | Ventas menores (configurar) | `settings` (escritura) |
 | Registrar movimiento de caja (Ingreso/Egreso) | `pos:create` + `accounts:view` (para elegir la cuenta de contrapartida) |
@@ -429,7 +444,7 @@ Detalle contable: [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_G
   un flujo aparte de aceptación del receptor. La sesión siguiente se abre con su saldo inicial
   contado; anote quién recibe en la referencia/observaciones.
 - **Devolución de abono en efectivo:** la salida de efectivo de **Devolver abono** desde el POS
-  todavía **no** entra en el esperado por movimientos de caja; queda para los incrementos 2–3.
+  todavía **no** entra en el esperado por movimientos de caja; queda para el incremento 1.3.
   Si la usa, avise al supervisor y documente la diferencia en la observación del cierre.
 - La anulación de un movimiento solo procede con la sesión **abierta**; cerrada la sesión, el
   arqueo está congelado.
@@ -540,8 +555,10 @@ En **Métodos de Pago** puede agregar uno o varios medios. En esta versión est�
 - Se puede **devolver el abono** del cliente desde el POS con **Devolver abono** (si el rol lo
   permite). Elija el importe y el destino (caja o banco). Tenga en cuenta que una devolución de
   abono **en efectivo** todavía **no** está incluida en el **esperado** por los movimientos de
-  caja (limitación declarada; se corrige en los incrementos 2–3): si la usa, informe la
-  diferencia al supervisor y regístrela en la observación del cierre.
+  caja (limitación declarada; se corrige en el incremento 1.3): si la usa, informe la
+  diferencia al supervisor y regístrela en la observación del cierre. El **saldo a favor**
+  generado por una **NC parcial** (§7.4) se reembolsa por esta misma vía o se aplica como
+  **Abono del cliente** en la próxima venta.
 
 ### 5.6 Completar la venta e imprimir
 
@@ -600,6 +617,10 @@ mostrador.
 En la pestaña **Facturas** del POS puede consultar los documentos recientes, las **Facturas** (FVE)
 y las **Reservas** (FRV), filtrar por cliente y buscar por código o cliente.
 
+Las facturas y reservas **activas** muestran las acciones **Ver/Imprimir**, **Repetir venta**,
+**Devolver / Acreditar** y **Anular** (icono con descripción «Anular factura (requiere
+supervisor)»). Una factura **anulada** solo muestra **Ver/Imprimir**.
+
 ### 7.1 Ver / Imprimir
 
 - Haga clic en la factura/reserva (o en **Ver/Imprimir**): se abre el **PDF rollo** del documento.
@@ -617,44 +638,206 @@ y las **Reservas** (FRV), filtrar por cliente y buscar por código o cliente.
   precios antes de completar.
 - Una factura **anulada** no se puede repetir como venta nueva.
 
-### 7.3 Anular (Cancelar) con supervisor
+### 7.3 Anular con supervisor (dentro del plazo)
 
-- En la fila de la factura/reserva use la acción **Cancelar** (icono con descripción «Cancelar
-  factura (requiere supervisor)»). En el resto del ERP la misma operación se llama **Anular**:
-  es la anulación de la factura, no un borrado.
-- Se abre el **modal de autorización de supervisor**: escriba **usuario** y **contraseña** de un
-  usuario con rol `POS_SUPERVISOR` (o un administrador), y el **motivo** de la anulación.
-- El modal se titula **«Cancelar» del documento** y confirma con **Autorizar** (el de la nota de
-  crédito se titula **«Nota de crédito» del documento**). En el resto del ERP la operación se
-  llama **Anular**; es la anulación de la factura.
+- La **anulación** es la corrección que corresponde cuando la factura está **dentro del plazo de
+  anulación**. En la fila de la factura/reserva use la acción **Anular** (icono con descripción
+  «Anular factura (requiere supervisor)»); es la anulación de la factura, no un borrado. En el
+  resto del ERP la misma operación se llama igual (**Anular**).
+- Se abre el modal **Autorización requerida**, que muestra «Anular el documento <código>»: escriba
+  **Usuario del supervisor** y **Contraseña** de un usuario con rol `POS_SUPERVISOR` (o un
+  administrador) y el **motivo**. El modal confirma con **Autorizar**; la operación queda
+  registrada a nombre del supervisor que la autorizó.
+- **El motivo es obligatorio** para una factura emitida (RND 10-0016-17 Art. 38). El campo del
+  modal se rotula **Motivo (opcional)**, pero si se deja vacío el servidor rechaza la anulación
+  con «La anulación de una factura emitida requiere registrar el motivo (RND 10-0016-17 Art.
+  38).».
 - Reglas vigentes del ERP (no son exclusivas del POS):
-  - Solo se anula una factura **dentro del plazo legal** (RND 10-0016-17: hasta el día 9 del mes
-    siguiente al de su emisión, según el día del tenant) y **sin cobros aplicados**.
-  - Si la factura está **fuera del plazo** o tiene **cobro aplicado**, corresponde **Nota de
-    Crédito** (o revertir el cobro primero).
+  - El plazo corre desde la **emisión fiscal** de la factura (y, si el documento no está sellado,
+    desde su fecha) hasta el **día configurado del mes siguiente** (por defecto el **9**, RND
+    10-0016-17). La fecha límite se muestra como día del calendario (por ejemplo «hasta
+    2027-01-09»).
+  - Se configura en `Administración → Configuración → Parametrización`, sección **Anulación y
+    notas de crédito**: **«Aplicar el plazo legal de anulación (RND 10-0016-17)»** y **«Día del
+    mes siguiente»** (1 a 28). Si el interruptor se desactiva, la empresa anula sin plazo; en el
+    POS el modal de post-venta encamina a **Anular** (la NC no se ofrece desde esa pantalla).
+  - **Fuera del plazo** no se anula: la vía es la **Nota de Crédito** (§7.4).
+  - **No se anula una factura con efectos vivos**: con una **entrega viva** (la mercadería ya
+    salió y no se devolvió), con una **nota de crédito ya emitida** contra ella o —fuera del
+    POS— con cobros aplicados. El mensaje nombra el bloqueo y el paso que lo libera (por ejemplo,
+    devolver la entrega primero).
+  - En el POS, la anulación **revierte primero los cobros aplicados a la factura** (los cobros
+    quedan cancelados) y después anula la factura; así una venta cobrada se puede corregir desde
+    la caja. La anulación de la factura conserva además sus guardas del
+    resto del ERP.
+  - **Efectivo de una venta cobrada en una sesión anterior:** la anulación revierte el cobro en
+    el sistema, **no** crea un movimiento de caja. Si la sesión en que se cobró sigue abierta, la
+    venta deja de contar en su esperado; si esa sesión **ya está cerrada**, el efectivo que
+    devuelva hoy al cliente no entra solo en el esperado de la sesión abierta (mismo límite que
+    la devolución de abono en efectivo, §8.4): avise al supervisor y regístrelo en la
+    observación del cierre.
   - La anulación revierte el asiento y, si la factura movió stock, el stock; **no se puede
     deshacer**.
-  - La anulación queda registrada con el usuario que la autorizó y el motivo; el documento pasa a
-    **CANCELADA**.
+  - El documento pasa a **CANCELADA**, con el usuario que la autorizó y el motivo.
 - Si la factura ya estaba anulada o no cumple las reglas, el POS muestra el mensaje del servidor y
   no la anula.
 
-### 7.4 Nota de crédito (fuera de plazo o por corrección)
+### 7.4 Post-venta: acreditar parcialmente (Nota de Crédito)
 
-- La acción **Nota de Crédito** requiere autorización de un supervisor con permiso
-  `sales-credit-notes:create` (rol `POS_SUPERVISOR` o administrador).
-- En esta versión, la NC que se genera desde el POS **acredita la factura completa** (copia todas
-  sus líneas). La **NC parcial** desde el POS y la **devolución/cambio parcial** están
-  planificadas para el incremento 2.
-- Si la factura está fuera del plazo de anulación, la NC es la vía correcta; si tiene cobros
-  aplicados, el supervisor evalúa la NC y el saldo a favor resultante.
-- La NC genera su asiento y su efecto en libros/IVA con el motor del ERP; el resultado se ve en
-  **Ventas → Notas Crédito** y en los reportes.
+La acción **Devolver / Acreditar** de la pestaña **Facturas** (o **Reserva**) emite una **Nota de
+Crédito (NC) parcial** por las líneas y cantidades que se elijan. La NC **no es una anulación**:
+corrige importes (CxC, ingreso, IVA) y puede dejar **saldo a favor**; la anulación (§7.3) deja la
+factura sin efecto. La regla de plazo es **la misma del ERP**, no una regla nueva del POS.
+
+**Cuándo Anular y cuándo acreditar**
+
+| Situación de la factura | Corrección que corresponde | Dónde |
+|---|---|---|
+| **Dentro del plazo de anulación** (y la factura no está cancelada) | **Anular** con supervisor | §7.3 |
+| **Fuera del plazo de anulación** y dentro de **`creditNoteMaxDays`** (180 días por defecto; `0` = sin límite) y con al menos una línea con disponible | **Nota de Crédito**, total o parcial | Esta sección |
+| **Sin cantidades por acreditar** (ya se acreditó todo lo vendido) | No se puede acreditar; el modal lo explica | Esta sección |
+| Factura **cancelada** | No admite NC ni anulación; en la lista solo muestra **Ver/Imprimir**. Si el modal se abre igual (por ejemplo, se anuló mientras estaba abierto), queda **bloqueado** con «No se puede acreditar» y el motivo | Esta sección |
+| **Plazo de anulación desactivado** en la empresa (`annulmentDeadlineEnabled = false`) | La anulación no tiene ventana: el modal encamina a **Anular** (la NC no se ofrece desde la pantalla) | §7.3 |
+
+- **La fecha límite y los días de NC salen de la configuración vigente** (Parametrización →
+  **Anulación y notas de crédito**): **«Aplicar el plazo legal de anulación (RND 10-0016-17)»**,
+  **«Día del mes siguiente»** y **«Días para la nota de crédito»**. El modal consulta la
+  elegibilidad al abrir (`GET /pos/invoices/:id/post-sale`): si no se puede acreditar, explica el
+  motivo (por ejemplo, que corresponde **Anular**, que la factura está anulada o que no quedan
+  cantidades). El estado devuelve la **fecha límite de anulación** y la **fecha límite para
+  acreditar** (`creditNoteDeadline`, que no aparece si `creditNoteMaxDays = 0`).
+- Si la factura está **dentro del plazo** pero la anulación no se puede ahora mismo (por ejemplo,
+  una entrega viva), la NC tampoco se ofrece —dentro del plazo la vía es anular— y el mensaje de
+  **Anular** nombra el bloqueo y el paso que lo libera (§7.3).
+- Si la factura está **anulada** —aunque su fecha todavía caiga dentro de la ventana de
+  anulación— el modal **no** remite a Anular: queda en **No se puede acreditar** con «La factura
+  está anulada: no se puede emitir una nota de crédito.» (es un borde de carrera: en la lista, las
+  anuladas solo muestran **Ver/Imprimir** y no ofrecen la acción).
+- La acción aparece solo en facturas y reservas **activas**; las **canceladas** no la muestran.
+
+**Cómo acreditar**
+
+1. En la pestaña **Facturas** (o **Reserva**) del POS, ubique la factura/reserva activa y pulse
+   **Devolver / Acreditar**.
+2. El modal muestra el documento (**Documento**, **Cliente**, **Fecha**, **Total**, **Tipo**,
+   **Estado**, **Saldo pendiente** y **Acreditado**), el **banner de plazo** y el **aviso de
+   stock** según el documento sea **FVE directa** o **FRV**:
+   - Si corresponde **Anular**, el banner **Corrección por anulación** dice «Dentro del plazo de
+     anulación (hasta <fecha>): la corrección es anular la factura. Usá el botón Anular.» y «La
+     Nota de Crédito no se ofrece dentro de este plazo». El modal solo permite **Cerrar**: cierre
+     y use la acción de anulación de la fila (§7.3).
+   - Si corresponde NC, el banner **Corrección por Nota de Crédito** dice «Fuera del plazo de
+     anulación: corresponde Nota de Crédito (hasta <fecha límite para acreditar>)»; la fecha es
+     la **fecha límite para acreditar** (`creditNoteDeadline`, emisión + `creditNoteMaxDays`; si
+     el tope es `0`, no se muestra fecha).
+   - Si no se puede acreditar, el banner **No se puede acreditar** muestra el motivo (por
+     ejemplo, «No quedan cantidades por acreditar en esta factura.») y no se envía nada.
+3. Si corresponde NC, elija las **líneas y cantidades** en la tabla:
+
+   | Columna | Qué significa |
+   |---|---|
+   | Artículo / línea | La línea vendida (descripción, código). |
+   | **Vendido** | Cantidad facturada en la línea. |
+   | **Acreditado** | Lo ya acreditado por notas de crédito activas de esa línea. |
+   | **Disponible** | **Vendido − Acreditado**: el techo que se puede acreditar ahora. |
+   | **Cantidad a acreditar** | Lo que se va a acreditar en esta NC; puede ser **parcial**. |
+   | **Importe estimado** | Estimado proporcional de la línea (`importe de la línea / cantidad × cantidad a acreditar`). |
+
+   - **Seleccionar todo** marca todas las líneas con disponible y lleva la cantidad al máximo;
+     **Limpiar** pone todas las cantidades en cero. También puede marcar una línea y escribir una
+     cantidad **parcial** (por ejemplo 1 de 3).
+   - Para acreditar **toda la factura**, use **Seleccionar todo** (si no había acreditaciones
+     previas, cubre todas las líneas y cantidades vendidas).
+   - No se puede pedir más que el **Disponible** de cada línea; las líneas sin disponible (ya
+     acreditadas por completo) no se seleccionan.
+   - El **importe final lo calcula el backend** con el motor de NC (por línea, con su impuesto y
+     descuento). La pantalla muestra un **estimado** que puede diferir en céntimos del importe
+     final; verifique el **total acreditado** en el resultado.
+4. Elija el **motivo** en **«Motivo de la devolución o acreditación»**: **Devolución parcial**,
+   **Descuento posterior**, **Error de digitación**, **Producto defectuoso**, **Garantía** u
+   **Otro**. Si elige **Otro**, describa el motivo en **«Describe el motivo»**. El motivo es
+   **obligatorio** y queda registrado en la NC; no hay un campo aparte de observaciones (el
+   detalle va en «Otro»).
+5. En **Autorización de supervisor**, pida al supervisor que escriba **su usuario y contraseña**
+   (**Usuario del supervisor** y **Contraseña**); el sistema revalida en el backend que esté
+   activo y tenga `pos:supervisor` y `sales-credit-notes:create`. El cajero no puede autorizar
+   con sus propias credenciales.
+6. Revise el **Total estimado a acreditar** y pulse **Acreditar seleccionado** (mientras se emite
+   muestra «Acreditando…»). El importe final (subtotal e IVA) lo calcula el sistema al emitir la
+   NC.
+7. En el **resultado** («Nota de Crédito generada») verá la **Nota de Crédito** (código) y el
+   **Total acreditado**; si corresponde, el **Saldo a favor generado** con su código e importe y
+   el aviso de que se puede devolver con **Devolver abono** o aplicar en la próxima venta como
+   **Abono del cliente**. Use **Imprimir NC** para abrir el **PDF de la NC en formato rollo** (el
+   formato carta de la NC está en **Ventas → Notas de Crédito**), o **Cerrar**. La lista de
+   facturas y los **abonos del cliente** se refrescan.
+
+**Qué pasa con el stock**
+
+| Documento | Stock al acreditar |
+|---|---|
+| **Factura directa (FVE)** | La NC **devuelve al inventario** las líneas **inventariables** acreditadas (movimiento al costo; kardex). El modal avisa: «La Nota de Crédito devuelve al inventario las líneas inventariables acreditadas; los servicios no mueven stock.» |
+| **Factura con entrega pendiente (FRV)** | La NC **no mueve stock**: la mercadería salió por la **entrega**, no por la factura. El modal avisa: «Esta es una factura con entrega pendiente (FRV): la Nota de Crédito acredita lo financiero y no mueve inventario; la devolución física se gestiona aparte.» Hoy la devolución física está en **Ventas → Devoluciones**; desde el POS llega en el incremento 1.2-b. |
+| **Servicios y artículos no inventariables** | **No mueven stock** en ningún caso. |
+
+En este lote **no** se elige «no reingresar stock» por línea: en una FVE la NC devuelve el stock de
+lo inventariable y lo no inventariable no mueve stock; la excepción se gestiona en el incremento
+1.2-b.
+
+**Asientos e IVA**
+
+- La NC parcial **reutiliza el motor y el asiento de la Nota de Crédito de Venta**: mismo
+  tratamiento de IVA (IVA — Débito Fiscal), CxC e ingreso. **No hay un asiento propio del POS**.
+- Lo acreditado revierte el ingreso, el IVA y la CxC cubierta; la parte de una factura **ya
+  cobrada** va a **Anticipo Clientes** (saldo a favor). El asiento completo está en
+  [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §2.
+- La NC **no entra a los libros de compras**; entra al libro de ventas/IVA como cualquier NC. El
+  efecto se ve en **Ventas → Notas de Crédito** y en los reportes.
+
+**Saldo a favor: reembolsarlo o aplicarlo**
+
+- Si la factura estaba **impaga** (sin cobros), la NC **solo reduce la deuda** (CxC).
+- Si la factura estaba **cobrada total o parcialmente**, la parte ya cobrada de la NC queda como
+  **saldo a favor** del cliente: el motor crea un **abono** (`IncomingPayment`, método **Nota de
+  crédito** / `CREDIT_NOTE`, `isAdvance`) por la parte reembolsable. Ese abono se ve en
+  **Tesorería → Pagos Recibidos**, en los abonos del cliente y en el selector **Abono del
+  cliente** del POS.
+- **Reembolsarlo:** con el cliente seleccionado en el POS, pulse **Devolver abono** (§5.5) y elija
+  importe y destino (caja o banco); o hágalo desde **Tesorería → Pagos Recibidos → ⋯ → Devolver
+  abono** (cap. 10 §2.4).
+- **Aplicarlo:** en la próxima venta, agregue el medio **Abono del cliente** y elija el abono;
+  consume el saldo sin crear un cobro nuevo.
+- En el resultado de la NC el saldo a favor se muestra como **«Saldo a favor generado: <código>
+  por Bs <importe>»**, con la indicación de que se puede devolver con **Devolver abono** o
+  aplicar en la próxima venta como **Abono del cliente**.
+
+> **Límite declarado.** La **devolución de abono en efectivo** todavía **no** integra el
+> **esperado/arqueo** de la caja (se corrige en el incremento 1.3): si la usa, informe al
+> supervisor y anote la diferencia en la observación del cierre (§8.4).
 
 ### 7.5 Límites de esta versión
 
-- No hay **devolución física** desde el POS, ni **cambio**, ni **NC parcial** desde el POS: llegan
-  en el incremento 2. Para devoluciones use **Ventas → Devoluciones** (cap. 06) por ahora.
+- **No hay devolución física ni cambio desde el POS** (incremento 1.2-b): hoy la devolución
+  física se registra en **Ventas → Devoluciones** (cap. 06). En una **FRV** la NC parcial **no
+  revierte stock**; la mercadería se devuelve con la devolución física.
+- **No hay reembolso en tarjeta** desde el modal de post-venta, ni elección de «no reingresar
+  stock» por línea (incremento 1.2-b).
+- **No se anula una NC desde el POS**: la anulación de notas de crédito se hace en **Ventas →
+  Notas de Crédito**, con sus reglas.
+- **Efectivo devuelto por una anulación:** la anulación revierte el cobro y el asiento, pero no
+  registra la salida de efectivo del cajón; si la venta se cobró en una sesión ya cerrada, esa
+  devolución no entra sola en el esperado (mismo límite que la devolución de abono en efectivo,
+  §8.4).
+- **No hay campo de observaciones** en el modal: el detalle va en el motivo **«Otro»** (el
+  contrato no envía `notes`).
+- **La devolución de abono en efectivo** aún **no** integra el esperado/arqueo (incremento 1.3).
+- Los **plazos** se muestran según la configuración vigente (plazo de anulación y
+  `creditNoteMaxDays`); si la empresa cambia la configuración, el modal refleja el nuevo valor al
+  abrirse.
+- **Concurrencia (límite técnico declarado):** el tope por línea se valida al emitir y se
+  recalcula con las NC activas; el motor de NC bloquea la factura y protege el total acreditado,
+  pero este lote no añade idempotencia por línea. Si recibe un error de tope, cierre y reabra el
+  modal para recargar las cantidades disponibles.
 - La **reimpresión** de una factura es abrir de nuevo su PDF (no lleva sello). El **sello de
   reimpresión** existe para el **Cierre Z** (§8.5); no aplica a la factura.
 
@@ -770,8 +953,8 @@ y las **Reservas** (FRV), filtrar por cliente y buscar por código o cliente.
   fórmula; el servidor la recalcula al registrar y al cerrar.
 
 > **Nota de alcance.** Si usa **Devolver abono** en efectivo desde el POS, esa salida de efectivo
-> **todavía no** está incluida en el esperado por movimientos de caja (queda para los incrementos
-> 2–3) y producirá una diferencia. Regístrela en la observación del cierre y avise al supervisor.
+> **todavía no** está incluida en el esperado por movimientos de caja (queda para el incremento
+> 1.3) y producirá una diferencia. Regístrela en la observación del cierre y avise al supervisor.
 
 **Ejemplo**
 
@@ -970,7 +1153,7 @@ rango seleccionado».
 - El reporte no es un estado de resultados ni reemplaza a los libros/IVA, al reporte de ventas ni
   al arqueo por sesión: los **movimientos de caja no son ventas** y no generan IVA.
 - La **devolución de abono en efectivo** del POS todavía no está incluida en el esperado (queda
-  para los incrementos 2–3); si se usó, explíquelo al conciliar el rango.
+  para el incremento 1.3); si se usó, explíquelo al conciliar el rango.
 
 ### 10.6 Ejemplo de lectura y conteo
 
@@ -1061,8 +1244,8 @@ día. Es opcional y se configura por empresa.
 
 | Rol | Qué puede hacer | Qué NO puede hacer |
 |---|---|---|
-| **`CAJERO`** (nuevo en Fase 0; ampliado en el incremento 1.1) | Operar el POS: vender, abrir/cerrar caja, consultar y cargar pedidos, ver/imprimir facturas y tickets, Corte X/Cierre Z, ver sus sesiones; devolver el abono del cliente; **registrar movimientos de caja** (Ingreso/Egreso directo; Retiro/Entrega de turno con autorización de supervisor) y **elegir la cuenta de contrapartida** (`accounts:view`). | No puede autorizar anulaciones, notas de crédito, **Retiros/Entregas de turno** ni **anulación de movimientos**; no ve el arqueo ciego ni el **Reporte de caja**. El rol no concede `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel` ni `sales-credit-notes:create`. Tampoco administra terminales/configuración. |
-| **`POS_SUPERVISOR`** (existente; sin cambios de permisos en el incremento 1.1) | Autorizar operaciones sensibles del POS con **sus propias credenciales** en el modal: **anular facturas**, **notas de crédito**, devoluciones sin documento de origen (anclas manual/garantía), **Retiro y Entrega de turno** y **anulación de movimientos de caja**; **ver el arqueo ciego** (esperado/desglose) y el **Reporte de caja** (permiso `pos:supervisor`). | No sustituye al administrador para configuración; para operar el POS completo (abrir/cerrar caja) necesita además `CAJERO` o el permiso `pos:edit`. |
+| **`CAJERO`** (nuevo en Fase 0; ampliado en el incremento 1.1) | Operar el POS: vender, abrir/cerrar caja, consultar y cargar pedidos, ver/imprimir facturas y tickets, Corte X/Cierre Z, ver sus sesiones; devolver el abono del cliente; **registrar movimientos de caja** (Ingreso/Egreso directo; Retiro/Entrega de turno con autorización de supervisor) y **elegir la cuenta de contrapartida** (`accounts:view`); abrir **Devolver / Acreditar** (NC parcial) y **Anular**, que requieren autorización de un supervisor. | No puede autorizar anulaciones, notas de crédito (incluida la **NC parcial**), **Retiros/Entregas de turno** ni **anulación de movimientos**; no ve el arqueo ciego ni el **Reporte de caja**. El rol no concede `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel` ni `sales-credit-notes:create`. Tampoco administra terminales/configuración. |
+| **`POS_SUPERVISOR`** (existente; sin cambios de permisos en los incrementos 1.1 y 1.2-a) | Autorizar operaciones sensibles del POS con **sus propias credenciales** en el modal: **anular facturas**, **notas de crédito** (incluida la **NC parcial** desde el POS, acción **Devolver / Acreditar**), devoluciones sin documento de origen (anclas manual/garantía), **Retiro y Entrega de turno** y **anulación de movimientos de caja**; **ver el arqueo ciego** (esperado/desglose) y el **Reporte de caja** (permiso `pos:supervisor`). | No sustituye al administrador para configuración; para operar el POS completo (abrir/cerrar caja) necesita además `CAJERO` o el permiso `pos:edit`. |
 | **`ADMIN`** | Todo el sistema (`*:*`), incluida la configuración y la autorización. | — |
 
 > **Novedades de roles del incremento 1.1 (caja completa).** `CAJERO` suma **`accounts:view`**
@@ -1071,6 +1254,12 @@ día. Es opcional y se configura por empresa.
 > `POS_SUPERVISOR` **no cambia**: con `pos:supervisor` —que ya tenía— autoriza Retiro/Entrega y
 > la anulación de movimientos, ve el arqueo ciego y accede al Reporte de caja. `ADMIN` (`*:*`)
 > conserva todo.
+>
+> **Novedades de roles del incremento 1.2-a (post-venta financiera).** Los permisos **no
+> cambian**. `Devolver / Acreditar` (NC parcial) exige credenciales de un supervisor con
+> **`pos:supervisor`** y **`sales-credit-notes:create`**; **Anular** exige `pos:supervisor` y
+> `sale-invoices:cancel`. `CAJERO` puede abrir el modal y leer la elegibilidad, pero **no puede
+> autorizar** la NC parcial con sus credenciales (403). `ADMIN` (`*:*`) conserva todo.
 
 **Cómo se asignan**
 
@@ -1094,11 +1283,12 @@ día. Es opcional y se configura por empresa.
 
 **Cómo autoriza un supervisor**
 
-- Al intentar anular o emitir una NC, al registrar un **Retiro/Entrega de turno** o al **anular un
-  movimiento de caja**, el POS abre el modal de autorización (o el bloque **Autorización de
-  supervisor**) y pide **usuario y contraseña** de un supervisor (no las del cajero). El sistema
-  valida en el backend que el usuario esté activo y tenga el permiso requerido
-  (`pos:supervisor` y, para anular/NC, los permisos del documento).
+- Al intentar anular, emitir una NC (total o **parcial** desde **Devolver / Acreditar**), al
+  registrar un **Retiro/Entrega de turno** o al **anular un movimiento de caja**, el POS abre el
+  modal de autorización (o el bloque **Autorización de supervisor**) y pide **usuario y
+  contraseña** de un supervisor (no las del cajero). El sistema valida en el backend que el
+  usuario esté activo y tenga el permiso requerido (`pos:supervisor` y, para anular/NC, los
+  permisos del documento: `sale-invoices:cancel` o `sales-credit-notes:create`).
 - El documento o movimiento queda atribuido al supervisor que autorizó y al cajero que operó; el
   motivo de la anulación/retiro/entrega queda guardado.
 - Si el supervisor no tiene el permiso, el sistema responde «El usuario no tiene permisos de
@@ -1141,16 +1331,30 @@ día. Es opcional y se configura por empresa.
 | No deja vender: stock insuficiente | El artículo no tiene stock disponible en el almacén para la cantidad/UoM pedida. | Verifique stock/almacén (cap. 08); use la cantidad disponible o **factura con entrega pendiente** si el stock llegará con la entrega (y coordine la entrega). |
 | «El pago (Bs …) es insuficiente para el total de la venta (Bs …)» | Suma de pagos menor que el total. | Agregue un medio de pago o suba el monto. |
 | «El pago (Bs …) excede el total de la venta (Bs …)…» | Escribió de más en **Monto**. | Escriba en **Monto** lo que cubre la venta y en **Recibido** lo que entregó el cliente; el cambio se calcula solo. |
-| «La factura ya está anulada» / no deja anular | La factura ya fue anulada o no cumple la regla de plazo/cobros. | No la use; revise el estado en **Ventas → Facturas**; si corresponde, emita NC con supervisor. |
+| «La factura ya está anulada» / no deja anular | La factura ya fue anulada, o está **fuera del plazo** de anulación. | No la use; revise el estado en **Ventas → Facturas**. Fuera del plazo corresponde NC (§7.4). |
 | «El pedido … ya está facturado (…). No se puede facturar dos veces.» | El pedido tiene factura activa o ya fue facturado. | Use la factura existente; no cargue el pedido de nuevo. |
 | «El usuario no tiene permisos de supervisor de caja» / «Credenciales del supervisor inválidas» | El usuario/contraseña no existe, no está activo o no tiene rol/permiso de supervisor. | Escriba las credenciales de un `POS_SUPERVISOR` o administrador activo; si no hay, asigne el rol. |
 | «El supervisor no tiene permiso para cancelar facturas» / «…para generar notas de crédito» | El supervisor existe pero no tiene el permiso del documento. | Asigne el permiso/rol correspondiente o llame a un administrador. |
-| «No tiene permiso para cancelar facturas» al anular con cobros aplicados | La factura tiene pagos aplicados; la anulación no procede. | Corresponde NC (o revertir el cobro primero, con permiso). |
+| «No tiene permiso para cancelar facturas» al anular | El supervisor que autoriza no tiene `sale-invoices:cancel`. | Llame a un supervisor con ese permiso (o administrador). |
+| «El documento … tiene N cobro(s) aplicado(s)… Anule primero el cobro…» / «…tiene N entrega(s) viva(s)… Devuelva la entrega…» / «…ya tiene … acreditados por nota de crédito… Anule primero esa nota de crédito…» al anular | La factura tiene un **efecto vivo** que impide anularla: cobros que no se revirtieron, una entrega viva o una NC ya emitida. | Siga el paso que indica el mensaje. En el POS la anulación revierte primero los cobros aplicados; si el bloqueo es una entrega, devuélvala en **Ventas → Devoluciones** y reintente; si es una NC, anúlela en **Ventas → Notas de Crédito**. |
 | El PDF/ticket no abre | El navegador bloquea ventanas emergentes. | Permita ventanas emergentes para el dominio del ERP y repita **Imprimir ticket** / **Corte X** / **Imprimir cierre (Z)** / **Reimprimir cierre (Z)**. |
 | El botón **Corte X** no aparece | No hay caja abierta en la terminal seleccionada. | Abra caja; el Corte X solo aplica con sesión abierta. |
 | «No hay ventas menores pendientes de consolidar…» / la consolidación falla | Régimen apagado, cliente genérico sin configurar o nada pendiente. | Revise §11.1; si ya consolidó, no hay nada más que hacer. |
-| La diferencia de caja no cuadra tras **Devolver abono** en efectivo | La devolución de abono en efectivo **todavía no** está incluida en el esperado por los movimientos de caja (limitación declarada; incrementos 2–3). | Informe al supervisor y documente la diferencia en la observación del cierre. |
+| La diferencia de caja no cuadra tras **Devolver abono** en efectivo | La devolución de abono en efectivo **todavía no** está incluida en el esperado por los movimientos de caja (limitación declarada; se corrige en el incremento 1.3). | Informe al supervisor y documente la diferencia en la observación del cierre. |
 | No aparece el cliente genérico/consumidor final | El campo **Cliente genérico** no está configurado o el régimen no está activo. | Configúrelo en Parametrización (§11.1); verifique que sea un cliente activo. |
+| **Devolver / Acreditar** → banner **Corrección por anulación**: «Dentro del plazo de anulación (hasta <AAAA-MM-DD>): la corrección es anular la factura. Usá el botón Anular.» y «La Nota de Crédito no se ofrece dentro de este plazo.» | La factura está dentro del plazo legal de anulación: la vía es **Anular**, no la NC. | Cierre el modal (solo ofrece **Cerrar**), pulse **Anular** en la fila y pida las credenciales del supervisor (§7.3). Si la anulación está bloqueada, el mensaje de **Anular** indica el paso que la libera. |
+| Banner **No se puede acreditar** con el motivo (por ejemplo «No quedan cantidades por acreditar en esta factura.» o «La factura está anulada: no se puede emitir una nota de crédito.») | El estado de post-venta determinó que la factura no admite NC; si el motivo es el del tope de días, se muestra el mensaje del motor. | Siga el mensaje; el modal no envía la solicitud. |
+| Al acreditar: «La factura <código> está dentro del plazo de anulación (hasta el <AAAA-MM-DD>, día <N> del mes siguiente a su emisión, RND 10-0016-17): dentro del plazo la corrección es la ANULACIÓN (revierte el IT); la nota de crédito aplica solo fuera de ese plazo…» | La factura está dentro del plazo (el backend revalida la regla al emitir; <N> es el día configurado, 9 por defecto). | Anule la factura con supervisor (§7.3); si el mensaje añade «La anulación no se puede ahora mismo: …», siga ese paso (por ejemplo, devolver la entrega). |
+| Al acreditar: «La factura se emitió hace N días y el plazo para acreditarla es de M días (parámetro «días para la nota de crédito»). Fuera de ese plazo la devolución se registra como un ajuste manual, no como nota de crédito contra la factura.» | Pasó el tope **`creditNoteMaxDays`** (180 días por defecto; `0` = sin límite). | La NC contra esa factura ya no procede; consulte al contador para el ajuste. Si la política de la empresa cambió, revise **«Días para la nota de crédito»** en Parametrización. |
+| «La factura está anulada: no se puede emitir una nota de crédito.» / «No se puede crear una nota de crédito desde una factura cancelada» | La factura está **CANCELADA** (aunque su fecha caiga dentro del plazo de anulación: el modal muestra el bloqueo, no la ruta Anular; en la lista las anuladas solo muestran **Ver/Imprimir**). | No se acredita una factura anulada; revise el estado y use la factura correcta. |
+| «No quedan cantidades por acreditar en esta factura.» | Ya se acreditó (por NC activas) todo lo vendido en la factura. | No hay nada más que acreditar; si el cliente devuelve mercadería, la devolución física se gestiona en **Ventas → Devoluciones** (incremento 1.2-b la trae al POS). |
+| «La cantidad solicitada para "<artículo>" (<solicitado>) supera la disponible por acreditar (<disponible>).» | La cantidad pedida excede el **Disponible** de la línea; puede que otra NC se haya emitido mientras el modal estaba abierto. | Baje la cantidad al disponible; cierre y reabra el modal para recargar las cantidades. |
+| «La línea <id> no pertenece a la factura <código>.» / «La línea <id> está repetida en la solicitud.» / «La cantidad de la línea <id> debe ser un número mayor a 0.» | La solicitud de NC trae una línea ajena, repetida o una cantidad inválida (por ejemplo, el modal quedó desactualizado). | Cierre y reabra **Devolver / Acreditar**; seleccione de nuevo las líneas y cantidades. |
+| «El motivo de la nota de crédito es obligatorio» | No se escribió el **motivo** al acreditar líneas. | Elija un motivo en **Motivo de la devolución o acreditación** (o **Otro** con su descripción) y reintente. |
+| Validaciones del modal: «Selecciona al menos una línea con cantidad mayor a cero.» / «La cantidad a acreditar de <código> no puede superar lo disponible (<n>).» / «El motivo es obligatorio.» / `Describe el motivo cuando elegís «Otro».` / «Ingresa el usuario y la contraseña del supervisor.» | Faltó una cantidad, la cantidad excede el disponible, faltó el motivo o su descripción, o faltaron las credenciales del supervisor. | Complete lo que indica el mensaje; el backend revalida igual al enviar. |
+| «Se requiere autorización de supervisor (usuario y contraseña) para esta operación de POS» (400) / «Credenciales del supervisor inválidas» (401) / «El usuario no tiene permisos de supervisor de caja» (403) / «El supervisor no tiene permiso para generar notas de crédito» (403) / «El usuario no tiene permisos de supervisor de caja o no tiene permiso para generar notas de crédito.» (403 sin mensaje) | Faltaron las credenciales, no son de un supervisor activo con `pos:supervisor`, o el supervisor no tiene `sales-credit-notes:create`; el cajero no puede autorizar con las suyas. | Llame a un `POS_SUPERVISOR` (o administrador) activo con permiso de NC; si falta el permiso, asígnelo en **Administración → Roles** (cap. 05). |
+| 403 «No tienes permiso para … en pos» al abrir **Devolver / Acreditar**, leer la factura o emitir la NC | El rol no tiene `pos:view` / `pos:create`, o el supervisor no tiene `pos:supervisor` / `sales-credit-notes:create`. | Revise el rol en **Administración → Acceso → Roles** (cap. 05). El `CAJERO` puede abrir el modal y leer la elegibilidad, pero no autorizar la NC. |
+| No aparece el botón **Devolver / Acreditar** en la fila | La factura está **anulada** (solo muestra **Ver/Imprimir**) o no es una factura/reserva (es un pedido). | Revise el estado y la pestaña; las anuladas no se acreditan. |
 
 ---
 
@@ -1191,30 +1395,32 @@ día. Es opcional y se configura por empresa.
 
 ---
 
-## 15. Lo que todavía no está (incrementos 2–4 y Fase 2)
+## 15. Lo que todavía no está (incremento 1.2-b, 1.3, 1.4 y Fase 2)
 
-Para evitar expectativas equivocadas, esto **no** está disponible en la versión actual (Fase 0 e
-incremento 1.1 «caja completa», 2026-12-16):
+Para evitar expectativas equivocadas, esto **no** está disponible en la versión actual (Fase 0,
+incremento 1.1 «caja completa» e incremento 1.2-a «post-venta financiera», 2026-12-16):
 
 | Capacidad | Fase prevista |
 |---|---|
-| Devoluciones y cambios **parciales** desde el POS; reembolso efectivo/tarjeta/abono | Incremento 2 |
-| Nota de crédito **parcial** desde el POS | Incremento 2 |
-| Crédito/fiado y pago parcial con cupo del socio y CxC | Incremento 3 |
-| Método de pago **QR** (registro con cuenta/referencia; sin banco) | Incremento 3 |
-| Alta rápida de cliente desde el POS | Incremento 3 |
-| Tope de descuento por cajero y precio manual autorizado por supervisor | Incremento 3 |
-| Terminal con almacén/serie/formato de impresión por terminal | Incremento 4 |
+| Devoluciones físicas y **cambio** desde el POS; reembolso en tarjeta desde el modal de post-venta; elección de «no reingresar stock» por línea | Incremento 1.2-b |
+| Devolución de abono en efectivo incluida en el **esperado/arqueo** de caja | Incremento 1.3 |
+| Crédito/fiado y pago parcial con cupo del socio y CxC | Incremento 1.3 |
+| Método de pago **QR** (registro con cuenta/referencia; sin banco) | Incremento 1.3 |
+| Alta rápida de cliente desde el POS | Incremento 1.3 |
+| Tope de descuento por cajero y precio manual autorizado por supervisor | Incremento 1.3 |
+| Terminal con almacén/serie/formato de impresión por terminal | Incremento 1.4 |
 | Offline | Fase 2 |
 | ESC/POS + cajón; venta en espera; lealtad/cupones/regalos; multi-moneda; QR bancario; e-facturación; verticales (restaurante/mesas, delivery) | Fase 2 / fuera de v1 |
 
 **Lo que sí existe hoy además de lo descrito:** el POS permite **devolver el abono** del cliente
-(con destino caja/banco), **anular/NC completa con supervisor** según las reglas de §7,
+(con destino caja/banco), **anular** (dentro del plazo), **NC parcial o total** desde **Devolver /
+Acreditar** (§7.4; la total, con **Seleccionar todo** si no había acreditaciones previas),
+**saldo a favor** aplicable o reembolsable,
 **movimientos de caja** (§4), **arqueo ciego** (§9), **Corte X / Cierre Z** con movimientos y
 **reimpresión sellada** (§8) y **Reporte de caja** (§10). La devolución de abono en efectivo
 todavía **no** se refleja en el esperado (ver §8.4).
 
-> El detalle de los incrementos 2–4 y de la Fase 2 está en
+> El detalle de los incrementos 1.2-b, 1.3, 1.4 y de la Fase 2 está en
 > [`docs/plans/plan-pos-estandar.md`](../plans/plan-pos-estandar.md). Lo que todavía no está
 > **no** debe anunciarse como disponible.
 
@@ -1226,9 +1432,9 @@ todavía **no** se refleja en el esperado (ver §8.4).
 - **Ventas (facturas, FRV, anulación, NC, devoluciones, cobros):** [capítulo 06](06-ventas.md).
 - **Tesorería (cobros, pagos, bancos, tasa del día):** [capítulo 10](10-tesoreria.md).
 - **Usuarios, roles y permisos:** [capítulo 05](05-usuarios-roles-permisos.md).
-- **Asientos contables (movimientos de caja):** [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §12.
-- **Flujos de documentos (los movimientos de caja no son documentos comerciales):** [`FLUJOS_DOCUMENTOS.md`](../guides/FLUJOS_DOCUMENTOS.md).
-- **Plan del POS genérico estándar (Fase 0, incremento 1.1 y plan de los incrementos 2–4 / Fase 2):** [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
+- **Asientos contables (movimientos de caja y NC parcial, que reutiliza el asiento de NC):** [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §12 y §2.
+- **Flujos de documentos (los movimientos de caja no son documentos comerciales; cadena POS → NC parcial):** [`FLUJOS_DOCUMENTOS.md`](../guides/FLUJOS_DOCUMENTOS.md).
+- **Plan del POS genérico estándar (Fase 0, incremento 1.1, 1.2-a y plan de los incrementos 1.2-b–1.4 / Fase 2):** [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
 
 ---
 

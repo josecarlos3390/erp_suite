@@ -1,6 +1,6 @@
 # Plan — POS genérico estándar del ERP
 
-> **Estado:** **aprobado por el usuario el 2026-12-16**. **Fase 0 implementada** (2026-12-16; backend `98ac2f91`, frontend `8645214c`). **Fase 1 en ejecución**: **Incremento 1 (Caja completa) implementado** (2026-12-16; backend `a42c7106` —producto `1081baf8`—, frontend `b75eb3ca` —producto `afa65293`—; gates dirigidos + Playwright POS + on-premise verificado). **Incrementos 2–4 planificados**; cierre de gates completos al cerrar Fase 1.
+> **Estado:** **aprobado por el usuario el 2026-12-16**. **Fase 0 implementada** (2026-12-16; backend `98ac2f91`, frontend `8645214c`). **Fase 1 en ejecución**: **Incremento 1 (Caja completa) implementado** (2026-12-16; backend `a42c7106` —producto `1081baf8`—, frontend `b75eb3ca` —producto `afa65293`—; gates dirigidos + Playwright POS + on-premise verificado) y **1.2-a (Post-venta financiera: NC parcial desde el POS) implementado** (2026-12-16; backend `b1d76420` —producto `d3872ee6`—, frontend `7ef6a696` —producto `c5c8543b`—; E2E dirigidos + Karma + Playwright POS + on-premise verificado). **1.2-b (devoluciones/cambios físicos, reembolsos y arqueo) e incrementos 3–4 planificados**; cierre de gates completos al cerrar Fase 1.
 > Fase 2 y posteriores: fuera de v1.
 >
 > **Alcance:** POS **genérico y horizontal**, sin verticales (no restaurante/mesas, no talleres,
@@ -26,7 +26,7 @@
 | Fase | Contenido | Estado | Estimación |
 |---|---|---|---|
 | **Fase 0** | Sesiones con esperado/diferencia y desglose; Corte X y Cierre Z en PDF; consumidor final por defecto; reimpresión/ver y «Repetir venta»; pedidos con carga explícita; etiquetas «Factura directa» / «Factura con entrega pendiente»; rol `CAJERO`; correcciones de terminal, almacén y PDF | **Implementada** (2026-12-16) — gates dirigidos; cierre de gates completos al cerrar Fase 1 | 1–2 días |
-| **Fase 1** | POS genérico estándar en 4 incrementos: caja completa · post-venta · cobro y cliente · terminal, roles y reportes | **En ejecución** — inc. 1 (Caja completa) **implementado** (2026-12-16); inc. 2–4 planificados | 8–12 días hábiles |
+| **Fase 1** | POS genérico estándar en 4 incrementos: caja completa · post-venta · cobro y cliente · terminal, roles y reportes | **En ejecución** — inc. 1.1 (Caja completa) y 1.2-a (Post-venta financiera: NC parcial) **implementados** (2026-12-16); 1.2-b e inc. 3–4 planificados | 8–12 días hábiles |
 | **Fase 2** | Offline, ESC/POS + cajón, venta en espera, lealtad/cupones, multi-moneda, QR bancario, verticales | Fuera de v1 | Aparte, sin estimar |
 
 El POS **no es un ERP paralelo**: es una **superficie de venta** que orquesta los mismos motores
@@ -660,6 +660,8 @@ por cajero/método/producto y roles diferenciados.
 
 ### 5.2 Incremento 2 — Post-venta
 
+> **Estado: parcial — 1.2-a implementado (2026-12-16); 1.2-b pendiente.** El **1.2-a (post-venta financiera)** está implementado y verificado: `GET /pos/invoices/:id/post-sale` (elegibilidad: líneas vendidas/acreditadas/disponibles, regla de plazo anular vs NC, `canAnnul`/`canCreditNote`/`whyNotCreditNote`, fechas límite), `POST /pos/invoices/:id/credit-note` ampliado con `items [{invoiceItemId, quantity}]` + `reason` + `supervisor` (NC parcial reutilizando el motor de NC; topes por línea contra NC activas; FVE devuelve stock de lo inventariable; FRV no mueve stock; respuesta con `advance` = saldo a favor generado) y la UI **Devolver / Acreditar** (modal con líneas, estimado, motivo, supervisor, aviso FVE/FRV, resultado con NC, saldo a favor, Imprimir NC); el POS ya no ofrece NC total directa: se logra con «Seleccionar todo». **1.2-b (pendiente)**: devoluciones/cambios físicos (devolución logística con ancla INVOICE/DELIVERY y stock selectivo «reingresar sí/no», cambio con diferencia), reembolsos (efectivo/tarjeta/abono) y su efecto en el arqueo (devolución de abono en efectivo), reimpresión/ver de devoluciones y comprobantes. Evidencia del 1.2-a en §8.2.3 y ledger T1182; límites declarados allí.
+
 #### Objetivo
 
 Resolver **después de vender** sin salir del POS: devoluciones parciales, cambios, NC parcial y
@@ -1218,6 +1220,22 @@ compatibilidad** (sin configuración nueva, comportamiento actual).
 
 **Límites del incremento:** devolución de abono en efectivo fuera del esperado (inc. 2/3); `HANDOVER` sin flujo de aceptación del receptor; arqueo ciego: el X oculta esperado/desglose pero mantiene movimientos y `totalSales`, y la política tras cerrar es fija (Z público); reporte por apertura de sesión, `sessions` acotado, CLOSED usa esperado persistido y `salesTotal/cashSales` derivan de documentos activos; reimpresión: el contador sube antes de armar el PDF; `reprintCount` cuenta impresiones; `CAJERO` no backfilleado en UAT2; límite RBAC aditivo vigente.
 
+### 8.2.3 Resultados del Incremento 1.2-a — Post-venta financiera: NC parcial desde el POS (2026-12-16)
+
+| Gate | Resultado |
+|---|---|
+| Backend `b1d76420` (origin = deploy; producto `d3872ee6`; `10114488` feat, `3183d044` test, `d3872ee6` CHANGELOG 96, `b1d76420` ratchet) | `npm test` **390 suites / 4.873 tests**; E2E dirigidos **8 suites / 89** (`pos-post-sale` **15/15** + `pos-session-report`, `pos-cash-movements`, `sales-flow`, `credit-note-reason`, `credit-note-partial-money`, `sale-credit-note-iva`, `service-credit-note`); `gate:rapido` 7/7; `typecheck:all` 0; `lint:ci` 0/0; `build` 0; pre-push completo verde |
+| Reglas y plazos | `post-sale` y `credit-note` consumen las utilidades del ERP (`canAnnulInvoice`, `annulmentDeadlineDate/Label`, `assertCreditNoteDate`, `creditNoteMaxDays`); E2E compara ambos lados (dentro del plazo: cancelar 201 y NC 400; fuera: cancelar 400 y NC 201); FVE devuelve stock solo por lo acreditado (100→95→96→97→100); FRV no mueve stock; `advance` en factura cobrada (`advanceBalance=113`, `CREDIT_NOTE`) y `null` en impaga |
+| Frontend `7ef6a696` (origin; producto `c5c8543b`; `d1164678` feat, `d641dc2e` test, `c5c8543b` CHANGELOG 109, `7ef6a696` api.d.ts +56) | Karma **4.279/4.279** (+63); lint/tsc/audit:ci/build/smoke 326/ids verdes; bundle arranque 158,2/163 y total **2072,2/2080** (+7,6 kB; **sin subir techo**); pre-push completo; `format:check:touched` verde con `--exclude CHANGELOG.md` (CHANGELOG ya estaba sin prettier en HEAD; declarado) |
+| Playwright (root) | `e2e/pos-ui.spec.ts` + `e2e/pos-density.spec.ts` **37/37** (8,4 min); `erp_test` restaurada huella `50a6cbdc4cf7` en 210 tablas; **2 intentos previos fallaron en el seed del arnés** («timeout exceeded when trying to connect»): el 1.º coincidió con el pre-push del backend (su `pg-tools:self-test` usa la misma base), el 2.º tras la corrida fallida; `prepare`+`seed` aislados OK; se declara como rojo de arnés/contienda, no del producto |
+| En vivo UAT2 (`:3000`, solo lectura) | `GET /pos/invoices/{2,3,4,5,1,7}/post-sale` 200: FVE-1 dentro de plazo (`canAnnul=true`, `canCreditNote=false`, deadline 2027-01-09), FVE-2 fuera de plazo con acreditado 1/2 y `availableQty=1` (`canCreditNote=true`), FVE-3 agotada, FVE-4 cancelada, FRV-1 `isReserve=Y`, FVE-6 servicio `isInventoriable=false`; 999999 → 404; cero mutaciones (7 facturas y 2 NC preexistentes); `erp_db` intacta; sin migración |
+| En vivo on-premise | demo `:4300` + TLS `:8443` actualizados con 1.2-a (`update.sh` con backup; 7 healthy; Caddy sin recrear): `/pos/config` 200; `GET /pos/invoices/1/post-sale` 200 en FVE-1 (OPEN 14-dic, dentro de plazo: `canAnnul=true`, `canCreditNote=false`, deadline 2027-01-09; línea servicio `isInventoriable=false`); 999999 → 404; sin mutaciones (FVE=1, NC=0) |
+| Raíz/documentación | docs 7 `.md` + `06-ventas.md`; plan §5.2/§8.2.3, go-live, ledger T1182; `audit:encoding:check` VERDE; `audit:agents-figures` **30/30 VERDE** (no-null **1095**: 456 + 639; 745 prod + 350 specs; date-class **1632**, ambiguos 1331; baseline en `b1d76420`) |
+
+**No medido en el incremento (declarado):** E2E backend completa, `e2e:functional` completo, `e2e:visual`, `e2e:mobile` — al cierre de Fase 1; sin E2E UI específico de post-venta (Karma + `pos-ui` + E2E backend); sin NC/abono mutados en vivo (UAT2 y on-premise solo lectura; la mutación la cubren los E2E); capturas sin regenerar.
+
+**Límites del incremento:** **1.2-b pendiente** — devoluciones **físicas** y **cambio** desde el POS (FRV: la NC no mueve stock; devolución física hoy por Ventas → Devoluciones), reembolsos (efectivo/tarjeta/abono), «no reingresar stock» por línea, reembolso de abono en efectivo en el arqueo (1.3) y anulación de NC desde el POS; la NC dentro del plazo de anulación no se ofrece (corrección = anular; con `annulmentDeadlineEnabled=false` la pantalla prioriza anular); sin campo de observaciones (van en motivo «Otro»); el abono de NC se muestra en Pagos Recibidos como `CREDIT_NOTE` (preexistente: `methodLabel` no lo mapea); concurrencia por línea: el chequeo de `availableQty` va antes del motor (el motor bloquea la factura y protege el total; sin idempotencia nueva); `census:bulk` 281→280 es deriva previa de la entrada 95.
+
 ### 8.3 Reglas de entorno y evidencia
 
 - **No correr dos suites E2E completas del backend a la vez** (comparten `erp_test`).
@@ -1336,4 +1354,4 @@ integración QR bancaria, ni un tercer flujo de facturación.
 
 ---
 
-*Plan aprobado el 2026-12-16. Fase 0 implementada (backend `98ac2f91`, frontend `8645214c`; §4.4/§8.2.1); Incremento 1.1 (Caja completa) implementado (backend `a42c7106`, frontend `b75eb3ca`; §8.2.2); Fase 1 inc. 2–4 planificados. Cualquier cifra de pruebas, fechas de cierre o commits que se citen en el ledger provienen de la medición real; este documento no las inventa.*
+*Plan aprobado el 2026-12-16. Fase 0 implementada (backend `98ac2f91`, frontend `8645214c`; §4.4/§8.2.1); Incremento 1.1 (Caja completa) implementado (backend `a42c7106`, frontend `b75eb3ca`; §8.2.2); Incremento 1.2-a (Post-venta financiera: NC parcial desde el POS) implementado (backend `b1d76420`, frontend `7ef6a696`; §8.2.3); 1.2-b e inc. 3–4 planificados. Cualquier cifra de pruebas, fechas de cierre o commits que se citen en el ledger provienen de la medición real; este documento no las inventa.*

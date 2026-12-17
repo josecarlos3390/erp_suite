@@ -441,10 +441,8 @@ El diálogo muestra el motivo y las reglas:
 - **Dentro del plazo de anulación** (RND 10-0016-17; en UAT la factura FRV-1 muestra «hasta
   2027-01-09»): corresponde **ANULAR**. Se revierte el asiento contable y el stock; el **motivo es
   obligatorio**.
-- **Fuera del plazo** o **con cobro aplicado**: no se anula; corresponde **Nota de Crédito**. El
-  menú **Copiar a → Nota de Crédito** sigue disponible y el de anulación no.
-- **Factura ya cobrada:** primero se revierte/anula el cobro; el sistema no permite anular con pagos
-  aplicados.
+- **Fuera del plazo**: no se anula; corresponde **Nota de Crédito** (dentro del plazo de días configurado para NC). El menú **Copiar a → Nota de Crédito** sigue disponible y el de anulación no. En el POS, la NC (parcial o total) se emite desde **Devolver / Acreditar** (ver cap. 13 §7.4).
+- **Dentro del plazo con cobro aplicado:** se revierte/anula primero el cobro y luego se anula la factura; el sistema no permite anular con pagos aplicados (el POS revierte los cobros automáticamente). La NC **no** se ofrece dentro del plazo de anulación: la corrección es anular.
 - La anulación **no se puede deshacer**.
 
 Las anulaciones quedan visibles en **Ventas → Facturas de Venta → Cancelaciones** (documento

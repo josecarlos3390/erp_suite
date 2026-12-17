@@ -82,20 +82,31 @@ Un rol agrupa permisos por módulo y acción («estilo licencia ERP: Profesional
 |-----|--------|-------------|----------|
 | Administrador | `ADMIN` | Acceso total al sistema | 1 permiso (`*:*`) |
 | Usuario | `USER` | Rol base del usuario | 0 permisos **adicionales** en el AccessRole; el rol legacy `USER` concede el **mínimo operativo** (ver nota) |
-| Cajero | `CAJERO` | Opera el POS: vender, abrir/cerrar caja, imprimir tickets y devolver abono; **registra movimientos de caja** (Ingreso/Egreso directo; Retiro/Entrega de turno con autorización de supervisor); **no** autoriza anulaciones/NC, retiros, entregas ni anulación de movimientos, ni ve el reporte de caja (POS Fase 0 e Incremento 1.1 «caja completa», 2026-12-16) | `pos` (view/create/edit); `accounts` (**view**, para elegir la cuenta de contrapartida del movimiento); lectura de `items`, `item-groups`, `partners`, `warehouses`, `uoms`, `price-lists`, `tax-indicators`, `exchange-rates`, `sales-orders`, `sale-invoices`, `sale-reserve-invoices`, `settings`; `incoming-payments` (view/create, para abonos/devolver abono). Sin `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel` ni `sales-credit-notes:create` |
-| Supervisor de caja | `POS_SUPERVISOR` | Autoriza operaciones sensibles del POS: **anular facturas**, **notas de crédito**, devoluciones sin documento de origen; **autoriza Retiro y Entrega de turno de caja y la anulación de movimientos**; **ve el arqueo ciego y el reporte de caja** (permiso `pos:supervisor`). No cambia en el Incremento 1.1 | `pos` (view/create/cancel/supervisor), `sale-invoices` (view/cancel), `sale-reserve-invoices` (view/cancel), `sales-credit-notes` (view/create/cancel), `returns` (manual/replacement) |
+| Cajero | `CAJERO` | Opera el POS: vender, abrir/cerrar caja, imprimir tickets y devolver abono; **registra movimientos de caja** (Ingreso/Egreso directo; Retiro/Entrega de turno con autorización de supervisor); abre **Devolver / Acreditar** (NC parcial) pero la **autoriza un supervisor**; **no** autoriza anulaciones ni NC (tampoco la NC parcial), retiros, entregas ni anulación de movimientos, ni ve el reporte de caja (POS Fase 0, incrementos 1.1 «caja completa» y 1.2-a «post-venta financiera», 2026-12-16) | `pos` (view/create/edit); `accounts` (**view**, para elegir la cuenta de contrapartida del movimiento); lectura de `items`, `item-groups`, `partners`, `warehouses`, `uoms`, `price-lists`, `tax-indicators`, `exchange-rates`, `sales-orders`, `sale-invoices`, `sale-reserve-invoices`, `settings`; `incoming-payments` (view/create, para abonos/devolver abono). Sin `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel` ni `sales-credit-notes:create` |
+| Supervisor de caja | `POS_SUPERVISOR` | Autoriza operaciones sensibles del POS: **anular facturas**, **notas de crédito** (incluida la **NC parcial** desde el POS, acción **Devolver / Acreditar**), devoluciones sin documento de origen; **autoriza Retiro y Entrega de turno de caja y la anulación de movimientos**; **ve el arqueo ciego y el reporte de caja** (permiso `pos:supervisor`). Sin cambios de permisos en los incrementos 1.1 y 1.2-a | `pos` (view/create/cancel/supervisor), `sale-invoices` (view/cancel), `sale-reserve-invoices` (view/cancel), `sales-credit-notes` (view/create/cancel), `returns` (manual/replacement) |
 
 Los roles de sistema **no se pueden renombrar ni borrar**; **sí se editan sus permisos** (salvo el acceso total del `ADMIN`, que no requiere permisos individuales).
 
-> **Límite declarado del RBAC actual (Fase 0 e Incremento 1.1 del POS, 2026-12-16; no se toca en
-> este incremento).** Los permisos efectivos son
+> **Límite declarado del RBAC actual (Fase 0 e incrementos 1.1 y 1.2-a del POS, 2026-12-16; no se
+> toca en este incremento).** Los permisos efectivos son
 > la **unión** del rol base legacy (`User.role`: `ADMIN` o `USER`) y los roles de acceso activos.
 > El default de `USER` conserva `sale-invoices:cancel`, `sales-credit-notes:create`, `pos:delete`
 > e `incoming-payments:create`; asignar `CAJERO` **no los quita**. En el POS, anular facturas y
-> emitir notas de crédito exigen credenciales de un usuario con `pos:supervisor` (que `CAJERO` no
-> tiene); lo mismo vale para autorizar Retiro/Entrega de turno y la anulación de un movimiento de
-> caja y para ver el reporte de caja. Así, el mostrador queda cubierto; para una separación estricta **fuera del POS**
-> hay que revisar la matriz/rol base (decisión de seguridad aparte).
+> emitir notas de crédito —incluida la **NC parcial**— exigen credenciales de un usuario con
+> `pos:supervisor` (que `CAJERO` no tiene); lo mismo vale para autorizar Retiro/Entrega de turno y
+> la anulación de un movimiento de caja y para ver el reporte de caja. Así, el mostrador queda
+> cubierto; para una separación estricta **fuera del POS** hay que revisar la matriz/rol base
+> (decisión de seguridad aparte).
+
+> **Post-venta financiera (Incremento 1.2-a, 2026-12-16).** La acción **Devolver / Acreditar**
+> (NC parcial desde el POS) exige autorización de un supervisor que reúna **`sales-credit-notes:create`**
+> y **`pos:supervisor`**; el `CAJERO` no la ejecuta. **Anular** exige **`sale-invoices:cancel`**
+> y **`pos:supervisor`**. Los permisos de los roles no cambian en este incremento: `CAJERO`
+> conserva la operación del POS y `POS_SUPERVISOR` la autorización. La regla de plazo es la misma
+> del ERP (dentro del plazo de anulación se anula; fuera, la NC con el tope `creditNoteMaxDays`).
+> El **saldo a favor** que genera una NC sobre una factura cobrada se ve como **abono del cliente**
+> (Tesorería → Pagos Recibidos) y se reembolsa con **Devolver abono** (cap. 10 §2.4) o se aplica
+> como **Abono del cliente** en la próxima venta.
 
 > **Qué trae el rol base `USER` (mínimo operativo desde 2026-12-14).** El rol legacy `USER` concede lo necesario para operar: **dashboard**; **socios** (ver/crear/editar) y lectura de artículos, grupos, unidades, listas de precios, impuestos, condiciones de pago, tipos de cambio, sucursales, almacenes, bancos y cuentas; **documentos de venta** (cotizaciones, pedidos, entregas, facturas, facturas de reserva, devoluciones y notas de crédito), **compras**, **inventario** (entradas, salidas, transferencias, ajustes, revalorizaciones, lotes y seriados), **producción**, **cobros y pagos**, **POS**, **costos de importación** y los módulos operativos del canal (pedidos web, promociones, reseñas, solicitudes). Conserva además la **lectura** de `settings`, `users` y `document-series` (los formularios y selectores la necesitan) y `search`/`document-flow`.
 >
@@ -140,6 +151,12 @@ Muestra una **matriz de solo lectura** con una pestaña por rol (los roles del t
 > caja. El **reporte de caja** no tiene un módulo propio: exige `pos:supervisor` (lo ve
 > `POS_SUPERVISOR` o `ADMIN`; `CAJERO` recibe el 403 del guard, «No tienes permiso para
 > supervisor en pos»).
+>
+> **Post-venta en la matriz (Incremento 1.2-a, 2026-12-16).** La NC parcial desde el POS no agrega
+> un módulo ni un permiso nuevos: se ejecuta con **`sales-credit-notes:create`** (módulo
+> `sales-credit-notes`, que `POS_SUPERVISOR` ya tiene en **VER/CREAR/CANCELAR**) y la autorización
+> de **`pos:supervisor`**. La anulación usa `sale-invoices:cancel` + `pos:supervisor`. Por eso
+> `CAJERO` —sin `sales-credit-notes:create` ni `pos:supervisor`— no puede emitir la NC parcial.
 
 ---
 

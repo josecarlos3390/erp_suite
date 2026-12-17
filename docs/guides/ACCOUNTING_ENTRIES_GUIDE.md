@@ -17,6 +17,14 @@
 
 > **Movimientos de caja del POS (Incremento 1.1 del POS, 2026-12-16):** asiento **Caja ↔ cuenta
 > de contrapartida**, sin IVA ni libros; ver **§12** al final de *Documentos de Pago/Cobro*.
+>
+> **Nota de crédito parcial desde el POS (Incremento 1.2-a del POS, 2026-12-16):** reutiliza el
+> **motor y el asiento de la Nota de Crédito de Venta** (§2): mismo tratamiento de IVA, CxC e
+> ingreso; **el POS no tiene un asiento propio** para la post-venta. En una **FVE directa** la NC
+> devuelve al inventario las líneas inventariables acreditadas (kardex al costo, Dr Inventario /
+> Cr COGS); en una **FRV** **no** mueve stock (la mercadería salió por la entrega). La parte ya
+> cobrada de la factura queda como **saldo a favor** (abono / «Anticipo Clientes»). Ver §2 y
+> [cap. 13 §7](../user-manual/13-pos.md#7-facturas-y-reservas-ver-imprimir-repetir-anular-y-nc).
 
 ---
 
@@ -225,14 +233,15 @@ Línea 5:
 > documentos históricos sigue mostrando su cadena, pero el flujo no está disponible.
 > Producción nace limpia.
 
-> **POS (Fase 0, 2026-12-16).** El POS no tiene un asiento propio distinto del de ventas y
-> cobros: emite **FVE directa** (factura normal, mueve stock) o **FRV con entrega pendiente**
-> (factura de reserva; el stock lo mueve la entrega) y registra cada medio de pago como **pago
-> entrante** aplicado a la factura, con las reglas de esta guía. En la **Fase 1** (planificada, no
-> implementada) los **movimientos de caja** (ingreso/egreso/retiro/entrega) se contabilizarán con
-> el mismo `AccountingEngine`; el **crédito/pago parcial** deja saldo en CxC (no crea un cobro por
-> la parte fiada) y el **QR** se registrará con su cuenta/mapeo, sin integración bancaria. Nada de
-> eso está implementado en Fase 0. Ver [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
+> **POS (Fase 0, incrementos 1.1 y 1.2-a, 2026-12-16).** El POS no tiene un asiento propio
+> distinto del de ventas, cobros y notas de crédito: emite **FVE directa** (factura normal, mueve
+> stock) o **FRV con entrega pendiente** (factura de reserva; el stock lo mueve la entrega) y
+> registra cada medio de pago como **pago entrante** aplicado a la factura, con las reglas de esta
+> guía. Los **movimientos de caja** (ingreso/egreso/retiro/entrega de turno) se contabilizan con el
+> mismo `AccountingEngine` (§12). La **NC parcial** (acción **Devolver / Acreditar**) reutiliza la
+> NC de venta de §2, sin asiento propio del POS. El **crédito/pago parcial** y el **QR** siguen
+> planificados para el incremento 1.3 y no están implementados. Ver
+> [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
 
 > ⚠️ **NC sobre factura YA COBRADA (abono / saldo a favor) — split CxC + Anticipo (2026-08-18):**
 > cuando la NC de venta supera la deuda pendiente de la factura (`debtCovered =
@@ -245,6 +254,20 @@ Línea 5:
 > del socio: `totalCreditedAR = debtCovered` (la NC manual sin factura acredita el
 > total) y `advanceAR = +refundable` al crear el abono, `−amount` al aplicarlo. El
 > Form 200/libros no cambian: la NC total sigue contando completa (Art. 8 inc. b).
+
+> **POS — NC parcial desde el POS (Incremento 1.2-a, 2026-12-16).** La acción **Devolver /
+> Acreditar** del POS crea una **Nota de Crédito de Venta** (Sales Credit Note) por las líneas y
+> cantidades elegidas: es la **misma NC** de esta sección, con su **mismo asiento** (Dr Devolución
+> sobre Ventas / Dr IVA — Débito Fiscal / Cr CxC por la deuda cubierta / Cr Anticipo Clientes por
+> lo reembolsable) y el **mismo tratamiento de IVA** (débito fiscal, no crédito fiscal). **No hay
+> un asiento propio del POS** ni un documento nuevo: el POS orquesta el motor de NC. En una **FVE
+> directa** la NC revierte el stock de las líneas inventariables acreditadas (Dr Inventario / Cr
+> COGS; kardex al costo); en una **FRV** **no** mueve stock (la salida fue la entrega; la
+> devolución física es un documento logístico aparte, aún no disponible desde el POS). Los
+> servicios y artículos no inventariables no mueven stock. La NC **no entra a los libros de
+> compras**; entra al libro de ventas/IVA como cualquier NC. Si la factura estaba cobrada, la
+> parte ya cobrada genera el **abono** descrito arriba; la NC por la deuda pendiente solo reduce
+> la CxC. Ver [cap. 13 §7](../user-manual/13-pos.md#7-facturas-y-reservas-ver-imprimir-repetir-anular-y-nc).
 
 ---
 
@@ -1086,6 +1109,11 @@ Cada línea de asiento DEBE incluir:
 > libros de compras/ventas. El **cierre/arqueo** (Corte X / Cierre Z) **no genera asiento**. Con
 > contabilidad inactiva no hay asiento (el movimiento solo afecta el arqueo). Ver §12 y
 > [cap. 13 §4](../user-manual/13-pos.md#4-movimientos-de-caja).
+>
+> **NC parcial desde el POS:** no agrega una fila nueva a esta tabla: es una **Sales Credit Note**
+> (§2) con el mismo asiento; el POS no genera un asiento propio de post-venta. En FVE directa
+> revierte stock (kardex) de las líneas inventariables; en FRV no mueve stock. Ver §2 y
+> [cap. 13 §7](../user-manual/13-pos.md#7-facturas-y-reservas-ver-imprimir-repetir-anular-y-nc).
 
 ---
 

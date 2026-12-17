@@ -109,6 +109,13 @@ Cuando el cliente tiene un **anticipo/saldo a favor** y pide el dinero:
 > El reembolso **no borra** el cobro original: sale dinero de caja/banco contra el anticipo del
 > cliente.
 
+> **Abono generado por una NC parcial del POS.** Cuando una NC parcial se emite sobre una factura
+> que estaba cobrada (total o parcialmente), la parte ya cobrada queda como **abono del cliente**
+> (cobro con método **Nota de crédito**), visible en **Pagos Recibidos** y reembolsable con
+> **Devolver abono** desde el propio POS (cap. 13 §5.5) o desde aquí con **⋯ → Devolver abono**;
+> también se puede aplicar como **Abono del cliente** en la próxima venta. Ver
+> [cap. 13 §7](13-pos.md#7-facturas-y-reservas-ver-imprimir-repetir-anular-y-nc).
+
 ### 2.5 Cancelar un cobro
 
 **⋯ → Cancelar pago** anula el cobro y revierte su asiento. Si tiene aplicaciones vivas, primero se
@@ -221,13 +228,15 @@ permite **generar ajustes** si hace falta.
 ## 5. Caja y POS
 
 > **Alcance.** Esta sección resume la caja y el POS; el detalle operativo del capítulo está en
-> [**13 · POS**](13-pos.md). El POS es **genérico**; están vigentes la **Fase 0** y el
-> **Incremento 1.1 «caja completa»** (2026-12-16): **movimientos de caja**, **arqueo ciego**,
-> **Corte X / Cierre Z** con movimientos y **reimpresión sellada**, y **reporte de caja**. Los
-> incrementos 2–4 (devoluciones/cambios parciales, NC parcial, crédito/pago parcial, QR, alta
-> rápida de clientes, topes de descuento/precio manual y terminal con almacén/serie/impresión)
-> están **planificados y no implementados** (ver
-> [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md)).
+> [**13 · POS**](13-pos.md). El POS es **genérico**; están vigentes la **Fase 0**, el
+> **Incremento 1.1 «caja completa»** y el **Incremento 1.2-a «post-venta financiera»**
+> (2026-12-16): **movimientos de caja**, **arqueo ciego**, **Corte X / Cierre Z** con movimientos
+> y **reimpresión sellada**, **reporte de caja** y **NC parcial desde el POS** (regla anular vs NC
+> por plazo y saldo a favor). Siguen **planificados y no implementados**: devoluciones y cambios
+> **físicos** desde el POS, reembolso en tarjeta y elección de «no reingresar stock» por línea
+> (incremento 1.2-b); crédito/pago parcial, QR, alta rápida de clientes y topes de
+> descuento/precio (incremento 1.3); y terminal con almacén/serie/impresión (incremento 1.4). Ver
+> [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
 
 ### 5.1 Terminales y sesiones de caja
 
@@ -284,6 +293,16 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 - **Pagos:** efectivo (con **recibido** y **vuelto**), tarjeta, transferencia y **abono del
   cliente**; se pueden mezclar y registrar **referencia** en tarjeta/transferencia. En la Fase 0
   el pago debe cubrir el total exacto (aún no hay crédito/fiado, pago parcial ni QR).
+- **Post-venta (Devolver / Acreditar):** en la pestaña **Facturas** del POS, sobre una factura o
+  reserva **activa**, la acción **Devolver / Acreditar** abre la **NC parcial** (líneas y
+  cantidades, motivo y autorización de supervisor). La regla de plazo es la del ERP: **dentro del
+  plazo de anulación** (por defecto hasta el día 9 del mes siguiente) corresponde **Anular**;
+  **fuera del plazo** —y dentro de `creditNoteMaxDays`, 180 días por defecto, `0` = sin
+  límite— corresponde la **Nota de Crédito**. La NC parcial reutiliza el motor de NC (mismo
+  asiento e IVA; el POS no tiene asiento propio). Si la factura estaba cobrada, la parte ya
+  cobrada queda como **saldo a favor** del cliente: un **abono** visible en **Tesorería → Pagos
+  Recibidos** y reembolsable con **Devolver abono** (o aplicable como **Abono del cliente** en la
+  próxima venta). Detalle en [cap. 13 §7](13-pos.md#7-facturas-y-reservas-ver-imprimir-repetir-anular-y-nc).
 - **Movimientos de caja:** **Movimiento de caja** en el POS con caja abierta (o **Registrar
   movimiento** en el detalle de la sesión): **Ingreso**, **Egreso**, **Retiro** y **Entrega de
   turno**, con **importe**, **motivo** obligatorio, **cuenta de contrapartida** (obligatoria con
@@ -310,15 +329,18 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
   entra a libros**. Detalle en [cap. 13 §4](13-pos.md#4-movimientos-de-caja) y
   [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §12.
 
-> **Incrementos 2–4 (no disponibles aún):** devoluciones/cambios parciales desde el POS, NC
-> parcial, crédito/fiado y pago parcial, QR, alta rápida de clientes, tope de descuento/precio
-> manual y terminal con almacén/serie/impresión. El detalle está en el
+> **Pendiente (no disponible aún):** devoluciones y cambios **físicos** desde el POS, reembolso en
+> tarjeta y elección de «no reingresar stock» por línea (incremento 1.2-b); crédito/fiado y pago
+> parcial, QR y alta rápida de clientes (incremento 1.3); tope de descuento/precio manual
+> (incremento 1.3) y terminal con almacén/serie/impresión (incremento 1.4). El detalle está en el
 > [capítulo 13](13-pos.md) y en el plan.
 
 > **Límite declarado:** la **devolución de abono en efectivo** del POS todavía **no** entra en el
-> esperado por movimientos de caja; queda para los incrementos 2–3. La **entrega de turno** se
+> esperado por movimientos de caja; queda para el incremento 1.3. La **entrega de turno** se
 > registra como movimiento con autorización de supervisor (sin flujo aparte de aceptación del
-> receptor). El **reporte de caja** usa rango por **apertura** de la sesión.
+> receptor). El **reporte de caja** usa rango por **apertura** de la sesión. La NC parcial desde
+> el POS **no revierte stock en una FRV** (la mercadería salió por la entrega) y no hay todavía
+> devolución física ni cambio desde el POS (incremento 1.2-b).
 
 > Si su empresa no usa POS, estas pantallas pueden estar sin datos; no afectan la operatoria del
 > resto de los módulos.
@@ -344,6 +366,9 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 | «Se requiere autorización de supervisor…» al registrar Retiro/Entrega o anular un movimiento | La operación exige un usuario con `pos:supervisor`. | Llame al supervisor para que autorice con sus credenciales (cap. 13 §4). |
 | 403 «No tienes permiso para supervisor en pos» / no aparece la pestaña **Reporte de caja** | El usuario no tiene `pos:supervisor`. | Use un usuario con rol `POS_SUPERVISOR` o un administrador. |
 | El reembolso no descuenta del abono correcto | Se eligió otro cobro/abono. | Repita **Devolver abono** desde la fila correcta. |
+| No deja acreditar: «La factura … está dentro del plazo de anulación (hasta …)… Corresponde ANULARLA» | La factura todavía está dentro del plazo legal de anulación: la corrección es anularla, no acreditarla. | Use **Anular** en la factura (con supervisor) desde el POS o desde Ventas → Facturas (cap. 13 §7.3). |
+| No deja acreditar: «La factura se emitió hace … días y el plazo para acreditarla es de … días (parámetro «días para la nota de crédito»)» | Pasó el tope configurable `creditNoteMaxDays` (180 días por defecto; `0` = sin límite). | La NC contra esa factura ya no procede; el ajuste se registra de otra forma (consulte al contador) o revise el parámetro si la política de la empresa cambió. |
+| El cliente queda con **saldo a favor** después de una NC parcial | La factura estaba cobrada (total o parcialmente); la parte ya cobrada de la NC se convirtió en abono. | Reembólselo con **Devolver abono** (cap. 13 §5.5) o aplíquelo como **Abono del cliente** en la próxima venta; el abono es visible en **Pagos Recibidos**. |
 
 ---
 

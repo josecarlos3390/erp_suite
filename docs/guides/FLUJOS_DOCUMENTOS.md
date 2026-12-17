@@ -25,17 +25,18 @@ Regla de oro:
 > recepción): no se emite una FV/FCP posterior. El flujo «factura final desde reserva» se retiró el
 > 2026-12-16; los documentos legados que lo usaron siguen legibles y no duplican stock/asiento/libros.
 
-> **POS (Fase 0 e Incremento 1.1 «caja completa», 2026-12-16).** El POS no agrega un flujo de
-> facturación: emite **FVE directa** (flujo V2, mueve stock en la propia factura) o **FRV con
-> entrega pendiente** (flujo V1/V3, no mueve stock; lo mueve la **Entrega** posterior). Usa los
-> mismos motores de precio, impuesto, stock, contabilidad y libros. Los **movimientos de caja**
-> del POS (Ingreso, Egreso, Retiro y Entrega de turno) **no son documentos comerciales del
-> flujo**: no van a libros/IVA ni mueven stock, CxC o CxP; afectan el **arqueo** de la sesión y,
-> con contabilidad activa, generan un asiento de Caja contra la cuenta de contrapartida (con
-> contabilidad inactiva son solo operativos). Ver «Movimientos de caja del POS» en §2. La Fase 1
-> (incrementos 2–4) incorporará devoluciones/cambios parciales desde el POS reutilizando
-> **DEV + NC** (sin duplicar la lógica de este documento); está planificada y no implementada.
-> Ver [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md) y manual cap. 13.
+> **POS (Fase 0, incrementos 1.1 «caja completa» y 1.2-a «post-venta financiera», 2026-12-16).**
+> El POS no agrega un flujo de facturación: emite **FVE directa** (flujo V2, mueve stock en la
+> propia factura) o **FRV con entrega pendiente** (flujo V1/V3, no mueve stock; lo mueve la
+> **Entrega** posterior). Usa los mismos motores de precio, impuesto, stock, contabilidad y
+> libros. Los **movimientos de caja** del POS (Ingreso, Egreso, Retiro y Entrega de turno) **no
+> son documentos comerciales del flujo**: no van a libros/IVA ni mueven stock, CxC o CxP; afectan
+> el **arqueo** de la sesión y, con contabilidad activa, generan un asiento de Caja contra la
+> cuenta de contrapartida (con contabilidad inactiva son solo operativos). Ver «Movimientos de
+> caja del POS» en §2. La **NC parcial** del POS reutiliza la **NC** de este documento (sin
+> documento ni asiento propios); la **devolución física** y el **cambio** desde el POS (incremento
+> 1.2-b) reutilizarán **DEV + NC**; están planificados y no implementados. Ver
+> [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md) y manual cap. 13.
 
 ---
 
@@ -95,10 +96,11 @@ COT → FRV (no mueve stock) → DEL (mueve stock ↓) → [NC / ND] + [Devoluci
 - **Van juntas** cuando el cliente devuelve físicamente mercadería que ya estaba
   facturada: Devolución (stock) + NC (financiero).
 - En el flujo directo (V2), la devolución revierte el stock que movió la FV.
-- **Desde el POS (incremento 2, planificado):** la devolución/cambio parcial reutiliza esta misma
-  separación (devolución logística + NC financiera); el POS no crea un documento de devolución
-  ni un asiento propios. En la versión actual (Fase 0 e incremento 1.1) el POS solo ofrece
-  anulación/NC completa con supervisor; la devolución física se hace desde el módulo de ventas.
+- **Desde el POS (Incremento 1.2-a, 2026-12-16):** la **NC parcial** (acción **Devolver /
+  Acreditar**) reutiliza esta misma NC financiera; el POS no crea un documento de devolución ni un
+  asiento propios. La **devolución física** y el **cambio** desde el POS llegan en el incremento
+  1.2-b; mientras tanto, la devolución física se registra en **Ventas → Devoluciones**. El POS
+  ofrece **anular** (dentro del plazo) o **NC parcial** (fuera del plazo), con supervisor.
 
 ### Movimientos de caja del POS (no son documentos comerciales)
 
@@ -138,6 +140,32 @@ Ver [cap. 13 §4 — Movimientos de caja](../user-manual/13-pos.md#4-movimientos
   `reversalJournalEntryId`), devolución del stock si la factura lo movió, y reapertura
   del pedido origen. En el grafo de trazabilidad aparece el nodo **Cancelación**
   (fecha, motivo y usuario). Implementado (2026-08-15).
+
+### POS → NC parcial (FVE/FRV), plazo y saldo a favor
+
+| Paso | FVE directa (la factura movió stock) | FRV con entrega pendiente (el stock lo movió la entrega) |
+|---|---|---|
+| Factura activa | El POS ofrece **Devolver / Acreditar**: líneas y cantidades; **vendido − acreditado = disponible** | Igual |
+| Regla de plazo | **Dentro** del plazo de anulación (día 9 del mes siguiente por defecto, configurable con `annulmentDeadlineEnabled` / `annulmentDeadlineDay`) → **Anular**; **fuera** → **NC** (tope `creditNoteMaxDays`, 180 días por defecto, `0` = sin límite) | Igual |
+| Documento | **Sales Credit Note** (NC parcial) con el motor existente; **sin asiento ni documento propios del POS** | Igual |
+| Stock | La NC revierte el stock de las líneas **inventariables** acreditadas (kardex al costo) | **No mueve stock**: la mercadería salió por la entrega; la devolución física es aparte (ancla entrega; 1.2-b) |
+| Servicios / no inventariables | No mueven stock | No mueven stock |
+| CxC / IVA / ingreso | Acredita CxC, ingreso e IVA débito según el motor de NC; no entra a libros de compras | Igual |
+| Factura cobrada | La parte ya cobrada queda como **abono/saldo a favor** (`IncomingPayment` método «Nota de crédito» / `CREDIT_NOTE`, `isAdvance`): reembolsable con **Devolver abono** o aplicable como **Abono del cliente**; la deuda pendiente solo se reduce | Igual |
+| Factura impaga | La NC solo reduce la deuda | Igual |
+
+- **Un hecho, un instrumento:** mientras la factura está **dentro** del plazo de anulación la
+  corrección es **anular**; **fuera**, la **NC**. El POS no ofrece una operación que el backend vaya
+  a rechazar: el modal explica antes por qué no se puede acreditar. Una factura **anulada** no
+  admite ninguna de las dos (el modal queda bloqueado con el motivo, aunque su fecha caiga dentro
+  de la ventana de anulación).
+- **Límites declarados (1.2-a):** no hay devolución física ni **cambio** desde el POS (1.2-b); no
+  hay reembolso en tarjeta desde el modal; no se elige «no reingresar stock» por línea; no se
+  anula una NC desde el POS (se hace en Ventas → Notas de Crédito); la devolución de abono en
+  efectivo aún no integra el esperado/arqueo (1.3).
+
+Ver [cap. 13 §7 — Facturas y reservas](../user-manual/13-pos.md#7-facturas-y-reservas-ver-imprimir-repetir-anular-y-nc)
+y [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §2.
 
 ---
 
@@ -200,6 +228,7 @@ PREQ → PCOT → PO → FCP (mueve stock ↑) → [NC] + [Devolución]
 - [x] **FRV desde entrega**: la devolución **libera** lo facturable — al crear la FRV desde la entrega (y la FRC desde la recepción) se resta lo ya devuelto: `pendiente = entregado − devuelto − facturado` (helper `sumReturnedQtyByBaseLine`). Implementado (2026-08-15).
 - [x] **Devolución sobre mercadería facturada**: permitida — el límite es `entregado − ya devuelto` (antes se bloqueaba al exceder lo no facturado). El crédito financiero lo da la NC (documentos independientes). Implementado (2026-08-15).
 - [x] **MODELO A (decisión 2026-08-15)**: la **devolución es SIEMPRE logística** (Dr Inventario / Cr COGS) y la **NC revierte lo financiero** (CxC, ingresos, IVA, IT). Se eliminó la reversa financiera condicional de la devolución de venta (`financialReversal` siempre false) — sin riesgo de doble reversa. **Vínculo NC↔DEV**: la devolución expone `creditNoteRequired` cuando la mercadería devuelta ya estaba facturada y el formulario avisa "emite una nota de crédito". Implementado.
+- [x] **Post-venta financiera del POS (Incremento 1.2-a, 2026-12-16)**: la **NC parcial** desde el POS reutiliza la NC financiera; **anular** dentro del plazo de anulación y **NC** fuera de él; en FVE directa la NC devuelve al stock las líneas inventariables y en FRV no mueve stock; el saldo a favor es un abono del cliente. La devolución física y el cambio quedan para el incremento 1.2-b.
 - [ ] **Regla de negocio para elegir V1 vs V2 / C1 vs C2**: ¿configurable por tipo de venta (mostrador → directa, crédito/logística → con entrega) o decisión del usuario al facturar? Recomendado: decisión del usuario con defaults inteligentes.
 - [ ] **Estado de trazabilidad**: unificar el mapa visual por flujo (qué documentos quedan OPEN/PARTIAL/CLOSED en cada eslabón).
 - [ ] **Verificar cuenta de IVA en NC de venta**: el builder revierte contra "IVA — Crédito Fiscal" (decisión documentada en `sales.journal-builder`); validar si debe ser "IVA — Débito Fiscal" para el balance de la deuda tributaria.

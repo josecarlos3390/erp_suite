@@ -135,9 +135,9 @@ La remedición de [`informe-carga.md`](informe-carga.md) H.7 fija el techo prác
 > ese flujo (p. ej. `FVE-1` de `default`/`cliente-a`, `FCP-1`/`FCP-4`) quedan como **históricos**:
 > legibles y cancelables, sin duplicar stock/asiento/libros. **Producción nace limpia.**
 >
-> **POS genérico estándar: Fase 0 e Incremento 1.1 (Caja completa) implementados; Fase 1 inc. 2–4 planificados** (ver [`plan-pos-estandar.md`](plan-pos-estandar.md)).
-> La **Fase 0** quedó implementada el 2026-12-16 (backend `98ac2f91`, frontend `8645214c`; arqueo visible, Corte X/Cierre Z, consumidor final, rol `CAJERO`, reimpresión; evidencia en §4.4/§8.2.1 y ledger T1180). El **Incremento 1.1 — Caja completa** quedó implementado el 2026-12-16 (backend `a42c7106`, frontend `b75eb3ca`: movimientos de caja, arqueo ciego, X/Z con movimientos y sello de reimpresión, reporte de caja; evidencia en §8.2.2 y ledger T1181). La **Fase 1 inc. 2–4**
-> (post-venta, cobro/cliente, terminal/reportes) está **planificada y no implementada**.
+> **POS genérico estándar: Fase 0, Incremento 1.1 (Caja completa) e Incremento 1.2-a (Post-venta financiera: NC parcial) implementados; 1.2-b e inc. 3–4 planificados** (ver [`plan-pos-estandar.md`](plan-pos-estandar.md)).
+> La **Fase 0** quedó implementada el 2026-12-16 (backend `98ac2f91`, frontend `8645214c`; arqueo visible, Corte X/Cierre Z, consumidor final, rol `CAJERO`, reimpresión; evidencia en §4.4/§8.2.1 y ledger T1180). El **Incremento 1.1 — Caja completa** quedó implementado el 2026-12-16 (backend `a42c7106`, frontend `b75eb3ca`: movimientos de caja, arqueo ciego, X/Z con movimientos y sello de reimpresión, reporte de caja; evidencia en §8.2.2 y ledger T1181). El **Incremento 1.2-a — Post-venta financiera** quedó implementado el 2026-12-16 (backend `b1d76420`, frontend `7ef6a696`: Devolver / Acreditar con NC parcial, plazos anular vs NC y saldo a favor; evidencia en §8.2.3 y ledger T1182). **1.2-b**
+> (devoluciones/cambios físicos, reembolsos y arqueo) e **inc. 3–4** (cobro/cliente, terminal/reportes) están **planificados y no implementados**.
 
 ---
 
@@ -971,7 +971,7 @@ Canales: correo/WhatsApp/telefonía definidos por el PO (no inventar herramienta
 | 19 | **`apply-balance` vs `createOne`, `production-issues/receipts.create`, `commission-settlements`** | Bordes de concurrencia/negocio | No bloquean la operación estándar; documentar; corregir si aparecen | Backend / PO | Aceptar o planificar |
 | 20 | **`ListUrlSync`** en listados fuera de `DocumentListBase` | Patrón latente de carrera de URL | No bloquea; corregir en lote posterior | Frontend / PO | Aceptar |
 
-> **POS genérico estándar (seguimiento):** Fase 0 e **Incremento 1.1 (Caja completa)** implementados (2026-12-16; ver [`plan-pos-estandar.md`](plan-pos-estandar.md) §4.4/§8.2.1/§8.2.2 y ledger T1180–T1181); Fase 1 inc. 2–4 planificados (8–12 días hábiles en 4 incrementos). No se declara disponible hasta el cierre de cada incremento.
+> **POS genérico estándar (seguimiento):** Fase 0, **Incremento 1.1 (Caja completa)** e **Incremento 1.2-a (Post-venta financiera: NC parcial)** implementados (2026-12-16; ver [`plan-pos-estandar.md`](plan-pos-estandar.md) §4.4/§8.2.1/§8.2.2/§8.2.3 y ledger T1180–T1182); 1.2-b e inc. 3–4 planificados (8–12 días hábiles en 4 incrementos). No se declara disponible hasta el cierre de cada incremento.
 
 ---
 
