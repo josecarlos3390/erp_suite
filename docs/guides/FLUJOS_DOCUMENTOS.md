@@ -25,20 +25,28 @@ Regla de oro:
 > recepción): no se emite una FV/FCP posterior. El flujo «factura final desde reserva» se retiró el
 > 2026-12-16; los documentos legados que lo usaron siguen legibles y no duplican stock/asiento/libros.
 
-> **POS (Fase 0, incrementos 1.1 «caja completa», 1.2-a «post-venta financiera» y 1.2-b «post-venta
-> física y reembolsos»).** El POS no agrega un flujo de facturación: emite **FVE directa** (flujo
-> V2, mueve stock en la propia factura) o **FRV con entrega pendiente** (flujo V1/V3, no mueve
-> stock; lo mueve la **Entrega** posterior). Usa los mismos motores de precio, impuesto, stock,
-> contabilidad y libros. Los **movimientos de caja** del POS (Ingreso, Egreso, Retiro, Entrega de
-> turno y **Reembolso de abono** `REFUND`) **no son documentos comerciales del flujo**: no van a
-> libros/IVA ni mueven stock, CxC o CxP; afectan el **arqueo** de la sesión. Los cuatro primeros,
-> con contabilidad activa, generan un asiento de Caja contra la cuenta de contrapartida; el
-> **Reembolso de abono** **no genera un segundo asiento**: enlaza el del reembolso del abono
-> (`ADVANCE_REFUND`) y **no se anula desde caja**. Ver «Movimientos de caja del POS» en §2. La
-> **NC parcial** del POS reutiliza la **NC** de este documento (sin documento ni asiento propios):
-> en una FVE directa devuelve stock solo de las líneas con **`restock`** marcado (desmarcarlo
-> acredita igual sin kardex); en una **FRV** no mueve stock. El **cambio** desde el POS es
-> **asistido**: **NC + venta nueva** (FVE directa) cobrada con **Abono del cliente** y la
+> **POS (Fase 0, incrementos 1.1 «caja completa», 1.2-a «post-venta financiera», 1.2-b «post-venta
+> física y reembolsos» y 1.3-a «cobro con pago parcial, crédito/fiado y QR»).** El POS no agrega
+> un flujo de facturación: emite **FVE directa** (flujo V2, mueve stock en la propia factura) o
+> **FRV con entrega pendiente** (flujo V1/V3, no mueve stock; lo mueve la **Entrega** posterior).
+> Usa los mismos motores de precio, impuesto, stock, contabilidad, libros y **cobros**. En
+> **1.3-a**, la venta puede cobrarse **en parte** y dejar el resto **a crédito (fiado)**: el
+> crédito **no es un cobro** ni un documento, deja la factura **OPEN** con saldo y el saldo vive en
+> **CxC**; cada medio real (efectivo, tarjeta, transferencia, **QR** o abono del cliente) es un
+> **cobro** aplicado con `PaymentReconciliation`; el **QR** es un cobro `PaymentMethod.QR` con
+> **referencia** obligatoria, **sin integración bancaria** (conciliación manual) y con el **mapeo
+> de Banco** (`INCOMING_PAYMENT / BANK`), sin cuenta QR propia; el **override** de crédito
+> (`credit:override` + motivo + supervisor) queda en `AuditLog` `CREDIT_OVERRIDE` y no cambia el
+> asiento. Ver «POS → cobro con pago parcial, crédito (fiado) y QR» en §2. Los **movimientos de
+> caja** del POS (Ingreso, Egreso, Retiro, Entrega de turno y **Reembolso de abono** `REFUND`)
+> **no son documentos comerciales del flujo**: no van a libros/IVA ni mueven stock, CxC o CxP;
+> afectan el **arqueo** de la sesión. Los cuatro primeros, con contabilidad activa, generan un
+> asiento de Caja contra la cuenta de contrapartida; el **Reembolso de abono** **no genera un
+> segundo asiento**: enlaza el del reembolso del abono (`ADVANCE_REFUND`) y **no se anula desde
+> caja**. La **NC parcial** del POS reutiliza la **NC** de este documento (sin documento ni asiento
+> propios): en una FVE directa devuelve stock solo de las líneas con **`restock`** marcado
+> (desmarcarlo acredita igual sin kardex); en una **FRV** no mueve stock. El **cambio** desde el
+> POS es **asistido**: **NC + venta nueva** (FVE directa) cobrada con **Abono del cliente** y la
 > diferencia por los medios del POS, no un documento nuevo. La **devolución física de una FRV**
 > sigue siendo **Ventas → Devoluciones** (ancla `DELIVERY`), no la crea el POS. Ver
 > [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md) y manual cap. 13.
@@ -199,6 +207,48 @@ Devoluciones**.
 Ver [cap. 13 §7 — Facturas y reservas](../user-manual/13-pos.md#7-facturas-y-reservas-ver-imprimir-repetir-anular-y-nc)
 y [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §2.
 
+### POS → cobro con pago parcial, crédito (fiado) y QR (Incremento 1.3-a)
+
+La venta del POS sigue siendo **FVE directa** o **FRV con entrega pendiente** (V1/V2/V3); lo que
+cambia es **cómo se cobra**. El POS no agrega un documento de venta ni un asiento propios:
+
+| Pieza | Documento | Efecto |
+|---|---|---|
+| **Venta** | FVE directa o FRV (Sale Invoice) | Asiento de venta normal: **Dr CxC (total) / Cr Ventas + IVA**; si hay crédito, la factura nace **OPEN** con `paidAmount` y `balanceDue` |
+| **Pagado** (efectivo, tarjeta, transferencia, **QR**) | **Incoming Payment** (uno por medio) + `PaymentReconciliation` | **Dr Caja/Banco (mapeo) / Cr CxC** |
+| **Pagado** con **abono del cliente** | Aplica un anticipo existente (no crea cobro nuevo) | **Dr Anticipo de clientes / Cr CxC** |
+| **Crédito (fiado)** | **No es documento**: es el saldo de la factura | **No crea cobro ni asiento**: queda en **CxC**; el socio refleja lo facturado y lo cobrado |
+| **QR** | Incoming Payment con `PaymentMethod.QR` y `referenceNo` (obligatorio; se guarda **recortado**) | **Dr Banco** (mapeo `INCOMING_PAYMENT / BANK`) / Cr CxC; **sin integración bancaria**: conciliación manual con el extracto |
+| **Override** (política `block` + exceso de cupo) | Autorización de supervisor con `pos:supervisor` + `credit:override` + **motivo** | `AuditLog` **`CREDIT_OVERRIDE`**; **no cambia el asiento** |
+| **Saldo pendiente** | Factura **OPEN** con `balanceDue` | Se cobra después en **Tesorería → Pagos Recibidos** (cobro normal, cap. 10 §2): **Dr Caja/Banco / Cr CxC**; no se cobra desde el POS en 1.3-a |
+
+- **Consumidor final, cliente inactivo o bloqueado:** no accede a crédito. La venta al consumidor
+  final (incluida la **venta menor** Art. 16) no lleva parte a crédito; el POS no ofrece la opción
+  y el backend la rechaza. A un cliente inactivo/bloqueado no se le vende a crédito.
+- **Cupo y política:** el POS muestra el panel **Cupo del cliente** (**Cupo, Consumido, Disponible,
+  Política** y **A crédito**) con
+  `GET /credit/partners/:partnerId` (la **misma fórmula** de `CreditService`; no hay una segunda
+  aritmética). La política del tenant es `SystemSettings.creditPolicyMode`: **`off`** (sin control;
+  el POS no inventa un cupo), **`warn`** (avisa y permite) y **`block`** (bloquea si se excede; con
+  `credit:override`, supervisor y **motivo** se autoriza la excepción). Si el cliente no tiene
+  cupo o la política está `off`, el POS lo advierte y permite.
+- **Arqueo de caja:** solo el **efectivo** cobrado entra al esperado; **QR**, transferencia,
+  tarjeta, abono y **crédito** no tocan el cajón. El **reporte de caja** muestra **QR** en **Por
+  método**; el **crédito no es un método de cobro** y no aparece como método (sí en las ventas
+  totales y en CxC). Ver [cap. 13 §8 y §10](../user-manual/13-pos.md#10-reporte-de-caja).
+- **IVA y libros:** no cambian por el método de pago ni por el crédito: la factura registra el
+  total y su IVA como cualquier venta.
+
+**Límites declarados (1.3-a):** sin integración bancaria ni conciliación automática del QR (solo
+referencia y conciliación manual); sin cuenta contable QR propia (mapeo de Banco); el crédito no es
+un método de cobro ni genera asiento; no se genera un anticipo nuevo desde el POS; no hay
+financiación en cuotas desde el POS (los términos de pago son los de la factura/ERP); la política
+`warn` no bloquea; `off` no evalúa el cupo; sin alta rápida de cliente, tope de descuento ni precio
+manual en este incremento (**1.3-b**); sin E2E UI nuevo.
+
+Ver [cap. 13 §5 — Vender](../user-manual/13-pos.md#5-vender) y
+[`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §13.
+
 ---
 
 ## 3. COMPRAS
@@ -262,6 +312,7 @@ PREQ → PCOT → PO → FCP (mueve stock ↑) → [NC] + [Devolución]
 - [x] **MODELO A (decisión 2026-08-15)**: la **devolución es SIEMPRE logística** (Dr Inventario / Cr COGS) y la **NC revierte lo financiero** (CxC, ingresos, IVA, IT). Se eliminó la reversa financiera condicional de la devolución de venta (`financialReversal` siempre false) — sin riesgo de doble reversa. **Vínculo NC↔DEV**: la devolución expone `creditNoteRequired` cuando la mercadería devuelta ya estaba facturada y el formulario avisa "emite una nota de crédito". Implementado.
 - [x] **Post-venta financiera del POS (Incremento 1.2-a, 2026-12-16)**: la **NC parcial** desde el POS reutiliza la NC financiera; **anular** dentro del plazo de anulación y **NC** fuera de él; en FVE directa la NC devuelve al stock las líneas inventariables y en FRV no mueve stock; el saldo a favor es un abono del cliente.
 - [x] **Post-venta física y reembolsos del POS (Incremento 1.2-b)**: la NC parcial de una **FVE directa** devuelve stock por línea solo si **«Reingresar al stock»** está marcado (`restock`, por defecto `true`); `restock=false` acredita igual sin inventario/kardex. En una **FRV** la NC no mueve stock y la devolución física sigue en **Ventas → Devoluciones**. **Devolver abono en efectivo** desde el POS con caja abierta se registra como movimiento de caja **Reembolso de abono** (`REFUND`) que **baja el esperado**, enlaza el asiento `ADVANCE_REFUND` (sin segundo asiento) y **no se anula desde caja**; por transferencia no afecta el arqueo. El **cambio** es **asistido** (NC + venta nueva con Abono del cliente y diferencia); no se implementan reembolso en tarjeta ni pantalla combinada de cambio.
+- [x] **Cobro con pago parcial, crédito (fiado) y QR del POS (Incremento 1.3-a)**: la venta puede cobrarse en parte y dejar el resto **a crédito**, que **no es un cobro** sino el saldo en **CxC** de la factura (**OPEN** con `balanceDue`); los pagos reales son **Incoming Payment** aplicados con `PaymentReconciliation` (Dr Caja/Banco / Cr CxC). El **QR** es un cobro `PaymentMethod.QR` con **referencia** obligatoria y **mapeo de Banco** (`INCOMING_PAYMENT / BANK`), **sin integración bancaria** (conciliación manual). El **cupo** se lee de `GET /credit/partners/:partnerId` (misma fórmula de `CreditService`) y la **política** `off`/`warn`/`block` es la del tenant; el exceso con `block` se autoriza con `pos:supervisor` + `credit:override` + **motivo** y queda `AuditLog` **`CREDIT_OVERRIDE`** (no cambia el asiento). El **arqueo** sigue sumando solo efectivo; el reporte de caja muestra QR en **Por método**. Sin alta rápida, tope de descuento ni precio manual (1.3-b).
 - [ ] **Regla de negocio para elegir V1 vs V2 / C1 vs C2**: ¿configurable por tipo de venta (mostrador → directa, crédito/logística → con entrega) o decisión del usuario al facturar? Recomendado: decisión del usuario con defaults inteligentes.
 - [ ] **Estado de trazabilidad**: unificar el mapa visual por flujo (qué documentos quedan OPEN/PARTIAL/CLOSED en cada eslabón).
 - [ ] **Verificar cuenta de IVA en NC de venta**: el builder revierte contra "IVA — Crédito Fiscal" (decisión documentada en `sales.journal-builder`); validar si debe ser "IVA — Débito Fiscal" para el balance de la deuda tributaria.

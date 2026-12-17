@@ -2,14 +2,19 @@
 
 > **Para quién es esta guía:** para quien opera la caja en el mostrador. No necesita saber
 > contabilidad ni configuración: aquí está lo que se hace antes, durante y después del turno.
-> Cubre la **Fase 0**, los **Incrementos 1.1 «caja completa»**, **1.2-a «post-venta financiera»**
-> y **1.2-b «post-venta física y reembolsos»** del POS genérico estándar: **movimientos de caja**
-> (incluido el **Reembolso de abono** en el arqueo), **arqueo ciego**, **Corte X / Cierre Z** con
-> reimpresión sellada, **Reporte de caja** para supervisores, **devolver / acreditar** (NC
-> parcial con supervisor, **reingreso selectivo al stock** y saldo a favor) y **cambio asistido**.
-> Lo que aún no está: devolución física de una **FRV** desde el POS (se registra en **Ventas →
-> Devoluciones**), reembolso en **tarjeta**, pantalla combinada de cambio/venta automática,
-> crédito/fiado, QR, alta rápida de clientes y topes de descuento/precio (incrementos 1.3 y 1.4).
+> Cubre la **Fase 0**, los **Incrementos 1.1 «caja completa»**, **1.2-a «post-venta financiera»**,
+> **1.2-b «post-venta física y reembolsos»** y **1.3-a «cobro con pago parcial, crédito/fiado y
+> QR»** del POS genérico estándar: **movimientos de caja** (incluido el **Reembolso de abono** en
+> el arqueo), **arqueo ciego**, **Corte X / Cierre Z** con reimpresión sellada, **Reporte de
+> caja** para supervisores, **devolver / acreditar** (NC parcial con supervisor, **reingreso
+> selectivo al stock** y saldo a favor), **cambio asistido**, **pago parcial**, **venta a crédito
+> (fiado)** con cupo, política y autorización de excepción, y **cobro con QR** (referencia
+> obligatoria; sin integración bancaria). Lo que aún no está: devolución física de una **FRV**
+> desde el POS (se registra en **Ventas → Devoluciones**), reembolso en **tarjeta**, pantalla
+> combinada de cambio/venta automática, alta rápida de clientes y topes de descuento/precio
+> (incremento 1.3-b), integración bancaria del QR y terminal con almacén/serie/impresión
+> (incremento 1.4). El POS tampoco cobra el saldo de una factura con crédito ni crea anticipos
+> nuevos.
 >
 > **Manual completo:** [capítulo 13 · POS](../user-manual/13-pos.md).
 
@@ -54,7 +59,8 @@ Con la caja abierta ya puede **vender** (§3), **registrar movimientos de caja**
 
 1. **Elija el cliente.** Si el POS ya muestra al **Consumidor final**, puede dejarlo así; si no,
    seleccione el cliente. (Si el cliente no existe, pida que lo creen en **Datos Maestros →
-   Partners**; el alta rápida desde el POS todavía no está.)
+   Partners**; el alta rápida desde el POS todavía no está.) Para **vender a crédito (fiado)** el
+   cliente tiene que estar **identificado y activo**: al consumidor final no se le ofrece crédito.
 2. **Agregue los artículos:** búsquelos por nombre/código, pase el **lector de código de barras** o
    toque la tarjeta del producto. Ajuste **cantidad**, **unidad de medida**, **descuento**, **lote**
    o **serie** si hace falta y pulse **Agregar al carrito**.
@@ -64,28 +70,164 @@ Con la caja abierta ya puede **vender** (§3), **registrar movimientos de caja**
    - **Factura directa:** el cliente se lleva la mercadería ahora; **descuenta inventario**.
    - **Factura con entrega pendiente:** la mercadería se entrega después; **no descuenta
      inventario** (lo hace la entrega).
-   - Agregue el o los **medios de pago** (ver punto 4 de esta guía).
+   - Agregue el o los **medios de pago** (ver §4): efectivo, tarjeta, transferencia, **QR**,
+     **abono del cliente** o **crédito (fiado)**. Puede cobrar una **parte** y dejar el resto a
+     crédito; el checkout muestra **Total**, **Pagado**, **A crédito** y **Restante**.
 5. Pulse **Completar Venta**. Si todo está bien, aparece **¡Venta Exitosa!** con el código. Pulse
    **Imprimir ticket** para abrir el PDF del ticket (formato rollo) y luego **Nueva Venta**.
 
 > **Ojo con la factura directa:** mueve stock en el acto. Si la mercadería se va a entregar
 > después, elija **Factura con entrega pendiente**.
 
+> **Ojo con el crédito:** el **crédito (fiado)** no es un pago: la factura queda **Abierta** con
+> saldo pendiente en CxC y el cajón no lo recibe. El saldo se cobra después en **Tesorería →
+> Pagos Recibidos**, no desde el POS. El **QR** se registra con su referencia, pero **no** confirma
+> la acreditación del banco (conciliación manual).
+
 ---
 
-## 4. Cobrar: efectivo, mixto y vuelto
+## 4. Cobrar: efectivo, mixto, pago parcial, crédito y QR
+
+En **Finalizar Venta** el checkout muestra siempre cuatro totales: **Total**, **Pagado**, **A
+crédito** y **Restante**. **Pagado** es lo que el cliente paga con medios que mueven dinero
+(efectivo, tarjeta, transferencia, QR y abono); **A crédito** es lo que queda fiado; **Restante**
+es lo que falta. **Completar Venta** se habilita recién cuando **Pagado + A crédito = Total**; si
+falta verá «Faltan Bs X por cobrar o asignar a crédito.» y si se pasa, «El pago excede el total.».
+
+Los botones para agregar medios son **Efectivo**, **Tarjeta**, **Transferencia**, **QR** (si está
+permitido), **Abono del cliente** (si el cliente tiene abonos con saldo) y **Crédito (fiado)**
+(solo cliente identificado y activo). Puede mezclar los que necesite.
+
+### 4.1 Efectivo, mixto y vuelto
 
 - **Efectivo:** escriba el **Monto** que cubre la venta y, si el cliente entregó más, escriba lo
   que entregó en **Recibido**. La pantalla muestra el **Cambio**; el monto que se imputa a la
   venta es el **Monto**, no lo recibido.
 - **Tarjeta o transferencia:** escriba el **Monto** y la **Referencia** (número de voucher o de
-  transferencia).
+  transferencia; opcional).
 - **Abono del cliente:** si el cliente tiene un anticipo con saldo, aparece **Abono del cliente**;
   elija el abono y el importe a usar.
-- **Pago mixto:** agregue varios medios (por ejemplo efectivo + tarjeta + abono) hasta que la suma
-  cubra el **Total**. Si falta, la pantalla muestra el **Faltante** y no deja completar.
+- **Pago mixto:** agregue varios medios (por ejemplo efectivo + tarjeta + QR + abono) hasta que
+  **Pagado + A crédito** iguale el **Total**.
 - **Si se pasa de monto:** el sistema rechaza el pago excedido. No escriba de más en **Monto**:
   escriba el importe de la venta y ponga lo que recibió en **Recibido**.
+
+### 4.2 Cobrar en partes (pago parcial)
+
+El cliente paga una **parte** y el resto queda para después (a **crédito** o con otro medio):
+
+> **Ojo: al abrir el checkout, el POS precarga Efectivo por el Total.** Si pulsa **Crédito (fiado)**
+> con ese efectivo por defecto como único pago, el POS **reemplaza el efectivo por el crédito** y
+> la venta queda **100 % a crédito**. Para cobrar en partes, baje primero el **Efectivo** a la
+> parte que el cliente paga y luego agregue **Crédito (fiado)** (toma el restante); o agregue el
+> crédito y baje el **Monto** a fiar, y agregue después Efectivo/Tarjeta/QR por el restante.
+
+1. Si el checkout abrió con **Efectivo** por el Total, baje el **Monto** de efectivo a la **parte**
+   que el cliente paga (o quite la fila si no paga nada en efectivo).
+2. Mire **Pagado** y **Restante**: lo que falta.
+3. Pulse **Crédito (fiado)** y escriba el **Monto** a fiar o use **Asignar restante a crédito**
+   (lleva a la fila de crédito lo que falta para igualar el **Total**).
+4. Verifique **Total = Pagado + A crédito** y que **Restante** sea 0.
+5. Pulse **Completar Venta**.
+
+**Ejemplo:** total **Bs 100,00**; el cliente paga **Bs 60,00** en efectivo y **Bs 40,00** a
+crédito. La pantalla muestra **Total 100,00 · Pagado 60,00 · A crédito 40,00 · Restante 0,00**.
+El cajón suma solo **Bs 60,00**; la factura queda **Abierta** con **saldo pendiente** de Bs 40,00
+en CxC, que se cobra después en **Tesorería → Pagos Recibidos** (no desde el POS).
+
+> **El crédito no es un cobro.** No aparece como **Pagado** ni en **Pagos Recibidos** como cobro;
+> queda como saldo de la factura. Si el cliente paga con **Abono del cliente**, el abono sí se
+> aplica; el resto puede ir a crédito.
+
+### 4.3 Vender a crédito (fiado): cliente, cupo, política y autorización
+
+Una venta a **crédito (fiado)** deja una parte del total pendiente de pago y la factura
+**Abierta** con saldo en CxC. **No** toca el cajón ni el arqueo.
+
+**Solo cliente identificado y activo.** No se vende a crédito al **consumidor final** (cliente
+genérico) ni a un cliente **inactivo**, **bloqueado** o fuera de vigencia. En esos casos el botón
+**Crédito (fiado)** no aparece y verá uno de estos avisos:
+
+- «El crédito requiere un cliente identificado; no está disponible para el consumidor final.»
+- «El cliente no está activo; el crédito no está disponible.»
+- «El cliente está bloqueado; el crédito no está disponible.»
+
+> **Venta 100 % a crédito:** con el checkout recién abierto (Efectivo precargado por el Total),
+> pulse **Crédito (fiado)**: el POS **reemplaza** el efectivo por el crédito por el Total. Para una
+> venta mixta, vea **§4.2**.
+
+**El panel de cupo.** Con un cliente identificado y activo, el checkout muestra **Cupo del cliente** con
+**Cupo**, **Consumido**, **Disponible**, **Política** y **A crédito** (lo fiado en esta venta).
+Esos números son los del cliente (no los inventa el POS).
+
+**La política de la empresa** decide qué pasa si el crédito excede el cupo:
+
+| Si… | Verá | ¿Puede completar? |
+|---|---|---|
+| El crédito está dentro del cupo | «El crédito está dentro del cupo disponible.» | **Sí** |
+| El cliente no tiene cupo, o la política está **Desactivada (off)** | «Sin cupo configurado / política desactivada: el POS no inventa un cupo; el fiado se registra sin control.» | **Sí** |
+| La política es **Avisar (warn)** y se excede | «El crédito excede el cupo disponible (Bs X). La política es “avisar”: se permite.» | **Sí** |
+| La política es **Bloquear (block)** y se excede | «El crédito excede el cupo disponible (Bs X). La política es “bloquear”: se requiere autorización de un supervisor.» | **No** hasta que un supervisor autorice |
+
+**Autorización de excepción (cuando bloquea).** Si la política es **Bloquear** y el crédito
+excede el cupo, el checkout muestra el bloque **Autorización de excepción**:
+
+1. Escriba el **Motivo de la excepción** (obligatorio; por ejemplo «compra autorizada por
+   gerencia — cliente estratégico»).
+2. Pida a un **supervisor** (con rol `POS_SUPERVISOR` y permiso `credit:override`, o a un
+   administrador) que escriba su **Usuario del supervisor** y **Contraseña**.
+3. Pulse **Autorizar excepción (supervisor)** (el botón se habilita recién con motivo, usuario y
+   contraseña completos). Cuando dice **«Excepción autorizada por <usuario>.»** recién se habilita
+   **Completar Venta**. La validez real la comprueba el backend al confirmar; si la rechaza, el
+   error sale en el popup y hay que volver a autorizar.
+
+Se piden **siempre** supervisor y motivo (también al administrador): no hay atajo de solo motivo.
+Usted **no** puede autorizar con sus credenciales de cajero. Si el backend rechaza la excepción,
+el popup muestra el mensaje («El motivo de la excepción de crédito es obligatorio», «La excepción
+de crédito requiere autorización de supervisor con motivo» o «El supervisor no tiene permiso para
+autorizar excepciones de crédito (credit:override).»). Si un supervisor no tiene `credit:override`
+(por ejemplo, un `POS_SUPERVISOR` antiguo sin re-sembrar), llame a un administrador.
+
+**Después de la venta:** el modal de éxito muestra **«A crédito: Bs X · Saldo pendiente: Bs X»**
+y la factura queda **Abierta** con saldo en CxC. Ese saldo **no se cobra desde el POS**: se cobra
+en **Tesorería → Pagos Recibidos** aplicándolo a la factura. El crédito no cambia el IVA ni el
+arqueo; la excepción queda auditada (motivo, supervisor y números del cupo).
+
+### 4.4 Cobrar con QR
+
+**QR** es un pago **registrado** con una **referencia**; **no hay integración bancaria**: el POS
+anota el pago, **no** confirma que el banco lo haya acreditado. La conciliación es **manual**.
+
+1. Pulse **QR** (si no aparece, el ajuste **Permitir pago QR** está desactivado en Ajustes → POS,
+   sección **POS — Pago QR**; verá «El pago QR está deshabilitado en la configuración del POS.»).
+2. Escriba el **Monto** y la **Referencia \*** en el campo **«N° de operación / referencia»**.
+   **La referencia es obligatoria** y se guarda sin espacios sobrantes: si falta o queda en
+   blanco, verá «El pago QR requiere una referencia para conciliar.».
+3. Lea el aviso: **«QR: el POS registra el pago con su referencia; no hay integración bancaria ni
+   confirmación automática de la acreditación. La conciliación es manual.»**
+4. Puede agregar **más de un pago QR** (cada uno con su referencia) o mezclarlo con otros medios.
+5. Complete la venta. El pago queda como cobro **QR** y la referencia se ve en **Tesorería →
+   Pagos Recibidos**.
+
+**Para su caja:** el **QR no entra al cajón** y **no cambia el efectivo esperado** (solo suma
+efectivo). Sí aparece en el **desglose por método** de la sesión, del Corte X, del Cierre Z y del
+Reporte de caja. La **conciliación** con el extracto del banco es manual (pida el extracto al
+supervisor/contador). El QR **no** es un destino de **Devolver abono**.
+
+**Errores comunes de cobro**
+
+| Lo que ve | Qué hacer |
+|---|---|
+| «Faltan Bs X por cobrar o asignar a crédito.» | Agregue un medio, suba el monto o pulse **Asignar restante a crédito** (si el cliente puede). |
+| «El pago excede el total.» | Corrija el **Monto**; para el vuelto use **Recibido** (no escriba de más en **Monto**). |
+| No aparece el botón **Crédito (fiado)** | El cliente es el **consumidor final**, está inactivo/bloqueado o ya hay una fila de crédito (solo se permite una). |
+| «El monto a crédito debe ser mayor que 0.» | Escriba un monto mayor a cero o use **Asignar restante a crédito**. |
+| «No hay saldo restante para asignar a crédito.» | La venta ya está cubierta por una combinación de pagos: no hace falta crédito. Complete con los medios cargados o reduzca un pago para dejar **Restante**. (Con el efectivo por defecto como único pago, el POS lo reemplaza por el crédito.) |
+| «El crédito excede el cupo disponible (Bs X). La política es “bloquear”…» | Pida la **Autorización de excepción** (motivo + supervisor con `credit:override`) o cobre una parte mayor. |
+| «El pago QR requiere una referencia para conciliar.» | Escriba la referencia (N° de operación). |
+| No aparece el botón **QR** / «El pago QR está deshabilitado…» | El ajuste **Permitir pago QR** está desactivado; cobre con otro medio o pida que lo activen. |
+| «El supervisor no tiene permiso para autorizar excepciones de crédito (credit:override).» | Llame a un supervisor con ese permiso o a un administrador (cap. 05). |
+| La factura quedó **Abierta** con saldo y no se cobra desde el POS | Es el comportamiento esperado del crédito: cobre el saldo en **Tesorería → Pagos Recibidos**. |
 
 ---
 
@@ -405,7 +547,8 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
    - **Diferencia = contado − esperado.** Si contó más, es sobrante; si contó menos, es faltante.
    - El esperado es **saldo inicial + lo cobrado en efectivo de las ventas + ingresos − egresos −
      retiros − entregas − reembolsos de abono** (solo movimientos vigentes). La tarjeta, la
-     transferencia y el abono **no** entran al cajón; los movimientos anulados no suman.
+     transferencia, el **QR**, el abono y el **crédito (fiado)** **no** entran al cajón; los
+     movimientos anulados no suman.
    - Con **arqueo ciego** activo y si usted no es supervisor, el modal le pedirá solo **Efectivo
      contado** y mostrará el aviso; el esperado y la diferencia se publican al cerrar.
    - Si devolvió un abono **en efectivo** con caja abierta, esa salida **ya está** en el esperado
@@ -453,6 +596,17 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 | Stock insuficiente | Revise la cantidad/almacén. Si la mercadería llega después, use **Factura con entrega pendiente** y coordine la entrega. |
 | «El pago es insuficiente…» | Agregue otro medio o suba el monto. |
 | «El pago excede el total…» | Escriba el importe de la venta en **Monto** y lo recibido en **Recibido**. |
+| «Faltan Bs X por cobrar o asignar a crédito.» / «El pago excede el total.» | Ajuste los montos o pulse **Asignar restante a crédito**; **Completar Venta** se habilita recién cuando **Pagado + A crédito = Total**. |
+| No aparece el botón **Crédito (fiado)** | El cliente es el **consumidor final**, está inactivo/bloqueado o ya hay una fila de crédito. Elija un cliente identificado y activo; solo se permite una fila de crédito. |
+| «El crédito requiere un cliente identificado; no está disponible para el consumidor final.» / «El cliente no está activo; el crédito no está disponible.» / «El cliente está bloqueado; el crédito no está disponible.» | El crédito solo aplica a un cliente identificado y activo. Elija otro cliente o cobre con otros medios. |
+| «El crédito excede el cupo disponible (Bs X). La política es “bloquear”…» | Pida la **Autorización de excepción** (motivo + supervisor con `credit:override`) o cobre una parte mayor; vea §4.3. |
+| «El motivo de la excepción de crédito es obligatorio» / «La excepción requiere motivo y credenciales de supervisor.» | Complete el **Motivo de la excepción** y pida al supervisor su usuario y contraseña; pulse **Autorizar excepción (supervisor)**. |
+| «El supervisor no tiene permiso para autorizar excepciones de crédito (credit:override).» | Llame a un supervisor con `credit:override` o a un administrador; en un tenant existente ese rol puede no tenerlo (no se backfillea). |
+| «No se pudo consultar el cupo del cliente; el POS no bloquea: el backend validará el crédito al confirmar.» | No se pudo leer el panel de cupo: el POS **no bloquea** por ese error. Puede continuar; el backend valida el cupo al confirmar. Si persiste, avise al supervisor. |
+| No aparece el botón **QR** / «El pago QR está deshabilitado en la configuración del POS.» | El ajuste **Permitir pago QR** está desactivado en Ajustes → POS; cobre con otro medio o pida que lo activen. |
+| «El pago QR requiere una referencia para conciliar.» | Escriba la **Referencia \*** (N° de operación) del pago QR; el POS no lo envía sin ella. |
+| El **QR** no aparece en el cajón / la diferencia no cambia por un QR | Es el comportamiento esperado: el QR **no** entra al arqueo (solo suma efectivo); sí aparece en el desglose por método. La conciliación con el banco es manual. |
+| La factura quedó **Abierta** con **saldo pendiente** y no se cobra desde el POS | El **crédito (fiado)** deja saldo en CxC: cobre el saldo en **Tesorería → Pagos Recibidos** aplicándolo a la factura. |
 | «El pedido ya está facturado…» | No lo cargue otra vez; use la factura existente. |
 | «El usuario no tiene permisos de supervisor de caja» / credenciales inválidas | Llame a un supervisor activo con rol `POS_SUPERVISOR` o a un administrador. |
 | 403 «No tienes permiso para … en pos» al abrir la factura o acreditar | Su rol no tiene el permiso del POS (`pos:view`/`pos:create`) o falta la autorización de supervisor. Pida al administrador el rol/permiso (cap. 05). |
@@ -477,20 +631,27 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 - **Antes:** terminal asignada, almacén de la sucursal, tasa del día, caja abierta; si usa
   contabilidad, sepa qué **cuenta de contrapartida** corresponde a cada movimiento.
 - **Durante:** factura directa si se lleva la mercadería; entrega pendiente si se entrega después;
-  verifique el cliente y el vuelto. Registre los **movimientos de caja** en cuanto ocurran; un
+  verifique el cliente y el vuelto. Si cobra **en partes**, mire **Pagado**, **A crédito** y
+  **Restante**; si vende **a crédito**, use un cliente identificado y activo y revise el **panel
+  de cupo** (con política `block`, pida la autorización del supervisor con motivo). Si cobra por
+  **QR**, exija la **referencia** y recuerde que el POS no confirma la acreditación del banco.
+  Registre los **movimientos de caja** en cuanto ocurran; un
   Retiro o una Entrega de turno exige supervisor. Si un movimiento se registra mal, **no se
   edita**: pida al supervisor **anularlo** y, si hace falta, registre uno nuevo. Un **Reembolso
   de abono** (`REFUND`) no se anula desde caja: si devuelve efectivo, use **Devolver abono** con
   caja abierta; si no la hay, reembolse por transferencia.
 - **Al cerrar:** revise los movimientos (incluidos los **reembolsos de abono**), cuente el
   efectivo (sin ver el esperado si hay **arqueo ciego**), consolide ventas menores si aplica,
-  registre el contado, revise la diferencia e imprima el **Z**. Si necesita una copia, use
+  registre el contado, revise la diferencia e imprima el **Z**. Recuerde que las ventas con
+  **crédito (fiado)** quedan **Abiertas** con saldo en CxC y que las de **QR** están en el
+  desglose por método, no en el cajón. Si necesita una copia, use
   **Reimprimir cierre (Z)** (con sello).
 - **Si hay algo raro:** no invente el cierre; llame al supervisor y deje la observación escrita.
 
-*Guía de Fase 0, Incrementos 1.1 «caja completa», 1.2-a «post-venta financiera» y 1.2-b
-«post-venta física y reembolsos». Lo que aún no está: devolución física de una **FRV** desde el
-POS (se registra en Ventas → Devoluciones), reembolso en **tarjeta** desde el POS, pantalla
-combinada de cambio/venta automática, crédito/pago parcial, QR, alta rápida, topes de
-descuento/precio, terminal con almacén/serie/impresión y Reporte de caja para cajeros; está
+*Guía de Fase 0, Incrementos 1.1 «caja completa», 1.2-a «post-venta financiera», 1.2-b
+«post-venta física y reembolsos» y 1.3-a «cobro con pago parcial, crédito/fiado y QR». Lo que
+aún no está: devolución física de una **FRV** desde el POS (se registra en Ventas →
+Devoluciones), reembolso en **tarjeta** desde el POS, pantalla combinada de cambio/venta
+automática, alta rápida de clientes y topes de descuento/precio (1.3-b), integración bancaria del
+QR, terminal con almacén/serie/impresión y Reporte de caja para cajeros; está
 planificado y no disponible.*

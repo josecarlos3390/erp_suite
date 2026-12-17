@@ -300,6 +300,14 @@ La FRV registra la parte financiera y fiscal **sin mover stock**. Se usa como **
 > descarga stock). Usa los mismos motores de precio, impuesto, stock, contabilidad, cobros y
 > libros que el resto de Ventas; no es un flujo de facturación distinto. El detalle operativo,
 > pagos, ticket PDF, Corte X y Cierre Z están en el [capítulo 13](13-pos.md).
+>
+> **Factura del POS con saldo (venta a crédito).** Cuando una venta del POS se cobra en parte y el
+> resto queda a **crédito (fiado)**, la factura (FVE o FRV) nace **Abierta (`OPEN`)** con **saldo
+> pendiente** (`Pagado` menor que el total) y ese saldo queda en **CxC** y en el aging. No es un
+> documento distinto: se cobra después como cualquier factura, desde **Tesorería → Pagos
+> Recibidos** (cap. 10 §2), no desde el POS en este incremento. El crédito no es un cobro y no
+> cambia el IVA ni los libros; el arqueo de caja solo suma el efectivo cobrado. Detalle en
+> [cap. 13 §5](13-pos.md#5-vender).
 
 En la cabecera encontrará **Cliente, Sucursal, Almacén, Fecha, F. Contab., Moneda, Tipo de cambio,
 Condiciones de pago, Vencimiento**, los datos de contacto/envío y el interruptor **Venta de

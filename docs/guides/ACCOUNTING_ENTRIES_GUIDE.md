@@ -37,6 +37,18 @@
 > **baja el arqueo**; con contabilidad inactiva, el movimiento afecta igual el arqueo, sin
 > asiento. La **devolución física de una FRV** se registra en **Ventas → Devoluciones** (Sales
 > Return: su asiento y kardex propios, §4) y no la crea el POS. Ver §2, §4 y §12.
+>
+> **Cobro con pago parcial, crédito (fiado) y QR (Incremento 1.3-a del POS):** el POS **no tiene
+> un asiento propio**. La venta es una **Sale Invoice** normal (§1), con el mismo asiento
+> (**Dr CxC por el total / Cr Ventas + IVA**) y **sin cambios de IVA ni de libros** por el método
+> de pago; cada medio cobrado (efectivo, tarjeta, transferencia, **QR** o abono del cliente) es un
+> **Incoming Payment** (§10) aplicado con `PaymentReconciliation`, con **Dr Caja/Banco / Cr CxC**.
+> El **crédito (fiado)** deja la factura **OPEN** con `balanceDue` y **no genera cobro ni asiento
+> aparte**: es el saldo que permanece en **CxC** y en la cuenta del socio. **QR** usa
+> `PaymentMethod.QR` y la cuenta del **mapeo de Banco** (`INCOMING_PAYMENT / BANK`), la misma de la
+> transferencia: **no hay cuenta QR propia** en 1.3-a. El **override** de crédito
+> (`credit:override` + motivo) solo deja `AuditLog` **`CREDIT_OVERRIDE`**: no cambia el asiento.
+> Ver **§13**.
 
 ---
 
@@ -139,6 +151,19 @@ Línea 5:
   Warehouse: Almacén Central
   Referencia: SALE_INVOICE #FV-001, línea 1
 ```
+
+**Venta POS con pago parcial y crédito (fiado) — Incremento 1.3-a del POS.** La venta a crédito
+**no tiene un asiento distinto**: es la misma **SALE INVOICE** de arriba, con **Dr CxC por el
+total / Cr Ventas + IVA**, aunque el cliente pague solo una parte y el resto quede a crédito.
+La factura nace **OPEN** con `paidAmount` = lo efectivamente cobrado y `balanceDue` = la parte a
+crédito; el **crédito no genera un cobro ni un asiento aparte**. Cada pago real (efectivo,
+tarjeta, transferencia, **QR** o abono del cliente) se registra como un **Incoming Payment** (§10)
+aplicado a la factura, con su asiento **Dr Caja/Banco / Cr CxC**; el abono del cliente aplica un
+anticipo existente contra la CxC. La diferencia que queda en CxC es el saldo pendiente de la
+factura y el saldo del socio. El IVA, la base imponible y los libros **no cambian** porque la
+venta sea parcial o a crédito. La parte cobrada y la parte fiada no cambian el asiento de la venta:
+el total del documento se reconoce íntegro en la venta. El detalle consolidado (con ejemplo y
+override) está en **§13**.
 
 ---
 
@@ -245,7 +270,7 @@ Línea 5:
 > documentos históricos sigue mostrando su cadena, pero el flujo no está disponible.
 > Producción nace limpia.
 
-> **POS (Fase 0, incrementos 1.1, 1.2-a y 1.2-b).** El POS no tiene un asiento propio
+> **POS (Fase 0, incrementos 1.1, 1.2-a, 1.2-b y 1.3-a).** El POS no tiene un asiento propio
 > distinto del de ventas, cobros y notas de crédito: emite **FVE directa** (factura normal, mueve
 > stock) o **FRV con entrega pendiente** (factura de reserva; el stock lo mueve la entrega) y
 > registra cada medio de pago como **pago entrante** aplicado a la factura, con las reglas de esta
@@ -255,9 +280,14 @@ Línea 5:
 > Acreditar**) reutiliza la NC de venta de §2, sin asiento propio del POS, y en una FVE directa
 > solo mueve stock de las líneas con **`restock`** marcado (`restock=false` acredita igual sin
 > inventario/kardex). La **devolución física de una FRV** se registra en **Ventas → Devoluciones**
-> (`Sales Return`, §4), no en el POS. El **crédito/pago parcial** y el **QR** siguen planificados
-> para el incremento 1.3 y no están implementados; el reembolso en tarjeta y la pantalla combinada
-> de cambio tampoco. Ver
+> (`Sales Return`, §4), no en el POS. En **1.3-a**, el **pago parcial** y el **crédito (fiado)**
+> dejan la factura **OPEN** con saldo en CxC: la venta es la **Sale Invoice** normal (§1) y el
+> crédito **no genera cobro ni asiento**; cada pago real (incluido **QR**) es un **Incoming
+> Payment** (§10) con su asiento Dr Caja/Banco / Cr CxC. El **QR** usa `PaymentMethod.QR` y el
+> **mapeo de Banco** (`INCOMING_PAYMENT / BANK`), sin cuenta QR propia ni integración bancaria
+> (conciliación manual). El **override** de crédito deja `AuditLog` `CREDIT_OVERRIDE` y no cambia
+> el asiento (§13). Siguen planificados el alta rápida, el tope de descuento y el precio manual
+> (1.3-b); el reembolso en tarjeta y la pantalla combinada de cambio tampoco están. Ver
 > [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
 
 > ⚠️ **NC sobre factura YA COBRADA (abono / saldo a favor) — split CxC + Anticipo (2026-08-18):**
@@ -869,6 +899,22 @@ inverso.
 └─────────────────────────────────────────────────────────────────┘
 ```
 
+**Cobros parciales y QR del POS (Incremento 1.3-a).** Cada medio de pago del checkout del POS
+(efectivo, tarjeta, transferencia, **QR** o abono del cliente) se registra como **su propio
+Incoming Payment**, con su línea en `PaymentReconciliation` por el importe aplicado a la factura;
+la factura puede quedar con **saldo** si una parte se vendió a crédito. El **abono del cliente**
+no crea un cobro nuevo: aplica un anticipo existente contra la CxC (Dr Anticipo de clientes / Cr
+CxC). El **crédito (fiado)** **no es un cobro**: no crea `IncomingPayment`, no se aplica con
+`PaymentReconciliation` y no tiene asiento propio; queda como saldo de la factura en **CxC**
+(**§13**).
+
+El **pago QR** es un cobro con `paymentMethod = QR` y la **referencia** que capturó el cajero
+(`referenceNo`). La cuenta del débito se resuelve con el **mapeo de Banco** (`INCOMING_PAYMENT /
+BANK`), igual que una transferencia; **no hay una cuenta contable QR propia** en 1.3-a. No hay
+integración bancaria: el asiento registra el cobro cuando el POS lo confirma y la acreditación
+real del banco se concilia **manualmente** con el extracto (cap. 10 §4). Si el tenant no tiene el
+mapeo de Banco, el asiento falla y la venta no se registra.
+
 **Si hay diferencia de cambio (pagos en moneda extranjera):**
 ```
 Línea adicional:
@@ -1054,6 +1100,106 @@ movimiento solo **enlaza** ese asiento (`journalEntryId`). Por eso:
 > [capítulo 13 · POS §4](../user-manual/13-pos.md#4-movimientos-de-caja). Arqueo, Corte X y
 > Cierre Z: [§8 del mismo capítulo](../user-manual/13-pos.md#8-corte-x-y-cierre-z).
 
+### **13. POS SALE — PAGO PARCIAL, CRÉDITO (FIADO) Y QR (Incremento 1.3-a)**
+
+**Momento:** al confirmar la venta en el POS (`POST /pos`). El POS **no tiene un asiento propio**:
+la venta es una **Sale Invoice** normal (§1) y cada medio cobrado es un **Incoming Payment** (§10).
+El **crédito (fiado)** no es un cobro ni un asiento: es la parte de la factura que queda en
+**CxC**.
+
+| Parte de la venta | Documento | Asiento |
+|---|---|---|
+| **Venta completa** (total) | Sale Invoice (FVE o FRV), nace **OPEN** con `balanceDue` = la parte a crédito | **Dr CxC (total) / Cr Ventas + IVA** (§1), igual que cualquier venta; la base, el IVA y los libros no cambian por el método |
+| **Pagado** con efectivo, tarjeta, transferencia o **QR** | Uno o más **Incoming Payment** aplicados con `PaymentReconciliation` | **Dr Caja o Banco (mapeo) / Cr CxC** (§10) |
+| **Pagado** con **abono del cliente** | Aplica un anticipo existente contra la factura (no crea un cobro nuevo) | **Dr Anticipo de clientes / Cr CxC** |
+| **A crédito (fiado)** | **No** crea `IncomingPayment`, `PaymentReconciliation` ni `DocumentLink` | **Sin asiento propio:** es el saldo que permanece en CxC de la factura y en la cuenta del socio |
+
+**Cómo se arma (orden de los hechos)**
+
+1. **La venta:** se emite la factura (FVE directa o FRV con entrega pendiente) con el **asiento
+   normal de venta** por el total: **Dr CxC / Cr Ventas + IVA** (y COGS/Inventario si es FVE
+   directa inventariable, como en §1). El importe a crédito no cambia el asiento: la venta
+   reconoce el total.
+2. **Los pagos reales:** cada medio cobrado (efectivo, tarjeta, transferencia o **QR**) crea su
+   **Incoming Payment** y su línea de `PaymentReconciliation` por el importe aplicado; el asiento
+   de cada cobro es **Dr Caja** (`INCOMING_PAYMENT / CASH`, efectivo) o **Dr Banco**
+   (`INCOMING_PAYMENT / BANK`, tarjeta, transferencia o **QR**) contra **Cr CxC**. El **abono del
+   cliente** no es un cobro nuevo: aplica el anticipo existente contra la CxC (Dr Anticipo de
+   clientes / Cr CxC).
+3. **El crédito:** no se registra como cobro; la factura queda **OPEN** con
+   `paidAmount = Σ pagos reales` y `balanceDue = total − pagado`. El saldo incrementa la **CxC** y
+   la deuda del socio; el IVA y los libros ya quedaron registrados por el total en el paso 1.
+4. **El cobro posterior:** el saldo se cobra desde **Tesorería → Pagos Recibidos** (cap. 10 §2):
+   un cobro con su asiento **Dr Caja/Banco / Cr CxC** que cancela el saldo de la factura. En
+   1.3-a el POS **no** cobra el saldo de una factura ya emitida.
+
+**Ejemplo.** Venta POS de **Bs 1.130,00** (neto Bs 1.000,00 + IVA 13 % Bs 130,00) con **Bs 500,00**
+en efectivo, **Bs 200,00** por **QR** y **Bs 430,00** a **crédito (fiado)**:
+
+```
+Factura FVE-POS (OPEN, balanceDue 430,00):
+  Dr CxC                          Bs 1.130,00
+    Cr Ventas                     Bs 1.000,00
+    Cr IVA — Débito Fiscal        Bs   130,00
+
+Cobro 1 — Efectivo (CASH):
+  Dr Caja (INCOMING_PAYMENT/CASH) Bs   500,00
+    Cr CxC                        Bs   500,00
+
+Cobro 2 — QR (PaymentMethod.QR, referencia capturada):
+  Dr Banco (INCOMING_PAYMENT/BANK) Bs  200,00
+    Cr CxC                        Bs   200,00
+
+Crédito (fiado): sin asiento; saldo pendiente en CxC Bs 430,00.
+
+Cobro posterior del saldo (Tesorería → Pagos Recibidos):
+  Dr Caja o Banco                 Bs   430,00
+    Cr CxC                        Bs   430,00
+```
+
+**QR.** El cobro por QR es un `IncomingPayment` con `paymentMethod = QR` y la **referencia** que el
+cajero capturó, recortada en `referenceNo`. Su cuenta de contrapartida sale del **mapeo de Banco**
+(`INCOMING_PAYMENT / BANK`), el mismo de la transferencia: **no hay una cuenta contable propia de
+QR** en 1.3-a. Sin integración bancaria, el asiento registra el cobro cuando el POS lo confirma; la
+acreditación real del banco se concilia **manualmente** contra el extracto (cap. 10 §4). Si falta el
+mapeo de Banco, el asiento falla y la venta no se registra (rollback completo, igual que cualquier
+venta POS).
+
+**Excepción de crédito (override).** Con la política del tenant en **`block`**, un cliente que
+excede su cupo solo puede comprar a crédito si un supervisor con **`pos:supervisor`** y
+**`credit:override`** autoriza la operación con un **motivo** obligatorio. La autorización **no
+cambia el asiento** (la venta se contabiliza igual que cualquier otra): queda en `AuditLog` como
+**`CREDIT_OVERRIDE`**, con el `userId` del supervisor que autoriza, la factura
+(`entityType`/`entityId`), el motivo y los números del cupo (límite, consumo, disponible y
+exceso). En **`warn`** el exceso se permite y deja una alerta `CREDIT_LIMIT`; en **`off`** (modo
+por defecto) el POS no evalúa el cupo. El cupo que muestra el POS sale de
+`GET /credit/partners/:partnerId`, con las mismas fórmulas que el ERP: no hay una segunda
+aritmética de crédito.
+
+**Lo que no cambia**
+
+- **IVA y libros:** el método de pago (o el crédito) no cambia la base imponible, el IVA ni el
+  libro de ventas; el crédito no genera un débito/crédito distinto. La factura y su IVA se
+  registran por el total, como en cualquier venta.
+- **Arqueo de caja:** el **esperado** sigue sumando **solo el efectivo** cobrado; **QR**,
+  transferencia, tarjeta, abono y **crédito** no tocan el cajón. El **reporte de caja** muestra el
+  **QR** en **Por método**; el **crédito no es un método de cobro** y no aparece ahí (sí está en
+  las ventas totales y en CxC).
+- **Cartera y socio:** la factura con saldo queda en **CxC** y en el aging; el socio refleja lo
+  facturado y lo cobrado, y el saldo pendiente se cobra después por **Tesorería → Pagos
+  Recibidos** (cap. 10 §2), no desde el POS en este incremento.
+
+**Límites declarados (1.3-a):** sin integración bancaria ni conciliación automática del QR (solo
+referencia y conciliación manual); sin cuenta contable QR propia (mapeo de Banco); el crédito no es
+un método de cobro ni genera asiento; no hay financiación en cuotas desde el POS (los términos de
+pago son los de la factura/ERP); no se genera un anticipo nuevo desde el POS; la política `warn`
+no bloquea; `off` no evalúa el cupo (el POS no inventa un límite).
+
+> Operación en el POS (métodos, totales, cupo, política y override):
+> [capítulo 13 · POS §5](../user-manual/13-pos.md#5-vender). Arqueo y reporte de caja:
+> [cap. 13 §8 y §10](../user-manual/13-pos.md#10-reporte-de-caja). Cobro del saldo:
+> [cap. 10 §2](../user-manual/10-tesoreria.md#2-cobros-de-clientes-pagos-recibidos).
+
 ---
 
 ## ✅ Validaciones y Reglas
@@ -1156,6 +1302,8 @@ Cada línea de asiento DEBE incluir:
 | **Outgoing Payment** | ✅ Sí | CxP ↔ Banco | CxP, Banco |
 | **POS Cash Movement** (Ingreso/Egreso/Retiro/Entrega de turno) | ✅ Sí, solo con contabilidad activa | Caja ↔ Contrapartida: Ingreso Dr Caja / Cr contrapartida; Egreso, Retiro y Entrega Dr contrapartida / Cr Caja | Caja (mapeo `INCOMING_PAYMENT / CASH`), cuenta de contrapartida |
 | **POS Cash Movement — Reembolso de abono** (`REFUND`) | ❌ **No genera asiento propio** | Enlaza el asiento `ADVANCE_REFUND` del reembolso: Dr Anticipo de clientes / Cr Caja (o Banco si es transferencia) | Anticipo de clientes, Caja/Banco; afecta el arqueo aunque la contabilidad esté inactiva |
+| **POS — venta con pago parcial y crédito (fiado)** (1.3-a) | ✅ Sí (la venta); el crédito **no** genera asiento | La venta es una **Sale Invoice** normal (§1): Dr CxC (total) / Cr Ventas + IVA; los pagos parciales son **Incoming Payment** (§10): Dr Caja/Banco / Cr CxC; el **crédito no genera cobro ni asiento** (queda en CxC y la factura OPEN con saldo) | CxC, Ventas, IVA, Caja/Banco |
+| **POS — cobro QR** (1.3-a) | ✅ Sí | **Incoming Payment** con `PaymentMethod.QR`: Dr Banco (mapeo `INCOMING_PAYMENT / BANK`) / Cr CxC; la cuenta es la de Banco, no hay cuenta QR propia | Banco, CxC |
 
 \* *Delivery Order solo si no está facturado*
 
@@ -1172,6 +1320,14 @@ Cada línea de asiento DEBE incluir:
 > **`restock=false`** acredita igual sin mover inventario/kardex; en FRV no mueve stock (la
 > devolución física va por Ventas → Devoluciones, §4). Ver §2 y
 > [cap. 13 §7](../user-manual/13-pos.md#7-facturas-y-reservas-ver-imprimir-repetir-anular-y-nc).
+>
+> **Crédito, pago parcial y QR del POS (1.3-a):** la venta a crédito **no agrega un asiento
+> nuevo**: es la Sale Invoice normal (§1) por el total, y lo que queda a crédito es el saldo de
+> CxC. Los pagos reales (incluido **QR**) son Incoming Payment (§10) con su asiento Dr Caja/Banco
+> / Cr CxC; el **QR usa el mapeo de Banco** (`INCOMING_PAYMENT / BANK`). El **override** de
+> crédito (`credit:override` + motivo) deja `AuditLog` `CREDIT_OVERRIDE` y **no cambia el
+> asiento**. El IVA y los libros no cambian por el método. Ver §13 y
+> [cap. 13 §5](../user-manual/13-pos.md#5-vender).
 
 ---
 

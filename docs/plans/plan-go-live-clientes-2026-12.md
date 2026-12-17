@@ -135,9 +135,9 @@ La remedición de [`informe-carga.md`](informe-carga.md) H.7 fija el techo prác
 > ese flujo (p. ej. `FVE-1` de `default`/`cliente-a`, `FCP-1`/`FCP-4`) quedan como **históricos**:
 > legibles y cancelables, sin duplicar stock/asiento/libros. **Producción nace limpia.**
 >
-> **POS genérico estándar: Fase 0, Incremento 1.1 (Caja completa), Incremento 1.2-a (Post-venta financiera: NC parcial) e Incremento 1.2-b (Post-venta física y reembolsos: stock selectivo, REFUND en arqueo, reembolso de abono en efectivo y cambio asistido) implementados; inc. 3–4 planificados** (ver [`plan-pos-estandar.md`](plan-pos-estandar.md)).
-> La **Fase 0** quedó implementada el 2026-12-16 (backend `98ac2f91`, frontend `8645214c`). El **Incremento 1.1 — Caja completa** quedó implementado el 2026-12-16 (backend `a42c7106`, frontend `b75eb3ca`; §8.2.2, T1181). El **Incremento 1.2-a — Post-venta financiera** quedó implementado el 2026-12-16 (backend `b1d76420`, frontend `7ef6a696`; §8.2.3, T1182). El **Incremento 1.2-b — Post-venta física y reembolsos** quedó implementado el 2026-12-17 (backend `722f5d74`, frontend `41f486f9`; §8.2.4, T1183): stock selectivo en la NC, `REFUND` en el arqueo, reembolso de abono en efectivo y cambio asistido. **Límites declarados del 1.2-b**: devolución física de FRV por Ventas → Devoluciones, sin reembolso en tarjeta y cambio asistido (sin pantalla combinada de diferencia). La **Fase 1 inc. 3–4**
-> (cobro/cliente, terminal/reportes) está **planificada y no implementada**.
+> **POS genérico estándar: Fase 0, Inc. 1.1 (Caja completa), Inc. 1.2-a (Post-venta financiera: NC parcial), Inc. 1.2-b (Post-venta física y reembolsos) e Inc. 1.3-a (Cobro: pago parcial, crédito/fiado con cupo y override, y QR con referencia) implementados; 1.3-b e inc. 4 planificados** (ver [`plan-pos-estandar.md`](plan-pos-estandar.md)).
+> La **Fase 0** quedó implementada el 2026-12-16 (backend `98ac2f91`, frontend `8645214c`). El **Incremento 1.1 — Caja completa** el 2026-12-16 (backend `a42c7106`, frontend `b75eb3ca`; §8.2.2, T1181). El **Incremento 1.2-a — Post-venta financiera** el 2026-12-16 (backend `b1d76420`, frontend `7ef6a696`; §8.2.3, T1182). El **Incremento 1.2-b — Post-venta física y reembolsos** el 2026-12-17 (backend `722f5d74`, frontend `41f486f9`; §8.2.4, T1183). El **Incremento 1.3-a — Cobro** el 2026-12-17 (backend `d696b93f`, frontend `735cbc31`; §8.2.5, T1184): pago parcial y crédito/fiado con cupo, política y override auditado, y QR con referencia (sin integración bancaria). **Límites declarados del 1.3-a**: QR por mapeo de Banco y sin banco; sin backfill de `credit:override` en `POS_SUPERVISOR` existentes; el POS no cobra el saldo de la factura abierta; sin alta rápida, tope de descuento ni precio manual (1.3-b). **1.3-b e inc. 4**
+> (cliente/descuentos, terminal/reportes) están **planificados y no implementados**.
 
 ---
 
@@ -971,7 +971,7 @@ Canales: correo/WhatsApp/telefonía definidos por el PO (no inventar herramienta
 | 19 | **`apply-balance` vs `createOne`, `production-issues/receipts.create`, `commission-settlements`** | Bordes de concurrencia/negocio | No bloquean la operación estándar; documentar; corregir si aparecen | Backend / PO | Aceptar o planificar |
 | 20 | **`ListUrlSync`** en listados fuera de `DocumentListBase` | Patrón latente de carrera de URL | No bloquea; corregir en lote posterior | Frontend / PO | Aceptar |
 
-> **POS genérico estándar (seguimiento):** Fase 0, **Incremento 1.1 (Caja completa)**, **Incremento 1.2-a (Post-venta financiera: NC parcial)** e **Incremento 1.2-b (Post-venta física y reembolsos)** implementados (2026-12-16/17; ver [`plan-pos-estandar.md`](plan-pos-estandar.md) §4.4/§8.2.1/§8.2.2/§8.2.3/§8.2.4 y ledger T1180–T1183); inc. 3–4 planificados (8–12 días hábiles en 4 incrementos). No se declara disponible hasta el cierre de cada incremento.
+> **POS genérico estándar (seguimiento):** Fase 0, **Incremento 1.1 (Caja completa)**, **1.2-a (Post-venta financiera)**, **1.2-b (Post-venta física y reembolsos)** e **1.3-a (Cobro: crédito/fiado, cupo, override y QR)** implementados (2026-12-16/17; ver [`plan-pos-estandar.md`](plan-pos-estandar.md) §4.4/§8.2.1–§8.2.5 y ledger T1180–T1184); 1.3-b e inc. 4 planificados (8–12 días hábiles en 4 incrementos). No se declara disponible hasta el cierre de cada incremento.
 
 ---
 

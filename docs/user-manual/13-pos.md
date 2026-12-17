@@ -2,25 +2,29 @@
 
 > **Tomo 2 — Operación y reportes.** Este capítulo documenta el **POS genérico estándar** del
 > ERP en su **Fase 0**, su **Incremento 1.1 «caja completa»**, su **Incremento 1.2-a
-> «post-venta financiera (NC parcial desde el POS)»** y su **Incremento 1.2-b «post-venta física
-> y reembolsos»**: terminales, apertura y cierre de caja, **movimientos de caja** (incluido el
-> **Reembolso de abono** en el arqueo), venta, **factura directa** y **factura con entrega
-> pendiente**, pedidos, facturas y reservas, **anular vs NC por plazo**, **NC parcial** (líneas y
-> cantidades, motivo, supervisor y saldo a favor), **reingreso selectivo al stock**
+> «post-venta financiera (NC parcial desde el POS)»**, su **Incremento 1.2-b «post-venta física
+> y reembolsos»** y su **Incremento 1.3-a «cobro con pago parcial, crédito/fiado y QR»**:
+> terminales, apertura y cierre de caja, **movimientos de caja** (incluido el **Reembolso de
+> abono** en el arqueo), venta, **factura directa** y **factura con entrega pendiente**, **pago
+> parcial**, **crédito (fiado)** con **cupo** y política y **excepción autorizada por supervisor**,
+> **QR** con referencia, pedidos, facturas y reservas, **anular vs NC por plazo**, **NC parcial**
+> (líneas y cantidades, motivo, supervisor y saldo a favor), **reingreso selectivo al stock**
 > («Reingresar al stock» por línea), **cambio asistido**, **Corte X** y **Cierre Z** con
 > reimpresión sellada, **arqueo ciego**, **reporte de caja**, ventas menores y roles del cajero.
 >
 > **Alcance de esta edición.** Quedan **fuera de esta edición (planificados o límites
 > declarados)**: la devolución física de una **FRV** desde el POS (se registra en **Ventas →
-> Devoluciones**), el reembolso en
-> **tarjeta** desde el POS, la pantalla combinada de cambio con cálculo de diferencia y venta
-> automática (el cambio es **asistido**), crédito/fiado y pago parcial, QR, alta rápida de
-> clientes, tope de descuento y precio manual (incremento 1.3) y terminal con
-> almacén/serie/impresión (incremento 1.4). No los use como si existieran; el detalle está en
-> [`docs/plans/plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
+> Devoluciones**), el reembolso en **tarjeta** desde el POS, la pantalla combinada de cambio con
+> cálculo de diferencia y venta automática (el cambio es **asistido**), **alta rápida de
+> clientes**, **tope de descuento** por cajero y **precio manual** autorizado por supervisor
+> (incremento 1.3-b) y terminal con almacén/serie/impresión (incremento 1.4). El **QR** se
+> registra con referencia y cuenta de **Banco**, **sin integración bancaria** (conciliación
+> manual); el POS no cobra el saldo de una factura con crédito (se cobra en Cobros), no crea
+> anticipos nuevos y no ofrece financiación en cuotas. No use lo que todavía no está como si
+> existiera; el detalle está en [`docs/plans/plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
 >
 > **Capturas.** Las capturas de este capítulo no se regeneraron en los lotes de Fase 0 e
-> incrementos 1.1, 1.2-a y 1.2-b. Las capturas de capítulos anteriores (por ejemplo la de
+> incrementos 1.1, 1.2-a, 1.2-b y 1.3-a. Las capturas de capítulos anteriores (por ejemplo la de
 > sesiones en el capítulo 10) pueden mostrar la interfaz previa —etiquetas «Normal»/«Reserva»,
 > la tabla de sesiones sin las columnas **Esperado** y **Diferencia** o sin los movimientos y la
 > reimpresión—. Los textos, botones y columnas descritos aquí son los vigentes; cuando no hay
@@ -41,10 +45,28 @@ cobros y libros que el resto del sistema.
 - **Venta con entrega pendiente:** emite una **Factura de Reserva de Venta (FRV)**; **no** mueve
   inventario; la mercadería se entrega después con una **Entrega**, que es la que descarga stock.
   La FRV es la factura final de ese circuito: **no** se emite una FVE posterior.
-- **Cobros:** cada pago se registra como cobro (Efectivo, Tarjeta, Transferencia o Abono del
-  cliente) y se aplica a la factura; los pagos se pueden **mezclar**.
+- **Cobros:** cada pago real se registra como cobro (Efectivo, Tarjeta, Transferencia, **QR** o
+  Abono del cliente) y se aplica a la factura; los pagos se pueden **mezclar**. El **crédito
+  (fiado)** **no es un cobro**: es la parte de la venta que queda en **CxC** (la factura nace
+  **Abierta (`OPEN`)** con saldo pendiente).
+- **Pago parcial y crédito (fiado):** el cajero puede cobrar una **parte** y asignar el
+  **restante a Crédito (fiado)**; el checkout muestra siempre **Total**, **Pagado**, **A crédito**
+  y **Restante**, y no confirma si **Pagado + A crédito ≠ Total**. El crédito solo se ofrece a un
+  **cliente identificado y activo** (nunca al **consumidor final** ni a un cliente
+  inactivo/bloqueado); el panel **Cupo del cliente** muestra **Cupo, Consumido, Disponible,
+  Política y A crédito** (de `GET /credit/partners/:partnerId`, las mismas fórmulas que el ERP). La política
+  del tenant (`off`/`warn`/`block`) decide si se avisa o se bloquea; con `block` y exceso, un
+  supervisor con **`credit:override`** puede autorizar la excepción con **motivo obligatorio**
+  (queda auditada como `CREDIT_OVERRIDE`). El saldo pendiente se cobra después en **Tesorería →
+  Pagos Recibidos** (§5.6).
+- **QR:** método de pago con **referencia obligatoria** (N° de operación; se guarda en el cobro).
+  El POS **registra** el pago, **no confirma la acreditación bancaria** (no hay integración
+  bancaria; la conciliación es manual) (§5.7). Contablemente usa el **mapeo de Banco**
+  (`INCOMING_PAYMENT / BANK`), el mismo de la transferencia; el **arqueo** no cambia.
 - **Caja:** el turno se abre con un **saldo inicial** y se cierra con el **efectivo contado**; el
-  sistema calcula **esperado**, **diferencia** y **desglose por método de pago**.
+  sistema calcula **esperado**, **diferencia** y **desglose por método de pago**. El **esperado**
+  suma **solo el efectivo**: tarjeta, transferencia, **QR**, abono y **crédito (fiado)** no tocan
+  el cajón.
 - **Movimientos de caja:** entradas y salidas de efectivo **ajenas a la venta** del turno
   (**Ingreso**, **Egreso**, **Retiro** y **Entrega de turno**) que se registran en la sesión
   abierta y ajustan el **esperado**; un movimiento no se edita ni se borra, se **anula** con
@@ -72,7 +94,8 @@ cobros y libros que el resto del sistema.
   diferencia ni el desglose por método antes de contar y cerrar; el supervisor sí.
 - **Reporte de caja:** en **Sesiones POS**, totales del rango por cajero, método de pago y
   producto, con resumen de movimientos por tipo (**5 tipos**, incluido **Reembolso de abono**) y
-  exportación CSV/PDF (solo supervisores).
+  exportación CSV/PDF (solo supervisores). **Por método** muestra el **QR**; el **crédito
+  (fiado)** no es un cobro y no aparece como método.
 - **Impresión:** el comprobante («ticket») es el **PDF** de la factura/FRV en formato **rollo**;
   el PDF **carta** sigue disponible. Se imprime desde el navegador.
 
@@ -92,7 +115,9 @@ cobros y libros que el resto del sistema.
 
 > **No confunda el POS con el módulo de ventas.** La factura, la nota de crédito y el cobro que
 > nacen en el POS quedan en los mismos listados y reportes que los documentos creados desde
-> **Ventas → Documentos** y **Tesorería → Pagos Recibidos**. La venta con entrega pendiente se
+> **Ventas → Documentos** y **Tesorería → Pagos Recibidos**. Una venta con parte a **crédito
+> (fiado)** deja la factura **Abierta (`OPEN`)** con **saldo pendiente** en CxC; ese saldo se cobra en
+> **Tesorería → Pagos Recibidos** (no desde el POS en este incremento). La venta con entrega pendiente se
 > completa después en el módulo de ventas. La **NC parcial** ya se emite desde el POS en la
 > pestaña **Facturas** (§7.4), con **reingreso selectivo al stock** en la FVE directa. La
 > **devolución física de una FRV** (la mercadería que salió por la **Entrega**) **no** se crea
@@ -109,16 +134,18 @@ Antes de abrir caja y vender, verifique:
 
 | Requisito | Qué debe existir | Dónde se configura |
 |---|---|---|
-| **Rol** | `CAJERO` para operar (incluye `accounts:view`, necesario para elegir la **cuenta de contrapartida** de los movimientos de caja); `POS_SUPERVISOR` (o un administrador) para autorizar anulaciones, notas de crédito (incluida la **NC parcial** de **Devolver / Acreditar**), **Retiros/Entregas de turno**, **anulación de movimientos** y ver el **arqueo ciego** y el **Reporte de caja**. | Administración → Acceso → Roles y ficha del usuario (cap. 05). |
+| **Rol** | `CAJERO` para operar (incluye `accounts:view`, necesario para elegir la **cuenta de contrapartida** de los movimientos de caja, y `partners:view`, que usa el **panel de cupo**); `POS_SUPERVISOR` (o un administrador) para autorizar anulaciones, notas de crédito (incluida la **NC parcial** de **Devolver / Acreditar**), **Retiros/Entregas de turno**, **anulación de movimientos**, **excepciones de crédito (fiado) con motivo** (`pos:supervisor` + `credit:override`) y ver el **arqueo ciego** y el **Reporte de caja**. | Administración → Acceso → Roles y ficha del usuario (cap. 05). |
 | **Terminal asignada** | Una terminal POS activa de la sucursal, asignada al usuario; el POS solo muestra las terminales asignadas (los administradores ven todas las activas, pero para abrir caja deben estar asignados). | Datos Maestros → Usuarios → **TERMINALES POS ASIGNADAS**; y Ventas → Punto de venta → Terminales POS. |
 | **Sucursal y almacén** | El usuario debe tener **sucursal** y **almacén por defecto**. El almacén del POS es el **almacén por defecto del usuario** y debe pertenecer a la **sucursal del terminal**. | Ficha del usuario; Datos Maestros → Sucursales/Almacenes. |
 | **Caja abierta** | Una **sesión** abierta en la terminal (saldo inicial en efectivo). También es **obligatoria para «Devolver abono» con destino Efectivo**; sin caja abierta, el reembolso solo se puede hacer por **Transferencia** (no afecta el arqueo). | POS (botón **Abrir caja**) o Sesiones POS. |
 | **Tasa del día** | Si la empresa tiene moneda secundaria (por ejemplo USD), la **tasa de cambio del día** debe estar cargada. Sin ella el sistema bloquea la operación. | Tesorería → Tipos de Cambio (cap. 10). |
 | **Series** | La serie de facturación vigente para la fecha; la resuelve el sistema. Sin serie no se puede emitir la factura (la venta menor usa numeración de control hasta consolidarse, ver §11). | Administración → Configuración → Series de numeración (cap. 02). |
-| **Clientes y artículos** | Cliente activo (o el **consumidor final** configurado); artículos activos y vendibles; lote/serie si el artículo los maneja. | Datos Maestros → Partners/Artículos (cap. 04). |
+| **Clientes y artículos** | Cliente activo (o el **consumidor final** configurado); artículos activos y vendibles; lote/serie si el artículo los maneja. Para **crédito (fiado)**: un **cliente identificado y activo** (no el consumidor final) con **límite de crédito (cupo)** en su ficha (si no tiene cupo, el POS lo advierte y no inventa un cupo). | Datos Maestros → Partners/Artículos (cap. 04); **Límite de crédito** en la ficha del socio. |
 | **Ventas menores (opcional)** | Si su empresa usa el régimen del Art. 16: consolidación activada, umbral y **cliente genérico**. | Administración → Configuración → Parametrización (ver §11). |
-| **Contabilidad (si está activa)** | Plan de cuentas con la cuenta de **Caja** mapeada (**`INCOMING_PAYMENT / CASH`**, la misma que usa el efectivo cobrado en el POS) y cuentas de contrapartida válidas. Sin ese mapeo, el movimiento de caja se rechaza. | Contabilidad → Mapeo de cuentas / Plan de cuentas. |
+| **Contabilidad (si está activa)** | Plan de cuentas con la cuenta de **Caja** mapeada (**`INCOMING_PAYMENT / CASH`**, la misma que usa el efectivo cobrado en el POS), la cuenta de **Banco** (**`INCOMING_PAYMENT / BANK`**, para tarjeta, transferencia y **QR**), la cuenta de **CxC** del socio y cuentas de contrapartida válidas. Sin el mapeo de Caja o Banco, el cobro o el movimiento se rechaza. | Contabilidad → Mapeo de cuentas / Plan de cuentas. |
 | **Arqueo ciego (opcional)** | Interruptor **Arqueo ciego** apagado por defecto; si se activa, el cajero no ve el esperado hasta cerrar. | Administración → Configuración → Parametrización, sección **POS — Arqueo ciego** (§9). |
+| **QR (opcional)** | Ajuste **Permitir pago QR** activado (por defecto); si se desactiva, el POS no ofrece **QR** y el backend rechaza el pago. La **referencia** (N° de operación) es obligatoria en el checkout. | Administración → Configuración → Parametrización, sección **POS — Pago QR** (§5.8). |
+| **Crédito (fiado): política** | La **política de crédito del tenant** (`off`/`warn`/`block`) que ya existe en el ERP: **Desactivada** (sin control), **Avisar** (avisa y permite) o **Bloquear** (rechaza si el crédito excede el cupo). Si el cliente no tiene cupo o la política está `off`, el POS lo advierte y permite. | Administración → Configuración → Parametrización, sección **Crédito de clientes** → **Modo** (§5.8). |
 
 > **Almacén del POS.** El terminal **no** elige almacén, serie ni impresora. El POS toma el
 > **almacén por defecto del usuario** y el backend verifica que pertenezca a la sucursal del
@@ -132,6 +159,11 @@ Antes de abrir caja y vender, verifique:
 | POS, terminales, sesiones (ver/operar) | `pos` con `view`, `create`, `edit` |
 | Abrir/cerrar caja | `pos:create` / `pos:edit` |
 | Vender | `pos:create` |
+| **Pago parcial y crédito (fiado)** | `pos:create` + `partners:view` (para el **panel de cupo**; el `CAJERO` ya lo trae). Dentro del cupo, o con política `off`/`warn`, no requiere supervisor; con política `block` y exceso de cupo exige la **excepción** (fila siguiente). El crédito no se ofrece al consumidor final ni a un cliente inactivo/bloqueado |
+| **Autorizar excepción de crédito (fiado)** | `pos:create` + credenciales de un supervisor con **`pos:supervisor`** **y** **`credit:override`**, más **Motivo de la excepción** obligatorio. El `CAJERO` **no** tiene `credit:override` y no puede autorizar con sus credenciales. Queda `AuditLog` **`CREDIT_OVERRIDE`** |
+| **Cobrar con QR** | `pos:create` + ajuste **Permitir pago QR** activo; la **Referencia** (N° de operación) es obligatoria. No agrega un permiso nuevo |
+| Ver el **panel de cupo** del cliente | `partners:view` (solo lectura; `GET /credit/partners/:partnerId`); el `CAJERO` ya lo trae |
+| Configurar **Permitir pago QR** y la **política de crédito (fiado)** | `settings` (escritura): Parametrización, `posQrEnabled` y `creditPolicyMode` (`off`/`warn`/`block`) |
 | Anular desde el POS (dentro del plazo) | `pos:create` + credenciales de un supervisor con `pos:supervisor` y `sale-invoices:cancel` |
 | **Devolver / Acreditar** (NC parcial desde el POS, con o sin reingreso de stock por línea) | `pos:create` + credenciales de un supervisor con `pos:supervisor` y `sales-credit-notes:create`; el `CAJERO` no la ejecuta. El checkbox **«Reingresar al stock»** no añade permisos: viaja como `restock` en la misma solicitud |
 | **Devolución física de una FRV** | **No se hace desde el POS**: se registra en **Ventas → Devoluciones** (`sales-returns`, fuera del POS) |
@@ -149,6 +181,14 @@ Antes de abrir caja y vender, verifique:
 > del guard, por ejemplo «No tienes permiso para supervisor en pos»), revise el rol y los permisos
 > en **Administración → Acceso → Roles** (cap. 05). Pedir que el usuario cierre sesión y vuelva a
 > entrar refresca los permisos.
+
+> **`credit:override` (Incremento 1.3-a).** Es una **autorización por rol** que el seed agrega al
+> `POS_SUPERVISOR` (además de `pos:supervisor`). **No aparece en el catálogo de `/roles`** (como
+> `returns:manual`/`returns:replacement`): editarlo desde la pantalla no lo muestra y guardar los
+> permisos de `POS_SUPERVISOR` podría quitarlo; el **re-seed** o un administrador `*:*` lo
+> conservan. Los `POS_SUPERVISOR` **ya existentes** en tenants creados antes de 1.3-a **no se
+> backfillean** por migración: en ese tenant, el admin `*:*` puede autorizar; para que el
+> supervisor lo haga, re-siembre el tenant o asígnele el permiso. Ver cap. 05.
 
 ---
 
@@ -370,12 +410,13 @@ esperado = saldo inicial + efectivo imputado a las ventas
 - Los **reembolsos de abono** (`REFUND`) **restan** del esperado y no se anulan desde caja: si
   se registró mal un reembolso, avise al supervisor; no hay «Anular movimiento» para él.
 - El **efectivo imputado a las ventas** son las líneas de cobro en efectivo de cobros posteados
-  aplicados a las ventas activas del turno; **no** incluye tarjeta, transferencia ni abono del
-  cliente. El vuelto no se suma.
+  aplicados a las ventas activas del turno; **no** incluye tarjeta, transferencia, **QR**, abono
+  del cliente ni **crédito (fiado)**. El vuelto no se suma.
 - El **desglose por método de pago** sigue siendo el de los cobros de las ventas (efectivo,
-  tarjeta, transferencia; el abono del cliente no crea un cobro nuevo y no aparece). Los
-  movimientos de caja se muestran **aparte**, con su total por tipo y su **neto**
-  (`ingresos − egresos − retiros − entregas − reembolsos`).
+  tarjeta, transferencia y **QR**; el abono del cliente no crea un cobro nuevo y el **crédito
+  (fiado)** no es un cobro: ninguno aparece como método). Los movimientos de caja se muestran
+  **aparte**, con su total por tipo y su **neto** (`ingresos − egresos − retiros − entregas −
+  reembolsos`).
 
 **Ejemplo**
 
@@ -538,9 +579,15 @@ El recorrido es: **cliente → artículos → carrito → tipo de factura y pago
 - Si no hay cliente genérico configurado, el POS exige elegir un cliente antes de cobrar.
 - El cliente debe estar **activo** y ser **cliente**; un cliente bloqueado o fuera de vigencia no
   puede operar.
+- **Crédito (fiado):** solo para un **cliente identificado y activo**. El **consumidor final**
+  (cliente genérico) **no accede a crédito**: el botón **Crédito (fiado)** no se ofrece y el
+  backend rechaza la venta a crédito sin un cliente identificado. Un cliente inactivo, bloqueado o
+  fuera de vigencia tampoco accede: el POS lo avisa y el backend lo rechaza. El cupo del cliente
+  se define en su ficha (**Límite de crédito**); si no tiene cupo o la política del tenant está
+  `off`, el POS lo advierte y **no inventa un cupo** (§5.6).
 - Para ventas a un cliente que no existe: créelo en **Datos Maestros → Partners** (cap. 04) y
-  vuelva al POS. El **alta rápida de cliente desde el POS** está planificada para el incremento 3;
-  en esta versión no está disponible.
+  vuelva al POS. El **alta rápida de cliente desde el POS** está planificada para el incremento
+  **1.3-b**; en esta versión no está disponible.
 - El **consumidor final** se configura en `Administración → Configuración → Parametrización`,
   sección **POS — Ventas menores (Bolivia)**, en **Cliente genérico (consumidor final)**, junto al
   interruptor **Consolidar ventas menores** (ver §11). Ese mismo cliente es el que usa el régimen
@@ -577,8 +624,8 @@ El recorrido es: **cliente → artículos → carrito → tipo de factura y pago
   según la línea; el descuento automático que resuelve el motor de precios/ofertas se prellena
   cuando corresponde.
 - En esta versión **no** hay un tope de descuento por cajero ni autorización de supervisor para
-  descuentos: esa política se incorpora en el incremento 3. No documente ni prometa topes que aún
-  no existen.
+  descuentos: esa política se incorpora en el incremento **1.3-b** (junto con el precio manual).
+  No documente ni prometa topes que aún no existen.
 - El descuento de cabecera de los documentos del ERP (cotizaciones/pedidos/facturas) no se captura
   en el POS.
 
@@ -602,32 +649,42 @@ En la cabecera del checkout, en **Tipo de factura**, elija:
 
 ### 5.5 Pagos
 
-En **Métodos de Pago** puede agregar uno o varios medios. En esta versión están disponibles:
+En **Métodos de Pago** puede agregar uno o varios medios. El checkout muestra siempre los totales
+**Total**, **Pagado**, **A crédito** y **Restante**: **Pagado** es la suma de los medios que mueven
+dinero (efectivo, tarjeta, transferencia, **QR** y abono del cliente), **A crédito** es la parte
+que queda fiada y **Restante = Total − Pagado − A crédito**. El botón **Completar Venta** solo se
+habilita cuando **Pagado + A crédito = Total**.
 
 | Medio | Qué pide | Notas |
 |---|---|---|
 | **Efectivo** | **Monto** y **Recibido** | Si el cliente entrega más que el monto imputado, la diferencia se muestra como **Cambio** y se registra el vuelto; el monto imputado a la venta no cambia. |
-| **Tarjeta** | **Monto** y **Referencia** | La referencia es el número de voucher/operación; se guarda en el cobro. |
-| **Transferencia** | **Monto** y **Referencia** | La referencia es el número de transferencia/comprobante. |
+| **Tarjeta** | **Monto** y **Referencia** (opcional) | La referencia es el número de voucher/operación; se guarda en el cobro. |
+| **Transferencia** | **Monto** y **Referencia** (opcional) | La referencia es el número de transferencia/comprobante. |
+| **QR** | **Monto** y **Referencia \*** (obligatoria) | N° de operación; el POS **registra** el pago y **no confirma la acreditación bancaria** (sin integración; conciliación manual). Solo se ofrece si **Permitir pago QR** está activo (§5.7). |
 | **Abono del cliente** | **Monto** y **Abono con saldo** | Solo aparece si el cliente tiene anticipos con saldo. Consume el saldo del abono; no crea un cobro nuevo. |
-
-> **QR y crédito no están disponibles.** El método **QR** con referencia/cuenta y el
-> **crédito/fiado con pago parcial** están planificados para el incremento 3. No los busque en
-> esta versión.
+| **Crédito (fiado)** | **Monto** o **Asignar restante a crédito** | **No es un cobro**: es la parte de la venta que queda en **CxC**. Solo para un **cliente identificado y activo** (no consumidor final) y si no hay ya una fila de crédito (§5.6). |
 
 **Reglas de los pagos**
 
-- El **total pagado** debe cubrir el **total de la venta**. El botón **Completar Venta** se habilita
-  cuando la suma de los métodos alcanza el total.
-- **Pago insuficiente:** el sistema lo rechaza con el importe faltante. Agregue otro medio o suba
-  el monto.
+- **Pagado + A crédito = Total.** Si falta, la pantalla muestra «Faltan Bs X por cobrar o asignar a
+  crédito.»; si se pasa, «El pago excede el total.». El botón **Completar Venta** no se habilita
+  hasta que la igualdad se cumple.
+- **Pago insuficiente:** agregue otro medio, suba el monto o asigne el restante a **Crédito
+  (fiado)** (si el cliente puede; §5.6).
 - **Pago excedido:** si escribe de más en **Monto**, el sistema rechaza la venta. Para el vuelto,
   escriba el importe que cubre la venta en **Monto** y lo que entregó el cliente en **Recibido**;
   la diferencia se calcula como **Cambio**.
-- Los pagos se pueden **mezclar** (por ejemplo efectivo + tarjeta + abono). Quite una línea con el
-  botón de quitar si se equivocó.
-- En tarjeta/transferencia, la **referencia** viaja al cobro y se ve en **Tesorería → Pagos
-  Recibidos**.
+- Los pagos se pueden **mezclar** (por ejemplo efectivo + tarjeta + QR + abono + crédito). Quite
+  una línea con el botón de quitar si se equivocó.
+- En tarjeta, transferencia y **QR**, la **referencia** viaja al cobro y se ve en **Tesorería →
+  Pagos Recibidos**; en **QR** es obligatoria para poder conciliar. El POS no envía un pago QR sin
+  referencia.
+- **Pago parcial:** cobre una parte con cualquiera de los medios y asigne el resto a **Crédito
+  (fiado)**; la factura queda **Abierta (`OPEN`)** con saldo (§5.6). El **crédito no aparece como pagado**
+  (**Pagado** solo suma lo cobrado).
+- **Sin financiación en cuotas:** el POS no ofrece planes de cuotas ni genera un anticipo nuevo;
+  los términos de pago son los de la factura/ERP y el abono del cliente solo aplica un anticipo
+  existente.
 - Se puede **devolver el abono** del cliente desde el POS con **Devolver abono** (si el rol lo
   permite). Elija el **Importe a devolver** y el **Destino del dinero**: **Caja (efectivo)** o
   **Transferencia (banco)**.
@@ -645,15 +702,262 @@ En **Métodos de Pago** puede agregar uno o varios medios. En esta versión est�
   - El **saldo a favor** generado por una **NC parcial** (§7.4) se reembolsa por esta misma vía
     o se aplica como **Abono del cliente** en la próxima venta.
 
-### 5.6 Completar la venta e imprimir
+### 5.6 Venta a crédito (fiado): cupo, política y excepción
+
+Una venta a **crédito (fiado)** es una venta en la que una parte del total queda **pendiente de
+pago** del cliente. El POS no crea un documento distinto: emite la misma **FVE directa** o **FRV**
+y deja la factura **Abierta (`OPEN`)** con **saldo pendiente** en **CxC**. El crédito **no es un método de
+cobro**: no crea un cobro, **no aparece como Pagado** y **no toca el cajón ni el arqueo**; se
+**cobra después** desde **Tesorería → Pagos Recibidos** (no desde el POS en este incremento).
+
+**Quién puede comprar a crédito**
+
+- Solo un **cliente identificado y activo**: **no** el **consumidor final** (cliente genérico), ni
+  un cliente **inactivo**, **bloqueado** o fuera de vigencia. A esos clientes el botón **Crédito
+  (fiado)** no se les ofrece y el aviso lo explica:
+  - «El crédito requiere un cliente identificado; no está disponible para el consumidor final.»
+  - «El cliente no está activo; el crédito no está disponible.»
+  - «El cliente está bloqueado; el crédito no está disponible.»
+
+  Si se intenta por API, el backend responde «El crédito (fiado) requiere un cliente identificado;
+  no está disponible para el consumidor final.», «El cliente no está activo: no se puede vender a
+  crédito.» o los mensajes del socio bloqueado/vencido («El socio "…" está bloqueado para
+  operaciones.» / «… venció el AAAA-MM-DD y ya no puede operar.»).
+- El **cupo** del cliente es su **Límite de crédito** en la ficha del socio (cap. 04). El panel
+  **Cupo del cliente** del checkout muestra **Cupo**, **Consumido**, **Disponible**, **Política** y
+  **A crédito** (lo fiado en esta venta); si el socio no tiene cupo, **Cupo** y **Disponible**
+  dicen **«Sin límite»**. Los números salen de `GET /credit/partners/:partnerId` (permiso
+  `partners:view`), con las **mismas fórmulas** que el resto del ERP; el POS **no** calcula el
+  cupo por su cuenta.
+- La **política del tenant** (`SystemSettings.creditPolicyMode`) decide cómo actuar cuando el
+  crédito excede el cupo; es la **misma** política del ERP (**Parametrización → Crédito de
+  clientes → Modo**), no una segunda política (§5.8).
+
+**Política de crédito: qué hace el POS**
+
+| Situación | Aviso en el checkout | ¿Permite completar? |
+|---|---|---|
+| El crédito está **dentro del cupo** | «El crédito está dentro del cupo disponible.» | **Sí** |
+| El cliente **no tiene cupo** configurado (`Límite de crédito` vacío) | «Sin cupo configurado / política desactivada: el POS no inventa un cupo; el fiado se registra sin control.» | **Sí**: sin límite no hay contra qué medir; la decisión de configurar cupo/política es de la empresa |
+| Política **Desactivada (`off`)** | Igual que el caso anterior (el POS no evalúa el cupo) | **Sí** |
+| Política **Avisar (`warn`)** y el crédito excede el cupo | «El crédito excede el cupo disponible (Bs X). La política es “avisar”: se permite.» | **Sí**; el backend deja la alerta `CREDIT_LIMIT` y el exceso registrado |
+| Política **Bloquear (`block`)** y el crédito excede el cupo | «El crédito excede el cupo disponible (Bs X). La política es “bloquear”: se requiere autorización de un supervisor.» | **No** hasta que un supervisor autorice la **excepción** con motivo |
+| Política `block`, exceso y **excepción autorizada** | «Excepción autorizada por <usuario>.» | **Sí**; queda `AuditLog` **`CREDIT_OVERRIDE`** |
+
+> La política **`warn` no bloquea** y **`off` no evalúa** el cupo. El POS **no inventa un cupo**:
+> si el cliente no tiene **Límite de crédito**, avisa y permite aunque la política sea `warn` o
+> `block`. Si el cupo existe y la política es `block`, el exceso se bloquea salvo autorización.
+
+**Cómo cobrar en partes y asignar el restante a crédito**
+
+1. Elija un **cliente identificado y activo** (no el consumidor final). Agregue los artículos y
+   pulse **Cobrar** para abrir **Finalizar Venta**.
+2. En **Métodos de Pago** el checkout abre con **Efectivo** por el **Total**. Baje su **Monto** a
+   la parte que el cliente **paga** (o quite la fila) y agregue otros medios si corresponde
+   (Tarjeta, Transferencia, **QR** o Abono del cliente). El total **Pagado** se actualiza.
+3. Pulse **Crédito (fiado)** para agregar la fila del crédito. **Al abrir el checkout el POS
+   precarga Efectivo por el Total:** si pulsa **Crédito (fiado)** con ese efectivo por defecto como
+   único pago, el POS **reemplaza el efectivo por el crédito** y la venta queda **100 % a
+   crédito**. Para una venta **mixta**, baje primero el **Efectivo** a la parte que el cliente paga
+   y agregue **Crédito (fiado)** (toma el restante), o agregue el crédito (queda por el Total) y
+   baje el **Monto** a fiar; luego agregue los otros medios por el restante. Escriba el **Monto** a
+   fiar o use **Asignar restante a crédito** (lleva a la fila de crédito lo que falta para igualar
+   el **Total**). Solo se permite **un** pago a crédito por venta; si el monto queda en 0, la
+   pantalla avisa «El monto a crédito debe ser mayor que 0.». El aviso «No hay saldo restante para
+   asignar a crédito.» aparece cuando la venta ya está cubierta por una **combinación** de pagos
+   que no es el efectivo por defecto solo (por ejemplo, Efectivo + Tarjeta por el Total).
+4. Revise los totales: **Total**, **Pagado**, **A crédito** y **Restante**. **Completar Venta**
+   solo se habilita cuando **Pagado + A crédito = Total**; si falta, verá «Faltan Bs X por cobrar o
+   asignar a crédito.»; si se pasa, «El pago excede el total.».
+5. Mire el panel **Cupo del cliente**: **Cupo**, **Consumido**, **Disponible**, **Política** y **A
+   crédito**. Si la política es `block` y el crédito excede el **Disponible**, siga con la
+   **autorización de excepción** (abajo). Si está dentro del cupo, o la política es `off`/`warn`
+   (o el cliente no tiene cupo), el checkout avisa según la tabla y permite continuar.
+6. Pulse **Completar Venta**. En el éxito, si hubo crédito, el modal muestra **«A crédito: Bs X ·
+   Saldo pendiente: Bs X»** (el total de la venta sigue visible arriba) en lugar de «Pago
+   registrado automáticamente». La factura queda **Abierta (`OPEN`)** con saldo pendiente.
+
+**Autorización de excepción (supervisor + motivo)**
+
+Cuando la política es **`block`** y el crédito excede el cupo disponible, el checkout muestra el
+bloque **«Autorización de excepción»**:
+
+- **Motivo de la excepción** (obligatorio; por ejemplo «compra autorizada por gerencia — cliente
+  estratégico»).
+- **Usuario del supervisor** y **Contraseña** de un usuario con **`pos:supervisor`** **y**
+  **`credit:override`** (o un administrador `*:*`). Se piden **siempre** supervisor y motivo,
+  también al administrador: no hay atajo de «solo motivo».
+- Botón **Autorizar excepción (supervisor)**, que se habilita recién cuando están completos
+  **Motivo de la excepción**, **Usuario del supervisor** y **Contraseña**. Mientras no se
+  autorice, **Completar Venta** sigue deshabilitado. El cajero **no** tiene `credit:override` y
+  no puede autorizar con sus credenciales.
+- Al pulsar **Autorizar excepción (supervisor)** con el motivo y las credenciales completos,
+  aparece **«Excepción autorizada por <usuario>.»** y se habilita **Completar Venta**; la validez
+  real de las credenciales y del permiso la comprueba el **backend al confirmar**. Si el backend
+  rechaza la excepción (credenciales, permiso o motivo), el popup muestra el error, la autorización
+  local se invalida y el borrador (motivo/usuario) se conserva. La operación queda auditada en
+  `AuditLog` como
+  **`CREDIT_OVERRIDE`** (con el supervisor que autoriza, la factura, el motivo y los números del
+  cupo).
+- **La autorización está atada al monto a crédito:** si lo cambia, quita la fila de crédito o
+  cambia el cliente, la excepción deja de valer y debe autorizarla de nuevo (el motivo y el
+  usuario quedan escritos en el borrador).
+- El botón no se habilita si falta el motivo o alguna credencial (la pantalla también tiene la
+  guarda «La excepción requiere motivo y credenciales de supervisor.»). Al confirmar, si el
+  supervisor no tiene el permiso, el backend responde «El supervisor no tiene permiso para
+  autorizar excepciones de crédito (credit:override).»; si faltó el motivo, «El motivo de la
+  excepción de crédito es obligatorio»; y si el motivo viaja sin permiso, «La excepción de
+  crédito requiere autorización de supervisor con motivo». El error se muestra en el popup
+  **«No se pudo completar la venta»** y el checkout queda abierto con el carrito intacto para
+  corregir o completar la autorización.
+
+> **El override no cambia la contabilidad ni el arqueo:** la venta se registra con el asiento
+> normal y el crédito sigue siendo saldo en CxC. Solo agrega la traza de auditoría del motivo y
+> del supervisor.
+>
+> **Nota técnica (API):** `POST /pos` admite también `creditOverrideReason` **sin** `supervisor`
+> si el propio vendedor tiene `credit:override` (o `*:*`); el **checkout del POS** no ofrece ese
+> atajo: exige **siempre** motivo + credenciales de supervisor.
+
+**Qué queda en la factura, la CxC y el arqueo**
+
+- **Factura:** nace **Abierta (`OPEN`)** con `paidAmount` = lo cobrado y `balanceDue` = lo fiado;
+  aparece **Abierta** en **Ventas → Documentos** (y con **Pagado** menor que el total). Es una
+  factura activa normal: las acciones de la pestaña **Facturas** del POS (**Ver/Imprimir**,
+  **Repetir venta**, **Devolver / Acreditar**, **Anular**) siguen las reglas de §7. El POS **no**
+  cobra el saldo de una factura ya emitida en este incremento.
+- **CxC:** el saldo queda en **CxC** y en el aging; el socio refleja lo facturado y lo cobrado.
+  El crédito **no crea un cobro** (`IncomingPayment`) ni una aplicación; la factura sigue con
+  saldo.
+- **Abono del cliente + crédito:** si una parte se paga con **Abono del cliente** y el resto queda
+  a crédito, `paidAmount` incluye el abono aplicado, `balanceDue` es **solo lo fiado** y el cupo
+  consume **solo lo fiado**; el abono se aplica una sola vez (no crea un cobro nuevo) y el crédito
+  no crea nada.
+- **Arqueo:** el **esperado** de caja **no cambia** por el crédito; solo suma el **efectivo**
+  cobrado. El **crédito no aparece como método** en el reporte de caja (no es un cobro), pero el
+  importe de la venta sí está en las **ventas totales**.
+- **Contabilidad:** la venta se contabiliza por el **total** (Dr CxC / Cr Ventas + IVA) y cada
+  pago real por su cobro (Dr Caja/Banco / Cr CxC); el abono del cliente aplica el anticipo (Dr
+  Anticipo de clientes / Cr CxC); el crédito **no genera asiento aparte**. El IVA y los libros no
+  cambian por el crédito. Detalle en
+  [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §13.
+
+**Cómo se cobra después el saldo pendiente**
+
+1. Vaya a **Tesorería → Pagos Recibidos** (cap. 10 §2).
+2. Registre el cobro (**+ Nuevo Pago**) del cliente y **aplíquelo a la factura** con saldo
+   (pestaña **Asignación a facturas**).
+3. El cobro se postea (Dr Caja/Banco / Cr CxC) y reduce el saldo de la factura y la CxC del
+   socio.
+
+El POS **no** cobra el saldo de una factura emitida en este incremento; eso se hace en **Cobros**
+(o se corrige con anulación/NC según §7). Mientras el saldo esté pendiente, la factura figura
+**Abierta** y el cupo del cliente sigue consumido.
+
+**Límites de 1.3-a (crédito)**
+
+- **Consumidor final** y clientes **inactivos/bloqueados**: sin crédito.
+- El POS **no crea ni edita cupos** ni clientes desde el checkout; el cupo se carga en la ficha
+  del socio (**Límite de crédito**) y el **alta rápida de cliente** llega en **1.3-b**.
+- **No** se genera un anticipo nuevo desde el POS: el **Abono del cliente** solo aplica un
+  anticipo existente; los anticipos se crean en **Cobros**.
+- **No** hay financiación en cuotas desde el POS: los términos de pago son los de la factura/ERP.
+- La política **`warn` no bloquea** y **`off` no controla**; si el cliente no tiene cupo, el POS
+  avisa y no inventa uno.
+- El crédito **no es un método de cobro** y no se muestra como **Pagado**; no toca caja, arqueo ni
+  reporte por método.
+- **Sin migración de esquema** en 1.3-a (se usan `SaleInvoice.paidAmount`/`balanceDue`/estado,
+  `Partner.creditLimit` y el motor de crédito existente).
+
+### 5.7 Pago con QR
+
+**QR** es un medio de pago **registrado**: el POS anota el cobro con su **referencia** y la
+contabilidad lo asienta contra **Banco**; **no hay integración bancaria** y el POS **no confirma**
+que el banco haya acreditado el dinero. La conciliación con el extracto es **manual**.
+
+**Cómo cobrar con QR**
+
+1. En **Métodos de Pago** pulse **QR**. Si el botón no aparece, el ajuste **Permitir pago QR**
+   está desactivado (§5.8) y verá «El pago QR está deshabilitado en la configuración del POS.».
+2. Escriba el **Monto** y la **Referencia \*** (N° de operación / referencia; es **obligatoria**).
+   El campo tiene el placeholder «N° de operación / referencia». Se guarda **recortada** (sin
+   espacios sobrantes) en el cobro. Si falta o queda en blanco (solo espacios), la pantalla avisa
+   «El pago QR requiere una referencia para conciliar.» y el backend responde igual.
+3. Puede agregar **más de un pago QR** (cada uno con su referencia) o mezclarlo con otros medios.
+4. Lea el aviso: **«QR: el POS registra el pago con su referencia; no hay integración bancaria ni
+   confirmación automática de la acreditación. La conciliación es manual.»**
+5. Complete la venta. El pago queda como cobro con método **QR** y la referencia se ve en
+   **Tesorería → Pagos Recibidos**.
+
+**Qué hace y qué no hace el QR**
+
+- **Cobro:** es un **Incoming Payment** con `PaymentMethod.QR` y `referenceNo` = la referencia
+  capturada (recortada); se aplica a la factura con `PaymentReconciliation` como cualquier cobro.
+- **Contabilidad:** se asienta como **Dr Banco / Cr CxC**; la cuenta sale del **mapeo de Banco**
+  (`INCOMING_PAYMENT / BANK`), el mismo de la transferencia. **No hay cuenta contable QR propia**
+  en 1.3-a. Si falta el mapeo de Banco, el asiento falla y la venta no se registra.
+- **Arqueo:** el **esperado** sigue sumando **solo efectivo**; un pago QR **no** entra ni sale del
+  cajón y **no** cambia el esperado, la diferencia ni el conteo. El **reporte de caja** lo muestra
+  en **Por método → QR**.
+- **Conciliación:** con el extracto del banco (cap. 10 §4), de forma **manual**, usando la
+  referencia y el importe. El POS no confirma la acreditación ni marca el pago como conciliado.
+- **Devoluciones:** el QR **no** es un destino de reembolso; **Devolver abono** admite **Caja
+  (efectivo)** o **Transferencia (banco)** (§5.5).
+
+**Límites de 1.3-a (QR):** sin integración bancaria, sin pasarela, sin confirmación automática ni
+conciliación automática; sin cuenta contable QR propia (mapeo de Banco); la referencia es
+obligatoria y la conciliación manual; el ajuste **Permitir pago QR** puede desactivar el método
+(el POS deja de ofrecerlo y el backend lo rechaza).
+
+### 5.8 Ajustes POS: Permitir pago QR y política de crédito
+
+Los ajustes se administran en `Administración → Configuración → Parametrización` (URL `/settings`;
+requieren `settings` en escritura). El POS lee `qrEnabled` y `creditPolicyMode` de
+`GET /pos/config`.
+
+**POS — Pago QR** (nueva sección)
+
+- **Permitir pago QR** (interruptor, setting `posQrEnabled`, **activado por defecto**). La ayuda
+  indica que el QR usa el **mapeo de Banco**, exige **referencia** en el checkout y **no tiene
+  integración bancaria** (conciliación manual).
+- **Activado:** el checkout ofrece el botón **QR**.
+- **Desactivado:** el POS **no** ofrece QR y el backend rechaza un pago QR con «El pago QR está
+  deshabilitado en la configuración del POS.».
+
+**Política de crédito (fiado):** es la **misma política del ERP**, en la sección **Crédito de
+clientes** → **Modo** (`creditPolicyMode`); **no** es una segunda política ni se duplica. Sus
+opciones son:
+
+| Opción del selector | Valor | Comportamiento en el POS |
+|---|---|---|
+| **Desactivado (no comprobar)** | `off` | Sin control: el POS no evalúa el cupo; avisa que no hay cupo/política y permite |
+| **Aviso (permite y registra)** | `warn` | Si el crédito excede el cupo, avisa y **permite**; el backend registra la alerta `CREDIT_LIMIT` |
+| **Bloqueo (rechaza; autorización con motivo)** | `block` | Si el crédito excede el cupo, **bloquea** hasta que un supervisor con `credit:override` autorice la excepción con motivo |
+
+En la sección **POS — Pago QR** se muestra una **nota** que remite a **Crédito de clientes**: la
+política que aplica el POS es esa, no una copia. El **default** de la política es **Desactivado
+(`off`)**. La ayuda de **Crédito de clientes → Modo** explica que `off` no cambia nada, `warn`
+avisa y registra, y `block` rechaza salvo autorización con motivo.
+
+> **Después de cambiar los ajustes**, recargue el POS para que tome la configuración vigente
+> (`GET /pos/config`). Los cambios los aplica el backend en cada venta: la pantalla no es la
+> fuente de verdad.
+>
+> La **política de crédito** se configura en **Crédito de clientes** (con `settings:edit`); el POS
+> no permite crear ni editar cupos. El **arqueo ciego** y las **ventas menores** tienen sus propias
+> secciones (§9 y §11).
+
+### 5.9 Completar la venta e imprimir
 
 1. Pulse **Cobrar** en el carrito para abrir **Finalizar Venta**.
 2. Revise el **Resumen** (líneas, subtotal, IVA, total), el **Tipo de factura** y los **Métodos de
-   Pago**.
+   Pago**; verifique **Total**, **Pagado**, **A crédito** y **Restante** (§5.5).
 3. Si corresponde, complete los campos personalizados de cabecera que la empresa haya definido.
 4. Pulse **Completar Venta**.
 5. Si la venta se registra, aparece **¡Venta Exitosa!** con el **código de la factura** y el
-   importe. El pago queda registrado automáticamente.
+   importe. Si no hubo crédito, el pago queda registrado automáticamente; si una parte quedó a
+   **crédito (fiado)**, el modal muestra **«A crédito: Bs X · Saldo pendiente: Bs X»** (el total
+   de la venta sigue visible arriba) y el saldo queda en CxC para cobrarlo en **Cobros** (§5.6).
 6. Pulse **Imprimir ticket** para abrir el **PDF rollo** de la factura/FRV; o **Nueva Venta** para
    limpiar el carrito y empezar otro cliente.
 
@@ -662,9 +966,11 @@ En **Métodos de Pago** puede agregar uno o varios medios. En esta versión est�
   emergentes para el dominio del ERP.
 - El PDF **carta** de la factura/FRV sigue disponible desde la factura y desde **Ventas →
   Documentos**.
-- Si la venta falla, el POS muestra un **popup interpretable** con el mensaje del servidor (por
-  ejemplo, stock insuficiente, tipo de cambio faltante, sesión cerrada o almacén inválido). Si es
-  la tasa del día, el popup ofrece ir a **Tipos de Cambio**.
+- Si la venta falla, el POS muestra un **popup «No se pudo completar la venta»** con el mensaje
+  del servidor (por ejemplo, stock insuficiente, tipo de cambio faltante, sesión cerrada, almacén
+  inválido, crédito bloqueado por cupo o supervisor sin permiso). El checkout queda **abierto** y
+  el carrito **intacto** para corregir; no se pierde la venta. Si es la tasa del día, el popup
+  ofrece ir a **Tipos de Cambio**.
 
 ---
 
@@ -705,6 +1011,13 @@ y las **Reservas** (FRV), filtrar por cliente y buscar por código o cliente.
 Las facturas y reservas **activas** muestran las acciones **Ver/Imprimir**, **Repetir venta**,
 **Devolver / Acreditar** y **Anular** (icono con descripción «Anular factura (requiere
 supervisor)»). Una factura **anulada** solo muestra **Ver/Imprimir**.
+
+> **Facturas con saldo pendiente (venta a crédito).** Una factura del POS con una parte a
+> **crédito (fiado)** es una factura **activa**: aparece **Abierta (`OPEN`)** en **Ventas →
+> Documentos**, con **Pagado** menor que el total y **saldo pendiente** en CxC. Las acciones de la
+> pestaña **Facturas** siguen las reglas de este capítulo; el saldo **no se cobra desde el POS**
+> en este incremento: se cobra en **Tesorería → Pagos Recibidos** (§5.6). El crédito no es un
+> cobro y no cambia el IVA ni el arqueo.
 
 ### 7.1 Ver / Imprimir
 
@@ -1011,7 +1324,7 @@ Crédito** de lo devuelto y una **venta nueva** de lo reemplazado—.
 | **Efectivo esperado** | En vivo con la fórmula de §8.4 (apertura + efectivo de ventas + ingresos − egresos − retiros − entregas − reembolsos; solo movimientos posteados). | El persistido al cierre, con la misma fórmula. |
 | **Contado** | **«—»** (no hay conteo). | El saldo final que declaró al cerrar. |
 | **Diferencia** | **«—»**. | `contado − esperado`. |
-| **Desglose por método** | Los métodos con cobro propio de las ventas activas: efectivo, tarjeta y transferencia. El **abono del cliente** no crea un cobro nuevo y no aparece como método. | El mismo desglose, congelado. |
+| **Desglose por método** | Los métodos con cobro propio de las ventas activas: efectivo, tarjeta, transferencia y **QR**. El **abono del cliente** no crea un cobro nuevo y **el crédito (fiado) no es un cobro**: ninguno aparece como método. | El mismo desglose, congelado. |
 | **Movimientos de caja** | Los **posteados** de la sesión (Ingreso, Egreso, Retiro, Entrega de turno y **Reembolso de abono**), con su total por tipo y su **neto**; los anulados no suman. | Los mismos, congelados; los anulados no suman. |
 | **Reimpresión** | Repetible mientras la sesión siga abierta; **sin sello** y sin tocar el contador del Z. | La **1.ª impresión** no lleva sello; desde la **2.ª** lleva **«REIMPRESIÓN N° … — fecha/hora — usuario»** (§8.5). |
 | **Botón** | **Corte X** (cabecera del POS o fila de la sesión abierta en Sesiones POS). | **Imprimir cierre (Z)** o **Reimprimir cierre (Z)** en el detalle de la sesión cerrada (§8.5). |
@@ -1093,8 +1406,9 @@ Crédito** de lo devuelto y una **venta nueva** de lo reemplazado—.
   **posteados**; los **anulados** no suman.
   - El **efectivo imputado** es lo que el cliente pagó en efectivo y se aplicó a esas ventas; el
     **vuelto** no se suma (se registra en el cobro y el monto imputado es el que cubre la venta).
-  - **No** incluye tarjeta, transferencia ni **abono del cliente** (ni, cuando exista en el
-    incremento 3, QR). Una venta cobrada con el abono del cliente deja el cajón intacto.
+  - **No** incluye tarjeta, transferencia, **QR**, **abono del cliente** ni **crédito (fiado)**.
+    Una venta cobrada con el abono del cliente deja el cajón intacto; una venta con parte a
+    crédito solo suma al esperado la parte cobrada **en efectivo**.
   - **Sí** incluye los **movimientos de caja** posteados: ingresos suman; egresos, retiros,
     entregas y **reembolsos de abono** (`REFUND`) restan. Los anulados no suman.
   - **Sí** incluye la **devolución de abono en efectivo** hecha desde el POS con **caja abierta**:
@@ -1104,12 +1418,12 @@ Crédito** de lo devuelto y una **venta nueva** de lo reemplazado—.
 - **Diferencia** = `contado − esperado`, redondeada a centavos. Si contó **más** que el esperado,
   la diferencia es **sobrante**; si contó **menos**, es **faltante**.
 - **Desglose por método** = importes de los cobros aplicados a las ventas activas de la sesión,
-  agrupados por método (efectivo, tarjeta y transferencia). El **abono del cliente** se aplica
-  contra un anticipo existente y no crea un cobro nuevo, por lo que **no** aparece como método del
-  desglose (su importe sí está en las ventas totales). Los **movimientos de caja** se muestran
-  **aparte**, con su total por tipo y su neto. El desglose **no** es el arqueo del cajón por sí
-  solo: el cajón se cuadra contra el **efectivo esperado**; los demás métodos sirven para
-  conciliar tarjeta y transferencia.
+  agrupados por método (efectivo, tarjeta, transferencia y **QR**). El **abono del cliente** se
+  aplica contra un anticipo existente y no crea un cobro nuevo; el **crédito (fiado)** no es un
+  cobro (es saldo en CxC). Ninguno de los dos aparece como método del desglose (su importe sí está
+  en las ventas totales). Los **movimientos de caja** se muestran **aparte**, con su total por tipo
+  y su neto. El desglose **no** es el arqueo del cajón por sí solo: el cajón se cuadra contra el
+  **efectivo esperado**; los demás métodos sirven para conciliar tarjeta, transferencia y **QR**.
 - **Una sola fórmula:** el listado, el detalle, el Corte X, el Cierre Z y el cierre usan la misma
   fórmula; el servidor la recalcula al registrar y al cerrar.
 
@@ -1130,6 +1444,19 @@ Crédito** de lo devuelto y una **venta nueva** de lo reemplazado—.
 - **Desglose de ventas**: efectivo Bs 150,00; tarjeta Bs 50,00.
 - **Movimientos**: ingreso Bs 50,00; egreso Bs 20,00; reembolso de abono Bs 30,00; neto
   +Bs 0,00.
+
+**Variante con QR y crédito.** Si en el turno se agregaran una venta de **Bs 100,00** cobrada con
+**Bs 60,00 en efectivo** y **Bs 40,00 a crédito (fiado)**, y otra venta de **Bs 40,00** cobrada
+**por QR**:
+
+- **Ventas totales** pasarían de Bs 200,00 a **Bs 340,00** (el crédito es parte de la venta).
+- El **efectivo esperado** sumaría **Bs 60,00 más** (solo el efectivo de la venta a crédito): el
+  **QR** de Bs 40,00 y el **crédito** de Bs 40,00 **no** entran al cajón. Pasaría de Bs 250,00 a
+  **Bs 310,00**.
+- El **desglose por método** sumaría **QR Bs 40,00**; el **crédito no aparece** como método (no es
+  un cobro).
+- La factura con crédito queda **Abierta (`OPEN`)** con saldo de Bs 40,00 en CxC; el reporte de caja lo
+  incluye en ventas totales y **no** en **Por método**.
 
 ### 8.5 Reimpresión del Cierre Z y sello
 
@@ -1277,7 +1604,9 @@ rango seleccionado».
 - **Por cajero:** sesiones, ventas totales, efectivo, esperado, contado, diferencia y
   movimientos netos de cada cajero.
 - **Por método:** cantidad e importe de los cobros por método de pago presentes en el rango
-  (Efectivo, Tarjeta, Transferencia, Cheque, QR, Nota de crédito, etc.).
+  (Efectivo, Tarjeta, Transferencia, Cheque, **QR**, Nota de crédito, etc.). El **QR** del POS
+  aparece como **QR**. El **crédito (fiado)** **no es un cobro** y **no aparece como método** (su
+  importe sí está en las **ventas totales**); el **abono del cliente** tampoco crea un cobro nuevo.
 - **Por producto:** código, artículo, cantidad y total vendidos.
 - **Movimientos por tipo:** **Ingreso**, **Egreso**, **Retiro**, **Entrega de turno** y
   **Reembolso de abono**, con cantidad y monto; el neto coincide con **Movimientos netos**
@@ -1299,7 +1628,8 @@ rango seleccionado».
   **diferencia** totales suman **solo sesiones cerradas**; si un cajero no tiene ninguna sesión
   cerrada en el rango, su contado y diferencia no se informan (se muestran «—»).
 - **Por método** agrupa los cobros de las ventas; el **abono del cliente** no crea un cobro nuevo
-  y no aparece como método, igual que en el arqueo.
+  y no aparece como método, igual que en el arqueo. El **crédito (fiado)** tampoco: la factura con
+  saldo está en las ventas totales y en CxC, no en los cobros por método.
 
 ### 10.4 Exportación CSV y PDF
 
@@ -1329,6 +1659,11 @@ rango seleccionado».
   al arqueo por sesión: los **movimientos de caja no son ventas** y no generan IVA.
 - El **reembolso por transferencia** no crea movimiento de caja ni afecta el arqueo; no aparece
   en **Movimientos por tipo**.
+- El **crédito (fiado)** no es un cobro: las facturas con saldo están en **Ventas totales** y en
+  CxC, pero **no** en **Por método** ni en **Efectivo/Esperado** del cajón. El **QR** sí aparece
+  en **Por método** (es un cobro), pero **no** altera el **Esperado** (solo suma el efectivo).
+- El reporte **no** desglosa el saldo pendiente de las facturas a crédito ni reemplaza al aging:
+  para la cartera use **CxC / aging** (cap. 11).
 
 ### 10.6 Ejemplo de lectura y conteo
 
@@ -1342,6 +1677,9 @@ Rango **01/12/2026 – 07/12/2026**, terminal **Caja 1**, **Todos los cajeros**.
 - **Por método:** efectivo Bs 3.200,00; tarjeta Bs 1.300,00; transferencia Bs 500,00. La suma
   (Bs 5.000,00) coincide con **Ventas totales** si no hubo abono del cliente; si hubo abono, la
   suma de métodos es menor porque el abono no crea un cobro (su importe sí está en las ventas).
+  Si hubiera ventas con **QR**, aparecería la fila **QR**; si hubiera ventas con **crédito
+  (fiado)**, la suma de métodos sería menor que las ventas totales y el crédito **no** tendría
+  fila (no es un cobro).
 - **Movimientos por tipo:** ingreso Bs 300,00; egreso Bs 100,00; retiro Bs 250,00; entrega de
   turno Bs 0,00; reembolso de abono Bs 75,00. Neto = 300 − 100 − 250 − 0 − 75 = **−Bs 125,00**,
   que coincide con **Movimientos netos**.
@@ -1389,6 +1727,9 @@ día. Es opcional y se configura por empresa.
 - Una venta al **cliente genérico** cuyo total sea **inferior al umbral** se marca internamente
   como **venta menor** (`isMinorSale`): recibe una numeración de control **POS-…** mientras no se
   consolida; **no** consume la serie legal de facturación.
+- El **consumidor final no accede a crédito (fiado)**: una venta al cliente genérico no puede
+  llevar parte a crédito. El POS no ofrece **Crédito (fiado)** para ese cliente y el backend lo
+  rechaza; el régimen de ventas menores (Art. 16) no se mezcla con saldo en CxC.
 - La venta menor **sí registra** stock (si es directa), impuestos, pago y asiento: el régimen no
   exime de registrar la operación, solo de emitir una nota fiscal individual.
 - Al cierre de la sesión, el modal **Cerrar caja** muestra el bloque **Ventas menores del día**:
@@ -1420,9 +1761,9 @@ día. Es opcional y se configura por empresa.
 
 | Rol | Qué puede hacer | Qué NO puede hacer |
 |---|---|---|
-| **`CAJERO`** (nuevo en Fase 0; ampliado en el incremento 1.1) | Operar el POS: vender, abrir/cerrar caja, consultar y cargar pedidos, ver/imprimir facturas y tickets, Corte X/Cierre Z, ver sus sesiones; **devolver el abono del cliente** (`incoming-payments:create`; en efectivo con caja abierta crea el `REFUND`; por transferencia no afecta el arqueo); **registrar movimientos de caja** (Ingreso/Egreso directo; Retiro/Entrega de turno con autorización de supervisor) y **elegir la cuenta de contrapartida** (`accounts:view`); abrir **Devolver / Acreditar** (NC parcial, con o sin **«Reingresar al stock»**) y **Anular**, que requieren autorización de un supervisor. | No puede autorizar anulaciones, notas de crédito (incluida la **NC parcial**), **Retiros/Entregas de turno** ni **anulación de movimientos**; no ve el arqueo ciego ni el **Reporte de caja**. Tampoco anula un **Reembolso de abono** (`REFUND`): no tiene botón y la API lo rechaza. El rol no concede `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel` ni `sales-credit-notes:create`. Tampoco administra terminales/configuración. |
-| **`POS_SUPERVISOR`** (existente; sin cambios de permisos en los incrementos 1.1, 1.2-a y 1.2-b) | Autorizar operaciones sensibles del POS con **sus propias credenciales** en el modal: **anular facturas**, **notas de crédito** (incluida la **NC parcial** desde el POS, acción **Devolver / Acreditar**, con o sin reingreso de stock), devoluciones sin documento de origen (anclas manual/garantía), **Retiro y Entrega de turno** y **anulación de movimientos de caja** (salvo un `REFUND`, que no se anula); **ver el arqueo ciego** (esperado/desglose) y el **Reporte de caja** (permiso `pos:supervisor`). | No sustituye al administrador para configuración; para operar el POS completo (abrir/cerrar caja) necesita además `CAJERO` o el permiso `pos:edit`. Tampoco anula un **Reembolso de abono** (`REFUND`) desde caja. |
-| **`ADMIN`** | Todo el sistema (`*:*`), incluida la configuración y la autorización. | — |
+| **`CAJERO`** (nuevo en Fase 0; ampliado en 1.1 y 1.3-a) | Operar el POS: vender, abrir/cerrar caja, consultar y cargar pedidos, ver/imprimir facturas y tickets, Corte X/Cierre Z, ver sus sesiones; **devolver el abono del cliente** (`incoming-payments:create`; en efectivo con caja abierta crea el `REFUND`; por transferencia no afecta el arqueo); **registrar movimientos de caja** (Ingreso/Egreso directo; Retiro/Entrega de turno con autorización de supervisor) y **elegir la cuenta de contrapartida** (`accounts:view`); **cobrar con pago parcial** y **QR** (referencia obligatoria; sin integración bancaria); **vender a crédito (fiado)** consultando el **panel de cupo** (`partners:view`) y, con política `block` y exceso, pedir la **autorización de excepción** a un supervisor; abrir **Devolver / Acreditar** (NC parcial, con o sin **«Reingresar al stock»**) y **Anular**, que requieren autorización de un supervisor. | No puede autorizar anulaciones, notas de crédito (incluida la **NC parcial**), **Retiros/Entregas de turno** ni **anulación de movimientos**; **no** autoriza **excepciones de crédito** (no tiene `credit:override`); no ve el arqueo ciego ni el **Reporte de caja**. Tampoco anula un **Reembolso de abono** (`REFUND`): no tiene botón y la API lo rechaza. El rol no concede `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel`, `sales-credit-notes:create` ni `credit:override`. Tampoco administra terminales/configuración. |
+| **`POS_SUPERVISOR`** (existente; sin cambios en 1.1, 1.2-a y 1.2-b; **suma `credit:override` en 1.3-a**) | Autorizar operaciones sensibles del POS con **sus propias credenciales**: **anular facturas**, **notas de crédito** (incluida la **NC parcial** desde el POS, acción **Devolver / Acreditar**, con o sin reingreso de stock), devoluciones sin documento de origen (anclas manual/garantía), **Retiro y Entrega de turno** y **anulación de movimientos de caja** (salvo un `REFUND`, que no se anula); **autorizar excepciones de crédito (fiado)** con **motivo obligatorio** (`pos:supervisor` + **`credit:override`**); **ver el arqueo ciego** (esperado/desglose) y el **Reporte de caja** (permiso `pos:supervisor`). | No sustituye al administrador para configuración; para operar el POS completo (abrir/cerrar caja) necesita además `CAJERO` o el permiso `pos:edit`. Tampoco anula un **Reembolso de abono** (`REFUND`) desde caja. En tenants existentes sin re-seed, su rol **no tiene `credit:override`** (no se backfillea): ver nota siguiente. |
+| **`ADMIN`** | Todo el sistema (`*:*`), incluida la configuración, la autorización y **`credit:override`** (puede autorizar excepciones de crédito con motivo). | — |
 
 > **Novedades de roles del incremento 1.1 (caja completa).** `CAJERO` suma **`accounts:view`**
 > (lectura del plan de cuentas), necesario para el selector de **cuenta de contrapartida** del
@@ -1446,6 +1787,25 @@ día. Es opcional y se configura por empresa.
 > La **devolución física de una FRV** sigue en **Ventas → Devoluciones** (`sales-returns`, fuera
 > del POS); el POS no concede `returns:manual`/`returns:replacement` al `CAJERO`. El **cambio**
 > es asistido (NC + venta nueva). `ADMIN` (`*:*`) conserva todo.
+>
+> **Novedades de roles del incremento 1.3-a (cobro con pago parcial, crédito/fiado y QR).**
+> `POS_SUPERVISOR` **suma `credit:override`** (autorización de excepciones de crédito con
+> **motivo**); el seed lo registra en el rol y el backend lo exige junto con `pos:supervisor`
+> cuando la política es `block` y el crédito excede el cupo. **`CAJERO` no tiene `credit:override`**
+> (sí `partners:view`, que usa el panel de cupo): puede vender a crédito dentro del cupo, pero no
+> autorizar la excepción. El **override** exige **siempre motivo + supervisor** y queda auditado en
+> `AuditLog` **`CREDIT_OVERRIDE`** (supervisor que autoriza, factura, motivo y números del cupo).
+> El **QR** usa `pos:create` y el ajuste **`posQrEnabled`** (no agrega permisos); la **política de
+> crédito** (`creditPolicyMode`) se edita con `settings:edit`. `ADMIN` (`*:*`) conserva todo.
+>
+> **Límite declarado (no backfill de roles existentes).** `credit:override` se agrega al
+> `POS_SUPERVISOR` del **seed**; los roles `POS_SUPERVISOR` **ya existentes** en tenants creados
+> antes de 1.3-a **no se actualizan por migración** (igual que `CAJERO` en la Fase 0). En un
+> tenant existente: un administrador `*:*` puede autorizar; para que autorice el supervisor, hay
+> que **re-sembrar** el tenant (el seed actualiza los permisos del rol).
+> Además, **`credit:override` no aparece en el catálogo de `/roles`** (es una autorización por rol,
+> como `returns:manual`/`returns:replacement`): guardar los permisos de `POS_SUPERVISOR` desde la
+> pantalla podría quitarlo; el re-seed o un administrador lo conservan.
 
 **Cómo se asignan**
 
@@ -1457,33 +1817,45 @@ día. Es opcional y se configura por empresa.
    sucursal) al usuario; el almacén debe pertenecer a la sucursal del terminal.
 4. Si concede permisos a un rol existente, el usuario debe **cerrar sesión y volver a entrar** para
    refrescarlos.
+5. **`credit:override` (1.3-a):** verifique que el `POS_SUPERVISOR` lo tenga. En un tenant
+   existente puede faltar (no se backfillea): re-siembre el tenant o use un administrador `*:*`
+   para autorizar la excepción. No busque `credit:override` en la pantalla `/roles`: no se publica
+   en su catálogo.
 
-> **Límite declarado del RBAC actual (Fase 0 e incremento 1.1; no se toca en este incremento).**
+> **Límite declarado del RBAC actual (Fase 0 e incrementos 1.1, 1.2-a, 1.2-b y 1.3-a; la unión no
+> se toca en estos incrementos).**
 > Los permisos efectivos son la **unión** del rol base legacy (`User.role`: `ADMIN` o `USER`) y
 > los roles de acceso. El default de `USER` conserva permisos como `sale-invoices:cancel`,
 > `sales-credit-notes:create`, `pos:delete` e `incoming-payments:create`; asignar `CAJERO` **no
 > los quita**. En el POS, anular, emitir NC, autorizar Retiro/Entrega o anular un movimiento y
 > ver el arqueo ciego/reporte exigen un usuario con `pos:supervisor` (que `CAJERO` no tiene), así
-> que el mostrador queda cubierto; para una separación estricta **fuera del POS** hay que revisar
-> la matriz/rol base (decisión de seguridad aparte). Ver capítulo 05.
+> que el mostrador queda cubierto; la **excepción de crédito** exige además `credit:override` +
+> motivo (no está en `USER` ni en `CAJERO`; la tienen el `POS_SUPERVISOR` del seed y `ADMIN`). El
+> panel de cupo solo lee (`partners:view`) y el QR no agrega permiso. Para una separación estricta
+> **fuera del POS** hay que revisar la matriz/rol base (decisión de seguridad aparte). Ver
+> capítulo 05.
 
 **Cómo autoriza un supervisor**
 
 - Al intentar anular, emitir una NC (total o **parcial** desde **Devolver / Acreditar**), al
-  registrar un **Retiro/Entrega de turno** o al **anular un movimiento de caja**, el POS abre el
-  modal de autorización (o el bloque **Autorización de supervisor**) y pide **usuario y
-  contraseña** de un supervisor (no las del cajero). El sistema valida en el backend que el
-  usuario esté activo y tenga el permiso requerido (`pos:supervisor` y, para anular/NC, los
-  permisos del documento: `sale-invoices:cancel` o `sales-credit-notes:create`). **«Devolver
-  abono» no pide credenciales de supervisor**: lo confirma quien tiene
+  registrar un **Retiro/Entrega de turno**, al **anular un movimiento de caja** o al **autorizar
+  una excepción de crédito** (política `block` + exceso de cupo), el POS abre el modal/bloque de
+  autorización y pide **usuario y contraseña** de un supervisor (no las del cajero). El sistema
+  valida en el backend que el usuario esté activo y tenga el permiso requerido (`pos:supervisor`
+  y, para anular/NC, los permisos del documento: `sale-invoices:cancel` o
+  `sales-credit-notes:create`; para la **excepción de crédito**, además **`credit:override`**).
+  La excepción de crédito pide **siempre motivo + supervisor**, también al administrador.
+  **«Devolver abono» no pide credenciales de supervisor**: lo confirma quien tiene
   `incoming-payments:create`; en efectivo exige caja abierta. Un `REFUND` **no se anula** desde
   caja, así que no hay autorización que lo revierta.
 - El documento o movimiento queda atribuido al supervisor que autorizó y al cajero que operó; el
-  motivo de la anulación/retiro/entrega queda guardado.
+  motivo de la anulación/retiro/entrega y de la **excepción de crédito** queda guardado (esta
+  última en `AuditLog` **`CREDIT_OVERRIDE`**).
 - Si el supervisor no tiene el permiso, el sistema responde «El usuario no tiene permisos de
   supervisor de caja» o el mensaje específico de la operación (por ejemplo «El supervisor no tiene
-  permiso para generar notas de crédito»); si el cajero escribe sus propias credenciales en un
-  Retiro/Entrega o anulación de movimiento, recibe 403.
+  permiso para generar notas de crédito» o «El supervisor no tiene permiso para autorizar
+  excepciones de crédito (credit:override).»); si el cajero escribe sus propias credenciales en un
+  Retiro/Entrega, en una anulación de movimiento o en una excepción de crédito, recibe 403.
 - **Recomendación:** no asigne el rol de supervisor a todos los cajeros; separe quien opera y
   quien autoriza, y no comparta contraseñas.
 
@@ -1520,6 +1892,23 @@ día. Es opcional y se configura por empresa.
 | No deja vender: stock insuficiente | El artículo no tiene stock disponible en el almacén para la cantidad/UoM pedida. | Verifique stock/almacén (cap. 08); use la cantidad disponible o **factura con entrega pendiente** si el stock llegará con la entrega (y coordine la entrega). |
 | «El pago (Bs …) es insuficiente para el total de la venta (Bs …)» | Suma de pagos menor que el total. | Agregue un medio de pago o suba el monto. |
 | «El pago (Bs …) excede el total de la venta (Bs …)…» | Escribió de más en **Monto**. | Escriba en **Monto** lo que cubre la venta y en **Recibido** lo que entregó el cliente; el cambio se calcula solo. |
+| «Faltan Bs X por cobrar o asignar a crédito.» / «El pago excede el total.» (validación del checkout) o «La suma de pagos y crédito (Bs X) no coincide con el total de la venta (Bs Y).» (backend) | **Pagado + A crédito ≠ Total**. | Ajuste los montos o pulse **Asignar restante a crédito**; **Completar Venta** se habilita recién cuando **Pagado + A crédito = Total**. |
+| «El crédito requiere un cliente identificado; no está disponible para el consumidor final.» (en pantalla) / «El crédito (fiado) requiere un cliente identificado; no está disponible para el consumidor final.» (backend) | Se intentó vender a crédito al **consumidor final** o sin cliente identificado. | Elija un **cliente identificado y activo** (no el genérico) o cobre el total con otros medios; el consumidor final no accede a crédito (§5.6). |
+| «El cliente no está activo; el crédito no está disponible.» / «El cliente está bloqueado; el crédito no está disponible.» (en pantalla) / «El cliente no está activo: no se puede vender a crédito.» / «El socio "…" está bloqueado para operaciones.» / «… venció el AAAA-MM-DD y ya no puede operar.» (backend) | El cliente del crédito está **inactivo**, **bloqueado** o fuera de vigencia. | Elija un cliente activo o cobre con otros medios; regularice la ficha del socio en **Datos Maestros → Partners** (cap. 04). |
+| «El monto a crédito debe ser mayor que 0.» (en pantalla) / «El importe a crédito debe ser mayor a cero.» (backend) | La fila **Crédito (fiado)** quedó en cero. | Escriba un **Monto** mayor a cero o use **Asignar restante a crédito**. |
+| «No hay saldo restante para asignar a crédito.» (toast) | Se pulsó **Crédito (fiado)** cuando la venta ya estaba cubierta por una **combinación** de pagos (por ejemplo, Efectivo + Tarjeta por el Total). Con el **efectivo por defecto** como único pago, el POS lo **reemplaza** por el crédito (venta 100 % a crédito) en vez de avisar. | No hace falta crédito: complete con los medios ya cargados o reduzca un pago para dejar **Restante**. |
+| «No se pudo consultar el cupo del cliente; el POS no bloquea: el backend validará el crédito al confirmar.» | Falló la consulta del panel de cupo (`GET /credit/partners/:id`). El checkout **no bloquea** por ese error. | Puede continuar: el backend valida el cupo al confirmar la venta; si el problema persiste, revise la conexión o los permisos (`partners:view`) y recargue el POS. |
+| «Solo se permite un pago a crédito.» (en pantalla) / «Solo se permite un pago a crédito por venta.» (backend) | Se intentó agregar una segunda fila de **Crédito (fiado)**. | Deje **una** sola fila de crédito y sume ahí todo lo fiado; el resto se cobra con otros medios. |
+| «El pago QR requiere una referencia para conciliar.» | Faltó la **Referencia \*** del pago **QR** (o quedó en blanco / solo espacios). | Escriba el N° de operación en **Referencia \***; el POS no envía el cobro sin ella y el backend la recorta y rechaza si queda vacía. |
+| «El pago QR está deshabilitado en la configuración del POS.» / no aparece el botón **QR** | El ajuste **Permitir pago QR** (`posQrEnabled`) está desactivado. | Actívelo en **Ajustes → POS**, sección **POS — Pago QR** (§5.8), o cobre con otro medio. |
+| «El motivo de la excepción de crédito es obligatorio» / «La excepción de crédito requiere autorización de supervisor con motivo» / «La excepción requiere motivo y credenciales de supervisor.» | Con política `block` y exceso de cupo, faltó el **Motivo de la excepción** o las credenciales del supervisor. | Complete **Motivo de la excepción**, **Usuario del supervisor** y **Contraseña** y pulse **Autorizar excepción (supervisor)**; se piden **siempre** ambos (§5.6). |
+| «El supervisor no tiene permiso para autorizar excepciones de crédito (credit:override).» | El supervisor existe pero su rol **no tiene `credit:override`** (o no tiene `pos:supervisor`). | Llame a un `POS_SUPERVISOR` con `credit:override` o a un administrador `*:*`; en un tenant existente el rol puede no tenerlo (no se backfillea): re-siembre o use el admin. Vea §12 y cap. 05. |
+| «El cliente supera su límite de crédito: no se puede crear …» (con límite, consumo, disponible y exceso) | La política es **`block`** y el crédito excede el **cupo disponible** del cliente; se confirmó sin autorización de excepción. | Cobre una parte mayor, reduzca el crédito, registre el cobro que libera cupo o pida la **autorización de excepción** (motivo + supervisor con `credit:override`). |
+| Popup **«No se pudo completar la venta»** con el mensaje del servidor (cupo, consumidor final, cliente inactivo, QR deshabilitado, supervisor sin permiso) | El backend rechazó la venta; el checkout queda **abierto** y el carrito **intacto**. | Lea el mensaje del popup, corrija (cliente, monto, referencia, autorización) y reintente; no se perdió la venta. |
+| «No se pudo recuperar la cuenta de BANK del documento INCOMING_PAYMENT…» al cobrar por **QR** | Falta el mapeo contable de **Banco** (`INCOMING_PAYMENT / BANK`), que el QR comparte con la transferencia; la venta no se registra. | Configure la fila `INCOMING_PAYMENT / BANK` en **Contabilidad → Mapeos contables**; el QR no tiene cuenta contable propia. |
+| La factura con crédito quedó **Abierta** con **saldo pendiente** y no se cobra desde el POS | El crédito **no es un cobro** y el POS no cobra el saldo de una factura emitida en este incremento. | Cobre el saldo en **Tesorería → Pagos Recibidos** aplicándolo a la factura (cap. 10 §2), o corríjalo con anulación/NC (§7). La factura y el aging lo muestran en CxC. |
+| El importe a crédito **no aparece en Pagos Recibidos** ni en **Por método** | Es el comportamiento esperado: el crédito no crea un cobro; queda como **saldo en CxC** hasta que se cobre. | Verifique el saldo en la factura y en CxC; cóbrelo con un cobro en **Tesorería → Pagos Recibidos**. |
+| No aparece el botón **Crédito (fiado)** | El cliente es el **consumidor final**, está inactivo/bloqueado, o ya hay una fila de crédito. | Elija un cliente identificado y activo; si ya hay una fila de crédito, sume el importe ahí (solo se permite una). |
 | «La factura ya está anulada» / no deja anular | La factura ya fue anulada, o está **fuera del plazo** de anulación. | No la use; revise el estado en **Ventas → Facturas**. Fuera del plazo corresponde NC (§7.4). |
 | «El pedido … ya está facturado (…). No se puede facturar dos veces.» | El pedido tiene factura activa o ya fue facturado. | Use la factura existente; no cargue el pedido de nuevo. |
 | «El usuario no tiene permisos de supervisor de caja» / «Credenciales del supervisor inválidas» | El usuario/contraseña no existe, no está activo o no tiene rol/permiso de supervisor. | Escriba las credenciales de un `POS_SUPERVISOR` o administrador activo; si no hay, asigne el rol. |
@@ -1559,6 +1948,9 @@ día. Es opcional y se configura por empresa.
 ## 14. Checklist de cierre de caja
 
 1. **Revise las ventas del turno** en la sesión (y las anulaciones/NC del turno, si las hubo).
+   Identifique las ventas **con crédito (fiado)**: son facturas **Abiertas** con saldo en CxC y
+   **no** suman al efectivo esperado; queden pendientes para cobrarlas en **Cobros** (no desde el
+   POS). Las ventas con **QR** están en el desglose por método, pero **no** en el cajón.
 2. **Movimientos de caja:** confirme que todos los **ingresos, egresos, retiros y entregas de
    turno** del turno estén registrados, con su motivo y (si corresponde) su cuenta de
    contrapartida y autorización. Revise también los **reembolsos de abono** (`REFUND`): los crea
@@ -1586,7 +1978,8 @@ día. Es opcional y se configura por empresa.
    **REIMPRESIÓN N° …** y queda trazada (§8.5).
 10. Verifique en el detalle: **ventas totales**, **efectivo esperado** (con movimientos,
     incluidos los **reembolsos de abono**), **contado**, **diferencia**, **movimientos de caja**
-    y **desglose por método**; revise **Impresiones**/**Reimpresiones** y la **última
+    y **desglose por método** (efectivo, tarjeta, transferencia y **QR**; el crédito y el abono no
+    aparecen como método); revise **Impresiones**/**Reimpresiones** y la **última
     reimpresión**.
 11. Compruebe que la sesión figura como **Cerrada** en el listado y que no queda ninguna sesión
     abierta en la terminal. Para el siguiente turno, abra una **nueva** sesión con su saldo
@@ -1597,11 +1990,11 @@ día. Es opcional y se configura por empresa.
 
 ---
 
-## 15. Lo que todavía no está (incrementos 1.3, 1.4 y Fase 2)
+## 15. Lo que todavía no está (incremento 1.3-b, 1.4 y Fase 2)
 
 Para evitar expectativas equivocadas, esto **no** está disponible en la versión actual (Fase 0,
-incrementos 1.1 «caja completa», 1.2-a «post-venta financiera» y 1.2-b «post-venta física y
-reembolsos»):
+incrementos 1.1 «caja completa», 1.2-a «post-venta financiera», 1.2-b «post-venta física y
+reembolsos» y 1.3-a «cobro con pago parcial, crédito/fiado y QR»):
 
 | Capacidad | Estado / alternativa |
 |---|---|
@@ -1612,15 +2005,27 @@ reembolsos»):
 | **Botón «NC total»** directo (sin elegir líneas) | No hay uno aparte: la **NC total** se logra con **Seleccionar todo** en **Devolver / Acreditar** (si no había acreditaciones previas) |
 | **Anular un movimiento `REFUND`** desde caja | No: el saldo a favor ya se devolvió al cliente; no hay «Anular movimiento» ni acepta la API |
 | **Devolver abono en efectivo sin caja abierta** | No desde el POS; use **Transferencia (banco)** o abra caja |
-| Crédito/fiado y pago parcial con cupo del socio y CxC | Incremento 1.3 |
-| Método de pago **QR** (registro con cuenta/referencia; sin banco) | Incremento 1.3 |
-| Alta rápida de cliente desde el POS | Incremento 1.3 |
-| Tope de descuento por cajero y precio manual autorizado por supervisor | Incremento 1.3 |
+| **Integración bancaria del QR** (confirmación automática de la acreditación, conciliación automática) | No existe: el POS **registra** el pago con su referencia y la conciliación es **manual** con el extracto. El QR usa el **mapeo de Banco**; **no** hay cuenta contable QR propia |
+| **Cobrar desde el POS el saldo pendiente** de una factura con crédito | No en este incremento: se cobra en **Tesorería → Pagos Recibidos** aplicándolo a la factura (cap. 10 §2) |
+| **Alta o edición de cupos** y **clientes** desde el checkout | No: el cupo se carga en la ficha del socio (**Límite de crédito**). El **alta rápida de cliente** llega en el incremento **1.3-b** |
+| **Anticipo nuevo o financiación en cuotas** desde el POS | No: **Abono del cliente** solo aplica un anticipo existente; los anticipos se crean en **Cobros** y los términos de pago son los de la factura/ERP |
+| **Devolución de un pago QR** | No: **Devolver abono** admite **Caja (efectivo)** o **Transferencia (banco)**; el QR no es un destino de reembolso |
+| **Política `warn` que bloquee** | No: `warn` avisa y **permite**; bloquea **`block`**; `off` **no evalúa** el cupo |
+| **Backfill de `credit:override` en roles `POS_SUPERVISOR` existentes** | No: los roles ya creados no se actualizan por migración; autoriza el admin `*:*` o se **re-siembra** el tenant. Además `credit:override` no se muestra en `/roles` |
+| **Migración de esquema** en 1.3-a | No hay: se usan columnas y motores existentes (factura, CxC, cupo, cobros) |
+| **E2E UI nuevo** en 1.3-a | No: la cobertura de UI es Karma; no se agrega un E2E de interfaz en este incremento |
+| Alta rápida de cliente desde el POS | Incremento **1.3-b** |
+| Tope de descuento por cajero y precio manual autorizado por supervisor | Incremento **1.3-b** |
 | Terminal con almacén/serie/formato de impresión por terminal | Incremento 1.4 |
 | Offline | Fase 2 |
 | ESC/POS + cajón; venta en espera; lealtad/cupones/regalos; multi-moneda; QR bancario; e-facturación; verticales (restaurante/mesas, delivery) | Fase 2 / fuera de v1 |
 
-**Lo que sí existe hoy además de lo descrito:** el POS permite **devolver el abono** del cliente
+**Lo que sí existe hoy además de lo descrito:** el POS permite **cobrar en partes** (**pago
+parcial**), **vender a crédito (fiado)** a un cliente identificado y activo con **cupo** y
+**política** (`off`/`warn`/`block`) —la factura queda **Abierta** con saldo en CxC y la excepción
+con `block` se autoriza con **motivo + supervisor** (`credit:override`), auditada como
+`CREDIT_OVERRIDE`—, **cobrar con QR** con **referencia obligatoria** y aviso de **sin integración
+bancaria** (mapeo de Banco, conciliación manual), **devolver el abono** del cliente
 (**Caja (efectivo)** con caja abierta → movimiento `REFUND` que baja el esperado; **Transferencia
 (banco)** sin movimiento), **anular** (dentro del plazo), **NC parcial o total** desde **Devolver
 / Acreditar** (§7.4; la total, con **Seleccionar todo** si no había acreditaciones previas),
@@ -1630,7 +2035,7 @@ venta)»**), **movimientos de caja** (§4), **arqueo ciego** (§9), **Corte X / 
 movimientos (incluido **Reembolso de abono**) y **reimpresión sellada** (§8) y **Reporte de caja**
 (§10).
 
-> El detalle de los incrementos 1.3, 1.4 y de la Fase 2 está en
+> El detalle de los incrementos 1.3-b, 1.4 y de la Fase 2 está en
 > [`docs/plans/plan-pos-estandar.md`](../plans/plan-pos-estandar.md). Lo que todavía no está
 > **no** debe anunciarse como disponible.
 
@@ -1642,9 +2047,9 @@ movimientos (incluido **Reembolso de abono**) y **reimpresión sellada** (§8) y
 - **Ventas (facturas, FRV, anulación, NC, devoluciones, cobros):** [capítulo 06](06-ventas.md).
 - **Tesorería (cobros, pagos, bancos, tasa del día):** [capítulo 10](10-tesoreria.md).
 - **Usuarios, roles y permisos:** [capítulo 05](05-usuarios-roles-permisos.md).
-- **Asientos contables (movimientos de caja, Reembolso de abono y NC parcial, que reutiliza el asiento de NC):** [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §12 y §2.
-- **Flujos de documentos (los movimientos de caja y el `REFUND` no son documentos comerciales; cambio asistido = NC + venta nueva):** [`FLUJOS_DOCUMENTOS.md`](../guides/FLUJOS_DOCUMENTOS.md).
-- **Plan del POS genérico estándar (Fase 0, incrementos 1.1, 1.2-a, 1.2-b y plan de los incrementos 1.3–1.4 / Fase 2):** [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
+- **Asientos contables (movimientos de caja, Reembolso de abono, NC parcial —que reutiliza el asiento de NC— y crédito/pago parcial/QR):** [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §12, §13 y §2.
+- **Flujos de documentos (los movimientos de caja y el `REFUND` no son documentos comerciales; cambio asistido = NC + venta nueva; crédito/pago parcial/QR = venta + cobros):** [`FLUJOS_DOCUMENTOS.md`](../guides/FLUJOS_DOCUMENTOS.md).
+- **Plan del POS genérico estándar (Fase 0, incrementos 1.1, 1.2-a, 1.2-b, 1.3-a y plan de los incrementos 1.3-b–1.4 / Fase 2):** [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
 
 ---
 
