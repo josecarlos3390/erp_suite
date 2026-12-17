@@ -15,6 +15,9 @@
 5. [Documentos de Pago/Cobro](#documentos-de-pagocobro)
 6. [Validaciones y Reglas](#validaciones-y-reglas)
 
+> **Movimientos de caja del POS (Incremento 1.1 del POS, 2026-12-16):** asiento **Caja ↔ cuenta
+> de contrapartida**, sin IVA ni libros; ver **§12** al final de *Documentos de Pago/Cobro*.
+
 ---
 
 > **¿Dónde se carga cada cuenta?** Esta guía dice **cómo** se arma el asiento. Para
@@ -926,6 +929,61 @@ Es gasto deducible del IUE. El ITF pagado también es **compensable contra el IT
 4. La tasa vigente se registra de forma informativa en BankAccount.itfRate
 ```
 
+### **12. POS CASH MOVEMENT (Movimiento de caja) — Incremento 1.1 del POS**
+
+**Momento:** al registrar un **movimiento de caja** (Ingreso, Egreso, Retiro o Entrega de turno)
+en una sesión POS **abierta**, con la **contabilidad activa**. El movimiento y su asiento se crean
+en la **misma transacción**: si falta la cuenta de contrapartida o la cuenta de Caja del mapeo, o
+el asiento falla, **el movimiento no se registra** (rollback completo).
+
+**Cuentas y signo.** La cuenta de **Caja** la resuelve el mapeo contable **`INCOMING_PAYMENT /
+CASH`** (el mismo que usa el efectivo cobrado en el POS); la **contrapartida** es la cuenta
+contable (`accountId`) elegida en el movimiento (activa, de detalle, de la empresa y que acepte
+asiento automático). El asiento se registra con `sourceDocumentType = POS_CASH_MOVEMENT` y
+`sourceDocumentId = movement.id`, con la **fecha del día del tenant** y la **sucursal de la
+sesión**.
+
+| Tipo | Débito | Crédito |
+|---|---|---|
+| **Ingreso** | Caja (`CASH`) | Cuenta de contrapartida |
+| **Egreso** | Cuenta de contrapartida | Caja (`CASH`) |
+| **Retiro** | Cuenta de contrapartida | Caja (`CASH`) |
+| **Entrega de turno** | Cuenta de contrapartida | Caja (`CASH`) |
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│  MOVIMIENTO: Ingreso de caja | Sesión 12 | Bs 500,00            │
+│  Motivo: "Fondo adicional para vuelto"                          │
+│  Contrapartida: "Otros ingresos" (cuenta 4.9.01.001)            │
+├─────────────────────────────────────────────────────────────────┤
+│  ASIENTO CONTABLE (sourceDocumentType = POS_CASH_MOVEMENT):     │
+│  Línea 1:  Débito  Caja (CASH)                         Bs 500,00│
+│  Línea 2:  Crédito Otros ingresos (contrapartida)      Bs 500,00│
+│  TOTALES: Débitos 500,00 = Créditos 500,00 ✅                   │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+**Anulación (asiento espejo).** Un movimiento `POSTED` solo se anula con la **sesión abierta**,
+**motivo** obligatorio y **autorización de un supervisor** (`pos:supervisor`). Si la contabilidad
+está activa y el movimiento tiene `journalEntryId`, se genera el **asiento espejo** (`REVERSAL`);
+el original pasa a `CANCELLED` y queda ligado por `reversalJournalEntryId`, en la misma
+transacción. El movimiento **no se edita ni se borra**: la anulación conserva la traza (quién,
+cuándo y por qué). Si la contabilidad está **inactiva**, la anulación solo cambia el estado a
+`REVERSED` y guarda la traza, sin asiento.
+
+**Lo que este asiento NO hace:**
+
+- **No es una venta ni una compra:** no genera **IVA** y **no entra a los libros de compras ni de
+  ventas**; no mueve inventario, CxC ni CxP.
+- El **Corte X** y el **Cierre Z** **no generan un asiento nuevo**: son reportes; los asientos ya
+  los generaron la venta, el cobro y cada movimiento de caja.
+- Con la **contabilidad inactiva**, el movimiento es **solo operativo**: afecta el arqueo
+  (esperado) y queda con `journalEntryId = null` (sin asiento).
+
+> Operación en el POS (tipos, campos, autorización y efecto en el esperado):
+> [capítulo 13 · POS §4](../user-manual/13-pos.md#4-movimientos-de-caja). Arqueo, Corte X y
+> Cierre Z: [§8 del mismo capítulo](../user-manual/13-pos.md#8-corte-x-y-cierre-z).
+
 ---
 
 ## ✅ Validaciones y Reglas
@@ -987,6 +1045,12 @@ Es gasto deducible del IUE. El ITF pagado también es **compensable contra el IT
 
 4. Cuentas BANCARIAS:
    Jerarquía: BankAccount.accountId → AccountMapping (fallback)
+
+5. CAJA DE LOS MOVIMIENTOS DEL POS:
+   Mapeo `CASH` de `INCOMING_PAYMENT` (el mismo del efectivo cobrado en el POS);
+   la contrapartida es la cuenta elegida en el movimiento (validada: activa,
+   de detalle, de la empresa y que acepte asiento automático). El asiento usa
+   `sourceDocumentType = POS_CASH_MOVEMENT`.
 ```
 
 ### **Reglas de Referencia:**
@@ -1014,8 +1078,14 @@ Cada línea de asiento DEBE incluir:
 | **Stock Adjustment** | ✅ Sí | Inventario ↔ Compensación | Inventario, Compensación |
 | **Incoming Payment** | ✅ Sí | Banco ↔ CxC | Banco, CxC |
 | **Outgoing Payment** | ✅ Sí | CxP ↔ Banco | CxP, Banco |
+| **POS Cash Movement** (Ingreso/Egreso/Retiro/Entrega de turno) | ✅ Sí, solo con contabilidad activa | Caja ↔ Contrapartida: Ingreso Dr Caja / Cr contrapartida; Egreso, Retiro y Entrega Dr contrapartida / Cr Caja | Caja (mapeo `INCOMING_PAYMENT / CASH`), cuenta de contrapartida |
 
 \* *Delivery Order solo si no está facturado*
+
+> **Movimientos de caja del POS:** no son ventas ni compras; **no generan IVA** ni entran a los
+> libros de compras/ventas. El **cierre/arqueo** (Corte X / Cierre Z) **no genera asiento**. Con
+> contabilidad inactiva no hay asiento (el movimiento solo afecta el arqueo). Ver §12 y
+> [cap. 13 §4](../user-manual/13-pos.md#4-movimientos-de-caja).
 
 ---
 

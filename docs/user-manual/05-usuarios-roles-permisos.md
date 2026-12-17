@@ -30,7 +30,7 @@ El listado muestra **Usuario** (nombre), **Usuario** (login), **Email**, **Rol**
    - **Sucursal por defecto** — «La sucursal a la que está asignado este usuario». **Asígnela siempre**: los documentos se crean con la sucursal del usuario y sin sucursal el sistema no puede determinarla.
    - **Almacén por defecto** — almacén que usará al crear documentos (se elige dentro de la sucursal).
    - **Empleado** (opcional) — la persona que usa la cuenta; se puede cambiar sin cambiar el usuario.
-3. En **ROLES DE ACCESO** active los roles adicionales que necesite (los roles definen qué formularios puede usar; un usuario puede tener varios). Para un **cajero**, asigne el rol `CAJERO`; para quien autoriza anulaciones, notas de crédito o devoluciones sin documento, `POS_SUPERVISOR` (cap. 13).
+3. En **ROLES DE ACCESO** active los roles adicionales que necesite (los roles definen qué formularios puede usar; un usuario puede tener varios). Para un **cajero**, asigne el rol `CAJERO`; para quien autoriza anulaciones, notas de crédito, devoluciones sin documento, retiros/entregas de turno y anulación de movimientos de caja, `POS_SUPERVISOR` (cap. 13).
 4. En **RESTRICCIÓN DE ALMACENES** marque los almacenes permitidos. Solo aplica cuando la restricción por almacén está habilitada en la configuración; **los administradores no están restringidos**.
 5. En **TERMINALES POS ASIGNADAS** marque las terminales que podrá usar y elija la **Terminal POS por defecto** (debe estar entre las asignadas).
 6. En **PERMISOS DE FACTURACIÓN** active **Permite vender sin factura** y/o **Permite comprar sin factura** solo a quien corresponda; permiten desmarcar «Con factura» en cotizaciones.
@@ -82,17 +82,19 @@ Un rol agrupa permisos por módulo y acción («estilo licencia ERP: Profesional
 |-----|--------|-------------|----------|
 | Administrador | `ADMIN` | Acceso total al sistema | 1 permiso (`*:*`) |
 | Usuario | `USER` | Rol base del usuario | 0 permisos **adicionales** en el AccessRole; el rol legacy `USER` concede el **mínimo operativo** (ver nota) |
-| Cajero | `CAJERO` | Opera el POS: vender, abrir/cerrar caja, imprimir tickets y devolver abono; **no** autoriza anulaciones ni notas de crédito (Fase 0 del POS, 2026-12-16) | `pos` (view/create/edit); lectura de `items`, `item-groups`, `partners`, `warehouses`, `uoms`, `price-lists`, `tax-indicators`, `exchange-rates`, `sales-orders`, `sale-invoices`, `sale-reserve-invoices`, `settings`; `incoming-payments` (view/create, para abonos/devolver abono). Sin `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel` ni `sales-credit-notes:create` |
-| Supervisor de caja | `POS_SUPERVISOR` | Autoriza operaciones sensibles del POS (anular, NC, devoluciones sin documento de origen) | `pos` (view/create/cancel/supervisor), `sale-invoices` (view/cancel), `sale-reserve-invoices` (view/cancel), `sales-credit-notes` (view/create/cancel), `returns` (manual/replacement) |
+| Cajero | `CAJERO` | Opera el POS: vender, abrir/cerrar caja, imprimir tickets y devolver abono; **registra movimientos de caja** (Ingreso/Egreso directo; Retiro/Entrega de turno con autorización de supervisor); **no** autoriza anulaciones/NC, retiros, entregas ni anulación de movimientos, ni ve el reporte de caja (POS Fase 0 e Incremento 1.1 «caja completa», 2026-12-16) | `pos` (view/create/edit); `accounts` (**view**, para elegir la cuenta de contrapartida del movimiento); lectura de `items`, `item-groups`, `partners`, `warehouses`, `uoms`, `price-lists`, `tax-indicators`, `exchange-rates`, `sales-orders`, `sale-invoices`, `sale-reserve-invoices`, `settings`; `incoming-payments` (view/create, para abonos/devolver abono). Sin `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel` ni `sales-credit-notes:create` |
+| Supervisor de caja | `POS_SUPERVISOR` | Autoriza operaciones sensibles del POS: **anular facturas**, **notas de crédito**, devoluciones sin documento de origen; **autoriza Retiro y Entrega de turno de caja y la anulación de movimientos**; **ve el arqueo ciego y el reporte de caja** (permiso `pos:supervisor`). No cambia en el Incremento 1.1 | `pos` (view/create/cancel/supervisor), `sale-invoices` (view/cancel), `sale-reserve-invoices` (view/cancel), `sales-credit-notes` (view/create/cancel), `returns` (manual/replacement) |
 
 Los roles de sistema **no se pueden renombrar ni borrar**; **sí se editan sus permisos** (salvo el acceso total del `ADMIN`, que no requiere permisos individuales).
 
-> **Límite declarado del RBAC actual (Fase 0 del POS, 2026-12-16).** Los permisos efectivos son
+> **Límite declarado del RBAC actual (Fase 0 e Incremento 1.1 del POS, 2026-12-16; no se toca en
+> este incremento).** Los permisos efectivos son
 > la **unión** del rol base legacy (`User.role`: `ADMIN` o `USER`) y los roles de acceso activos.
 > El default de `USER` conserva `sale-invoices:cancel`, `sales-credit-notes:create`, `pos:delete`
 > e `incoming-payments:create`; asignar `CAJERO` **no los quita**. En el POS, anular facturas y
 > emitir notas de crédito exigen credenciales de un usuario con `pos:supervisor` (que `CAJERO` no
-> tiene), de modo que el mostrador queda cubierto; para una separación estricta **fuera del POS**
+> tiene); lo mismo vale para autorizar Retiro/Entrega de turno y la anulación de un movimiento de
+> caja y para ver el reporte de caja. Así, el mostrador queda cubierto; para una separación estricta **fuera del POS**
 > hay que revisar la matriz/rol base (decisión de seguridad aparte).
 
 > **Qué trae el rol base `USER` (mínimo operativo desde 2026-12-14).** El rol legacy `USER` concede lo necesario para operar: **dashboard**; **socios** (ver/crear/editar) y lectura de artículos, grupos, unidades, listas de precios, impuestos, condiciones de pago, tipos de cambio, sucursales, almacenes, bancos y cuentas; **documentos de venta** (cotizaciones, pedidos, entregas, facturas, facturas de reserva, devoluciones y notas de crédito), **compras**, **inventario** (entradas, salidas, transferencias, ajustes, revalorizaciones, lotes y seriados), **producción**, **cobros y pagos**, **POS**, **costos de importación** y los módulos operativos del canal (pedidos web, promociones, reseñas, solicitudes). Conserva además la **lectura** de `settings`, `users` y `document-series` (los formularios y selectores la necesitan) y `search`/`document-flow`.
@@ -130,6 +132,14 @@ Muestra una **matriz de solo lectura** con una pestaña por rol (los roles del t
 ![Matriz de permisos por rol](img/70-permisos-matriz.png)
 
 > **Cómo leerla:** los módulos de la columna izquierda son los mismos que usan los permisos del sistema (`items`, `partners`, `sale-invoices`, etc.). La matriz sirve para **auditar** qué puede hacer cada rol de un vistazo; para **cambiar** permisos se usa la edición del rol (2.2).
+
+> **Caja del POS en la matriz (Incremento 1.1, 2026-12-16).** Para la operación de caja, la matriz
+> refleja: `pos` — `CAJERO` con **VER/CREAR/EDITAR**; `POS_SUPERVISOR` con **VER/CREAR/CANCELAR/
+> AUTORIZAR** (incluido `pos:supervisor`) — y `accounts` (**Cuentas contables**) con **VER** en
+> `CAJERO`, que es lo que habilita el selector de **cuenta de contrapartida** del movimiento de
+> caja. El **reporte de caja** no tiene un módulo propio: exige `pos:supervisor` (lo ve
+> `POS_SUPERVISOR` o `ADMIN`; `CAJERO` recibe el 403 del guard, «No tienes permiso para
+> supervisor en pos»).
 
 ---
 
@@ -187,4 +197,5 @@ Hay **dos niveles de acceso distintos**:
 | Cambié permisos y el usuario sigue igual | Pedirle que **cierre sesión y vuelva a entrar** para refrescar sus permisos. |
 | No puedo borrar un rol | Es un rol de sistema: solo se editan sus permisos. |
 | Un cajero puede vender pero no autorizar anulación ni NC desde el POS | Es el comportamiento esperado de `CAJERO`: en el POS esas acciones requieren credenciales de `POS_SUPERVISOR`/administrador. Llamar al supervisor para que autorice (cap. 13); no dar `ADMIN` al cajero. |
+| El cajero no ve el esperado/desglose de su caja abierta ni el **Reporte de caja** | Es el comportamiento esperado: con **arqueo ciego** activo, el cajero no ve el esperado, la diferencia ni el desglose hasta cerrar (el Z los publica); el reporte de caja exige `pos:supervisor`. El supervisor con `pos:supervisor` ve el arqueo y el reporte (cap. 13, §9 y §10). Si no debe ocultarse, desactive **Arqueo ciego** en Ajustes → POS. |
 | Se perdió la contraseña de un administrador | Otro administrador debe restablecerla desde la ficha del usuario. |

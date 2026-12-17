@@ -1,6 +1,6 @@
 # FLUJOS DE DOCUMENTOS — Ventas y Compras (mejores prácticas)
 
-> **Última actualización:** 2026-08-15.
+> **Última actualización:** 2026-12-16.
 > Guía canónica de los flujos de documentos comerciales del ERP. Define cuándo
 > usar entrega/recepción vs. factura directa, el movimiento de stock, la
 > contabilidad y los documentos de ajuste (NC/ND/devolución).
@@ -25,12 +25,17 @@ Regla de oro:
 > recepción): no se emite una FV/FCP posterior. El flujo «factura final desde reserva» se retiró el
 > 2026-12-16; los documentos legados que lo usaron siguen legibles y no duplican stock/asiento/libros.
 
-> **POS (Fase 0, 2026-12-16).** El POS no agrega un flujo de facturación: emite **FVE directa**
-> (flujo V2, mueve stock en la propia factura) o **FRV con entrega pendiente** (flujo V1/V3, no
-> mueve stock; lo mueve la **Entrega** posterior). Usa los mismos motores de precio, impuesto,
-> stock, contabilidad y libros. La Fase 1 incorporará devoluciones/cambios parciales desde el POS
-> reutilizando **DEV + NC** (sin duplicar la lógica de este documento); está planificada y no
-> implementada. Ver [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md) y manual cap. 13.
+> **POS (Fase 0 e Incremento 1.1 «caja completa», 2026-12-16).** El POS no agrega un flujo de
+> facturación: emite **FVE directa** (flujo V2, mueve stock en la propia factura) o **FRV con
+> entrega pendiente** (flujo V1/V3, no mueve stock; lo mueve la **Entrega** posterior). Usa los
+> mismos motores de precio, impuesto, stock, contabilidad y libros. Los **movimientos de caja**
+> del POS (Ingreso, Egreso, Retiro y Entrega de turno) **no son documentos comerciales del
+> flujo**: no van a libros/IVA ni mueven stock, CxC o CxP; afectan el **arqueo** de la sesión y,
+> con contabilidad activa, generan un asiento de Caja contra la cuenta de contrapartida (con
+> contabilidad inactiva son solo operativos). Ver «Movimientos de caja del POS» en §2. La Fase 1
+> (incrementos 2–4) incorporará devoluciones/cambios parciales desde el POS reutilizando
+> **DEV + NC** (sin duplicar la lógica de este documento); está planificada y no implementada.
+> Ver [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md) y manual cap. 13.
 
 ---
 
@@ -90,10 +95,29 @@ COT → FRV (no mueve stock) → DEL (mueve stock ↓) → [NC / ND] + [Devoluci
 - **Van juntas** cuando el cliente devuelve físicamente mercadería que ya estaba
   facturada: Devolución (stock) + NC (financiero).
 - En el flujo directo (V2), la devolución revierte el stock que movió la FV.
-- **Desde el POS (Fase 1, planificada):** la devolución/cambio parcial reutiliza esta misma
+- **Desde el POS (incremento 2, planificado):** la devolución/cambio parcial reutiliza esta misma
   separación (devolución logística + NC financiera); el POS no crea un documento de devolución
-  ni un asiento propios. En Fase 0 el POS solo ofrece anulación/NC completa con supervisor; la
-  devolución física se hace desde el módulo de ventas.
+  ni un asiento propios. En la versión actual (Fase 0 e incremento 1.1) el POS solo ofrece
+  anulación/NC completa con supervisor; la devolución física se hace desde el módulo de ventas.
+
+### Movimientos de caja del POS (no son documentos comerciales)
+
+Los **movimientos de caja** (Ingreso, Egreso, Retiro y Entrega de turno) pertenecen a la **caja
+del turno**, no a la cadena comercial de documentos. No abren un flujo nuevo ni sustituyen a un
+cobro, un pago, una NC o una devolución:
+
+| Aspecto | Movimiento de caja |
+|---|---|
+| ¿Documento comercial? | **No**: no es venta ni compra, ni un cobro/pago |
+| ¿Mueve stock / CxC / CxP? | **No** |
+| ¿Genera IVA o entra a libros? | **No**; no entra a los libros de compras ni de ventas |
+| ¿Dónde se refleja? | En el **arqueo** de la sesión (esperado) y en el **reporte de caja** |
+| Contabilidad | Con contabilidad activa: asiento **Caja ↔ contrapartida** en la misma transacción (si falta cuenta/mapeo o falla el asiento, no se registra). Con contabilidad inactiva: solo operativo, sin asiento |
+| Anulación | Solo con sesión abierta, motivo y supervisor; asiento espejo si contabilizó; conserva traza y deja de afectar el arqueo |
+| Cierre | El **cierre/arqueo** (Corte X / Cierre Z) no genera asiento; los movimientos se listan y su efecto ya está en el esperado |
+
+Ver [cap. 13 §4 — Movimientos de caja](../user-manual/13-pos.md#4-movimientos-de-caja) y
+[`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §12.
 
 ### Anulación de facturas (vs. nota de crédito)
 

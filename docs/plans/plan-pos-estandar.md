@@ -1,6 +1,6 @@
 # Plan — POS genérico estándar del ERP
 
-> **Estado:** **aprobado por el usuario el 2026-12-16**. **Fase 0 implementada** (2026-12-16; backend `98ac2f91`, frontend `8645214c`; gates dirigidos verdes y Corte X verificado en on-premise; cierre de gates completos al cerrar Fase 1). **Fase 1 planificada — no implementada**.
+> **Estado:** **aprobado por el usuario el 2026-12-16**. **Fase 0 implementada** (2026-12-16; backend `98ac2f91`, frontend `8645214c`). **Fase 1 en ejecución**: **Incremento 1 (Caja completa) implementado** (2026-12-16; backend `a42c7106` —producto `1081baf8`—, frontend `b75eb3ca` —producto `afa65293`—; gates dirigidos + Playwright POS + on-premise verificado). **Incrementos 2–4 planificados**; cierre de gates completos al cerrar Fase 1.
 > Fase 2 y posteriores: fuera de v1.
 >
 > **Alcance:** POS **genérico y horizontal**, sin verticales (no restaurante/mesas, no talleres,
@@ -26,7 +26,7 @@
 | Fase | Contenido | Estado | Estimación |
 |---|---|---|---|
 | **Fase 0** | Sesiones con esperado/diferencia y desglose; Corte X y Cierre Z en PDF; consumidor final por defecto; reimpresión/ver y «Repetir venta»; pedidos con carga explícita; etiquetas «Factura directa» / «Factura con entrega pendiente»; rol `CAJERO`; correcciones de terminal, almacén y PDF | **Implementada** (2026-12-16) — gates dirigidos; cierre de gates completos al cerrar Fase 1 | 1–2 días |
-| **Fase 1** | POS genérico estándar en 4 incrementos: caja completa · post-venta · cobro y cliente · terminal, roles y reportes | **Planificada — no implementada** | 8–12 días hábiles |
+| **Fase 1** | POS genérico estándar en 4 incrementos: caja completa · post-venta · cobro y cliente · terminal, roles y reportes | **En ejecución** — inc. 1 (Caja completa) **implementado** (2026-12-16); inc. 2–4 planificados | 8–12 días hábiles |
 | **Fase 2** | Offline, ESC/POS + cajón, venta en espera, lealtad/cupones, multi-moneda, QR bancario, verticales | Fuera de v1 | Aparte, sin estimar |
 
 El POS **no es un ERP paralelo**: es una **superficie de venta** que orquesta los mismos motores
@@ -521,6 +521,8 @@ Un rol de **sistema** nuevo, orientado a operar el POS sin poder anular ni acred
    de cada incremento.
 
 ### 5.1 Incremento 1 — Caja completa
+
+> **Estado: implementado (2026-12-16).** Backend `a42c7106` (producto `1081baf8`; migración aditiva `20261216233423_pos_cash_movements`; `erp_uat2` migrada con backup; **389 suites/4.820 tests**, E2E dirigidos 4 suites/54), frontend `b75eb3ca` (producto `afa65293`; Karma **4.216/4.216**; techo de bundle 2050→2080 declarado), Playwright POS **37/37** y verificación en vivo en on-premise; evidencia en §8.2.2 y ledger T1181. **Decisiones cerradas en el incremento**: el modelo es `PosCashMovement` (tipos INCOME/EXPENSE/WITHDRAWAL/HANDOVER; POSTED/REVERSED); el reporte de caja exige `pos:supervisor`; la cuenta de Caja se resuelve por el mapeo existente `INCOMING_PAYMENT/CASH`; el asiento usa `JournalSourceType.POS_CASH_MOVEMENT`; `HANDOVER` es salida de caja con supervisor (sin flujo de aceptación del receptor); el arqueo ciego publica el resultado en el Z por defecto (política fija en 1.1); la devolución de abono en efectivo queda fuera del esperado hasta el inc. 2/3.
 
 #### Objetivo
 
@@ -1200,6 +1202,22 @@ compatibilidad** (sin configuración nueva, comportamiento actual).
 - **Pendiente al cierre de Fase 1**: E2E backend completa, `e2e:functional`, `e2e:visual`, `e2e:mobile`, `ci:local` de la raíz y smoke on-premise de cierre.
 - **Limitaciones declaradas**: RBAC aditivo (el rol legacy `USER` conserva `sale-invoices:cancel`/`sales-credit-notes:create`/`pos:delete` por ruta directa; en el POS la contención es `pos:supervisor`, ausente en `CAJERO`); el abono no integra el desglose por método; `findAll` no publica el esperado en vivo de sesiones abiertas (sí el detalle, el cierre y el reporte); sin movimientos de caja/X-Z JSON/arqueo ciego (Fase 1.1); sin backfill del rol `CAJERO` en UAT2; capturas de POS/sesiones sin regenerar.
 
+### 8.2.2 Resultados del Incremento 1.1 — Caja completa (2026-12-16)
+
+| Gate | Resultado |
+|---|---|
+| Backend `a42c7106` (origin = deploy; producto `1081baf8`) | `npm test` **389 suites / 4.820 tests**; E2E dirigidos: `pos-cash-movements` **34/34**, `pos-session-report` 17/17, `pos-close-concurrency` 1/1, `pos-terminal-users` 2/2 (4 suites/54); `gate:rapido` 7/7; `typecheck:all` 0; `lint:ci` 0/0; `build` 0; pre-push completo verde |
+| Migración | `20261216233423_pos_cash_movements` aditiva; `erp_uat2` migrada **con backup** (`%TEMP%\backup-erp-uat2-pre-pos-1-1.sql`, 3.669.764 B; 118→119 migraciones; 209→210 tablas; datos idénticos); `erp_db` intacta |
+| Frontend `b75eb3ca` (origin; producto `afa65293`) | Karma **4.216/4.216** (+92); lint/tsc/audit:ci/format/build/bundle (arranque 158,2/163; total 2064,6/2080; techo 2050→2080 con razón) /smoke/ids verdes; `api.d.ts` +163/−3 |
+| Playwright (root) | `e2e/pos-ui.spec.ts` + `e2e/pos-density.spec.ts` **37/37** (9,1 min); `erp_test` restaurada huella `7e83426b6250` en 210 tablas |
+| En vivo on-premise | demo `:4300` + TLS `:8443` actualizados (7 healthy; Caddy sin recrear; `update.sh` con backup): `/pos/config` `{blindCount:false, accountingEnabled:true, canSeeArqueo:true}`; **INCOME 10,00** (cuenta 108 «Otros Ingresos») → 201 `journalEntryId=2`; esperado 10; reporte `movementsNet=10`; Corte X **200 PDF** 22.955 B; **reversa** (supervisor) → 200, `REVERSED`, esperado 0; `ASI-000002 CANCELLED (POS_CASH_MOVEMENT, reversal 3)` + `ASI-000003 POSTED (REVERSAL)`; reporte tras reversa `movementsNet=0`; CSV 200 (650 B) y PDF 200 (26.310 B). La sesión 1 del demo queda OPEN con la traza del movimiento reversible (backup previo `%TEMP%\backup-onprem-demo-pre-pos-1-1.sql`) |
+| En vivo UAT (`:3000`) | build final; `/pos/config` 200 (campos nuevos); reporte admin 200 JSON/CSV/PDF; 401/403/404 de contrato; `/pos-sessions` `[]` en `default`. Movimientos en vivo no medibles en UAT2 (sin sesión abierta/rol CAJERO): lo cubren E2E y on-premise; UAT restaurada (health 200, `:4200` 200) |
+| Raíz/documentación | `audit:encoding:check` VERDE; `audit:agents-figures` **30/30 VERDE**; `git diff --check -- docs/` limpio; figuras actualizadas: date-class **1626→1629** (ambiguos 1325→1328) con `--update-baseline` en `a42c7106`; generados Prisma **216→217** (`eslint-disable-generados` + comentario de `audit-explicit-any.mjs`) |
+
+**No medido en el incremento (declarado):** E2E backend completa, `e2e:functional` completo, `e2e:visual` y `e2e:mobile` — al cierre de Fase 1; sin E2E UI específico de caja (Karma + `pos-ui` + E2E backend); capturas sin regenerar.
+
+**Límites del incremento:** devolución de abono en efectivo fuera del esperado (inc. 2/3); `HANDOVER` sin flujo de aceptación del receptor; arqueo ciego: el X oculta esperado/desglose pero mantiene movimientos y `totalSales`, y la política tras cerrar es fija (Z público); reporte por apertura de sesión, `sessions` acotado, CLOSED usa esperado persistido y `salesTotal/cashSales` derivan de documentos activos; reimpresión: el contador sube antes de armar el PDF; `reprintCount` cuenta impresiones; `CAJERO` no backfilleado en UAT2; límite RBAC aditivo vigente.
+
 ### 8.3 Reglas de entorno y evidencia
 
 - **No correr dos suites E2E completas del backend a la vez** (comparten `erp_test`).
@@ -1318,4 +1336,4 @@ integración QR bancaria, ni un tercer flujo de facturación.
 
 ---
 
-*Plan aprobado el 2026-12-16. Fase 0 implementada el 2026-12-16 (backend `98ac2f91`, frontend `8645214c`; evidencia en §4.4/§8.2.1); Fase 1 planificada. Cualquier cifra de pruebas, fechas de cierre o commits que se citen en el ledger provienen de la medición real; este documento no las inventa.*
+*Plan aprobado el 2026-12-16. Fase 0 implementada (backend `98ac2f91`, frontend `8645214c`; §4.4/§8.2.1); Incremento 1.1 (Caja completa) implementado (backend `a42c7106`, frontend `b75eb3ca`; §8.2.2); Fase 1 inc. 2–4 planificados. Cualquier cifra de pruebas, fechas de cierre o commits que se citen en el ledger provienen de la medición real; este documento no las inventa.*

@@ -221,10 +221,13 @@ permite **generar ajustes** si hace falta.
 ## 5. Caja y POS
 
 > **Alcance.** Esta sección resume la caja y el POS; el detalle operativo del capítulo está en
-> [**13 · POS**](13-pos.md). El POS es **genérico** y su **Fase 0** (2026-12-16) es la vigente; la
-> Fase 1 (movimientos de caja, arqueo ciego, devoluciones parciales, crédito/pago parcial, QR,
-> alta rápida de clientes, topes de descuento y reportes de caja) está **planificada y no
-> implementada** (ver [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md)).
+> [**13 · POS**](13-pos.md). El POS es **genérico**; están vigentes la **Fase 0** y el
+> **Incremento 1.1 «caja completa»** (2026-12-16): **movimientos de caja**, **arqueo ciego**,
+> **Corte X / Cierre Z** con movimientos y **reimpresión sellada**, y **reporte de caja**. Los
+> incrementos 2–4 (devoluciones/cambios parciales, NC parcial, crédito/pago parcial, QR, alta
+> rápida de clientes, topes de descuento/precio manual y terminal con almacén/serie/impresión)
+> están **planificados y no implementados** (ver
+> [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md)).
 
 ### 5.1 Terminales y sesiones de caja
 
@@ -239,18 +242,33 @@ permite **generar ajustes** si hace falta.
   abiertas ambas son **«—»** porque el arqueo aún no está cerrado; en cerradas se muestran los
   valores persistidos). **Abrir caja** inicia una sesión con el saldo inicial; al cerrar se
   declara el saldo final contado y el sistema calcula **esperado**, **contado**, **diferencia** y
-  **desglose por método de pago**.
-- La fila de una sesión **abierta** ofrece **Cerrar caja** y **Corte X**; la de una **cerrada**,
-  **Ver detalle**. El **detalle** muestra ventas totales, efectivo esperado, contado, diferencia y
-  desglose por método; el de una cerrada ofrece **Imprimir cierre** (Z). Tras cerrar, se abre el
-  detalle de la sesión. El **esperado en vivo** de una abierta se ve en el Corte X, en el modal de
-  cierre y en su detalle.
+  **desglose por método de pago**, con el efecto de los **movimientos de caja** y el contador de
+  impresiones del Z (`reprintCount`).
+- En **Sesiones POS**, el **detalle** de la sesión se abre haciendo **clic en su fila** (también
+  en las abiertas; los botones de la fila hacen su acción propia: **Cerrar caja** y **Corte X** en
+  una abierta; **Ver detalle** en una cerrada). El **detalle** muestra ventas totales, efectivo
+  esperado, contado, diferencia, **movimientos de caja** y desglose por método; en una **abierta**
+  ofrece **Registrar movimiento**, **Corte X** y, por fila posteada, **Anular movimiento** (además
+  del botón **Movimiento de caja** del POS); en una **cerrada** ofrece **Imprimir cierre (Z)** o
+  **Reimprimir cierre (Z)** según si ya se imprimió, con **sello de reimpresión** desde la 2.ª
+  impresión. Tras cerrar, se abre el detalle de la sesión. El **esperado en vivo** de una abierta
+  se ve en el Corte X, en el modal de cierre y en su detalle.
+- **Reporte de caja:** en **Sesiones POS**, pestaña **Reporte de caja**, visible solo para quien
+  tiene `pos:supervisor` o `*:*` (endpoint `GET /pos/reports/cash`). Filtros **Desde/Hasta**,
+  **Terminal** y **Cajero**; totales **por cajero**, **por método de pago** y **por producto**;
+  resumen de **movimientos por tipo**; exportación **CSV** y **PDF**.
+- **Arqueo ciego:** si está activo (Ajustes → POS, `Administración → Configuración →
+  Parametrización`), el cajero no ve el **esperado**, la **diferencia** ni el **desglose por
+  método** de una sesión abierta (ni en pantalla ni en API/PDF); el supervisor sí. El cierre del
+  cajero muestra solo **Efectivo contado**; al cerrar, el Z publica contado, esperado y
+  diferencia. Ver [cap. 13 §9](13-pos.md#9-arqueo-ciego).
 
 ![Sesiones de caja](img/10-pos-sesiones.png)
 
-> La captura es **anterior a la Fase 0**: la tabla actual muestra además **Esperado** y
-> **Diferencia**, y las acciones de la sesión permiten **Corte X** o **Imprimir cierre (Z)** según
-> el estado.
+> La captura es **anterior a la Fase 0 y al Incremento 1.1**: la tabla actual muestra además
+> **Esperado**, **Diferencia** y el contador de reimpresiones del Z; las acciones de la sesión
+> permiten **Corte X**, **Registrar movimiento** o **Imprimir/Reimprimir cierre (Z)** según el
+> estado, y la pantalla incluye la pestaña **Reporte de caja** para supervisores.
 
 ### 5.2 Punto de venta
 
@@ -266,19 +284,41 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 - **Pagos:** efectivo (con **recibido** y **vuelto**), tarjeta, transferencia y **abono del
   cliente**; se pueden mezclar y registrar **referencia** en tarjeta/transferencia. En la Fase 0
   el pago debe cubrir el total exacto (aún no hay crédito/fiado, pago parcial ni QR).
+- **Movimientos de caja:** **Movimiento de caja** en el POS con caja abierta (o **Registrar
+  movimiento** en el detalle de la sesión): **Ingreso**, **Egreso**, **Retiro** y **Entrega de
+  turno**, con **importe**, **motivo** obligatorio, **cuenta de contrapartida** (obligatoria con
+  contabilidad activa), referencia y observaciones. **Retiro y Entrega de turno** exigen
+  autorización de supervisor; **Ingreso/Egreso** los registra el cajero. Un movimiento no se
+  edita ni se borra: se **anula** solo con la caja abierta, motivo y supervisor; los anulados
+  conservan traza y no afectan el arqueo.
 - **Ticket:** es el **PDF de la factura/FRV en formato rollo**; el PDF **carta** también está
   disponible. Se imprime desde el navegador (no hay impresora configurada en el terminal ni
   ESC/POS en v1).
 - **Corte X / Cierre Z:** con caja abierta, **Corte X** (en la cabecera del POS o en el detalle)
-  muestra ventas y esperado en vivo, con contado/diferencia **«—»**; al cerrar, **Cierre Z** fija
-  contado, esperado y diferencia. El esperado de caja es **saldo inicial + efectivo imputado a
-  las ventas de la sesión** (no incluye tarjeta, transferencia ni abono); las ventas totales son
-  las no anuladas, sin la consolidada de ventas menores.
+  muestra ventas, esperado en vivo, **movimientos** y desglose, con contado/diferencia **«—»**;
+  es repetible y no lleva sello. Al cerrar, **Cierre Z** fija contado, esperado y diferencia e
+  incluye los movimientos; la **reimpresión** desde la 2.ª impresión lleva sello
+  (**REIMPRESIÓN N° … — fecha/hora — usuario**). El esperado de caja es **saldo inicial +
+  efectivo imputado a las ventas + ingresos − egresos − retiros − entregas** (solo movimientos
+  posteados; los anulados no suman; no incluye tarjeta, transferencia ni abono); las ventas
+  totales son las no anuladas, sin la consolidada de ventas menores.
+- **Contabilidad de los movimientos:** con contabilidad activa, cada movimiento exige cuenta de
+  contrapartida y genera un asiento posteado (**Ingreso:** Dr Caja / Cr contrapartida;
+  **Egreso/Retiro/Entrega:** Dr contrapartida / Cr Caja); si falta la cuenta o el mapeo de Caja,
+  o el asiento falla, **el movimiento no se registra**. Con contabilidad inactiva es solo
+  operativo (afecta el arqueo, sin asiento). No es una venta ni una compra: **no genera IVA ni
+  entra a libros**. Detalle en [cap. 13 §4](13-pos.md#4-movimientos-de-caja) y
+  [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §12.
 
-> **Fase 1 (no disponible aún):** movimientos de caja, arqueo ciego, devoluciones/cambios
-> parciales desde el POS, NC parcial, crédito/fiado y pago parcial, QR, alta rápida de clientes,
-> tope de descuento/precio manual, terminal con almacén/serie/impresión y reporte de caja por
-> cajero/método/producto. El detalle está en el [capítulo 13](13-pos.md) y en el plan.
+> **Incrementos 2–4 (no disponibles aún):** devoluciones/cambios parciales desde el POS, NC
+> parcial, crédito/fiado y pago parcial, QR, alta rápida de clientes, tope de descuento/precio
+> manual y terminal con almacén/serie/impresión. El detalle está en el
+> [capítulo 13](13-pos.md) y en el plan.
+
+> **Límite declarado:** la **devolución de abono en efectivo** del POS todavía **no** entra en el
+> esperado por movimientos de caja; queda para los incrementos 2–3. La **entrega de turno** se
+> registra como movimiento con autorización de supervisor (sin flujo aparte de aceptación del
+> receptor). El **reporte de caja** usa rango por **apertura** de la sesión.
 
 > Si su empresa no usa POS, estas pantallas pueden estar sin datos; no afectan la operatoria del
 > resto de los módulos.
@@ -299,6 +339,10 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 | La sesión POS no abre | Terminal inactiva, usuario sin terminal asignada o sin permiso `pos`. | Active la terminal, asígnela al usuario y asigne el permiso/rol. |
 | El terminal POS no deja vender | Usuario sin almacén por defecto, almacén de otra sucursal, caja cerrada o falta la tasa del día. | Asigne almacén de la sucursal del terminal, abra caja y cargue la tasa (cap. 13). |
 | No se puede cerrar la sesión: «La sesión ya está cerrada» | Cierre doble o la sesión la cerró otro usuario. | Refresque; el arqueo ya quedó fijado y no se modifica. |
+| «No se pueden registrar movimientos en una sesión cerrada» / «No se puede anular un movimiento de una sesión cerrada…» | La sesión ya se cerró: el arqueo está congelado. | Abra una nueva sesión; los movimientos de una sesión cerrada no se registran ni se anulan. |
+| «La cuenta de contrapartida es obligatoria cuando la contabilidad está activa» / «No se pudo recuperar la cuenta de CASH…» | Contabilidad activa y falta la cuenta de contrapartida o el mapeo contable de Caja (`INCOMING_PAYMENT / CASH`). | Elija una cuenta de contrapartida válida; si falta el mapeo, configure la fila `INCOMING_PAYMENT / CASH` en Contabilidad → Mapeos contables. |
+| «Se requiere autorización de supervisor…» al registrar Retiro/Entrega o anular un movimiento | La operación exige un usuario con `pos:supervisor`. | Llame al supervisor para que autorice con sus credenciales (cap. 13 §4). |
+| 403 «No tienes permiso para supervisor en pos» / no aparece la pestaña **Reporte de caja** | El usuario no tiene `pos:supervisor`. | Use un usuario con rol `POS_SUPERVISOR` o un administrador. |
 | El reembolso no descuenta del abono correcto | Se eligió otro cobro/abono. | Repita **Devolver abono** desde la fila correcta. |
 
 ---
@@ -309,8 +353,10 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 2. Anticipos **aplicados** o reembolsados; sin saldos a favor sin explicación.
 3. **Aplicaciones** revisadas: sin conciliaciones duplicadas ni facturas mal aplicadas.
 4. **Extractos bancarios** cargados y **reconciliaciones** con diferencia **0**.
-5. **Sesiones de caja** cerradas con su arqueo: **esperado**, **contado**, **diferencia** y
-   **desglose por método** revisados (cap. 13).
+5. **Sesiones de caja** cerradas con su arqueo: **esperado** (con movimientos), **contado**,
+   **diferencia**, **desglose por método** y **movimientos de caja** revisados; Z impreso o
+   reimpreso con su sello y archivado (cap. 13). Si la empresa lo usa, revise el **Reporte de
+   caja** del período (por cajero, método y producto).
 6. **Diferencia de cambio**: revaluación de fin de período ejecutada y revisada (si aplica).
 7. Saldos de bancos y caja contra el **Balance de comprobación** (cap. 11).
 
