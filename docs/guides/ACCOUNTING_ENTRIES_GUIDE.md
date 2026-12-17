@@ -60,6 +60,13 @@
 > descuento manual, tope, motivo y autorizador) vive en `AuditLog`. El **alta rápida de cliente**
 > (`POST /pos/customers`) crea un `Partner` con cuentas CxC/anticipo por defecto y **no genera
 > asiento propio**. Ver **§14**.
+>
+> **Terminal con almacén, serie y formato y Reporte de caja (Incremento 1.4 del POS, cierre de
+> Fase 1):** la configuración del terminal **no cambia el asiento ni los libros**; solo decide el
+> **almacén del kardex** de la venta y la **numeración de la serie configurada** (de tipo
+> `SALE_INVOICE`; la **venta menor** conserva `POS-`). El **Reporte de caja** con sus filtros
+> (Sucursal, Estado de sesión, Producto, etc.) **no genera asiento** ni cambia las fórmulas de
+> ventas/esperado/desglose. Ver **§15**.
 
 ---
 
@@ -1318,6 +1325,48 @@ el maestro; sin migración de esquema; sin E2E UI nuevo.
 
 ---
 
+### **15. POS — TERMINAL CON ALMACÉN, SERIE Y FORMATO, Y REPORTE DE CAJA (Incremento 1.4; cierre de Fase 1)**
+
+**Momento:** al configurar el **terminal POS** (`PosTerminal`), al vender con esa configuración y
+al consultar el **Reporte de caja**. **No genera un asiento propio ni cambia los asientos
+existentes.** El POS sigue siendo una **Sale Invoice** normal (§1) —o una **Sales Credit Note**
+(§2) en la post-venta— y los movimientos de caja siguen con su asiento de §12.
+
+| Pieza | Efecto en el asiento / libros | Qué sí cambia | Qué no cambia |
+|---|---|---|---|
+| **Almacén del terminal** (`PosTerminal.warehouseId`, opcional) | **Ninguno**: la venta se contabiliza igual (Dr CxC / Cr Ventas + IVA; COGS/Inventario si es FVE directa) | El **almacén** que usa el POS para el **stock/kardex** de la venta (si está configurado; si no, el del usuario/seleccionado) | La **sucursal** del documento (siempre la del terminal), las cuentas, el IVA, los libros ni los asientos de documentos históricos |
+| **Serie de facturación del terminal** (`documentSeriesId`, opcional, `SALE_INVOICE`) | **Ninguno**: la factura sigue siendo una Sale Invoice (§1) | La **numeración** de las facturas POS (la serie del terminal si está definida y no es venta menor; si no, el motor de series) | La **venta menor** (Art. 16) conserva `POS-` y **no** usa la serie del terminal; los documentos históricos no se renumeran |
+| **Formato de impresión del terminal** (`printFormat` `ROLLO`/`CARTA`/`null`) | **Ninguno**: es presentación del PDF | El formato del **ticket** y del **Corte X / Cierre Z** (o rollo por defecto) | Importes, arqueo, asiento, libros |
+| **Reporte de caja** (`GET /pos/reports/cash` con filtros) | **No genera asiento** ni es un estado de resultados | La lectura por **Sucursal**, **Terminal**, **Cajero**, **Estado de sesión** y **Producto**; CSV/PDF con los filtros | Las **fórmulas** de ventas/esperado/desglose y las exclusiones (anuladas, consolidadas, `POSTED`, `CLOSED` con esperado persistido y contado/diferencia solo de `CLOSED`); los movimientos de caja no generan IVA; no hay contabilidad paralela |
+
+**Reglas y límites declarados (1.4):**
+
+- La configuración del terminal es **opcional**: sin almacén, serie ni formato, el POS se comporta
+  como en la Fase 0 (almacén del usuario/seleccionado, serie del motor, formato rollo). Se valida
+  en el servidor: almacén de otra sucursal, serie de otra sucursal/inactiva/de otro tipo o cambio
+  de sucursal con configuración incompatible se rechazan con un error que nombra el campo.
+- El terminal **no cambia la sucursal del documento** ni la numeración legal fuera de la serie
+  configurada; la **venta menor** conserva `POS-`. Las migraciones del 1.4 son **aditivas** (campos
+  opcionales del terminal y backfill de permisos de roles de sistema) y no tocan documentos
+  históricos.
+- **Filtros del reporte vs. fórmulas:** **Sucursal** (sucursal actual del terminal de la sesión) y
+  **Estado de sesión** (`OPEN`/`CLOSED`) restringen todas las secciones; **Producto** acota las
+  sesiones a las que tienen una factura activa con una línea del artículo: **Ventas totales** =
+  facturas activas que lo contienen, **Por producto** = solo esa fila, **Esperado/Contado/
+  Diferencia** = de la **sesión completa** (por eso **Por producto** no tiene por qué igualar
+  **Ventas totales**). El reporte no tiene filtro dedicado por **método de pago** ni
+  **drill-down/reimpresión**; la impresión es PDF (no ESC/POS).
+- **Cierre de Fase 1:** el Incremento 1.4 cierra la Fase 1 del POS genérico estándar. Lo previsto
+  para **Fase 2** (offline, ESC/POS + cajón, venta en espera, lealtad/cupones, multi-moneda, QR
+  bancario, e-facturación, verticales) y los límites de 1.2-b/1.3 (FRV física desde POS,
+  reembolso en tarjeta, cambio asistido, etc.) siguen fuera.
+
+> Operación y precedencia: [cap. 13 §2](../user-manual/13-pos.md#2-terminales-pos) y
+> [cap. 13 §10](../user-manual/13-pos.md#10-reporte-de-caja). Resumen de caja:
+> [cap. 10 §5](../user-manual/10-tesoreria.md#5-caja-y-pos).
+
+---
+
 ## ✅ Validaciones y Reglas
 
 ### **Reglas de Anulación (reversa) — T149:**
@@ -1423,6 +1472,8 @@ Cada línea de asiento DEBE incluir:
 | **POS — descuento manual de línea y descuento sobre el tope** (1.3-b) | ✅ Sí (la venta), con el total ya descontado | La venta es una **Sale Invoice** normal (§1) por el total descontado; el descuento de línea (manual o automático) reduce la base y el IVA se calcula sobre el neto (modo línea, sin `SALES_DISCOUNT`); la **autorización** (`discounts:authorize`) **no cambia el asiento**: solo deja traza en `AuditLog` (`discountOverrides`) | CxC, Ventas, IVA; (COGS/Inventario si es FVE directa) |
 | **POS — precio manual autorizado** (1.3-b) | ✅ Sí (la venta), con el **precio autorizado** | La venta es una **Sale Invoice** normal (§1) por el **total autorizado** (Dr CxC / Cr Ventas + IVA); el **COGS y el kardex** de la FVE directa siguen al **costo promedio** (la cantidad no cambia); la traza `precioOrigen → precioAplicado`, motivo y autorizador queda en `AuditLog` (`priceOverrides`), **sin columnas nuevas** | CxC, Ventas, IVA, COGS, Inventario |
 | **POS — alta rápida de cliente** (`POST /pos/customers`) (1.3-b) | ❌ **No genera asiento** | Crea un `Partner` (tipo cliente) con cuentas CxC/anticipo por defecto, condición Contado e indicador de impuesto por defecto; no hay asiento ni documento comercial nuevos | — (solo maestro de socios; `AuditLog` `CREATE`/`Partner`) |
+| **POS — terminal con almacén/serie/formato** (1.4) | ❌ **No genera asiento propio**: la venta es la Sale Invoice normal (§1) | La configuración solo decide el **almacén del kardex**, la **numeración de la serie configurada** (`SALE_INVOICE`; la venta menor conserva `POS-`) y el **formato del PDF**; no cambia la sucursal del documento, las cuentas ni el IVA | — (configuración del terminal; los documentos históricos no se tocan) |
+| **POS — Reporte de caja con filtros** (1.4) | ❌ **No genera asiento** | Consulta de lectura (Sucursal, Terminal, Cajero, Estado de sesión, Producto, etc.); mismas fórmulas y exclusiones; no es un estado de resultados ni reemplaza a los libros | — (solo lectura) |
 
 \* *Delivery Order solo si no está facturado*
 
@@ -1457,6 +1508,14 @@ Cada línea de asiento DEBE incluir:
 > manual, tope, motivo y autorizador) queda en `AuditLog`; no hay columnas nuevas en la factura.
 > El **alta rápida de cliente** crea un socio con cuentas por defecto y no genera asiento. Ver §14
 > y [cap. 13 §5](../user-manual/13-pos.md#5-vender).
+>
+> **Terminal con almacén/serie/formato y Reporte de caja (1.4; cierre de Fase 1):** la
+> configuración del terminal **no agrega un asiento ni cambia los libros**: solo el **almacén del
+> kardex**, la **numeración de la serie configurada** y el **formato del PDF**; la **sucursal** del
+> documento sigue siendo la del terminal y la **venta menor** conserva `POS-`. El **Reporte de
+> caja** con sus filtros (Sucursal, Estado de sesión, Producto, etc.) **no genera asiento** ni
+> cambia las fórmulas de ventas/esperado/desglose. Ver §15 y
+> [cap. 13 §10](../user-manual/13-pos.md#10-reporte-de-caja).
 
 ---
 

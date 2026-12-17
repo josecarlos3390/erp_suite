@@ -283,6 +283,38 @@ Ver [cap. 13 §5 — Vender](../user-manual/13-pos.md#5-vender),
 [cap. 13 §12 — Roles](../user-manual/13-pos.md#12-roles-cajero-pos_supervisor-y-administrador) y
 [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §14.
 
+### POS → terminal con almacén/serie/formato y reporte de caja (Incremento 1.4; cierre de Fase 1)
+
+El terminal deja de ser solo «código + sucursal»: puede fijar **almacén**, **serie de facturación**
+y **formato de impresión** (opcionales). El POS **no agrega un documento ni un asiento**: sigue
+emitiendo la misma **FVE directa** o **FRV con entrega pendiente** (V1/V2/V3) y la misma **NC**. Lo
+que cambia es **dónde nace** el documento (sucursal del terminal, siempre), **con qué almacén**
+descarga el stock, **con qué serie** se numera y **en qué formato** sale el PDF.
+
+| Pieza | Documento / dato | Efecto |
+|---|---|---|
+| **Terminal con almacén** (`PosTerminal.warehouseId`) | Configuración del terminal (sin documento) | El POS usa ese almacén y lo bloquea; el backend rechaza la venta con otro almacén. Afecta el **kardex/stock** de la venta; **no** cambia la sucursal del documento ni el asiento. Si el terminal no lo define, rige el almacén del usuario/seleccionado (Fase 0) |
+| **Terminal con serie** (`documentSeriesId`, `SALE_INVOICE`) | Configuración del terminal; la **misma Sale Invoice** | Las facturas POS se numeran con la serie del terminal si está definida (el motor valida vigencia/tipo/sucursal); si no, con el motor de series. La **venta menor** (Art. 16) conserva `POS-` y **no** usa la serie del terminal; los documentos históricos no se renumeran |
+| **Terminal con formato** (`printFormat` `ROLLO`/`CARTA`/`null`) | Presentación del PDF | Formato del **ticket** y del **Corte X / Cierre Z** (o rollo por defecto). No cambia importes, arqueo, asiento ni libros |
+| **Reporte de caja** (`GET /pos/reports/cash`) | Consulta de lectura (sin documento) | Filtros **Sucursal**, **Estado de sesión** (`OPEN`/`CLOSED`) y **Producto** además de Desde/Hasta, Terminal y Cajero; CSV/PDF con los filtros. No genera asiento ni cambia las fórmulas: mismas exclusiones (anuladas y consolidadas), movimientos `POSTED`, `CLOSED` con esperado persistido y contado/diferencia solo de `CLOSED`. Con **Producto**, las ventas/cobros se acotan a las facturas que contienen el artículo, pero **esperado/contado/diferencia** son de la sesión completa (§10.3 del cap. 13) |
+
+- **Precedencia:** sucursal = la del terminal (obligatoria; el documento nace ahí); **almacén** = el
+  del terminal si está definido, si no el del usuario/seleccionado; **serie** = la del terminal si
+  está definida, si no el motor de series (la venta menor conserva `POS-`); **formato** = el del
+  terminal si está definido, si no rollo. Sin configuración = comportamiento de la Fase 0.
+- **Validaciones en servidor:** almacén o serie de otra sucursal, serie inactiva o de otro tipo, o
+  cambio de sucursal con configuración incompatible → error que nombra el campo/sucursal; la venta
+  con otro almacén que el del terminal se rechaza.
+- **Límites declarados (1.4):** el reporte no tiene filtro dedicado por **método de pago** ni
+  **drill-down/reimpresión** desde el reporte; la impresión sigue siendo PDF (no ESC/POS). El
+  **Incremento 1.4 cierra la Fase 1**; siguen fuera los límites de 1.2-b/1.3 (FRV física desde el
+  POS, reembolso en tarjeta, cambio asistido, etc.) y lo de Fase 2 (offline, ESC/POS + cajón,
+  venta en espera, lealtad/cupones, multi-moneda, QR bancario, e-facturación, verticales).
+
+Ver [cap. 13 §2 — Terminales POS](../user-manual/13-pos.md#2-terminales-pos),
+[cap. 13 §10 — Reporte de caja](../user-manual/13-pos.md#10-reporte-de-caja) y
+[`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §15.
+
 ---
 
 ## 3. COMPRAS

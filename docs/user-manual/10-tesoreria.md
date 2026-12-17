@@ -254,34 +254,42 @@ permite **generar ajustes** si hace falta.
 ## 5. Caja y POS
 
 > **Alcance.** Esta sección resume la caja y el POS; el detalle operativo del capítulo está en
-> [**13 · POS**](13-pos.md). El POS es **genérico**; están vigentes la **Fase 0**, el
-> **Incremento 1.1 «caja completa»**, el **Incremento 1.2-a «post-venta financiera»** y el
-> **Incremento 1.2-b «post-venta física y reembolsos»**, el **Incremento 1.3-a «cobro con pago
-> parcial, crédito/fiado y QR»** y el **Incremento 1.3-b «cliente y descuentos»**:
-> **movimientos de caja** (incluido el **Reembolso de abono** en el
+> [**13 · POS**](13-pos.md). El POS es **genérico**; están vigentes la **Fase 0** y los
+> **Incrementos 1.1 «caja completa»**, **1.2-a «post-venta financiera»**, **1.2-b «post-venta
+> física y reembolsos»**, **1.3-a «cobro con pago parcial, crédito/fiado y QR»**, **1.3-b «cliente
+> y descuentos»** y **1.4 «terminal, roles y reportes»** (con el que se **cierra la Fase 1**):
+> **terminal con almacén, serie de facturación y formato de impresión** (opcionales, con
+> precedencia), **movimientos de caja** (incluido el **Reembolso de abono** en el
 > arqueo), **arqueo ciego**, **Corte X / Cierre Z** con movimientos y **reimpresión sellada**,
-> **reporte de caja** (5 tipos de movimiento), **NC parcial desde el POS** (regla anular vs NC por
-> plazo, **reingreso selectivo al stock** y saldo a favor), **cambio asistido**, **pago parcial y
-> crédito (fiado)** con cupo del socio y **CxC** (la factura queda **Abierta (`OPEN`)** con saldo; el crédito
-> **no es un cobro** ni toca el cajón), **QR** con referencia obligatoria (sin integración
-> bancaria; mapeo de Banco), **Ajustes** (**Permitir pago QR** en la sección **POS — Pago QR** y la
-> **Política de crédito (fiado)** en **Crédito de clientes**, la misma del ERP) y la **excepción de
-> crédito** con supervisor y motivo (`credit:override`), **alta rápida de cliente** («+ Nuevo
-> cliente»), **descuento manual con tope** (`posLineDiscountMaxPct`) y **precio manual
-> autorizado**. Quedan
-> **fuera de esta edición (planificados o límites declarados)**: la devolución física de una
-> **FRV** desde el POS (se registra en **Ventas → Devoluciones**), el reembolso en **tarjeta** y la
-> pantalla combinada de cambio/venta automática; y terminal con almacén/serie/impresión
-> (incremento 1.4). Ver [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
+> **reporte de caja** (5 tipos de movimiento; filtros de **Sucursal**, **Estado de sesión** y
+> **Producto**, además de fecha, terminal y cajero), **NC parcial desde el POS** (regla anular vs
+> NC por plazo, **reingreso selectivo al stock** y saldo a favor), **cambio asistido**, **pago
+> parcial y crédito (fiado)** con cupo del socio y **CxC** (la factura queda **Abierta (`OPEN`)**
+> con saldo; el crédito **no es un cobro** ni toca el cajón), **QR** con referencia obligatoria
+> (sin integración bancaria; mapeo de Banco), **Ajustes** (**Permitir pago QR** en la sección
+> **POS — Pago QR** y la **Política de crédito (fiado)** en **Crédito de clientes**, la misma del
+> ERP) y la **excepción de crédito** con supervisor y motivo (`credit:override`), **alta rápida
+> de cliente** («+ Nuevo cliente»), **descuento manual con tope** (`posLineDiscountMaxPct`) y
+> **precio manual autorizado**. Quedan **fuera de esta edición (Fase 2 o límites declarados)**:
+> la devolución física de una **FRV** desde el POS (se registra en **Ventas → Devoluciones**), el
+> reembolso en **tarjeta**, la pantalla combinada de cambio/venta automática, y lo de **Fase 2**
+> (offline, ESC/POS + cajón, venta en espera, lealtad/cupones, multi-moneda, QR bancario,
+> e-facturación, verticales). Ver [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
 
 ### 5.1 Terminales y sesiones de caja
 
 - **Ventas → Punto de venta → Terminales POS**: alta y edición de terminales con **código,
-  nombre, sucursal, estado y usuarios asignados**. El terminal **no** define almacén, serie ni
-  impresora: el **almacén** es el **almacén por defecto del usuario** (debe pertenecer a la
-  sucursal del terminal), la **serie** la resuelve el sistema de numeración y la **impresión** es
-  **PDF** desde el navegador (rollo o carta). Los usuarios se asignan en la ficha del usuario
-  (**TERMINALES POS ASIGNADAS**); al crear un terminal, el creador queda asignado.
+  nombre, sucursal, estado, usuarios asignados** y, opcionalmente, **almacén**, **serie de
+  facturación** (`SALE_INVOICE`) y **formato de impresión** (**Por defecto (rollo)**, **Rollo** o
+  **Carta**). La **sucursal** del documento es siempre la del terminal; la **precedencia** es:
+  **almacén** del terminal si está definido (si no, el del usuario/seleccionado), **serie** del
+  terminal si está definida (si no, la del motor de series; la **venta menor** conserva `POS-`) y
+  **formato** del terminal si está definido (si no, rollo), aplicado al **ticket** y al **Corte X
+  / Cierre Z**. Un terminal **sin** configuración nueva se comporta como en la Fase 0; el almacén
+  y la serie se validan contra la sucursal. La **impresión** sigue siendo **PDF** desde el
+  navegador (no hay impresora física ni ESC/POS en la Fase 1). La lista muestra la configuración
+  efectiva. Los usuarios se asignan en la ficha del usuario (**TERMINALES POS ASIGNADAS**); al
+  crear un terminal, el creador queda asignado. El detalle está en [cap. 13 §2](13-pos.md#2-terminales-pos).
 - **Ventas → Punto de venta → Sesiones POS**: **Terminal, Usuario, Apertura, Cierre, Saldo inicial,
   Saldo final, Estado, Facturas** y las columnas **Esperado** y **Diferencia** (en sesiones
   abiertas ambas son **«—»** porque el arqueo aún no está cerrado; en cerradas se muestran los
@@ -301,15 +309,27 @@ permite **generar ajustes** si hace falta.
   impresión. Tras cerrar, se abre el detalle de la sesión. El **esperado en vivo** de una abierta
   se ve en el Corte X, en el modal de cierre y en su detalle.
 - **Reporte de caja:** en **Sesiones POS**, pestaña **Reporte de caja**, visible solo para quien
-  tiene `pos:supervisor` o `*:*` (endpoint `GET /pos/reports/cash`). Filtros **Desde/Hasta**,
-  **Terminal** y **Cajero**; totales **por cajero**, **por método de pago** y **por producto**;
-  resumen de **movimientos por tipo** (**Ingreso**, **Egreso**, **Retiro**, **Entrega de turno**
-  y **Reembolso de abono**; el neto descuenta los reembolsos); exportación **CSV** y **PDF**.
-  **Por método** agrupa los cobros de las ventas: efectivo, tarjeta, transferencia y **QR**; el
-  **abono del cliente** no crea un cobro nuevo y el **crédito (fiado)** no es un cobro, así que
-  ninguno de los dos aparece como método (su importe sí está en las ventas totales). El
+  tiene `pos:supervisor` o `*:*` (endpoint `GET /pos/reports/cash`). Filtros **Desde/Hasta**
+  (día del tenant, por apertura de sesión, `to` inclusivo), **Sucursal**, **Terminal**, **Cajero**,
+  **Estado de sesión** (**Todas las sesiones** / **Abiertas** / **Cerradas**) y **Producto**; totales **por
+  cajero**, **por método de pago** y **por producto**; resumen de **movimientos por tipo**
+  (**Ingreso**, **Egreso**, **Retiro**, **Entrega de turno** y **Reembolso de abono**; el neto
+  descuenta los reembolsos); exportación **CSV** y **PDF**, que reflejan los filtros vigentes.
+  El filtro **Producto** acota las sesiones a las que tienen una factura activa con una línea de
+  ese artículo: **Ventas totales** = facturas activas que lo contienen; **Efectivo** = sus cobros
+  `CASH` posteados; **Por método** = todos los cobros posteados de esas facturas; **Por producto**
+  = solo la fila del artículo; **Movimientos** = los de esas sesiones; **Esperado/Contado/
+  Diferencia** = de la **sesión completa** (con Producto, **Por producto** no tiene por qué igualar
+  **Ventas totales**). **Sucursal** filtra por la sucursal **actual** del terminal de la sesión y
+  **Estado de sesión** por `OPEN`/`CLOSED`; ambos restringen todas las secciones y conservan la
+  fórmula (contado/diferencia solo de `CLOSED`; `CLOSED` con esperado persistido). **Por método**
+  agrupa los cobros de las ventas: efectivo, tarjeta, transferencia y
+  **QR**; el **abono del cliente** no crea un cobro nuevo y el **crédito (fiado)** no es un cobro,
+  así que ninguno de los dos aparece como método (su importe sí está en las ventas totales). El
   **esperado** de caja sigue sumando **solo efectivo**: **QR**, transferencia, tarjeta, abono y
-  crédito no entran al cajón.
+  crédito no entran al cajón. **Límites:** no hay filtro dedicado por método de pago (el desglose
+  **Por método** ya lo muestra) ni drill-down/reimpresión desde el reporte (para el detalle o el
+  Z, abra la sesión en **Sesiones POS**).
 - **Arqueo ciego:** si está activo (Ajustes → POS, `Administración → Configuración →
   Parametrización`), el cajero no ve el **esperado**, la **diferencia** ni el **desglose por
   método** de una sesión abierta (ni en pantalla ni en API/PDF); el supervisor sí. El cierre del
@@ -428,13 +448,15 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
   se registra desde el formulario**: lo crea **Devolver abono** con destino **Caja (efectivo)** y
   caja abierta; **baja el esperado** y **no se anula desde caja** (el saldo a favor ya se devolvió
   al cliente). Con destino **Transferencia (banco)** no hay movimiento ni efecto en el arqueo.
-- **Ticket:** es el **PDF de la factura/FRV en formato rollo**; el PDF **carta** también está
-  disponible. Se imprime desde el navegador (no hay impresora configurada en el terminal ni
-  ESC/POS en v1).
+- **Ticket:** es el **PDF de la factura/FRV** en el **formato del terminal** (**Rollo** o
+  **Carta**; si el terminal no define formato, **rollo**); el PDF **carta** también está
+  disponible. Se imprime desde el navegador (no hay impresora física configurada en el terminal
+  ni ESC/POS en la Fase 1).
 - **Corte X / Cierre Z:** con caja abierta, **Corte X** (en la cabecera del POS o en el detalle)
   muestra ventas, esperado en vivo, **movimientos** y desglose, con contado/diferencia **«—»**;
   es repetible y no lleva sello. Al cerrar, **Cierre Z** fija contado, esperado y diferencia e
-  incluye los movimientos; la **reimpresión** desde la 2.ª impresión lleva sello
+  incluye los movimientos; **ambos** salen en el **formato del terminal** (**Rollo** o **Carta**;
+  sin formato configurado, **rollo**), y la **reimpresión** desde la 2.ª impresión lleva sello
   (**REIMPRESIÓN N° … — fecha/hora — usuario**). El esperado de caja es **saldo inicial +
   efectivo imputado a las ventas + ingresos − egresos − retiros − entregas − reembolsos de
   abono** (solo movimientos posteados; los anulados no suman; no incluye tarjeta, transferencia,
@@ -452,11 +474,12 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
   [cap. 13 §4](13-pos.md#4-movimientos-de-caja) y
   [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §12.
 
-> **Pendiente (no disponible aún):** la devolución física de una **FRV** desde el POS (se registra
-> en **Ventas → Devoluciones**), el **reembolso en tarjeta** desde el POS y la **pantalla
-> combinada de cambio/venta automática** (el cambio es asistido); y terminal con
-> almacén/serie/impresión (incremento 1.4). El detalle está en el
-> [capítulo 13](13-pos.md) y en el plan.
+> **Pendiente (no disponible aún; Fase 2 o límites declarados):** la devolución física de una
+> **FRV** desde el POS (se registra en **Ventas → Devoluciones**), el **reembolso en tarjeta**
+> desde el POS, la **pantalla combinada de cambio/venta automática** (el cambio es asistido) y lo
+> previsto para **Fase 2** (offline, ESC/POS + cajón, venta en espera, lealtad/cupones,
+> multi-moneda, QR bancario, e-facturación, verticales). Con el **Incremento 1.4** la **Fase 1**
+> queda **cerrada**. El detalle está en el [capítulo 13](13-pos.md) y en el plan.
 
 > **Límites declarados:** el reembolso **en efectivo** desde el POS exige **caja abierta** (si no,
 > solo **Transferencia**, que no afecta el arqueo); el movimiento **Reembolso de abono** (`REFUND`)
@@ -474,8 +497,9 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 > (los términos de pago son los de la factura/ERP). El **QR** no tiene integración bancaria ni
 > cuenta contable propia (mapeo de Banco) y su conciliación es manual. La política `warn` no
 > bloquea y `off` no evalúa el cupo. La excepción de crédito exige **supervisor + motivo** y queda
-> auditada; un `POS_SUPERVISOR` existente sin re-seed no tiene `credit:override` (ni
-> `discounts:authorize`/`sales:price-override`); el administrador `*:*` sí autoriza. El **tope de
+> auditada; la migración de datos de 1.4 backfillea `credit:override`, `discounts:authorize` y
+> `sales:price-override` en los `POS_SUPERVISOR` existentes y las publica en `/roles`; si en un
+> tenant migrado faltara alguna, re-siembre o use un administrador `*:*`. El **tope de
 > descuento manual** (`posLineDiscountMaxPct`) es **por empresa (tenant)**, no por cajero
 > individual, y **0 por defecto** implica que todo descuento manual exige supervisor; solo existe
 > descuento **manual de línea** (no hay descuento manual de cabecera en el POS) y el automático del
@@ -483,6 +507,15 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 > el cajero no lo fija por UI ni por API; la traza (precio original → autorizado, motivo y
 > autorizador) y la del descuento sobre el tope viven en `AuditLog` (sin columnas nuevas en la
 > factura) y **no cambian el asiento**.
+>
+> La **configuración del terminal** (almacén/serie/formato) es **opcional** y no cambia la
+> **sucursal** del documento ni el **asiento/libros**: solo el **almacén del kardex** de la venta
+> y la **numeración de la serie configurada** (la **serie legal** sigue siendo la de
+> `SALE_INVOICE`; la **venta menor** conserva `POS-`). No hay migración destructiva; los
+> documentos históricos no cambian. El **Reporte de caja** no tiene filtro dedicado por método de
+> pago ni drill-down/reimpresión desde el reporte; los filtros nuevos no cambian las fórmulas de
+> ventas/esperado/desglose (siguen excluyendo anuladas y consolidadas; `CLOSED` usa el esperado
+> persistido y contado/diferencia solo de `CLOSED`).
 
 > Si su empresa no usa POS, estas pantallas pueden estar sin datos; no afectan la operatoria del
 > resto de los módulos.
@@ -502,6 +535,10 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 | El asiento del pago no coincide con el de la factura | Tasa de la fecha del pago distinta a la de la factura. | Es normal si hubo variación: la diferencia va a cuentas de diferencia de cambio. Verifique el mapeo. |
 | La sesión POS no abre | Terminal inactiva, usuario sin terminal asignada o sin permiso `pos`. | Active la terminal, asígnela al usuario y asigne el permiso/rol. |
 | El terminal POS no deja vender | Usuario sin almacén por defecto, almacén de otra sucursal, caja cerrada o falta la tasa del día. | Asigne almacén de la sucursal del terminal, abra caja y cargue la tasa (cap. 13). |
+| «La terminal POS tiene configurado el almacén "…"; la venta debe usar ese almacén.» | Se intentó vender con un almacén distinto al configurado en la terminal. | Use el **almacén de la terminal** (el POS lo toma solo); si la línea trae otro, quítelo o cambie la terminal (cap. 13 §2). |
+| Al guardar un terminal: «El almacén "…" pertenece a la sucursal …» / «La serie "…" pertenece a la sucursal …» / «… está inactiva …» / «… no es de facturación (tipo …)» | El almacén o la serie configurados son de otra sucursal, están inactivos o la serie no es `SALE_INVOICE`. | Elija un almacén de la sucursal del terminal y una serie `SALE_INVOICE` global o de la sucursal; o deje el campo vacío (precedencia por defecto). |
+| «La serie de facturación del terminal» no se aplica a una venta menor | Es el comportamiento esperado: la **venta menor** (Art. 16, consumidor final bajo el umbral) conserva la numeración `POS-` y no usa la serie del terminal. | No cambie la terminal por este caso; la venta menor se numera con `POS-` hasta consolidarse (cap. 13 §11). |
+| En el Reporte de caja no aparece un filtro por **método de pago** / no se puede abrir la sesión desde el reporte | Son límites declarados del 1.4: el desglose **Por método** muestra todos los métodos y el detalle/reimpresión se hace en **Sesiones POS**. | Lea la fila del método en **Por método**; para el detalle, abra la sesión en **Sesiones POS** (cap. 13 §10). |
 | No se puede cerrar la sesión: «La sesión ya está cerrada» | Cierre doble o la sesión la cerró otro usuario. | Refresque; el arqueo ya quedó fijado y no se modifica. |
 | «No se pueden registrar movimientos en una sesión cerrada» / «No se puede anular un movimiento de una sesión cerrada…» | La sesión ya se cerró: el arqueo está congelado. | Abra una nueva sesión; los movimientos de una sesión cerrada no se registran ni se anulan. |
 | «La cuenta de contrapartida es obligatoria cuando la contabilidad está activa» / «No se pudo recuperar la cuenta de CASH…» | Contabilidad activa y falta la cuenta de contrapartida o el mapeo contable de Caja (`INCOMING_PAYMENT / CASH`). | Elija una cuenta de contrapartida válida; si falta el mapeo, configure la fila `INCOMING_PAYMENT / CASH` en Contabilidad → Mapeos contables. |
@@ -537,7 +574,8 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 5. **Sesiones de caja** cerradas con su arqueo: **esperado** (con movimientos), **contado**,
    **diferencia**, **desglose por método** y **movimientos de caja** revisados; Z impreso o
    reimpreso con su sello y archivado (cap. 13). Si la empresa lo usa, revise el **Reporte de
-   caja** del período (por cajero, método y producto).
+   caja** del período (por cajero, método y producto) con los filtros de **Sucursal**, **Estado
+   de sesión** y **Producto**; exporte CSV/PDF con los filtros vigentes (cap. 13 §10).
 6. **Diferencia de cambio**: revaluación de fin de período ejecutada y revisada (si aplica).
 7. Saldos de bancos y caja contra el **Balance de comprobación** (cap. 11).
 

@@ -32,7 +32,7 @@ El listado muestra **Usuario** (nombre), **Usuario** (login), **Email**, **Rol**
    - **Empleado** (opcional) — la persona que usa la cuenta; se puede cambiar sin cambiar el usuario.
 3. En **ROLES DE ACCESO** active los roles adicionales que necesite (los roles definen qué formularios puede usar; un usuario puede tener varios). Para un **cajero**, asigne el rol `CAJERO`; para quien autoriza anulaciones, notas de crédito, devoluciones sin documento, retiros/entregas de turno, anulación de movimientos de caja, **excepciones de crédito (fiado) con motivo** (`credit:override`), **descuentos manuales sobre el tope** (`discounts:authorize`) y **precios manuales con motivo** (`sales:price-override`), `POS_SUPERVISOR` (cap. 13).
 4. En **RESTRICCIÓN DE ALMACENES** marque los almacenes permitidos. Solo aplica cuando la restricción por almacén está habilitada en la configuración; **los administradores no están restringidos**.
-5. En **TERMINALES POS ASIGNADAS** marque las terminales que podrá usar y elija la **Terminal POS por defecto** (debe estar entre las asignadas).
+5. En **TERMINALES POS ASIGNADAS** marque las terminales que podrá usar y elija la **Terminal POS por defecto** (debe estar entre las asignadas). La configuración del terminal (**almacén**, **serie de facturación** y **formato de impresión**) no se edita aquí: se administra en **Ventas → Punto de venta → Terminales POS** (cap. 13 §2).
 6. En **PERMISOS DE FACTURACIÓN** active **Permite vender sin factura** y/o **Permite comprar sin factura** solo a quien corresponda; permiten desmarcar «Con factura» en cotizaciones.
 7. En **VISIBILIDAD DE PESTAÑAS (ARTÍCULOS)** defina si el usuario ve las pestañas **Costos**, **Descuentos** e **Impuestos** en los artículos. Aplica solo a usuarios con rol **Usuario**; los administradores siempre ven todas las pestañas.
 8. Pulse **Crear usuario**.
@@ -82,16 +82,38 @@ Un rol agrupa permisos por módulo y acción («estilo licencia ERP: Profesional
 |-----|--------|-------------|----------|
 | Administrador | `ADMIN` | Acceso total al sistema | 1 permiso (`*:*`) |
 | Usuario | `USER` | Rol base del usuario | 0 permisos **adicionales** en el AccessRole; el rol legacy `USER` concede el **mínimo operativo** (ver nota) |
-| Cajero | `CAJERO` | Opera el POS: vender, abrir/cerrar caja, imprimir tickets y **devolver abono** (en efectivo con caja abierta crea el **Reembolso de abono**; por transferencia no afecta el arqueo); **registra movimientos de caja** (Ingreso/Egreso directo; Retiro/Entrega de turno con autorización de supervisor); **cobra con pago parcial** y **QR** (referencia obligatoria; sin integración bancaria) y puede **vender a crédito (fiado)** consultando el **panel de cupo** (`partners:view`) —el crédito no se ofrece al consumidor final ni a un cliente inactivo/bloqueado, y una excepción por encima del cupo con política `block` la autoriza un supervisor—; **crea el cliente mínimo** con **«+ Nuevo cliente»** en el POS (`pos:create`, sin `partners:create`; solo nombre/NIT/teléfono/email y no edita el maestro); **captura descuento manual de línea dentro del tope** (`posLineDiscountMaxPct`; el automático no cuenta) y, si lo supera, **pide autorización de supervisor**; abre **Devolver / Acreditar** (NC parcial, con o sin **«Reingresar al stock»**) pero la **autoriza un supervisor**; **no** autoriza anulaciones ni NC (tampoco la NC parcial), retiros, entregas ni anulación de movimientos (tampoco de un **Reembolso de abono**), ni excepciones de crédito, descuentos sobre el tope o precios manuales (no tiene `credit:override`, `discounts:authorize` ni `sales:price-override`), ni ve el reporte de caja (POS Fase 0, incrementos 1.1 «caja completa», 1.2-a «post-venta financiera», 1.2-b «post-venta física y reembolsos», 1.3-a «cobro con pago parcial, crédito/fiado y QR» y 1.3-b «cliente y descuentos») | `pos` (view/create/edit); `accounts` (**view**, para elegir la cuenta de contrapartida del movimiento); lectura de `items`, `item-groups`, `partners`, `warehouses`, `uoms`, `price-lists`, `tax-indicators`, `exchange-rates`, `sales-orders`, `sale-invoices`, `sale-reserve-invoices`, `settings`; `incoming-payments` (view/create, para abonos/devolver abono). `partners:view` es lo que usa el **panel de cupo** (`GET /credit/partners/:partnerId`). Sin `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel`, `sales-credit-notes:create`, **`credit:override`**, **`discounts:authorize`**, **`sales:price-override`**, `partners:create` ni `returns` (las devoluciones físicas siguen en Ventas → Devoluciones, fuera del POS) |
-| Supervisor de caja | `POS_SUPERVISOR` | Autoriza operaciones sensibles del POS: **anular facturas**, **notas de crédito** (incluida la **NC parcial** desde el POS, acción **Devolver / Acreditar**, con o sin reingreso de stock), devoluciones sin documento de origen; **autoriza Retiro y Entrega de turno de caja y la anulación de movimientos** (salvo un **Reembolso de abono**, que no se anula desde caja); **ve el arqueo ciego y el reporte de caja** (permiso `pos:supervisor`); en **1.3-a suma `credit:override`** para **autorizar excepciones de crédito (fiado)** con **motivo obligatorio**; en **1.3-b suma `discounts:authorize`** para **autorizar descuentos manuales sobre el tope** (motivo opcional) y **`sales:price-override`** para **autorizar precios manuales** (motivo obligatorio) —además de `pos:supervisor`—. Sin cambios de permisos en los incrementos 1.1, 1.2-a y 1.2-b; **suma `credit:override` en 1.3-a** y **`discounts:authorize` + `sales:price-override` en 1.3-b** | `pos` (view/create/cancel/supervisor), `sale-invoices` (view/cancel), `sale-reserve-invoices` (view/cancel), `sales-credit-notes` (view/create/cancel), `returns` (manual/replacement), **`credit:override`** (excepciones de crédito con motivo), **`discounts:authorize`** (descuento manual sobre el tope), **`sales:price-override`** (precio manual con motivo) |
+| Cajero | `CAJERO` | Opera el POS: vender, abrir/cerrar caja, imprimir tickets y **devolver abono** (en efectivo con caja abierta crea el **Reembolso de abono**; por transferencia no afecta el arqueo); **registra movimientos de caja** (Ingreso/Egreso directo; Retiro/Entrega de turno con autorización de supervisor); **cobra con pago parcial** y **QR** (referencia obligatoria; sin integración bancaria) y puede **vender a crédito (fiado)** consultando el **panel de cupo** (`partners:view`) —el crédito no se ofrece al consumidor final ni a un cliente inactivo/bloqueado, y una excepción por encima del cupo con política `block` la autoriza un supervisor—; **crea el cliente mínimo** con **«+ Nuevo cliente»** en el POS (`pos:create`, sin `partners:create`; solo nombre/NIT/teléfono/email y no edita el maestro); **captura descuento manual de línea dentro del tope** (`posLineDiscountMaxPct`; el automático no cuenta) y, si lo supera, **pide autorización de supervisor**; abre **Devolver / Acreditar** (NC parcial, con o sin **«Reingresar al stock»**) pero la **autoriza un supervisor**; **no** autoriza anulaciones ni NC (tampoco la NC parcial), retiros, entregas ni anulación de movimientos (tampoco de un **Reembolso de abono**), ni excepciones de crédito, descuentos sobre el tope o precios manuales (no tiene `credit:override`, `discounts:authorize` ni `sales:price-override`), ni ve el reporte de caja (POS Fase 0, incrementos 1.1 «caja completa», 1.2-a «post-venta financiera», 1.2-b «post-venta física y reembolsos», 1.3-a «cobro con pago parcial, crédito/fiado y QR», 1.3-b «cliente y descuentos» y 1.4 «terminal, roles y reportes»; los filtros nuevos del reporte no le dan acceso) | `pos` (view/create/edit); `accounts` (**view**, para elegir la cuenta de contrapartida del movimiento); lectura de `items`, `item-groups`, `partners`, `warehouses`, `uoms`, `price-lists`, `tax-indicators`, `exchange-rates`, `sales-orders`, `sale-invoices`, `sale-reserve-invoices`, `settings`; `incoming-payments` (view/create, para abonos/devolver abono). `partners:view` es lo que usa el **panel de cupo** (`GET /credit/partners/:partnerId`). Sin `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel`, `sales-credit-notes:create`, **`credit:override`**, **`discounts:authorize`**, **`sales:price-override`**, `partners:create` ni `returns` (las devoluciones físicas siguen en Ventas → Devoluciones, fuera del POS) |
+| Supervisor de caja | `POS_SUPERVISOR` | Autoriza operaciones sensibles del POS: **anular facturas**, **notas de crédito** (incluida la **NC parcial** desde el POS, acción **Devolver / Acreditar**, con o sin reingreso de stock), devoluciones sin documento de origen; **autoriza Retiro y Entrega de turno de caja y la anulación de movimientos** (salvo un **Reembolso de abono**, que no se anula desde caja); **ve el arqueo ciego y el reporte de caja** (permiso `pos:supervisor`); en **1.3-a suma `credit:override`** para **autorizar excepciones de crédito (fiado)** con **motivo obligatorio**; en **1.3-b suma `discounts:authorize`** para **autorizar descuentos manuales sobre el tope** (motivo opcional) y **`sales:price-override`** para **autorizar precios manuales** (motivo obligatorio) —además de `pos:supervisor`—. Sin cambios de permisos en los incrementos 1.1, 1.2-a, 1.2-b y **1.4** (ve el reporte con los filtros nuevos: Sucursal, Estado de sesión y Producto); **suma `credit:override` en 1.3-a** y **`discounts:authorize` + `sales:price-override` en 1.3-b** | `pos` (view/create/cancel/supervisor), `sale-invoices` (view/cancel), `sale-reserve-invoices` (view/cancel), `sales-credit-notes` (view/create/cancel), `returns` (manual/replacement), **`credit:override`** (excepciones de crédito con motivo), **`discounts:authorize`** (descuento manual sobre el tope), **`sales:price-override`** (precio manual con motivo) |
 
 Los roles de sistema **no se pueden renombrar ni borrar**; **sí se editan sus permisos** (salvo el acceso total del `ADMIN`, que no requiere permisos individuales).
 
-> **Límite declarado del RBAC actual (Fase 0 e incrementos 1.1, 1.2-a, 1.2-b, 1.3-a y 1.3-b del
-> POS; la unión no se toca en estos incrementos).** Los permisos efectivos son
+**Guía rápida «quién puede qué» en el POS (Fase 1 cerrada con el Incremento 1.4)**
+
+| Operación | Quién la hace | Permiso / cómo |
+|---|---|---|
+| Vender, cobrar (efectivo, tarjeta, transferencia, QR, abono, pago parcial), abrir/cerrar caja, Corte X / Cierre Z, crear cliente mínimo, descuento manual dentro del tope | **Cajero** (`CAJERO`) o quien opere el POS | `pos:create` / `pos:edit` (+ `partners:view` para el cupo, `incoming-payments:create` para abonar/Devolver abono) |
+| Registrar **Ingreso** u **Egreso** de caja | **Cajero** | `pos:create` + `accounts:view` |
+| **Anular** factura (dentro del plazo), **Devolver / Acreditar** (NC parcial), **Retiro / Entrega de turno**, **anular movimiento** | **Supervisor** (`POS_SUPERVISOR`) o admin | `pos:supervisor` + el permiso del documento (`sale-invoices:cancel` / `sales-credit-notes:create`); Retiro/Entrega y anulación de movimiento solo `pos:supervisor` |
+| **Crédito sobre el cupo** (política `block`) | **Supervisor** | `pos:supervisor` + `credit:override` + motivo obligatorio |
+| **Descuento manual sobre el tope** | **Supervisor** | `pos:supervisor` + `discounts:authorize` (motivo opcional) |
+| **Precio manual** | **Supervisor** con `sales:price-override` o admin | `sales:price-override` (+ `pos:supervisor` si es supervisor) + motivo obligatorio |
+| Ver el **arqueo ciego** y el **Reporte de caja** (con filtros de Sucursal, Estado de sesión y Producto) | **Supervisor** o admin | `pos:supervisor` (el `CAJERO` no lo ve: 403) |
+| Configurar el **terminal** (almacén, serie de facturación, formato de impresión) | Administración del POS | Pantalla **Terminales POS**: crear exige `pos:create` y editar `pos:edit` (los mismos del POS; **no hay permiso nuevo**). El seed de `CAJERO` trae `pos:create/edit` para operar la caja: la separación de tareas es **de proceso/UI**, no de un permiso nuevo; no asigne la configuración del terminal al cajero |
+| Configurar **Ajustes POS** (arqueo ciego, ventas menores, QR, crédito, tope de descuento) | Administrador o rol con `settings` en escritura | Parametrización (`settings:edit`) |
+
+> **El Incremento 1.4 no eleva al `CAJERO`.** Los filtros nuevos del Reporte de caja no agregan
+> permisos y la configuración del terminal no concede ninguno: `CAJERO` sigue sin
+> `pos:supervisor`, `credit:override`, `discounts:authorize`, `sales:price-override`,
+> `partners:create` ni `settings` en escritura. Detalle operativo en
+> [cap. 13 §12](13-pos.md#12-roles-cajero-pos_supervisor-y-administrador).
+
+> **Límite declarado del RBAC actual (Fase 0 e incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b y 1.4
+> del POS; la unión no se toca en estos incrementos).** Los permisos efectivos son
 > la **unión** del rol base legacy (`User.role`: `ADMIN` o `USER`) y los roles de acceso activos.
 > El default de `USER` conserva `sale-invoices:cancel`, `sales-credit-notes:create`, `pos:delete`
-> e `incoming-payments:create`; asignar `CAJERO` **no los quita**. En el POS, anular facturas y
+> e `incoming-payments:create`; asignar `CAJERO` **no los quita** (`pos:delete` es el permiso que
+> exige eliminar/inactivar un terminal; crear/editar la ficha del terminal usa `pos:create`/
+> `pos:edit`). En el POS, anular facturas y
 > emitir notas de crédito —incluida la **NC parcial**— exigen credenciales de un usuario con
 > `pos:supervisor` (que `CAJERO` no tiene); lo mismo vale para autorizar Retiro/Entrega de turno y
 > la anulación de un movimiento de caja y para ver el reporte de caja. El **Reembolso de abono**
@@ -108,7 +130,8 @@ Los roles de sistema **no se pueden renombrar ni borrar**; **sí se editan sus p
 > `POS_SUPERVISOR` (seed) y `ADMIN` (`*:*`). **`discounts:authorize` sí puede marcarse en la matriz
 > legacy para el rol base `USER`**: si se marca, todos los usuarios con ese rol base (incluido un
 > cajero) lo tendrían en el POS (autorización por API sin supervisor; la pantalla sigue pidiendo
-> supervisor); ver 2.3. `sales:price-override` no está en la matriz ni en el catálogo de `/roles`.
+> supervisor); ver 2.3. `sales:price-override` no está en la matriz legacy; desde el **Incremento
+> 1.4** sí está en el catálogo de `/roles` (junto con `credit:override` y `discounts:authorize`).
 > El **alta rápida de cliente** usa el endpoint POS acotado `POST /pos/customers` con `pos:create` y **no**
 > concede `partners:create` al `CAJERO`. Un **mismo supervisor** puede autorizar crédito,
 > descuento y precio en la misma venta si reúne los tres permisos; si le falta uno, el backend
@@ -163,17 +186,27 @@ Los roles de sistema **no se pueden renombrar ni borrar**; **sí se editan sus p
 > nombrando el permiso**. `ADMIN` (`*:*`) conserva todo; el precio manual y la excepción de crédito
 > exigen **motivo** también al administrador.
 >
-> **Límite declarado (no backfill de roles existentes).** Los permisos `credit:override` (1.3-a),
-> `discounts:authorize` y `sales:price-override` (1.3-b) se agregan al `POS_SUPERVISOR` del
-> **seed**; los roles `POS_SUPERVISOR` **ya existentes** en tenants creados antes de estos
-> incrementos **no se actualizan por migración** (la migración no toca roles), igual que no se
-> backfilleó `CAJERO` en la Fase 0. En un tenant existente: un administrador `*:*` puede autorizar;
-> para que el `POS_SUPERVISOR` autorice, hay que **re-sembrar** el tenant (el seed hace upsert y
-> actualiza los permisos del rol). **`credit:override`, `discounts:authorize` y
-> `sales:price-override` no aparecen en el catálogo de `/roles`** (son autorizaciones por rol,
-> como `returns:manual`/`returns:replacement`): editarlos desde la interfaz no los muestra y
-> guardar los permisos de `POS_SUPERVISOR` podría quitarlos; el re-seed o un administrador los
-> conservan. **Sin migración de esquema**: 1.3-b no cambia el modelo de datos.
+> **Catálogo y backfill de las autorizaciones (Incremento 1.4).** Las tres autorizaciones
+> `credit:override` (1.3-a), `discounts:authorize` y `sales:price-override` (1.3-b) se agregan al
+> `POS_SUPERVISOR` del **seed** y, con el **Incremento 1.4**, se **publican en el catálogo de
+> `/roles`** (`GET /permissions/catalog`): se ven y se asignan en **Administración → Acceso →
+> Roles** (`PUT /roles/:id` con `permissions`). El catálogo incluye también **`pos:supervisor`**
+> (desde 1.1) y, desde 1.4, **`pos:cancel`** y **`returns:manual`**/**`returns:replacement`**
+> (ya estaban en el `POS_SUPERVISOR` del seed), para poder asignarlos desde **Roles**; no se
+> conceden a `CAJERO` ni a `USER` por defecto. La pantalla de roles **conserva** además los permisos del rol que no
+> estén en el catálogo. Una **migración de datos aditiva e idempotente**
+> del 1.4 **backfillea** los roles de sistema existentes: agrega al `POS_SUPERVISOR` las tres si
+> faltan, y al `CAJERO` `accounts:view` y `partners:view` si faltan; **nunca** agrega
+> `pos:supervisor` ni las tres al `CAJERO`, no toca otros roles ni `USER`. **No se otorgan al
+> `CAJERO` ni al rol base `USER`**: el `CAJERO` no las recibe, y el admin `*:*` las tiene por el
+> comodín. Si en un tenant migrado faltara alguna, re-siembre el tenant o use un administrador
+> `*:*`. **Sin migración de esquema en 1.3-b**: el modelo de datos de 1.3-b no cambia (las
+> migraciones de 1.4 son la configuración del terminal y el backfill de roles).
+>
+> **Descripciones de los roles de sistema (seed y pantalla Roles).**
+> `CAJERO`: «Cajero de mostrador: vende, abre y cierra caja, cobra (efectivo, tarjeta, transferencia, QR y abono del cliente), registra movimientos de caja y reimprime tickets; anular, acreditar, devolver, retirar/entregar efectivo, fiar sobre el cupo, descontar sobre el tope o cambiar el precio requieren autorización de un supervisor».
+> `POS_SUPERVISOR`: «Supervisor de caja: autoriza anulaciones, notas de crédito y devoluciones, movimientos sensibles de caja (retiros y entregas), excepciones de crédito/fiado sobre el cupo, descuentos manuales sobre el tope y precios manuales; opera la caja y ve los reportes».
+> El backfill solo las actualiza si estaban vacías o eran la descripción vieja por defecto.
 
 > **Qué trae el rol base `USER` (mínimo operativo desde 2026-12-14).** El rol legacy `USER` concede lo necesario para operar: **dashboard**; **socios** (ver/crear/editar) y lectura de artículos, grupos, unidades, listas de precios, impuestos, condiciones de pago, tipos de cambio, sucursales, almacenes, bancos y cuentas; **documentos de venta** (cotizaciones, pedidos, entregas, facturas, facturas de reserva, devoluciones y notas de crédito), **compras**, **inventario** (entradas, salidas, transferencias, ajustes, revalorizaciones, lotes y seriados), **producción**, **cobros y pagos**, **POS**, **costos de importación** y los módulos operativos del canal (pedidos web, promociones, reseñas, solicitudes). Conserva además la **lectura** de `settings`, `users` y `document-series` (los formularios y selectores la necesitan) y `search`/`document-flow`.
 >
@@ -231,39 +264,46 @@ Muestra la **matriz de la configuración legacy de permisos**: una pestaña por 
 > **devolución física de una FRV** sigue en **Ventas → Devoluciones** (`sales-returns`), fuera
 > del POS; el POS no concede `returns:*` al `CAJERO`.
 >
-> **Crédito y QR en la matriz (Incremento 1.3-a).** **`credit:override`** es una **autorización
-> por rol** (módulo `credit`, acción `override`): la tiene `POS_SUPERVISOR` en el seed y `ADMIN`
-> por `*:*`; `CAJERO` **no**. **No se publica en la matriz ni en el catálogo de `/roles`** (igual
-> que `returns:manual`/`returns:replacement`, porque no es un `@RequirePermission` de controller
-> sino una autorización que evalúa el servicio de crédito): por eso no hay casilla que marcar y
-> editar los permisos de `POS_SUPERVISOR` desde la pantalla puede quitarlo; se restaura con el
-> **re-seed** o lo ejerce un administrador `*:*`. El **panel de cupo** del POS usa
-> **`partners:view`** (módulo `partners`, que `CAJERO` ya tiene) y el **QR** usa `pos:create` y el
-> ajuste **`posQrEnabled`**; ni el panel ni el QR agregan un permiso nuevo a la matriz.
+> **Crédito y QR en la matriz (Incremento 1.3-a; catálogo en 1.4).** **`credit:override`** es una
+> **autorización por rol** (módulo `credit`, acción `override`): la tiene `POS_SUPERVISOR` en el
+> seed y `ADMIN` por `*:*`; `CAJERO` **no**. **No se publica en la matriz legacy** (no es un
+> `@RequirePermission` de controller sino una autorización que evalúa el servicio de crédito);
+> **desde el Incremento 1.4 sí está en el catálogo de `/roles`** (`GET /permissions/catalog`), así
+> que se asigna desde **Roles**; la migración de 1.4 la backfillea en los `POS_SUPERVISOR`
+> existentes. El **panel de cupo** del POS usa **`partners:view`** (módulo `partners`, que `CAJERO`
+> ya tiene) y el **QR** usa `pos:create` y el ajuste **`posQrEnabled`**; ni el panel ni el QR
+> agregan un permiso nuevo a la matriz.
 >
-> **Cliente y descuentos en los roles y en la matriz (Incremento 1.3-b).**
+> **Cliente y descuentos en los roles y en la matriz (Incremento 1.3-b; catálogo en 1.4).**
 > **`discounts:authorize`** y **`sales:price-override`** son **autorizaciones por rol**, igual que
 > `credit:override`: las tiene `POS_SUPERVISOR` en el seed y `ADMIN` por `*:*`; `CAJERO` **no**.
-> **Ninguna de las dos aparece en el catálogo de `/roles`** (`GET /permissions/catalog`, el que usa
-> la edición de roles de 2.2): no hay casilla para marcarlas en `POS_SUPERVISOR` ni en otro rol;
-> editarlas desde `/roles` no las muestra, y conviene no guardar los permisos de `POS_SUPERVISOR`
-> desde esa pantalla si se necesitan (se restauran con el **re-seed** o los ejerce un administrador
-> `*:*`).
+> **Desde el Incremento 1.4 están en el catálogo de `/roles`** (`GET /permissions/catalog`), donde
+> se marcan/desmarcan para `POS_SUPERVISOR` u otro rol; la migración de 1.4 las backfillea en los
+> `POS_SUPERVISOR` existentes. La pantalla de roles conserva además los permisos del rol que no
+> estén en el catálogo.
 >
 > **En la matriz legacy de `Permisos`** (que solo edita los roles base `ADMIN`/`USER`):
 > **`discounts:authorize` sí figura** como módulo **Descuentos** → acción **AUTORIZAR** (es también
 > el permiso del tope de descuento de cabecera), mientras que **`sales:price-override` no**
-> (no existen el módulo `sales` ni la acción `price-override`). **Ojo:** si se marca **Descuentos
-> → AUTORIZAR** en el rol base **`USER`** de la matriz, todos los usuarios con ese rol base
-> (incluido un cajero) tendrán `discounts:authorize` en el POS y podrán autorizar descuentos sobre
-> el tope por API sin supervisor (la pantalla del POS les sigue pidiendo supervisor); el seed **no**
-> lo trae en `USER` y `CAJERO` no lo concede. Para que el cajero pida supervisor, no lo active en
-> `USER`.
+> (no existen el módulo `sales` ni la acción `price-override` en la matriz; `credit:override`
+> tampoco). **Ojo:** si se marca **Descuentos → AUTORIZAR** en el rol base **`USER`** de la matriz,
+> todos los usuarios con ese rol base (incluido un cajero) tendrán `discounts:authorize` en el POS
+> y podrán autorizar descuentos sobre el tope por API sin supervisor (la pantalla del POS les sigue
+> pidiendo supervisor); el seed **no** lo trae en `USER` y `CAJERO` no lo concede. Para que el
+> cajero pida supervisor, no lo active en `USER`.
 >
 > El **alta rápida de cliente** («+ Nuevo cliente») usa `pos:create` (módulo `pos`, que `CAJERO` ya
 > tiene) mediante el endpoint acotado `POST /pos/customers`; **no** agrega `partners:create` ni un
 > módulo nuevo a la matriz. El tope de descuento manual (`posLineDiscountMaxPct`, default 0) se
 > edita con `settings:edit`, no es un permiso.
+>
+> **Terminal y Reporte de caja en los roles y en la matriz (Incremento 1.4).** La configuración
+> del terminal (**almacén**, **serie de facturación** y **formato de impresión**) no agrega un
+> módulo ni un permiso nuevos: se administra en la ficha del terminal (**Terminales POS**, con
+> `pos` de creación/edición). El **Reporte de caja** sigue exigiendo **`pos:supervisor`** (no hay
+> módulo `reports` ni permiso nuevo) y los filtros de **Sucursal**, **Estado de sesión** y
+> **Producto** no cambian el permiso. La matriz legacy de **Permisos** no muestra `CAJERO` ni
+> `POS_SUPERVISOR` (se editan en **Roles**).
 
 ---
 
@@ -321,19 +361,21 @@ Hay **dos niveles de acceso distintos**:
 | Cambié permisos y el usuario sigue igual | Pedirle que **cierre sesión y vuelva a entrar** para refrescar sus permisos. |
 | No puedo borrar un rol | Es un rol de sistema: solo se editan sus permisos. |
 | Un cajero puede vender pero no autorizar anulación ni NC desde el POS | Es el comportamiento esperado de `CAJERO`: en el POS esas acciones requieren credenciales de `POS_SUPERVISOR`/administrador. Llamar al supervisor para que autorice (cap. 13); no dar `ADMIN` al cajero. |
+| Se quiere que el cajero use otro **almacén**, **serie de facturación** o **formato de impresión** en el POS | No es un permiso ni se asigna en la ficha del usuario: se configura en la **terminal** (**Ventas → Punto de venta → Terminales POS**). La terminal manda sobre el almacén del usuario; la serie de la terminal no aplica a la venta menor (`POS-`). | Configure **Almacén**, **Serie de facturación** y **Formato de impresión** en la terminal (cap. 13 §2); si no se configuran, valen el almacén del usuario, la serie del motor y rollo. |
+| No se puede guardar la terminal: «El almacén "…" pertenece a la sucursal …» / «La serie "…" pertenece a la sucursal …» | El almacén o la serie configurados son de otra sucursal del terminal. | Elija un almacén de la sucursal del terminal y una serie global o de esa sucursal (o deje el campo vacío); al cambiar la sucursal, la pantalla limpia los incompatibles (cap. 13 §2). |
 | El cajero no ve el esperado/desglose de su caja abierta ni el **Reporte de caja** | Es el comportamiento esperado: con **arqueo ciego** activo, el cajero no ve el esperado, la diferencia ni el desglose hasta cerrar (el Z los publica); el reporte de caja exige `pos:supervisor`. El supervisor con `pos:supervisor` ve el arqueo y el reporte (cap. 13, §9 y §10). Si no debe ocultarse, desactive **Arqueo ciego** en Ajustes → POS. |
 | Se perdió la contraseña de un administrador | Otro administrador debe restablecerla desde la ficha del usuario. |
 | Un cajero no puede devolver un abono en efectivo desde el POS (no hay **caja abierta** en la terminal, o el usuario no tiene `incoming-payments:create`; **no** es un permiso nuevo: «Devolver abono» usa `incoming-payments:create` y en efectivo exige caja abierta) | Abra caja en el POS o reembolse por **Transferencia (banco)**; revise que el rol tenga `incoming-payments` ver/crear. |
 | No aparece **Anular movimiento** en un **Reembolso de abono** (es el comportamiento esperado: el movimiento `REFUND` **no se anula desde caja**, ni siquiera con `pos:supervisor`; el saldo a favor ya se devolvió al cliente) | No se anula; si fue un error, avise al supervisor. El importe sigue restando en el esperado. |
 | No aparece la casilla **«Reingresar al stock»** en una línea de **Devolver / Acreditar** (la línea es un servicio/no inventariable o la factura es una **FRV**: la columna dice **«No aplica»**) | Es el comportamiento esperado; no mueve stock. La devolución física de una FRV se registra en **Ventas → Devoluciones**. |
 | No aparece el **panel de cupo** en el checkout (o `GET /credit/partners/:id` responde 403) | El usuario no tiene **`partners:view`** (el `CAJERO` ya lo trae). | Asigne el rol `CAJERO` o un rol con `partners:view`; cierre sesión y vuelva a entrar. |
-| Un `POS_SUPERVISOR` no puede autorizar una **excepción de crédito** (el POS responde «El supervisor no tiene permiso para autorizar excepciones de crédito (credit:override).») | Su rol no tiene **`credit:override`**: en tenants creados antes de 1.3-a el rol existente **no se backfillea**; o el rol se editó desde `/roles` y el permiso (que no se muestra en el catálogo) se quitó al guardar. | En un tenant existente: **re-siembre** el tenant (el seed actualiza `POS_SUPERVISOR`) o use un administrador `*:*`; en uno nuevo, verifique que el seed creó el rol con `credit:override`. Revise que nadie haya guardado los permisos de `POS_SUPERVISOR` desde `/roles` sin el permiso. |
+| Un `POS_SUPERVISOR` no puede autorizar una **excepción de crédito** (el POS responde «El supervisor no tiene permiso para autorizar excepciones de crédito (credit:override).») | Su rol no tiene **`credit:override`**: la migración de datos de 1.4 lo backfillea en los `POS_SUPERVISOR` existentes; si falta, el rol se editó sin el permiso o el tenant no se migró. | Verifique en **Roles** que `POS_SUPERVISOR` tenga `credit:override` (ya está en el catálogo de `/roles`); si falta, **re-siembre** el tenant o use un administrador `*:*`. |
 | Un cajero intenta autorizar la excepción de crédito con sus credenciales | `CAJERO` **no tiene `credit:override`** ni `pos:supervisor`: es el comportamiento esperado. | Llame a un `POS_SUPERVISOR` (con `credit:override`) o a un administrador; el cajero no autoriza excepciones. |
-| No encuentro `credit:override` en **Administración → Acceso → Roles** | Es una autorización por rol que **no se publica en el catálogo** de `/roles` (como `returns:manual`/`returns:replacement`). | No hay casilla: el permiso vive en el seed de `POS_SUPERVISOR`; para concederlo a otro rol o recuperarlo tras editar, use el re-seed o un administrador `*:*`. |
-| Se editó `POS_SUPERVISOR` en `/roles` y dejó de poder autorizar excepciones de crédito | El catálogo no incluye `credit:override`; guardar los permisos del rol pudo descartarlo. | Re-siembre el tenant para restaurar el rol o asigne un administrador `*:*` para autorizar; evite editar `POS_SUPERVISOR` desde la pantalla si necesita `credit:override`. |
+| No encuentro `credit:override` en **Administración → Acceso → Roles** | Hasta 1.3-a no se publicaba en el catálogo; **desde el Incremento 1.4** está en `/roles` (módulo `credit`, acción `override`) y en `POS_SUPERVISOR`. | Actualice la aplicación/recargue; en **Roles**, edite `POS_SUPERVISOR` y verifique que `credit:override` esté marcado. Si falta, re-siembre el tenant o use un administrador `*:*`. |
+| Se editó `POS_SUPERVISOR` en `/roles` y dejó de poder autorizar excepciones de crédito | Si se guardó el rol con una versión anterior a 1.4 (que no mostraba el permiso) o se desmarcó la casilla, pudo quitarse. | Desde 1.4 el catálogo incluye `credit:override` y la pantalla conserva los permisos fuera de catálogo; re-siembre el tenant o use un administrador `*:*`, y vuelva a marcar la casilla. |
 | No aparece **«+ Nuevo cliente»** en el POS | El usuario no tiene `pos:create` (el `CAJERO` lo trae; el botón se ofrece solo a quien puede vender): asigne un rol con `pos:create`. El alta rápida usa el endpoint POS acotado (`POST /pos/customers`) y **no** requiere `partners:create`. |
 | Un cajero puede crear el cliente mínimo pero no editarlo ni cargarle cupo | Es el comportamiento esperado: `CAJERO` **no tiene `partners:create`** y el POS no edita el maestro. Edite la ficha y el **Límite de crédito** en **Datos Maestros → Partners** (cap. 04). |
 | Un cajero no puede autorizar un **descuento manual sobre el tope** ni un **precio manual** | `CAJERO` no tiene `discounts:authorize` ni `sales:price-override`: es el comportamiento esperado. Llame a un `POS_SUPERVISOR` (con el permiso) o a un administrador `*:*`; el cajero no autoriza con sus credenciales. |
-| Un `POS_SUPERVISOR` no puede autorizar un **descuento sobre el tope** («El supervisor no tiene permiso para autorizar descuentos manuales sobre el tope (discounts:authorize).») ni un **precio manual** («El supervisor no tiene permiso para autorizar precios manuales (sales:price-override).») | Su rol no tiene **`discounts:authorize`** / **`sales:price-override`**: en tenants creados antes de 1.3-b el rol existente **no se backfillea**; o el rol se editó desde `/roles` y el permiso (que no se muestra en el catálogo) se quitó al guardar. En un tenant existente: **re-siembre** el tenant (el seed actualiza `POS_SUPERVISOR`) o use un administrador `*:*`; en uno nuevo, verifique que el seed creó el rol con `credit:override`, `discounts:authorize` y `sales:price-override`. |
-| No encuentro `discounts:authorize` ni `sales:price-override` en **Administración → Acceso → Roles** | Son autorizaciones por rol que **no se publican en el catálogo** de `/roles` (como `credit:override` o `returns:manual`/`returns:replacement`). No hay casilla: los permisos viven en el seed de `POS_SUPERVISOR`; para recuperarlos tras editar el rol, re-siembre el tenant o use un administrador `*:*`. |
-| Se editó `POS_SUPERVISOR` en `/roles` y dejó de poder autorizar descuentos o precios manuales | El catálogo no incluye `discounts:authorize` ni `sales:price-override`; guardar los permisos del rol pudo descartarlos. Re-siembre el tenant para restaurar el rol o asigne un administrador `*:*`; evite editar `POS_SUPERVISOR` desde la pantalla si necesita esos permisos. |
+| Un `POS_SUPERVISOR` no puede autorizar un **descuento sobre el tope** («El supervisor no tiene permiso para autorizar descuentos manuales sobre el tope (discounts:authorize).») ni un **precio manual** («El supervisor no tiene permiso para autorizar precios manuales (sales:price-override).») | Su rol no tiene **`discounts:authorize`** / **`sales:price-override`**: la migración de datos de 1.4 las backfillea en los `POS_SUPERVISOR` existentes; si faltan, el rol se editó sin ellas o el tenant no se migró. | Verifique en **Roles** que `POS_SUPERVISOR` tenga `discounts:authorize` (módulo `discounts`) y `sales:price-override` (módulo `sales`), ya en el catálogo de `/roles`; si faltan, **re-siembre** el tenant o use un administrador `*:*`. |
+| No encuentro `discounts:authorize` ni `sales:price-override` en **Administración → Acceso → Roles** | Hasta 1.3-b no se publicaban en el catálogo; **desde el Incremento 1.4** están en `/roles` (módulos `discounts` y `sales`) y en `POS_SUPERVISOR`. | Actualice la aplicación/recargue; en **Roles**, edite `POS_SUPERVISOR` y verifique las casillas. Si faltan, re-siembre el tenant o use un administrador `*:*`. |
+| Se editó `POS_SUPERVISOR` en `/roles` y dejó de poder autorizar descuentos o precios manuales | Si se guardó el rol con una versión anterior a 1.4 (que no mostraba los permisos) o se desmarcaron las casillas, pudieron quitarse. | Desde 1.4 el catálogo incluye `discounts:authorize` y `sales:price-override`, y la pantalla conserva los permisos fuera de catálogo; re-siembre el tenant o asigne un administrador `*:*`, y vuelva a marcar las casillas. |

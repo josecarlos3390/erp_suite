@@ -2,19 +2,24 @@
 
 > **Para quién es esta guía:** para quien opera la caja en el mostrador. No necesita saber
 > contabilidad ni configuración: aquí está lo que se hace antes, durante y después del turno.
-> Cubre la **Fase 0**, los **Incrementos 1.1 «caja completa»**, **1.2-a «post-venta financiera»**,
+> Cubre la **Fase 0** y los **Incrementos 1.1 «caja completa»**, **1.2-a «post-venta financiera»**,
 > **1.2-b «post-venta física y reembolsos»**, **1.3-a «cobro con pago parcial, crédito/fiado y
-> QR»** y **1.3-b «cliente y descuentos»** del POS genérico estándar: **movimientos de caja** (incluido el **Reembolso de abono** en
-> el arqueo), **arqueo ciego**, **Corte X / Cierre Z** con reimpresión sellada, **Reporte de
-> caja** para supervisores, **devolver / acreditar** (NC parcial con supervisor, **reingreso
-> selectivo al stock** y saldo a favor), **cambio asistido**, **pago parcial**, **venta a crédito
-> (fiado)** con cupo, política y autorización de excepción, y **cobro con QR** (referencia
-> obligatoria; sin integración bancaria), **alta rápida de cliente** («+ Nuevo cliente»),
-> **descuento manual con tope** y **precio manual autorizado por supervisor**. Lo que aún no está: devolución física de una **FRV**
+> QR»**, **1.3-b «cliente y descuentos»** y **1.4 «terminal, roles y reportes»** (que **cierra la
+> Fase 1**) del POS genérico estándar: **movimientos de caja** (incluido el **Reembolso de abono**
+> en el arqueo), **arqueo ciego**, **Corte X / Cierre Z** con reimpresión sellada, **Reporte de
+> caja** para supervisores (con filtros de **sucursal**, **estado de sesión** y **producto**),
+> **devolver / acreditar** (NC parcial con supervisor, **reingreso selectivo al stock** y saldo a
+> favor), **cambio asistido**, **pago parcial**, **venta a crédito (fiado)** con cupo, política y
+> autorización de excepción, **cobro con QR** (referencia obligatoria; sin integración bancaria),
+> **alta rápida de cliente** («+ Nuevo cliente»), **descuento manual con tope** y **precio manual
+> autorizado por supervisor**. El **terminal** puede traer configurados **almacén**, **serie de
+> facturación** y **formato de impresión**; para el cajero son **transparentes**: el POS usa lo
+> que administración definió (§1 y §11). Lo que aún no está: devolución física de una **FRV**
 > desde el POS (se registra en **Ventas → Devoluciones**), reembolso en **tarjeta**, pantalla
-> combinada de cambio/venta automática, integración bancaria del QR y terminal con almacén/serie/impresión
-> (incremento 1.4). El POS tampoco cobra el saldo de una factura con crédito ni crea anticipos
-> nuevos.
+> combinada de cambio/venta automática, integración bancaria del QR y lo previsto para **Fase 2**
+> (offline, ESC/POS + cajón, venta en espera, lealtad/cupones, multi-moneda, QR bancario,
+> e-facturación, verticales). El POS tampoco cobra el saldo de una factura con crédito ni crea
+> anticipos nuevos.
 >
 > **Manual completo:** [capítulo 13 · POS](../user-manual/13-pos.md).
 
@@ -22,21 +27,28 @@
 
 ## 1. Antes de abrir
 
-Compruebe estas seis cosas:
+Compruebe estas siete cosas:
 
 1. **Su usuario tiene rol `CAJERO`** (o el rol que le haya asignado el administrador). El rol
    `CAJERO` incluye `accounts:view`, necesario para elegir la **cuenta de contrapartida** de un
    movimiento de caja.
 2. **Su usuario está asignado a la terminal** que va a usar. Si al entrar al POS dice «No tiene una
    terminal POS asignada», pida al administrador que lo asigne.
-3. **Su ficha tiene sucursal y almacén por defecto.** El almacén debe ser de la sucursal de la
-   terminal. Si no, avise al administrador: no podrá vender.
+3. **Su ficha tiene sucursal y almacén por defecto.** Si su terminal tiene **almacén
+   configurado**, el POS usa el de la terminal; si no, el de su ficha (o el que seleccione). En
+   ambos casos el almacén debe ser de la sucursal de la terminal. Si no, avise al
+   administrador: no podrá vender.
 4. **La tasa del día está cargada** (si la empresa usa dólares u otra moneda). Si falta, el POS
    avisa y ofrece ir a **Tipos de Cambio**.
 5. **No hay otra caja abierta en la misma terminal.** Si la hay, use esa sesión o pida que la
    cierren.
 6. **Si su empresa usa contabilidad:** para un movimiento de caja necesitará la **cuenta de
    contrapartida**; consulte al supervisor o al contador si no sabe cuál elegir.
+7. **La terminal puede traer configurados** un **almacén**, una **serie de facturación** y un
+   **formato de impresión** (**Rollo** o **Carta**). Usted no los elige: el POS aplica lo que
+   administración configuró. Si el POS muestra un almacén distinto al de su ficha, es el de la
+   terminal. El **ticket**, el **Corte X** y el **Cierre Z** salen en el formato del terminal
+   (o en **rollo** si el terminal no tiene formato configurado).
 
 ---
 
@@ -76,7 +88,8 @@ Con la caja abierta ya puede **vender** (§3), **registrar movimientos de caja**
      **abono del cliente** o **crédito (fiado)**. Puede cobrar una **parte** y dejar el resto a
      crédito; el checkout muestra **Total**, **Pagado**, **A crédito** y **Restante**.
 5. Pulse **Completar Venta**. Si todo está bien, aparece **¡Venta Exitosa!** con el código. Pulse
-   **Imprimir ticket** para abrir el PDF del ticket (formato rollo) y luego **Nueva Venta**.
+   **Imprimir ticket** para abrir el PDF del ticket (en el **formato de su terminal**: **Rollo** o
+   **Carta**; si el terminal no tiene formato configurado, **rollo**) y luego **Nueva Venta**.
 
 > **Ojo con la factura directa:** mueve stock en el acto. Si la mercadería se va a entregar
 > después, elija **Factura con entrega pendiente**.
@@ -298,15 +311,18 @@ capturadas en la venta).
 
 ### 4.8 Si el sistema pide supervisor
 
-Pasa cuando la operación necesita una autorización que usted no tiene:
+Pasa cuando la operación necesita una autorización que usted no tiene. **A quién pedírsela:**
 
-- **Crédito (fiado)** que excede el cupo con la política en **Bloquear (`block`)** → el
-  supervisor necesita `credit:override` y se escribe el **Motivo de la excepción** (obligatorio).
-- **Descuento manual por encima del tope** → `discounts:authorize`; el motivo es **opcional**.
-- **Precio manual** → `sales:price-override`; el motivo es **obligatorio**.
-- Anular factura, emitir NC (**Devolver / Acreditar**), Retiro/Entrega de turno y anulación de
-  movimientos de caja → el supervisor necesita los permisos de esa operación (`pos:supervisor` y el
-  permiso del documento o `pos:supervisor` según el caso).
+| Operación que quiere hacer | A quién pedir autorización | Qué se pide |
+|---|---|---|
+| **Crédito (fiado)** que excede el cupo con la política en **Bloquear (`block`)** | Supervisor con `credit:override` | **Motivo de la excepción** (obligatorio) + usuario y contraseña del supervisor |
+| **Descuento manual por encima del tope** | Supervisor con `discounts:authorize` | Usuario y contraseña; el motivo es **opcional** |
+| **Precio manual** | Supervisor con `sales:price-override` (o administrador) | **Motivo del precio manual** (obligatorio) + supervisor si quien captura no tiene el permiso |
+| **Anular** una factura (dentro del plazo) | Supervisor con `pos:supervisor` y `sale-invoices:cancel` | Usuario, contraseña y motivo |
+| **Devolver / Acreditar** (NC parcial) | Supervisor con `pos:supervisor` y `sales-credit-notes:create` | Usuario, contraseña y motivo de la NC |
+| **Retiro / Entrega de turno** o **anular un movimiento** de caja | Supervisor con `pos:supervisor` | Usuario y contraseña; motivo de la anulación |
+| **Ver el arqueo ciego o el Reporte de caja** | No es una autorización: el reporte es solo de supervisor | Use un usuario `POS_SUPERVISOR` o administrador; el cajero no ve el reporte |
+| **Configurar el terminal** (almacén, serie, formato) | Administración del POS | No es una operación del cajero: pida que lo configuren en **Terminales POS** |
 
 **Qué hacer:**
 
@@ -320,8 +336,9 @@ Pasa cuando la operación necesita una autorización que usted no tiene:
 4. Si no hay supervisor disponible: baje el descuento al tope, no cambie el precio o cobre con
    otros medios. **No comparta contraseñas** ni pida a otro cajero que autorice con las suyas.
 5. Si un supervisor no puede autorizar un descuento o un precio y su rol es `POS_SUPERVISOR`, puede
-   que a su rol le falte `discounts:authorize` o `sales:price-override` (los roles antiguos no se
-   actualizan solos): pida que **re-siembren** el tenant o que autorice un administrador.
+   que a su rol le falte `discounts:authorize` o `sales:price-override`: la migración de datos del
+   1.4 los backfillea en los `POS_SUPERVISOR` existentes; si aun así falta, pida que **re-siembren**
+   el tenant, que revisen el rol en **Roles** o que autorice un administrador.
 
 **Errores comunes de cobro**
 
@@ -339,7 +356,7 @@ Pasa cuando la operación necesita una autorización que usted no tiene:
 | La factura quedó **Abierta** con saldo y no se cobra desde el POS | Es el comportamiento esperado del crédito: cobre el saldo en **Tesorería → Pagos Recibidos**. |
 | «Ya existe un cliente con el documento/NIT …» | Ese NIT/documento ya está en el maestro: busque y seleccione al cliente existente o corrija el documento; no se crea un duplicado. |
 | «El descuento manual de la línea … supera el tope del cajero …» | El descuento manual supera el tope: pida la **Autorización de excepción** a un supervisor con `discounts:authorize` o baje el descuento al tope. El descuento automático no cuenta. |
-| «El supervisor no tiene permiso para autorizar descuentos manuales sobre el tope (discounts:authorize).» | Llame a un supervisor con ese permiso o a un administrador; en un tenant existente puede faltar (no se backfillea). |
+| «El supervisor no tiene permiso para autorizar descuentos manuales sobre el tope (discounts:authorize).» | Llame a un supervisor con ese permiso o a un administrador; la migración 1.4 lo backfillea en los `POS_SUPERVISOR` existentes; si falta, pida que revisen el rol o re-siembren el tenant. |
 | «La línea … pide un precio manual sin motivo…» | Complete **Motivo del precio manual** en «Cambiar precio (supervisor)». |
 | «La línea … pide un precio manual y su usuario no tiene el permiso sales:price-override…» / «El supervisor no tiene permiso para autorizar precios manuales (sales:price-override).» | El precio manual lo autoriza un supervisor con `sales:price-override` (o un administrador): llámelo; no intente fijar el precio con su usuario. |
 | No aparece **«+ Nuevo cliente»** / no deja crear el cliente | Su usuario no tiene `pos:create` (el cajero lo tiene): pida el rol. El alta rápida no necesita permiso de socios. |
@@ -359,7 +376,8 @@ Pasa cuando la operación necesita una autorización que usted no tiene:
 ## 6. Ver, reimprimir, anular y acreditar
 
 - **Ver o imprimir una factura:** en **Facturas** (o **Reservas**), haga clic en el documento. Se
-  abre el **PDF rollo**; **no** lo carga al carrito.
+  abre el **PDF** en el **formato de su terminal** (**Rollo** o **Carta**; sin formato configurado,
+  **rollo**); **no** lo carga al carrito.
 - **Repetir una venta:** pulse **Repetir venta** en la factura. Si el carrito ya tiene artículos,
   el POS pide confirmación antes de reemplazarlo. Se crea una factura **nueva**.
 - **Anular una factura (llamar al supervisor):** use la acción **Anular** (icono «Anular factura
@@ -605,7 +623,8 @@ si hace falta, registre uno nuevo correcto.
   en **Sesiones POS**.
 - Se abre un **PDF** con las ventas del turno, el **efectivo esperado**, los **movimientos de
   caja** (por tipo y neto) y el **desglose por método de pago**. En contado y diferencia verá
-  **«—»**, porque todavía no cerró.
+  **«—»**, porque todavía no cerró. El PDF sale en el **formato de su terminal** (**Rollo** o
+  **Carta**; si el terminal no tiene formato configurado, **rollo**).
 - Puede repetirlo las veces que necesite. El Corte X **no** lleva sello.
 - Con **arqueo ciego** activo y si usted no es supervisor, el Corte X oculta el esperado y el
   desglose, y muestra la nota «Arqueo ciego: el esperado se publica al cerrar». El supervisor ve
@@ -632,7 +651,10 @@ Es una opción que activa el administrador en **Administración → Configuraci�
   (incluido **Reembolso de abono**).
 - En el **modal de cierre**, el bloque de arqueo solo le pedirá **Efectivo contado** y mostrará el
   aviso de arqueo ciego.
-- El **supervisor** sí ve todo. El **Reporte de caja** es solo para supervisores.
+- El **supervisor** sí ve todo. El **Reporte de caja** es solo para supervisores: **usted no ve la
+  pestaña ni puede consultarlo**; si necesita un dato del rango, pídaselo al supervisor. Él puede
+  filtrar por **Sucursal**, **Terminal**, **Cajero**, **Estado de sesión** (Todas/Abiertas/
+  Cerradas) y **Producto**, además de Desde/Hasta, y exportar **CSV/PDF**.
 
 **Cómo cerrar con arqueo ciego:**
 
@@ -674,9 +696,11 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
    el supervisor.
 8. Pulse **Cerrar caja**. El sistema recalcula el arqueo y abre el **detalle** de la sesión
    cerrada.
-9. Pulse **Imprimir cierre (Z)** y guarde el PDF. La **primera impresión** no lleva sello; si
-   necesita otra copia, use **Reimprimir cierre (Z)**: la copia lleva el sello **REIMPRESIÓN
-   N° … — fecha/hora — usuario**, y el detalle muestra **Impresiones** y **Reimpresiones**.
+9. Pulse **Imprimir cierre (Z)** y guarde el PDF; sale en el **formato de su terminal** (**Rollo**
+   o **Carta**; si no tiene formato configurado, **rollo**). La **primera impresión** no lleva
+   sello; si necesita otra copia, use **Reimprimir cierre (Z)**: la copia lleva el sello
+   **REIMPRESIÓN N° … — fecha/hora — usuario**, y el detalle muestra **Impresiones** y
+   **Reimpresiones**.
 10. Verifique que la sesión queda **Cerrada** y que no queda otra abierta en la terminal. Para el
     siguiente turno, abra una **nueva** caja con su saldo inicial.
 
@@ -707,7 +731,9 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 | No veo el esperado ni el desglose en mi caja abierta | **Arqueo ciego** activo: es el comportamiento esperado. Cuente y cierre; el Z publica el resultado. El supervisor sí ve el arqueo (§10). |
 | No aparece el botón **Movimiento de caja** | No hay caja abierta en la terminal (o su rol no tiene `pos:create`). Abra caja (§2) o revise el rol. |
 | «Tipo de cambio del día requerido» | Cargue la tasa en **Tesorería → Tipos de Cambio** y vuelva a intentar. |
-| «La venta POS requiere un almacén» / «El almacén no pertenece a la sucursal» | Pida que corrijan su **almacén por defecto** en la ficha de usuario. |
+| «La venta POS requiere un almacén» / «El almacén no pertenece a la sucursal» | Pida que corrijan el **almacén** de su ficha o el de la **terminal**. Si la terminal tiene almacén configurado, el POS usa ese; si no, el de su ficha. El almacén debe ser de la sucursal de la terminal. |
+| El POS muestra un **almacén distinto** al de su ficha | Es el **almacén configurado en la terminal**: el POS lo aplica y lo bloquea. No es un error; si no corresponde, pida que lo cambien en **Terminales POS**. |
+| No deja vender por **serie** o **formato** del terminal, o al guardar la terminal aparece un error de **almacén/serie de otra sucursal** | La configuración de la terminal es inválida (almacén o serie de otra sucursal, serie inactiva o de otro tipo). | Pida a administración que corrija **Almacén**, **Serie de facturación** o **Formato de impresión** en **Terminales POS** (o que los deje vacíos para usar el comportamiento por defecto). |
 | Stock insuficiente | Revise la cantidad/almacén. Si la mercadería llega después, use **Factura con entrega pendiente** y coordine la entrega. |
 | «El pago es insuficiente…» | Agregue otro medio o suba el monto. |
 | «El pago excede el total…» | Escriba el importe de la venta en **Monto** y lo recibido en **Recibido**. |
@@ -716,7 +742,7 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 | «El crédito requiere un cliente identificado; no está disponible para el consumidor final.» / «El cliente no está activo; el crédito no está disponible.» / «El cliente está bloqueado; el crédito no está disponible.» | El crédito solo aplica a un cliente identificado y activo. Elija otro cliente o cobre con otros medios. |
 | «El crédito excede el cupo disponible (Bs X). La política es “bloquear”…» | Pida la **Autorización de excepción** (motivo + supervisor con `credit:override`) o cobre una parte mayor; vea §4.3. |
 | «El motivo de la excepción de crédito es obligatorio» / «La excepción requiere motivo y credenciales de supervisor.» | Complete el **Motivo de la excepción** y pida al supervisor su usuario y contraseña; pulse **Autorizar excepción (supervisor)**. |
-| «El supervisor no tiene permiso para autorizar excepciones de crédito (credit:override).» | Llame a un supervisor con `credit:override` o a un administrador; en un tenant existente ese rol puede no tenerlo (no se backfillea). |
+| «El supervisor no tiene permiso para autorizar excepciones de crédito (credit:override).» | Llame a un supervisor con `credit:override` o a un administrador; la migración 1.4 lo backfillea en los `POS_SUPERVISOR` existentes; si falta, pida que revisen el rol o re-siembren el tenant. |
 | «No se pudo consultar el cupo del cliente; el POS no bloquea: el backend validará el crédito al confirmar.» | No se pudo leer el panel de cupo: el POS **no bloquea** por ese error. Puede continuar; el backend valida el cupo al confirmar. Si persiste, avise al supervisor. |
 | No aparece el botón **QR** / «El pago QR está deshabilitado en la configuración del POS.» | El ajuste **Permitir pago QR** está desactivado en Ajustes → POS; cobre con otro medio o pida que lo activen. |
 | «El pago QR requiere una referencia para conciliar.» | Escriba la **Referencia \*** (N° de operación) del pago QR; el POS no lo envía sin ella. |
@@ -726,7 +752,7 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 | «El documento/NIT del cliente es obligatorio» / «El nombre del cliente es obligatorio…» | Faltó el **NIT / Documento** o el **Nombre / Razón social** en «+ Nuevo cliente»; complete ambos (obligatorios). |
 | No se puede crear el cliente («+ Nuevo cliente» no aparece o responde 403) | Su usuario no tiene `pos:create` (el cajero lo tiene); el alta rápida no requiere permiso de socios. Pida el rol. |
 | «El descuento manual de la línea … supera el tope del cajero …» | El descuento manual supera el tope: pida la **Autorización de excepción** a un supervisor con `discounts:authorize` o baje el descuento al tope; el automático no cuenta; vea §4.6. |
-| «El supervisor no tiene permiso para autorizar descuentos manuales sobre el tope (discounts:authorize).» | Llame a un supervisor con `discounts:authorize` o a un administrador; en un tenant existente ese rol puede no tenerlo (no se backfillea). |
+| «El supervisor no tiene permiso para autorizar descuentos manuales sobre el tope (discounts:authorize).» | Llame a un supervisor con `discounts:authorize` o a un administrador; la migración 1.4 lo backfillea en los `POS_SUPERVISOR` existentes; si falta, pida que revisen el rol o re-siembren el tenant. |
 | El descuento sobre el tope no deja completar la venta / no aparece «Excepción autorizada por …» | Falta la autorización del descuento o cambió el descuento/cliente y se invalidó: complete **Usuario del supervisor**, **Contraseña** y el **Motivo del descuento (opcional)** y pulse **Autorizar excepción (supervisor)**; vea §4.6. |
 | «La línea … pide un precio manual sin motivo…» / «…el precio debe ser un número mayor a cero.» | Complete **Motivo del precio manual** y un **Nuevo precio** mayor a 0 en «Cambiar precio (supervisor)»; vea §4.7. |
 | «La línea … pide un precio manual y su usuario no tiene el permiso sales:price-override…» / «El supervisor no tiene permiso para autorizar precios manuales (sales:price-override).» | El precio manual lo autoriza un supervisor con `sales:price-override` (o un administrador): llámelo; el cajero no fija precios ni por pantalla ni por API. |
@@ -753,8 +779,11 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 
 ## 13. Recordatorio del turno
 
-- **Antes:** terminal asignada, almacén de la sucursal, tasa del día, caja abierta; si usa
-  contabilidad, sepa qué **cuenta de contrapartida** corresponde a cada movimiento.
+- **Antes:** terminal asignada, almacén de la sucursal (el de la terminal si lo tiene
+  configurado; si no, el de su ficha), tasa del día, caja abierta; si usa contabilidad, sepa qué
+  **cuenta de contrapartida** corresponde a cada movimiento. El **formato de impresión** del
+  ticket, del Corte X y del Cierre Z es el del terminal (o rollo por defecto): no necesita
+  configurarlo.
 - **Durante:** factura directa si se lleva la mercadería; entrega pendiente si se entrega después;
   verifique el cliente y el vuelto. Si el cliente no existe, cree el mínimo con **«+ Nuevo
   cliente»** (nombre/NIT/teléfono/email; queda seleccionado). Si captura un **descuento manual**,
@@ -772,17 +801,18 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
   caja abierta; si no la hay, reembolse por transferencia.
 - **Al cerrar:** revise los movimientos (incluidos los **reembolsos de abono**), cuente el
   efectivo (sin ver el esperado si hay **arqueo ciego**), consolide ventas menores si aplica,
-  registre el contado, revise la diferencia e imprima el **Z**. Recuerde que las ventas con
-  **crédito (fiado)** quedan **Abiertas** con saldo en CxC y que las de **QR** están en el
-  desglose por método, no en el cajón. Si necesita una copia, use
-  **Reimprimir cierre (Z)** (con sello).
+  registre el contado, revise la diferencia e imprima el **Z** (en el **formato del terminal** o,
+  si no tiene, rollo). Recuerde que las ventas con **crédito (fiado)** quedan **Abiertas** con
+  saldo en CxC y que las de **QR** están en el desglose por método, no en el cajón. Si necesita
+  una copia, use **Reimprimir cierre (Z)** (con sello).
 - **Si hay algo raro:** no invente el cierre; llame al supervisor y deje la observación escrita.
 
-*Guía de Fase 0, Incrementos 1.1 «caja completa», 1.2-a «post-venta financiera», 1.2-b
-«post-venta física y reembolsos», 1.3-a «cobro con pago parcial, crédito/fiado y QR» y 1.3-b
-«cliente y descuentos». Lo que
-aún no está: devolución física de una **FRV** desde el POS (se registra en Ventas →
-Devoluciones), reembolso en **tarjeta** desde el POS, pantalla combinada de cambio/venta
-automática, integración bancaria del
-QR, terminal con almacén/serie/impresión y Reporte de caja para cajeros; está
-planificado y no disponible.*
+*Guía de Fase 0 e Incrementos 1.1 «caja completa», 1.2-a «post-venta financiera», 1.2-b
+«post-venta física y reembolsos», 1.3-a «cobro con pago parcial, crédito/fiado y QR», 1.3-b
+«cliente y descuentos» y 1.4 «terminal, roles y reportes». Con el 1.4 la **Fase 1** queda
+cerrada. Lo que aún no está: devolución física de una **FRV** desde el POS (se registra en
+Ventas → Devoluciones), reembolso en **tarjeta** desde el POS, pantalla combinada de
+cambio/venta automática, integración bancaria del QR y lo previsto para **Fase 2** (offline,
+ESC/POS + cajón, venta en espera, lealtad/cupones, multi-moneda, QR bancario, e-facturación,
+verticales); el Reporte de caja sigue siendo solo de supervisor; está planificado y no
+disponible.*

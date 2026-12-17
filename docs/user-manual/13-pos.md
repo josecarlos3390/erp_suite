@@ -1,36 +1,41 @@
 # 13 · POS: punto de venta, caja y tickets
 
 > **Tomo 2 — Operación y reportes.** Este capítulo documenta el **POS genérico estándar** del
-> ERP en su **Fase 0**, su **Incremento 1.1 «caja completa»**, su **Incremento 1.2-a
-> «post-venta financiera (NC parcial desde el POS)»**, su **Incremento 1.2-b «post-venta física
-> y reembolsos»**, su **Incremento 1.3-a «cobro con pago parcial, crédito/fiado y QR»** y su
-> **Incremento 1.3-b «cliente y descuentos»**:
-> terminales, apertura y cierre de caja, **movimientos de caja** (incluido el **Reembolso de
+> ERP en su **Fase 0** y los **Incrementos 1.1 «caja completa»**, **1.2-a «post-venta financiera
+> (NC parcial desde el POS)»**, **1.2-b «post-venta física y reembolsos»**, **1.3-a «cobro con
+> pago parcial, crédito/fiado y QR»**, **1.3-b «cliente y descuentos»** y **1.4 «terminal, roles
+> y reportes»** (con el que se **cierra la Fase 1**):
+> terminales **con almacén, serie de facturación y formato de impresión** (opcionales, con
+> precedencia), apertura y cierre de caja, **movimientos de caja** (incluido el **Reembolso de
 > abono** en el arqueo), venta, **factura directa** y **factura con entrega pendiente**, **pago
 > parcial**, **crédito (fiado)** con **cupo** y política y **excepción autorizada por supervisor**,
 > **QR** con referencia, **alta rápida de cliente** («+ Nuevo cliente»), **descuento manual de
 > línea con tope** y **precio manual autorizado**, pedidos, facturas y reservas, **anular vs NC
 > por plazo**, **NC parcial** (líneas y cantidades, motivo, supervisor y saldo a favor),
 > **reingreso selectivo al stock** («Reingresar al stock» por línea), **cambio asistido**,
-> **Corte X** y **Cierre Z** con reimpresión sellada, **arqueo ciego**, **reporte de caja**,
-> ventas menores y roles del cajero.
+> **Corte X** y **Cierre Z** con reimpresión sellada, **arqueo ciego**, **reporte de caja** con
+> filtros de **sucursal, terminal, cajero, estado de sesión y producto**, ventas menores y los
+> roles del cajero y del supervisor.
 >
-> **Alcance de esta edición.** Quedan **fuera de esta edición (planificados o límites
-> declarados)**: la devolución física de una **FRV** desde el POS (se registra en **Ventas →
-> Devoluciones**), el reembolso en **tarjeta** desde el POS, la pantalla combinada de cambio con
-> cálculo de diferencia y venta automática (el cambio es **asistido**) y terminal con
-> almacén/serie/impresión (incremento 1.4). El **QR** se
-> registra con referencia y cuenta de **Banco**, **sin integración bancaria** (conciliación
-> manual); el POS no cobra el saldo de una factura con crédito (se cobra en Cobros), no crea
-> anticipos nuevos y no ofrece financiación en cuotas. No use lo que todavía no está como si
-> existiera; el detalle está en [`docs/plans/plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
+> **Alcance de esta edición.** El **Incremento 1.4** **cierra la Fase 1** del POS genérico
+> estándar. Quedan **fuera de la versión actual (Fase 2 o límites declarados)**: la devolución
+> física de una **FRV** desde el POS (se registra en **Ventas → Devoluciones**), el reembolso en
+> **tarjeta** desde el POS, la pantalla combinada de cambio con cálculo de diferencia y venta
+> automática (el cambio es **asistido**), y lo previsto para **Fase 2**: offline, ESC/POS + cajón,
+> venta en espera, lealtad/cupones/regalos, multi-moneda, QR bancario, e-facturación y verticales.
+> El **QR** se registra con referencia y cuenta de **Banco**, **sin integración bancaria**
+> (conciliación manual); el POS no cobra el saldo de una factura con crédito (se cobra en
+> Cobros), no crea anticipos nuevos y no ofrece financiación en cuotas. No use lo que todavía no
+> está como si existiera; el detalle está en
+> [`docs/plans/plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
 >
 > **Capturas.** Las capturas de este capítulo no se regeneraron en los lotes de Fase 0 e
-> incrementos 1.1, 1.2-a, 1.2-b, 1.3-a y 1.3-b. Las capturas de capítulos anteriores (por ejemplo la de
-> sesiones en el capítulo 10) pueden mostrar la interfaz previa —etiquetas «Normal»/«Reserva»,
-> la tabla de sesiones sin las columnas **Esperado** y **Diferencia** o sin los movimientos y la
-> reimpresión—. Los textos, botones y columnas descritos aquí son los vigentes; cuando no hay
-> una captura actual se indica.
+> incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b y 1.4. Las capturas de capítulos anteriores (por
+> ejemplo la de sesiones en el capítulo 10) pueden mostrar la interfaz previa —etiquetas
+> «Normal»/«Reserva», la tabla de sesiones sin las columnas **Esperado** y **Diferencia** o sin
+> los movimientos y la reimpresión, o el formulario de terminal sin **Almacén**, **Serie de
+> facturación** y **Formato de impresión**—. Los textos, botones y columnas descritos aquí son
+> los vigentes; cuando no hay una captura actual se indica.
 
 ---
 
@@ -94,19 +99,28 @@ cobros y libros que el resto del sistema.
 - **Arqueo ciego (opcional):** si se activa en Ajustes → POS (`Administración → Configuración →
   Parametrización`), el cajero no ve el esperado, la
   diferencia ni el desglose por método antes de contar y cerrar; el supervisor sí.
+- **Terminal (almacén, serie y formato):** cada terminal puede fijar, **opcionalmente**, su
+  **almacén** (solo de su sucursal), su **serie de facturación** (`SALE_INVOICE`) y su **formato
+  de impresión** (**Rollo** o **Carta**). Si no los define, rige la precedencia de siempre:
+  **almacén** del usuario o el seleccionado en el POS, **serie** del motor de numeración y
+  **formato** rollo. La **sucursal** del documento es siempre la del terminal, y la **venta
+  menor** (Art. 16) conserva su numeración `POS-` sin usar la serie del terminal (§2).
 - **Reporte de caja:** en **Sesiones POS**, totales del rango por cajero, método de pago y
   producto, con resumen de movimientos por tipo (**5 tipos**, incluido **Reembolso de abono**) y
-  exportación CSV/PDF (solo supervisores). **Por método** muestra el **QR**; el **crédito
-  (fiado)** no es un cobro y no aparece como método.
-- **Impresión:** el comprobante («ticket») es el **PDF** de la factura/FRV en formato **rollo**;
-  el PDF **carta** sigue disponible. Se imprime desde el navegador.
+  exportación CSV/PDF (solo supervisores). Filtros **Desde/Hasta**, **Sucursal**, **Terminal**,
+  **Cajero**, **Estado de sesión** y **Producto**; CSV/PDF respetan los filtros vigentes. **Por
+  método** muestra el **QR**; el **crédito (fiado)** no es un cobro y no aparece como método (§10).
+- **Impresión:** el comprobante («ticket») es el **PDF** de la factura/FRV en el **formato del
+  terminal** (**Rollo** o **Carta**) o, si el terminal no define formato, **rollo**; el PDF
+  **carta** sigue disponible. El **Corte X** y el **Cierre Z** usan el **mismo formato del
+  terminal** (o rollo por defecto). Se imprime desde el navegador.
 
 **Rutas del menú:** `Ventas → Punto de venta`:
 
 | Opción | URL | Para qué |
 |---|---|---|
 | **POS** | `/pos` | Vender y cobrar; abrir caja, Corte X, consultar facturas/pedidos. |
-| **Terminales POS** | `/pos-terminals` | Alta y edición de terminales (código, nombre, sucursal, estado). |
+| **Terminales POS** | `/pos-terminals` | Alta y edición de terminales (código, nombre, sucursal, estado, **almacén**, **serie de facturación** y **formato de impresión**). |
 | **Sesiones POS** (pantalla **Sesiones de Caja**) | `/pos-sessions` | Abrir/cerrar caja, ver detalle, Corte X/Cierre Z, movimientos de caja, ventas menores y pestaña **Reporte de caja** (supervisores). |
 
 > **Cómo abrir el detalle de una sesión.** En **Sesiones POS**, haga clic en la fila de la sesión
@@ -137,11 +151,11 @@ Antes de abrir caja y vender, verifique:
 | Requisito | Qué debe existir | Dónde se configura |
 |---|---|---|
 | **Rol** | `CAJERO` para operar (incluye `accounts:view`, necesario para elegir la **cuenta de contrapartida** de los movimientos de caja, y `partners:view`, que usa el **panel de cupo**); `POS_SUPERVISOR` (o un administrador) para autorizar anulaciones, notas de crédito (incluida la **NC parcial** de **Devolver / Acreditar**), **Retiros/Entregas de turno**, **anulación de movimientos**, **excepciones de crédito (fiado) con motivo** (`pos:supervisor` + `credit:override`) y ver el **arqueo ciego** y el **Reporte de caja**. | Administración → Acceso → Roles y ficha del usuario (cap. 05). |
-| **Terminal asignada** | Una terminal POS activa de la sucursal, asignada al usuario; el POS solo muestra las terminales asignadas (los administradores ven todas las activas, pero para abrir caja deben estar asignados). | Datos Maestros → Usuarios → **TERMINALES POS ASIGNADAS**; y Ventas → Punto de venta → Terminales POS. |
-| **Sucursal y almacén** | El usuario debe tener **sucursal** y **almacén por defecto**. El almacén del POS es el **almacén por defecto del usuario** y debe pertenecer a la **sucursal del terminal**. | Ficha del usuario; Datos Maestros → Sucursales/Almacenes. |
+| **Terminal asignada** | Una terminal POS activa de la sucursal, asignada al usuario; el POS solo muestra las terminales asignadas (los administradores ven todas las activas, pero para abrir caja deben estar asignados). La terminal puede tener **almacén**, **serie de facturación** y **formato de impresión** configurados (opcionales, §2). | Datos Maestros → Usuarios → **TERMINALES POS ASIGNADAS**; y Ventas → Punto de venta → Terminales POS. |
+| **Sucursal y almacén** | El usuario debe tener **sucursal** y **almacén por defecto**. El almacén del POS es el **del terminal** si está configurado; si no, el **almacén por defecto del usuario** (o el que se seleccione). En ambos casos debe pertenecer a la **sucursal del terminal**. | Ficha del usuario; Ventas → Punto de venta → Terminales POS; Datos Maestros → Sucursales/Almacenes. |
 | **Caja abierta** | Una **sesión** abierta en la terminal (saldo inicial en efectivo). También es **obligatoria para «Devolver abono» con destino Efectivo**; sin caja abierta, el reembolso solo se puede hacer por **Transferencia** (no afecta el arqueo). | POS (botón **Abrir caja**) o Sesiones POS. |
 | **Tasa del día** | Si la empresa tiene moneda secundaria (por ejemplo USD), la **tasa de cambio del día** debe estar cargada. Sin ella el sistema bloquea la operación. | Tesorería → Tipos de Cambio (cap. 10). |
-| **Series** | La serie de facturación vigente para la fecha; la resuelve el sistema. Sin serie no se puede emitir la factura (la venta menor usa numeración de control hasta consolidarse, ver §11). | Administración → Configuración → Series de numeración (cap. 02). |
+| **Series** | La serie de facturación **del terminal** si está configurada; si no, la vigente para la fecha que resuelve el sistema. Sin serie no se puede emitir la factura (la **venta menor** usa numeración de control `POS-` hasta consolidarse, ver §11). | Ventas → Punto de venta → Terminales POS; Administración → Configuración → Series de numeración (cap. 02). |
 | **Clientes y artículos** | Cliente activo (o el **consumidor final** configurado); artículos activos y vendibles; lote/serie si el artículo los maneja. Para **crédito (fiado)**: un **cliente identificado y activo** (no el consumidor final) con **límite de crédito (cupo)** en su ficha (si no tiene cupo, el POS lo advierte y no inventa un cupo). | Datos Maestros → Partners/Artículos (cap. 04); **Límite de crédito** en la ficha del socio. |
 | **Alta rápida de cliente (opcional)** | El botón **«+ Nuevo cliente»** está disponible para quien puede vender (`pos:create`); crea el socio mínimo en el maestro (nombre/razón social, NIT/documento, teléfono y email; cuentas CxC/anticipo por defecto). No requiere `partners:create` y no edita la ficha. | POS, junto al selector de cliente (barra de búsqueda, pestaña Productos) (§5.1). |
 | **Ventas menores (opcional)** | Si su empresa usa el régimen del Art. 16: consolidación activada, umbral y **cliente genérico**. | Administración → Configuración → Parametrización (ver §11). |
@@ -152,10 +166,12 @@ Antes de abrir caja y vender, verifique:
 | **Descuento manual (opcional)** | Ajuste **Tope de descuento manual por cajero (%)** (`posLineDiscountMaxPct`, `0..100`; **0 por defecto** = todo descuento manual exige supervisor). Sobre el tope, el cajero pide a un supervisor con `pos:supervisor` + `discounts:authorize`; el descuento automático del motor no cuenta. | Administración → Configuración → Parametrización, sección **POS — Descuento manual** (§5.8). |
 | **Precio manual (opcional)** | Lo autoriza un usuario con `sales:price-override` (o admin `*:*`), o un supervisor con `pos:supervisor` + `sales:price-override`; el **Motivo del precio manual** es obligatorio y el precio debe ser > 0. El cajero no puede fijarlo por UI ni por API. | POS: **«Cambiar precio (supervisor)»** (§5.3); roles en cap. 05. |
 
-> **Almacén del POS.** El terminal **no** elige almacén, serie ni impresora. El POS toma el
-> **almacén por defecto del usuario** y el backend verifica que pertenezca a la sucursal del
-> terminal. Si el usuario no tiene almacén o el almacén es de otra sucursal, la venta se rechaza:
-> corrija la ficha del usuario antes de operar.
+> **Almacén, serie y formato del POS.** El terminal puede fijar **almacén**, **serie de
+> facturación** y **formato de impresión** (§2); si los define, el POS los usa. Si no, valen el
+> **almacén por defecto del usuario** (o el seleccionado en el POS), la **serie del motor** y el
+> formato **rollo**. La sucursal del documento es siempre la del terminal. Si el usuario no tiene
+> almacén o el almacén configurado no pertenece a la sucursal del terminal, la venta se rechaza:
+> corrija la terminal o la ficha del usuario antes de operar.
 
 ### 1.3 Permisos que se usan
 
@@ -178,7 +194,7 @@ Antes de abrir caja y vender, verifique:
 | **Devolución física de una FRV** | **No se hace desde el POS**: se registra en **Ventas → Devoluciones** (`sales-returns`, fuera del POS) |
 | **Devolver abono** (reembolso de un abono/saldo a favor) | `incoming-payments:create` (el rol `CAJERO` ya lo trae: `incoming-payments` ver/crear). Con destino **Efectivo** exige **caja abierta** y que el usuario esté **asignado a la terminal** de la sesión; con destino **Transferencia** no crea movimiento de caja |
 | Configurar plazo de anulación y días de la NC | `settings` (escritura): Parametrización, sección **Anulación y notas de crédito** |
-| Terminales POS (administrar) | `pos` (y los permisos de administración que correspondan) |
+| Terminales POS (administrar, incluidos **Almacén**, **Serie de facturación** y **Formato de impresión**) | `pos`: `view` para ver la lista/ficha, `create` para crear, `edit` para editar y `delete` para eliminar/inactivar. `CAJERO` trae `view/create/edit` (para operar la caja); la tarea de configurar el terminal es de administración y no un permiso nuevo |
 | Ventas menores (configurar) | `settings` (escritura) |
 | Registrar movimiento de caja (Ingreso/Egreso) | `pos:create` + `accounts:view` (para elegir la cuenta de contrapartida). El **Reembolso de abono** (`REFUND`) **no** se registra desde este formulario: lo crea **Devolver abono** |
 | Retiro / Entrega de turno y anulación de un movimiento | `pos:create` + credenciales de un supervisor con `pos:supervisor`. Un **Reembolso de abono** (`REFUND`) **no se anula** desde caja: el saldo a favor ya se devolvió al cliente |
@@ -191,14 +207,20 @@ Antes de abrir caja y vender, verifique:
 > en **Administración → Acceso → Roles** (cap. 05). Pedir que el usuario cierre sesión y vuelva a
 > entrar refresca los permisos.
 
-> **`credit:override` (1.3-a), `discounts:authorize` y `sales:price-override` (1.3-b).** Son
-> **autorizaciones por rol** que el seed agrega al `POS_SUPERVISOR` (además de `pos:supervisor`).
-> **No aparecen en el catálogo de `/roles`** (como `returns:manual`/`returns:replacement`):
-> editarlas desde la pantalla no las muestra y guardar los permisos de `POS_SUPERVISOR` podría
-> quitarlas; el **re-seed** o un administrador `*:*` las conservan. Los `POS_SUPERVISOR` **ya
-> existentes** en tenants creados antes de estos incrementos **no se backfillean** por migración:
-> en ese tenant, el admin `*:*` puede autorizar; para que el supervisor lo haga, re-siembre el
-> tenant o asígnele el permiso. Ver cap. 05.
+> **`credit:override` (1.3-a), `discounts:authorize` y `sales:price-override` (1.3-b); catálogo y
+> backfill (1.4).** Son **autorizaciones por rol** que el seed agrega al `POS_SUPERVISOR` (además
+> de `pos:supervisor`). Con el **Incremento 1.4** las tres se **publican en el catálogo de
+> `/roles`** (`GET /permissions/catalog`), así que se ven y se asignan desde **Administración →
+> Acceso → Roles** (`PUT /roles/:id` con `permissions`); la pantalla de roles conserva los
+> permisos del rol que no estén en el catálogo. El catálogo incluye también **`pos:supervisor`**
+> (desde 1.1) y, desde 1.4, **`pos:cancel`** y **`returns:manual`**/**`returns:replacement`**
+> (ya estaban en el `POS_SUPERVISOR` del seed) para poder asignarlos desde **Roles**. **No se
+> otorgan al `CAJERO` ni al rol base `USER`**; el admin `*:*` las tiene. La migración de datos del 1.4 **backfillea** los roles
+> existentes: agrega al `POS_SUPERVISOR` (de sistema) las tres si faltan, y al `CAJERO`
+> `accounts:view` y `partners:view` si faltan; **nunca** agrega `pos:supervisor` ni las tres al
+> `CAJERO`, y no toca otros roles ni `USER`. En tenants migrados, verifique en **Roles** que el
+> `POS_SUPERVISOR` muestre las tres casillas; si faltara alguna, re-siembre el tenant o use un
+> administrador `*:*`. Ver cap. 05.
 
 ---
 
@@ -213,35 +235,90 @@ El terminal es el **puesto de caja** (físico o lógico). Su ficha tiene:
 | **Código** | Identificador único (se guarda en mayúsculas; mínimo 2 caracteres). No se cambia una vez creado. |
 | **Nombre** | Nombre visible del puesto (por ejemplo «Caja 1»). |
 | **Sucursal** | Sucursal a la que pertenece el terminal. **Obligatoria**; los documentos POS nacen en esta sucursal. |
+| **Almacén** | **Opcional.** Selector con **«Sin almacén (usar el del usuario)»** y los **almacenes activos de la sucursal del terminal**. Si se deja vacío, el POS usa el **almacén del usuario** o el seleccionado en la pantalla. Ayuda: «Solo almacenes activos de la sucursal del terminal.» |
+| **Serie de facturación** | **Opcional.** Selector con **«Serie automática (motor)»** y las series `SALE_INVOICE` **activas** de la sucursal del terminal o **globales**. Si se deja vacía, la venta usa la serie que resuelve el motor de numeración. Ayuda: «Series SALE_INVOICE activas de la sucursal del terminal o globales.». La **venta menor** (Art. 16) conserva su numeración `POS-` y no usa esta serie. |
+| **Formato de impresión** | **Opcional.** **Por defecto (rollo)**, **Rollo** o **Carta** (en la API, `ROLLO`, `CARTA` o `null`). Define el formato del **ticket de venta** y del **Corte X / Cierre Z**. Ayuda: «Formato del ticket de venta y de Corte X / Cierre Z; por defecto, rollo.». Si queda en «Por defecto (rollo)», el formato es **rollo**. |
 | **Estado** | **Activo** o **Inactivo**. Un terminal inactivo no se ofrece para operar. |
 | **Usuarios asignados** | Usuarios que pueden abrir caja y vender en el terminal. Se gestionan en la ficha del usuario (**TERMINALES POS ASIGNADAS**); al crear un terminal, el creador queda asignado automáticamente para que el puesto nazca usable. |
 
-**Lo que el terminal NO define:** almacén, serie de numeración ni impresora.
+**Precedencia (regla).** La configuración del terminal es **opcional** y convive con la de la
+Fase 0; el orden es siempre el mismo:
 
-- El **almacén** sale del **usuario por defecto** (debe pertenecer a la sucursal del terminal).
-- La **serie** la resuelve el sistema de numeración.
-- La **impresión** es **PDF** desde el navegador (rollo o carta); no hay impresora configurada en el
-  terminal ni impresión ESC/POS en v1.
-- *(El incremento 4 planifica, como opción, almacén/serie/formato de impresión por terminal; hoy no
-  existe y no debe buscarse en esta pantalla.)*
+1. **Sucursal:** la **del terminal**, obligatoria. El documento nace en esa sucursal y la venta
+   no la cambia.
+2. **Almacén:** el **del terminal** si está definido; si no, el **almacén del usuario** o el que
+   se seleccione en el POS. Si el terminal tiene almacén configurado, el backend **rechaza** una
+   venta que intente usar otro almacén. El almacén debe pertenecer a la sucursal del terminal.
+3. **Serie de facturación:** la **del terminal** si está definida; si no, la que resuelve el
+   **motor de series**. La **venta menor** (Art. 16: consumidor final por debajo del umbral)
+   **conserva su numeración `POS-`** y **no** usa la serie del terminal.
+4. **Formato de impresión:** el **del terminal** si está definido; si no, **rollo**. Aplica al
+   **ticket de venta** y al **Corte X / Cierre Z** (el backend usa el formato del terminal si no
+   se le pasa uno; el POS se lo pasa).
+
+**Validaciones.** La configuración se valida en el servidor al guardar el terminal y otra vez al
+vender:
+
+- **Almacén de otra sucursal** → la pantalla muestra «El almacén seleccionado no pertenece a la
+  sucursal del terminal.» y el servidor rechaza el guardado con un error que nombra el campo
+  (**Almacén**) y la sucursal. La serie **puede ser global**; si es de otra sucursal, la pantalla
+  muestra «La serie seleccionada no pertenece a la sucursal del terminal.».
+- **Serie de otra sucursal**, **inactiva** o de un **tipo** distinto de facturación de venta →
+  error que nombra la **serie**; los **400** del backend se muestran con su mensaje tal cual.
+- **Cambiar la sucursal** de un terminal que ya tiene almacén o serie configurados y que no
+  pertenecen a la nueva sucursal → error; al cambiar la sucursal, la pantalla **limpia** el
+  almacén/serie que ya no pertenecen a ella y puede volver a elegirlos. El servidor revalida la
+  pertenencia al guardar.
+- **Sin configuración** (almacén, serie y formato vacíos) → comportamiento de la **Fase 0**:
+  almacén del usuario/seleccionado, serie del motor y formato rollo. No hace falta tocar los
+  terminales existentes.
+- **Configuración guardada que dejó de ser válida:** si al editar el terminal el almacén o la
+  serie guardados están inactivos o ya no pertenecen a su sucursal, el formulario **bloquea el
+  guardado** y muestra «El almacén guardado ya no está activo o no es de la sucursal del
+  terminal: elige otro o «Sin almacén (usar el del usuario)».» / «La serie guardada ya no está
+  activa o no es de la sucursal del terminal: elige otra o «Serie automática (motor)».». Elija un
+  valor vigente (o el valor por defecto) antes de guardar.
+
+> **La impresión sigue siendo PDF desde el navegador:** el terminal elige el **formato** (rollo o
+> carta) del PDF, no una impresora física; no hay impresora configurada en el terminal ni
+> impresión **ESC/POS** en la Fase 1 (Fase 2). El **almacén** configurado es el que usa el POS
+> para el stock/kardex de la venta; **no** cambia la sucursal del documento ni la contabilidad
+> (§5 y cap. 05).
 
 **Crear un terminal**
 
 1. Pulse **+ Nuevo terminal**.
 2. Complete **Código**, **Nombre** y **Sucursal**.
-3. Guarde (**Crear terminal**). El creador queda asignado al terminal.
-4. Para habilitar a otros cajeros, abra su ficha en **Datos Maestros → Usuarios** y marque el
+3. En la sección **Configuración de venta y impresión**, si corresponde, configure **Almacén**
+   (de esa sucursal; o **Sin almacén (usar el del usuario)**), **Serie de facturación** (serie
+   `SALE_INVOICE` activa; o **Serie automática (motor)**) y **Formato de impresión** (**Por
+   defecto (rollo)**, **Rollo** o **Carta**). Son opcionales; el formulario muestra un **banner**
+   con la regla de precedencia y la ayuda de cada campo.
+4. Guarde (**Crear terminal**). El creador queda asignado al terminal.
+5. Para habilitar a otros cajeros, abra su ficha en **Datos Maestros → Usuarios** y marque el
    terminal en **TERMINALES POS ASIGNADAS** (y, si corresponde, **Terminal POS por defecto**).
-5. Si el terminal es para un turno, abra caja con ese terminal (ver §3).
+6. Si el terminal es para un turno, abra caja con ese terminal (ver §3).
 
 **Editar, desactivar o eliminar**
 
 - Desde la lista, **Ver** abre la ficha en modo lectura; **Editar** habilita los cambios.
-- Puede cambiar **Nombre**, **Sucursal** y **Estado**.
+- Puede cambiar **Nombre**, **Sucursal**, **Estado**, **Almacén**, **Serie de facturación** y
+  **Formato de impresión**. Dejar un campo vacío (en la API, `null`) lo **limpia** y vuelve a la
+  precedencia anterior. Si cambia la **Sucursal**, el almacén y la serie configurados deben
+  pertenecer a la nueva sucursal; si no, el sistema rechaza el cambio con un error que nombra el
+  campo y la sucursal.
+- **Usuarios asignados:** la edición del terminal puede seguir enviando `userIds` (reemplaza las
+  asignaciones); la forma habitual de asignar cajeros es la ficha del usuario (§1.2).
 - **Eliminar**: si el terminal tiene sesiones, el sistema lo **inactiva** en lugar de borrarlo
   (conserva la trazabilidad); si no tiene sesiones, lo elimina.
 - El plan contratado puede limitar la cantidad de terminales activas; si el alta se rechaza por
   ese motivo, desactive una o consulte con el administrador.
+
+**La lista muestra la configuración efectiva:** columnas **Código**, **Nombre**, **Sucursal**,
+**Almacén** (nombre, o **«Del usuario»** si el terminal no lo fija), **Serie** (código/nombre, o
+**«Automática»** si no la fija), **Formato** (**«Rollo»** o **«Carta»**, con **«Rollo (por
+defecto)»** cuando el terminal no fija formato), **Estado** y acciones. Así se ve de un vistazo
+con qué almacén, serie y formato opera cada caja.
 
 **Errores típicos del terminal**
 
@@ -251,6 +328,15 @@ El terminal es el **puesto de caja** (físico o lógico). Su ficha tiene:
 | Al abrir caja: «No tiene permiso para usar esta terminal POS» | El usuario no está asignado a esa terminal. | Asigne el usuario a la terminal; si es administrador, recuerde que abrir caja también exige asignación. |
 | «Ya existe un terminal con el código "…"» | Código repetido en la empresa. | Use otro código. |
 | El terminal no aparece para vender | Está **Inactivo** o no está asignado al usuario. | Actívelo y asígnelo. |
+| Al guardar un **Almacén**: «El almacén "<código> (<nombre>)" pertenece a la sucursal <sucursal del almacén>; el terminal es de la sucursal <sucursal del terminal>. Seleccione un almacén de la sucursal del terminal.» | El almacén elegido es de otra sucursal. | Elija un almacén de la **sucursal del terminal** o deje **Sin almacén (usar el del usuario)**. |
+| Al guardar un **Almacén**: «El almacén "<código> (<nombre>)" está inactivo: no se puede configurar como almacén del terminal.» / «… no tiene sucursal asignada …» / «El almacén (ID <id>) no existe en este tenant.» | El almacén está inactivo, sin sucursal o no existe. | Elija un almacén **activo** con sucursal; recargue la pantalla si el maestro cambió. |
+| Al guardar una **Serie**: «La serie "<código>" pertenece a la sucursal <sucursal de la serie>; el terminal es de la sucursal <sucursal del terminal>. Use una serie global o de la sucursal del terminal.» | La serie es de otra sucursal. | Use una serie **global** o de la sucursal del terminal, o deje **Serie automática (motor)**. |
+| Al guardar una **Serie**: «La serie "<código>" está inactiva: no se puede configurar en el terminal.» / «… no es de facturación (tipo <tipo>) …» / «La serie de facturación (ID <id>) no existe en este tenant.» | La serie está inactiva, no es `SALE_INVOICE` o no existe. | Elija una serie `SALE_INVOICE` **activa** de la sucursal o global; o deje **Serie automática (motor)**. |
+| Al cambiar la **Sucursal** de un terminal con almacén/serie de la sucursal anterior | El almacén o la serie configurados no pertenecen a la nueva sucursal. | La pantalla **limpia** el almacén/serie incompatibles al cambiar la sucursal; vuelva a elegirlos o déjelos vacíos. El servidor rechaza el cambio con los mismos mensajes si la configuración persiste. |
+| «La sucursal (ID <id>) no existe en este tenant.» al guardar el terminal | La sucursal indicada no existe en la empresa. | Seleccione una sucursal válida (la lista solo ofrece las de la empresa). |
+| «El terminal debe tener una sucursal para configurar un almacén.» / «El terminal no tiene sucursal: la serie "<código>" pertenece a la sucursal <sucursal>; asigne una sucursal al terminal o use una serie global.» | El terminal no tiene sucursal (dato legado) y se intentó configurar almacén o una serie de sucursal. | Asigne una **Sucursal** al terminal o use una serie global; guarde y repita la configuración. |
+| Al editar un terminal cuyo **almacén** guardado quedó inactivo o cambió de sucursal: «El almacén guardado ya no está activo o no es de la sucursal del terminal: elige otro o «Sin almacén (usar el del usuario)».» | El almacén configurado ya no es válido para la sucursal del terminal (se inactivó o cambió de sucursal); el formulario **bloquea el guardado**. | Elija un almacén activo de la sucursal o **Sin almacén (usar el del usuario)** y guarde. |
+| Al editar un terminal cuya **serie** guardada quedó inactiva o cambió de sucursal: «La serie guardada ya no está activa o no es de la sucursal del terminal: elige otra o «Serie automática (motor)».» | La serie configurada ya no es válida para la sucursal del terminal; el formulario **bloquea el guardado**. | Elija una serie `SALE_INVOICE` activa (global o de la sucursal) o **Serie automática (motor)** y guarde. |
 
 ---
 
@@ -581,6 +667,41 @@ Detalle contable: [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_G
 ## 5. Vender
 
 El recorrido es: **cliente → artículos → carrito → tipo de factura y pagos → completar → imprimir**.
+
+**Almacén, serie y formato del terminal.** Antes de vender, el POS resuelve la configuración de
+la terminal siguiendo la precedencia de §2:
+
+- **Almacén:** si el terminal tiene **almacén** configurado, el POS lo usa y lo **bloquea** (no
+  hay selector de almacén en el POS; el payload usa el de la terminal y el backend rechaza la
+  venta con otro almacén). En la cabecera/nota del POS se muestra **«Almacén de la terminal:
+  <nombre>»** (solo lectura). Si el terminal no define almacén, se usa el **almacén del usuario**
+  y se muestra su nombre.
+- **Serie de facturación:** si el terminal tiene **serie** configurada, las facturas de venta
+  (FVE/FRV) se numeran con ella; si no, con la que resuelve el motor de series. La **venta
+  menor** (Art. 16) conserva su numeración **`POS-`** y no consume la serie del terminal.
+- **Formato de impresión:** el **ticket** (tras completar la venta y en **Ver/Imprimir** de
+  Facturas/Reserva) y los PDF de **Corte X / Cierre Z** (incluida la reimpresión) salen en el
+  formato del terminal (**Rollo** o **Carta**) o, si no tiene formato configurado, en **rollo**.
+
+El POS recalcula el almacén de la terminal al cambiar de terminal. Si ve un almacén distinto al de
+su ficha, es el configurado en la terminal; si no corresponde, pida que lo corrijan en
+**Terminales POS** (el servidor vuelve a validar la pertenencia a la sucursal al vender).
+
+**Validaciones en la venta (las hace el backend, no solo la pantalla):**
+- Si la terminal tiene **almacén** configurado y la venta intenta usar otro:
+  «La terminal POS tiene configurado el almacén "<código> (<nombre>)"; la venta debe usar ese
+  almacén.». Si una **línea** trae otro almacén: «La línea <n> pide el almacén (ID <id>); la
+  terminal POS tiene configurado el almacén "<código> (<nombre>)" y la venta debe usar ese
+  almacén.».
+- Si la terminal **no** tiene almacén configurado, se mantiene el comportamiento anterior: el
+  almacén del usuario/seleccionado es obligatorio (si falta: «La venta POS requiere un almacén
+  (warehouseId)») y la línea puede sobrescribirlo.
+- **Serie:** si la terminal tiene serie y **no** es venta menor, se pide al motor de series la
+  serie configurada; el motor valida tenant, tipo, vigencia, fechas y sucursal (si falla,
+  responde su 400 y la venta no se registra). La **venta menor** no usa la serie del terminal:
+  conserva `POS-`. Sin serie configurada, se usa el motor de series actual.
+- **Sucursal:** el documento nace en la **sucursal de la terminal** (la de la sesión); el
+  terminal manda sobre cualquier sucursal del payload.
 
 ### 5.1 Cliente y consumidor final
 
@@ -1173,6 +1294,13 @@ avisa y registra, y `block` rechaza salvo autorización con motivo.
 > La **política de crédito** se configura en **Crédito de clientes** (con `settings:edit`); el POS
 > no permite crear ni editar cupos (el alta rápida de cliente solo crea el mínimo, §5.1). El
 > **arqueo ciego** y las **ventas menores** tienen sus propias secciones (§9 y §11).
+>
+> **Lo que NO se configura en Ajustes POS:** el **almacén**, la **serie de facturación** y el
+> **formato de impresión** del terminal no son ajustes del tenant: se configuran por terminal en
+> **Ventas → Punto de venta → Terminales POS** (§2). El **Centro de ayuda** de la aplicación
+> incluye los temas del POS (introducción, terminales, caja/reporte y **«Roles y permisos del POS
+> (quién puede qué)»**); la ayuda de la pantalla de terminales resume la precedencia y las
+> validaciones, y la del reporte los filtros y su límite (sin drill-down).
 
 ### 5.9 Completar la venta e imprimir
 
@@ -1188,14 +1316,16 @@ avisa y registra, y `block` rechaza salvo autorización con motivo.
    importe. Si no hubo crédito, el pago queda registrado automáticamente; si una parte quedó a
    **crédito (fiado)**, el modal muestra **«A crédito: Bs X · Saldo pendiente: Bs X»** (el total
    de la venta sigue visible arriba) y el saldo queda en CxC para cobrarlo en **Cobros** (§5.6).
-6. Pulse **Imprimir ticket** para abrir el **PDF rollo** de la factura/FRV; o **Nueva Venta** para
-   limpiar el carrito y empezar otro cliente.
+6. Pulse **Imprimir ticket** para abrir el **PDF** de la factura/FRV en el **formato del
+   terminal** (**Rollo** o **Carta**; si el terminal no define formato, **rollo**); o **Nueva
+   Venta** para limpiar el carrito y empezar otro cliente.
 
-- El ticket es el **PDF de la factura o FRV en formato rollo**; se abre en una pestaña del
-  navegador y se imprime desde allí. Si el navegador bloquea la ventana, permita ventanas
-  emergentes para el dominio del ERP.
+- El ticket es el **PDF de la factura o FRV** y se abre en una pestaña del navegador; se imprime
+  desde allí. El formato lo decide el **terminal** (`Formato de impresión`): **Rollo** o
+  **Carta**; sin formato configurado, **rollo** (§2). Si el navegador bloquea la ventana, permita
+  ventanas emergentes para el dominio del ERP.
 - El PDF **carta** de la factura/FRV sigue disponible desde la factura y desde **Ventas →
-  Documentos**.
+  Documentos**; el ticket del POS usa el formato del terminal.
 - Si una línea lleva **precio manual autorizado**, el ticket/PDF muestra su **precio unitario
   autorizado**; el **descuento de línea** (manual o automático) se ve en el detalle. La traza de
   quién autorizó, el precio original, el motivo y el tope queda en `AuditLog`; la factura no tiene
@@ -1256,7 +1386,8 @@ supervisor)»). Una factura **anulada** solo muestra **Ver/Imprimir**.
 
 ### 7.1 Ver / Imprimir
 
-- Haga clic en la factura/reserva (o en **Ver/Imprimir**): se abre el **PDF rollo** del documento.
+- Haga clic en la factura/reserva (o en **Ver/Imprimir**): se abre el **PDF** del documento en el
+  **formato del terminal** (**Rollo** o **Carta**; si el terminal no define formato, **rollo**).
   **No** carga el carrito ni modifica la venta en curso.
 - El PDF es el mismo documento que verá en **Ventas → Documentos**; el formato **carta** está
   disponible desde el detalle de la factura.
@@ -1570,13 +1701,21 @@ Crédito** de lo devuelto y una **venta nueva** de lo reemplazado—.
 > vivo** de una abierta se ve en el **Corte X**, en el modal de cierre y en el detalle (si está
 > abierto), salvo con **arqueo ciego** para un cajero (§9).
 
+> **Formato de los PDF (X y Z).** El **Corte X** y el **Cierre Z** salen en el **formato de
+> impresión del terminal** (**Rollo** o **Carta**); si el terminal no tiene formato configurado,
+> **rollo**. El backend (`GET /pos-sessions/:id/report/pdf`) usa el formato del terminal cuando la
+> petición no le pasa uno (`CARTA` → carta; `ROLLO` o sin formato → rollo); si la petición le pasa
+> `format=rollo|carta`, se respeta (otro valor → 400, como hasta ahora). El POS le pasa el formato
+> del terminal. El formato **no** cambia importes, arqueo ni fórmulas: es solo la presentación
+> del PDF. El **ticket de venta** sigue la misma regla (§5.9).
+
 ### 8.2 Cómo obtener un Corte X
 
 1. Con la caja abierta, pulse **Corte X** en la cabecera del POS o en la fila de la sesión
    abierta en **Sesiones POS**; también está en el detalle de la sesión abierta (que se abre
    haciendo clic en su fila).
-2. Se abre el **PDF** del corte en formato **rollo** (el backend también admite `carta`; en la
-   pantalla se usa rollo). El corte **no** cierra la caja ni bloquea el turno.
+2. Se abre el **PDF** del corte en el **formato del terminal** (**Rollo** o **Carta**; sin
+   formato configurado, **rollo**). El corte **no** cierra la caja ni bloquea el turno.
 3. El PDF muestra las ventas del turno, el efectivo esperado, los **movimientos de caja** (con
    totales por tipo —ingresos, egresos, retiros, entregas y **reembolsos**— y su neto; la fila
    del movimiento sale como **«Reembolso de abono»** si lo hubo), el desglose por método y, en la
@@ -1613,7 +1752,8 @@ Crédito** de lo devuelto y una **venta nueva** de lo reemplazado—.
    esperado**, **saldo final contado**, **diferencia**, **movimientos de caja** (incluido el
    **Reembolso de abono**), **facturas** y **desglose por método de pago**. Con arqueo ciego, el
    cierre publica contado, esperado y diferencia (política por defecto; §9.4).
-7. Pulse **Imprimir cierre (Z)** para obtener el PDF del cierre. El Z muestra el contado y la
+7. Pulse **Imprimir cierre (Z)** para obtener el PDF del cierre, en el **formato del terminal**
+   (**Rollo** o **Carta**; sin formato configurado, **rollo**). El Z muestra el contado y la
    diferencia que en el X aparecían como «—», además de los movimientos. La primera impresión no
    lleva sello; las siguientes, sí (§8.5).
 
@@ -1695,6 +1835,9 @@ Crédito** de lo devuelto y una **venta nueva** de lo reemplazado—.
 
 ### 8.5 Reimpresión del Cierre Z y sello
 
+- **Formato:** tanto el Corte X como el Cierre Z (y su reimpresión) se generan en el **formato
+  de impresión del terminal** (**Rollo** o **Carta**; sin formato configurado, **rollo**). El
+  formato no altera los importes ni el sello.
 - **Corte X:** se puede volver a generar mientras la sesión siga abierta; **no** lleva sello ni
   mueve el contador de impresiones del Z.
 - **Cierre Z:** se imprime desde el detalle de la sesión cerrada. La **primera impresión** usa el
@@ -1827,11 +1970,15 @@ caja?».
 | Filtro | Qué hace |
 |---|---|
 | **Desde / Hasta** | Rango de fechas (`YYYY-MM-DD`), **inclusivo** en ambos extremos, por la **fecha de apertura** de la sesión en el **día del tenant**. Por defecto, los últimos 7 días hasta hoy del tenant. |
-| **Terminal** | Una terminal (incluidas las inactivas, si tienen sesiones en el rango) o **todas las terminales**. |
+| **Sucursal** | Una sucursal o **Todas las sucursales**. Filtra las sesiones por la **sucursal** a la que pertenecen (la del terminal de la sesión). |
+| **Terminal** | Una terminal (incluidas las inactivas, si tienen sesiones en el rango) o **Todas las terminales**. |
 | **Cajero** | Un usuario o **Todos los cajeros**; la lista se deriva de las sesiones del rango. |
+| **Estado de sesión** | **Todas las sesiones**, **Abiertas** o **Cerradas**. Restringe el reporte a sesiones `OPEN` o `CLOSED`; con **Todas las sesiones** entran ambas. |
+| **Producto** | Un artículo o **Todos los artículos**. Acota las ventas y los cobros a las facturas que **contienen ese artículo** (ver §10.3 y §10.5). |
 
 Botones **Consultar**, **Exportar CSV** y **Exportar PDF**. Si no hay datos: «Sin datos para el
-rango seleccionado».
+rango seleccionado». Junto al rango se muestra el **resumen de filtros aplicados**: «Del X al Y ·
+Sucursal: … · Estado: … · Terminal: … · Cajero: … · Producto: …».
 
 ### 10.3 Qué muestra
 
@@ -1866,19 +2013,57 @@ rango seleccionado».
   y no aparece como método, igual que en el arqueo. El **crédito (fiado)** tampoco: la factura con
   saldo está en las ventas totales y en CxC, no en los cobros por método.
 
+**Filtros y alcance (semántica)**
+
+- **Sucursal (`branchId`):** incluye las sesiones cuyo **terminal** pertenece (hoy) a esa
+  sucursal; restringe **todas** las secciones: sesiones, por cajero, por método, por producto,
+  movimientos y totales.
+- **Terminal (`terminalId`) y Cajero (`userId`):** restringen las sesiones por terminal/usuario,
+  igual que antes; los filtros se combinan entre sí.
+- **Estado de sesión (`status`):** `OPEN` o `CLOSED`; restringe todas las secciones. El
+  **contado** y la **diferencia** siguen sumando **solo sesiones cerradas**; con **Abiertas** no
+  hay contado ni diferencia (se muestran «—»).
+- **Producto (`itemId`):** las **sesiones incluidas** son las que tienen al menos una **factura
+  activa** (no anulada y no consolidada de venta menor) con una línea de ese artículo. Con el
+  filtro:
+  - **Ventas totales** = suma del total de las facturas activas que **contienen** el artículo.
+  - **Efectivo** = líneas de cobro **CASH posteadas** de esas facturas.
+  - **Por método** = cobros **POSTED** de esas facturas (todos los métodos de la factura, no solo
+    del artículo).
+  - **Por producto** = **solo la fila del artículo pedido** (cantidad y total de sus líneas).
+  - **Sesiones** = las que tienen al menos una venta del artículo.
+  - **Movimientos** y **Movimientos netos** = movimientos **POSTED** de esas sesiones.
+  - **Esperado, Contado y Diferencia** = de la **sesión completa** (el arqueo no se puede
+    atribuir a un artículo): en `OPEN`, apertura + efectivo **total** de la sesión + movimientos;
+    en `CLOSED`, lo persistido al cierre.
+  Por eso, con **Producto** filtrado, el total de **Por producto** es la porción del artículo y
+  **no** tiene por qué igualar **Ventas totales**; y el **Esperado** no tiene por qué igualar
+  apertura + Efectivo + Movimientos netos. La nota del PDF/CSV lo aclara.
+- **Ids inválidos o ajenos:** un `branchId`, `terminalId`, `userId` o `itemId` inexistente o de
+  otro tenant **no** es error: las consultas llevan el tenant y el reporte sale **vacío** (como
+  hasta ahora con terminal/cajero). Responde **400** solo un formato/fecha/rango inválido o un
+  filtro con tipo/valor no permitido (por ejemplo `status` distinto de `OPEN|CLOSED`).
+
 ### 10.4 Exportación CSV y PDF
 
 - **Exportar CSV:** descarga `reporte-caja-<desde>-<hasta>.csv` (UTF-8 con BOM, separador `;` y
   coma decimal para Excel en español), con secciones **RESUMEN**, **POR CAJERO**, **POR METODO**,
   **POR PRODUCTO** y **MOVIMIENTOS**, cada una con sus encabezados y filas.
 - **Exportar PDF:** descarga `reporte-caja-<desde>-<hasta>.pdf` en formato **carta**, con título
-  **REPORTE DE CAJA**, cabecera con el rango y los filtros (terminal/cajero o «Todos»), totales
+  **REPORTE DE CAJA**, cabecera con el rango y los **filtros aplicados** (**Sucursal**,
+  **Terminal**, **Cajero**, **Estado sesión** y **Artículo**; o «Todos»/«Todas»), totales
   generales y las tablas **POR CAJERO**, **POR MÉTODO**, **POR PRODUCTO** y **MOVIMIENTOS**.
-  Incluye la nota fija: «Rango por apertura de sesión (día del tenant); to inclusivo. Ventas y
-  métodos: facturas activas (sin anuladas ni consolidadas de ventas menores). Movimientos: solo
-  POSTED. Sesiones CLOSED: esperado y diferencia persistidos al cierre; sesiones OPEN: esperado en
-  vivo.»
-- Ambas exportaciones respetan los **filtros vigentes** al pulsar el botón.
+  Incluye la nota fija (alcance, filtros y exclusiones): «Rango por apertura de sesión (día del
+  tenant); to inclusivo. Filtros: sucursal (terminal actual de la sesión), terminal, cajero,
+  estado de sesión y artículo. Ventas y métodos: facturas activas (sin anuladas ni consolidadas
+  de ventas menores); con artículo, solo las facturas que lo contienen y las sesiones con al
+  menos una venta de ese artículo (la sección POR PRODUCTO queda con ese artículo). Movimientos:
+  solo POSTED. Sesiones CLOSED: esperado y diferencia persistidos al cierre; sesiones OPEN:
+  esperado en vivo (apertura + efectivo total de la sesión + movimientos). Esperado, contado y
+  diferencia son siempre de la sesión completa, no de un artículo.»
+- Ambas exportaciones respetan los **filtros vigentes** al pulsar el botón: el archivo (CSV/PDF)
+  contiene exactamente lo mismo que muestra la pantalla para esos filtros (Sucursal, Terminal,
+  Cajero, Estado de sesión y Producto), con los mismos totales y secciones.
 
 ### 10.5 Límites y alcance
 
@@ -1892,6 +2077,17 @@ rango seleccionado».
   están incluidos en los **cinco tipos** del reporte y no se anulan desde caja.
 - El reporte no es un estado de resultados ni reemplaza a los libros/IVA, al reporte de ventas ni
   al arqueo por sesión: los **movimientos de caja no son ventas** y no generan IVA.
+- **Con filtro de Producto**, las ventas y cobros se acotan a las facturas que contienen ese
+  artículo, pero el **esperado/contado/diferencia** y los **movimientos** son de la **sesión
+  completa**; por eso **Por producto** no tiene por qué igualar **Ventas totales** (ver §10.3).
+- **Sucursal:** el filtro usa la sucursal **actual** del terminal de la sesión; si un terminal se
+  reasignó de sucursal, sus sesiones históricas cuentan en la sucursal actual.
+- **Sin filtro dedicado por método de pago:** no hay un selector «Método» en el reporte; el
+  desglose **Por método** ya muestra todos los métodos presentes (Efectivo, Tarjeta,
+  Transferencia, QR, etc.). Para analizar un método, lea su fila en **Por método**.
+- **Sin drill-down ni reimpresión desde el reporte:** el reporte no abre la sesión ni reimprime
+  su Corte X/Cierre Z. Para el detalle de una sesión, su arqueo o la reimpresión del Z, vaya a
+  **Sesiones POS** y abra la sesión (o use su detalle, §8).
 - El **reembolso por transferencia** no crea movimiento de caja ni afecta el arqueo; no aparece
   en **Movimientos por tipo**.
 - El **crédito (fiado)** no es un cobro: las facturas con saldo están en **Ventas totales** y en
@@ -1961,7 +2157,8 @@ día. Es opcional y se configura por empresa.
 
 - Una venta al **cliente genérico** cuyo total sea **inferior al umbral** se marca internamente
   como **venta menor** (`isMinorSale`): recibe una numeración de control **POS-…** mientras no se
-  consolida; **no** consume la serie legal de facturación.
+  consolida; **no** consume la serie legal de facturación **ni la serie configurada en el
+  terminal** (§2).
 - El **consumidor final no accede a crédito (fiado)**: una venta al cliente genérico no puede
   llevar parte a crédito. El POS no ofrece **Crédito (fiado)** para ese cliente y el backend lo
   rechaza; el régimen de ventas menores (Art. 16) no se mezcla con saldo en CxC.
@@ -1996,9 +2193,34 @@ día. Es opcional y se configura por empresa.
 
 | Rol | Qué puede hacer | Qué NO puede hacer |
 |---|---|---|
-| **`CAJERO`** (nuevo en Fase 0; ampliado en 1.1, 1.3-a y 1.3-b) | Operar el POS: vender, abrir/cerrar caja, consultar y cargar pedidos, ver/imprimir facturas y tickets, Corte X/Cierre Z, ver sus sesiones; **devolver el abono del cliente** (`incoming-payments:create`; en efectivo con caja abierta crea el `REFUND`; por transferencia no afecta el arqueo); **registrar movimientos de caja** (Ingreso/Egreso directo; Retiro/Entrega de turno con autorización de supervisor) y **elegir la cuenta de contrapartida** (`accounts:view`); **cobrar con pago parcial** y **QR** (referencia obligatoria; sin integración bancaria); **vender a crédito (fiado)** consultando el **panel de cupo** (`partners:view`) y, con política `block` y exceso, pedir la **autorización de excepción** a un supervisor; **crear el cliente mínimo** con **«+ Nuevo cliente»** (`pos:create`; sin `partners:create` y sin editar el maestro); **capturar descuento manual de línea dentro del tope** (`posLineDiscountMaxPct`; el automático no cuenta) y, si lo supera, pedir la **autorización de excepción** a un supervisor; abrir **Devolver / Acreditar** (NC parcial, con o sin **«Reingresar al stock»**) y **Anular**, que requieren autorización de un supervisor. | No puede autorizar anulaciones, notas de crédito (incluida la **NC parcial**), **Retiros/Entregas de turno** ni **anulación de movimientos**; **no** autoriza **excepciones de crédito**, **descuentos manuales sobre el tope** ni **precios manuales** (no tiene `credit:override`, `discounts:authorize` ni `sales:price-override`); no ve el arqueo ciego ni el **Reporte de caja**. Tampoco anula un **Reembolso de abono** (`REFUND`): no tiene botón y la API lo rechaza. El rol no concede `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel`, `sales-credit-notes:create`, `credit:override`, `discounts:authorize`, `sales:price-override` ni `partners:create`. Tampoco administra terminales/configuración. |
-| **`POS_SUPERVISOR`** (existente; sin cambios en 1.1, 1.2-a y 1.2-b; **suma `credit:override` en 1.3-a** y **`discounts:authorize` + `sales:price-override` en 1.3-b**) | Autorizar operaciones sensibles del POS con **sus propias credenciales**: **anular facturas**, **notas de crédito** (incluida la **NC parcial** desde el POS, acción **Devolver / Acreditar**, con o sin reingreso de stock), devoluciones sin documento de origen (anclas manual/garantía), **Retiro y Entrega de turno** y **anulación de movimientos de caja** (salvo un `REFUND`, que no se anula); **autorizar excepciones de crédito (fiado)** con **motivo obligatorio** (`pos:supervisor` + **`credit:override`**); **autorizar descuentos manuales sobre el tope** con **motivo opcional** (`pos:supervisor` + **`discounts:authorize`**) y **precios manuales** con **motivo obligatorio** (`pos:supervisor` + **`sales:price-override`**); **ver el arqueo ciego** (esperado/desglose) y el **Reporte de caja** (permiso `pos:supervisor`). | No sustituye al administrador para configuración; para operar el POS completo (abrir/cerrar caja) necesita además `CAJERO` o el permiso `pos:edit`. Tampoco anula un **Reembolso de abono** (`REFUND`) desde caja. En tenants existentes sin re-seed, su rol **no tiene `credit:override`, `discounts:authorize` ni `sales:price-override`** (no se backfillea): ver nota siguiente. |
+| **`CAJERO`** (nuevo en Fase 0; ampliado en 1.1, 1.3-a y 1.3-b; **sin cambios de permisos en 1.4**) | Operar el POS: vender, abrir/cerrar caja, consultar y cargar pedidos, ver/imprimir facturas y tickets, Corte X/Cierre Z, ver sus sesiones; **devolver el abono del cliente** (`incoming-payments:create`; en efectivo con caja abierta crea el `REFUND`; por transferencia no afecta el arqueo); **registrar movimientos de caja** (Ingreso/Egreso directo; Retiro/Entrega de turno con autorización de supervisor) y **elegir la cuenta de contrapartida** (`accounts:view`); **cobrar con pago parcial** y **QR** (referencia obligatoria; sin integración bancaria); **vender a crédito (fiado)** consultando el **panel de cupo** (`partners:view`) y, con política `block` y exceso, pedir la **autorización de excepción** a un supervisor; **crear el cliente mínimo** con **«+ Nuevo cliente»** (`pos:create`; sin `partners:create` y sin editar el maestro); **capturar descuento manual de línea dentro del tope** (`posLineDiscountMaxPct`; el automático no cuenta) y, si lo supera, pedir la **autorización de excepción** a un supervisor; abrir **Devolver / Acreditar** (NC parcial, con o sin **«Reingresar al stock»**) y **Anular**, que requieren autorización de un supervisor. Opera con la **configuración del terminal** (almacén, serie, formato) que administración haya definido; no la edita como parte de su operación. | No puede autorizar anulaciones, notas de crédito (incluida la **NC parcial**), **Retiros/Entregas de turno** ni **anulación de movimientos**; **no** autoriza **excepciones de crédito**, **descuentos manuales sobre el tope** ni **precios manuales** (no tiene `credit:override`, `discounts:authorize` ni `sales:price-override`); no ve el arqueo ciego ni el **Reporte de caja** (los filtros nuevos del reporte no agregan permisos). Tampoco anula un **Reembolso de abono** (`REFUND`): no tiene botón y la API lo rechaza. El rol no concede `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel`, `sales-credit-notes:create`, `credit:override`, `discounts:authorize`, `sales:price-override` ni `partners:create`. Tampoco administra la configuración del POS. |
+| **`POS_SUPERVISOR`** (existente; sin cambios en 1.1, 1.2-a, 1.2-b y **1.4**; **suma `credit:override` en 1.3-a** y **`discounts:authorize` + `sales:price-override` en 1.3-b**) | Autorizar operaciones sensibles del POS con **sus propias credenciales**: **anular facturas**, **notas de crédito** (incluida la **NC parcial** desde el POS, acción **Devolver / Acreditar**, con o sin reingreso de stock), devoluciones sin documento de origen (anclas manual/garantía), **Retiro y Entrega de turno** y **anulación de movimientos de caja** (salvo un `REFUND`, que no se anula); **autorizar excepciones de crédito (fiado)** con **motivo obligatorio** (`pos:supervisor` + **`credit:override`**); **autorizar descuentos manuales sobre el tope** con **motivo opcional** (`pos:supervisor` + **`discounts:authorize`**) y **precios manuales** con **motivo obligatorio** (`pos:supervisor` + **`sales:price-override`**); **ver el arqueo ciego** (esperado/desglose) y el **Reporte de caja** con todos sus filtros (permiso `pos:supervisor`). | No sustituye al administrador para la configuración del POS ni del terminal; para operar el POS completo (abrir/cerrar caja) necesita además `CAJERO` o el permiso `pos:edit`. Tampoco anula un **Reembolso de abono** (`REFUND`) desde caja. En tenants existentes, la **migración de datos de 1.4** le backfillea `credit:override`, `discounts:authorize` y `sales:price-override` si faltaban; en un tenant sin migrar, re-siembre o use un admin `*:*` (ver nota siguiente). |
 | **`ADMIN`** | Todo el sistema (`*:*`), incluida la configuración, la autorización y **`credit:override`**, **`discounts:authorize`** y **`sales:price-override`** (puede autorizar excepciones de crédito y precios manuales con motivo, y descuentos sobre el tope con motivo opcional). | — |
+
+**Guía «quién puede qué» (operación → quién → cómo)**
+
+| Operación | Quién la hace | Permiso / cómo |
+|---|---|---|
+| Vender, cobrar (efectivo, tarjeta, transferencia, QR, abono, pago parcial), crear cliente mínimo, descuento manual dentro del tope | **Cajero** (`CAJERO`) o quien opere el POS | `pos:create` (+ `partners:view` para el cupo, `incoming-payments:create` para abonar/Devolver abono) |
+| Abrir y cerrar caja, Corte X, Cierre Z, imprimir/reimprimir ticket | **Cajero** | `pos:create` / `pos:edit` |
+| Registrar **Ingreso** u **Egreso** de caja | **Cajero** | `pos:create` + `accounts:view` |
+| **Anular** una factura dentro del plazo | **Supervisor** (o admin) | Credenciales de un usuario con `pos:supervisor` + `sale-invoices:cancel` |
+| **Devolver / Acreditar** (NC parcial) y **Devolver abono** | Supervisor para la NC; cajero para el abono | NC: `pos:supervisor` + `sales-credit-notes:create`; abono: `incoming-payments:create` (efectivo exige caja abierta) |
+| **Retiro / Entrega de turno** y **anular un movimiento** de caja | **Supervisor** | Credenciales de un usuario con `pos:supervisor` (un `REFUND` no se anula) |
+| **Crédito sobre el cupo** (política `block`) | **Supervisor** | `pos:supervisor` + `credit:override` + **motivo obligatorio** |
+| **Descuento manual sobre el tope** | **Supervisor** | `pos:supervisor` + `discounts:authorize` (motivo opcional) |
+| **Precio manual** | **Supervisor** con `sales:price-override` o admin | `sales:price-override` + **motivo obligatorio** (si es supervisor, además `pos:supervisor`) |
+| Ver el **arqueo ciego** y el **Reporte de caja** con sus filtros | **Supervisor** o admin | `pos:supervisor` (el `CAJERO` recibe 403) |
+| Configurar el **terminal** (almacén, serie de facturación, formato) | Administración del POS | Pantalla **Terminales POS**: crear exige `pos:create` y editar `pos:edit` (los mismos permisos del POS; **no hay un permiso nuevo**). El seed de `CAJERO` trae `pos:create/edit` para operar la caja, así que la separación «quién configura el terminal» es **de proceso/UI**, no de un permiso nuevo: no asigne esa tarea al cajero |
+| Configurar **Ajustes POS** (arqueo ciego, ventas menores, QR, crédito, tope de descuento) | Administrador o rol con `settings` en escritura | Parametrización (`settings:edit`) |
+
+> **El incremento 1.4 no eleva al `CAJERO`.** No gana `pos:supervisor`, `credit:override`,
+> `discounts:authorize`, `sales:price-override`, `partners:create` ni `settings` en escritura.
+> El **Reporte de caja** sigue siendo de supervisor y sus filtros nuevos no agregan permisos; la
+> configuración del terminal no agrega un permiso nuevo (crear/editar el terminal usa
+> `pos:create`/`pos:edit`, que el seed del `CAJERO` ya trae para operar la caja; la separación de
+> tareas es de proceso/UI). El **cajero** opera con la configuración que administración definió
+> y, cuando la operación lo exige, pide autorización al supervisor (tabla anterior).
 
 > **Novedades de roles del incremento 1.1 (caja completa).** `CAJERO` suma **`accounts:view`**
 > (lectura del plan de cuentas), necesario para el selector de **cuenta de contrapartida** del
@@ -2047,16 +2269,31 @@ día. Es opcional y se configura por empresa.
 > backend responde **403 nombrando el permiso**. `ADMIN` (`*:*`) conserva todo. Sin migración ni
 > cambio de esquema.
 >
-> **Límite declarado (no backfill de roles existentes).** `credit:override` (1.3-a),
-> `discounts:authorize` y `sales:price-override` (1.3-b) se agregan al `POS_SUPERVISOR` del
-> **seed**; los roles `POS_SUPERVISOR` **ya existentes** en tenants creados antes de estos
-> incrementos **no se actualizan por migración** (igual que `CAJERO` en la Fase 0). En un tenant
-> existente: un administrador `*:*` puede autorizar; para que autorice el supervisor, hay que
-> **re-sembrar** el tenant (el seed actualiza los permisos del rol). Además,
-> **`credit:override`, `discounts:authorize` y `sales:price-override` no aparecen en el catálogo
-> de `/roles`** (son autorizaciones por rol, como `returns:manual`/`returns:replacement`):
-> guardar los permisos de `POS_SUPERVISOR` desde la pantalla podría quitarlas; el re-seed o un
-> administrador las conservan.
+> **Novedades de roles del incremento 1.4 (terminal, roles y reportes).** La configuración del
+> terminal (**almacén**, **serie de facturación** y **formato de impresión**) **no agrega
+> permisos**: se administra en **Terminales POS** sobre la ficha del terminal. El **Reporte de
+> caja** sigue exigiendo **`pos:supervisor`** y los filtros nuevos (**Sucursal**, **Estado de
+> sesión** y **Producto**) no agregan permiso. El **1.4** **publica en el catálogo de `/roles`**
+> las tres autorizaciones **`credit:override`**, **`discounts:authorize`** y
+> **`sales:price-override`** (antes no se mostraban) y una **migración de datos** las
+> **backfillea** en los `POS_SUPERVISOR` existentes; también agrega `accounts:view` y
+> `partners:view` al `CAJERO` si faltan. **El `CAJERO` no gana** `pos:supervisor`,
+> `credit:override`, `discounts:authorize`, `sales:price-override` ni `partners:create`, y no ve
+> el reporte; el backfill **nunca** se los agrega. `ADMIN` (`*:*`) conserva todo. Las
+> descripciones de `CAJERO` y `POS_SUPERVISOR` se actualizan en el seed y en el backfill (este
+> último solo si estaban vacías o eran la descripción vieja por defecto; una personalizada se
+> respeta).
+>
+> **Backfill y catálogo (1.4) — cómo verificar.** La migración de datos del 1.4 es **aditiva e
+> idempotente**: en cada tenant agrega a `POS_SUPERVISOR` (solo roles de sistema) las tres
+> autorizaciones si faltan, y a `CAJERO` `accounts:view`/`partners:view` si faltan; **no** toca
+> otros roles ni `USER`. En **Administración → Acceso → Roles**, al editar `POS_SUPERVISOR` deben
+> verse **`credit:override`**, **`discounts:authorize`** y **`sales:price-override`** (ahora están
+> en el catálogo) y `pos:supervisor`; **no** se asignan al `CAJERO` ni a `USER`. Si en un tenant
+> migrado faltara alguna, re-siembre el tenant o use un administrador `*:*` (que las tiene por
+> `*:*`). La pantalla de roles conserva además cualquier permiso del rol que no esté en el
+> catálogo. Las descripciones visibles en **Roles** son las del seed: `CAJERO` «Cajero de
+> mostrador: …» y `POS_SUPERVISOR` «Supervisor de caja: …» (texto íntegro en el cap. 05 §2).
 >
 > **Nota de matriz.** `discounts:authorize` es además el permiso del tope de descuento de
 > cabecera y **figura en la matriz legacy de `Permisos`** (módulo **Descuentos** → acción
@@ -2064,7 +2301,7 @@ día. Es opcional y se configura por empresa.
 > todos los usuarios con ese rol base (incluido un cajero) tendrían `discounts:authorize` en el POS
 > y podrían autorizar descuentos sobre el tope por API sin supervisor (la pantalla del POS les
 > sigue pidiendo supervisor). El seed no lo trae en `USER`. `sales:price-override` y
-> `credit:override` no están en la matriz. Ver cap. 05 §2.3.
+> `credit:override` no están en la matriz legacy (sí en `/roles` desde 1.4). Ver cap. 05 §2.3.
 
 **Cómo se asignan**
 
@@ -2076,17 +2313,24 @@ día. Es opcional y se configura por empresa.
    sucursal) al usuario; el almacén debe pertenecer a la sucursal del terminal.
 4. Si concede permisos a un rol existente, el usuario debe **cerrar sesión y volver a entrar** para
    refrescarlos.
-5. **`credit:override` (1.3-a), `discounts:authorize` y `sales:price-override` (1.3-b):**
-   verifique que el `POS_SUPERVISOR` los tenga. En un tenant existente pueden faltar (no se
-   backfillean): re-siembre el tenant o use un administrador `*:*` para autorizar la excepción.
-   No busque esos permisos en la pantalla `/roles`: no se publican en su catálogo.
+5. **`credit:override` (1.3-a), `discounts:authorize` y `sales:price-override` (1.3-b; catálogo y
+   backfill en 1.4):** edítelos en **Administración → Acceso → Roles** → `POS_SUPERVISOR`: las
+   tres aparecen en el catálogo y la migración 1.4 las backfillea en los `POS_SUPERVISOR`
+   existentes; verifique que estén marcadas. **No** las asigne al `CAJERO` ni al rol base `USER`
+   (elevaría al cajero). Si falta alguna, re-siembre el tenant o use un administrador `*:*`.
+6. **Terminal (1.4):** configure **Almacén**, **Serie de facturación** y **Formato de impresión**
+   en **Ventas → Punto de venta → Terminales POS**. Si no los configura, el terminal conserva el
+   comportamiento de la Fase 0 (almacén del usuario, serie del motor y formato rollo); la
+   configuración es opcional.
 
-> **Límite declarado del RBAC actual (Fase 0 e incrementos 1.1, 1.2-a, 1.2-b, 1.3-a y 1.3-b; la
-> unión no se toca en estos incrementos).**
+> **Límite declarado del RBAC actual (Fase 0 e incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b y
+> 1.4; la unión no se toca en estos incrementos).**
 > Los permisos efectivos son la **unión** del rol base legacy (`User.role`: `ADMIN` o `USER`) y
 > los roles de acceso. El default de `USER` conserva permisos como `sale-invoices:cancel`,
 > `sales-credit-notes:create`, `pos:delete` e `incoming-payments:create`; asignar `CAJERO` **no
-> los quita**. En el POS, anular, emitir NC, autorizar Retiro/Entrega o anular un movimiento y
+> los quita** (`pos:delete` es el permiso que exige eliminar/inactivar un terminal; crear/editar
+> la ficha del terminal usa `pos:create`/`pos:edit`, que `CAJERO` ya trae). En el POS, anular,
+> emitir NC, autorizar Retiro/Entrega o anular un movimiento y
 > ver el arqueo ciego/reporte exigen un usuario con `pos:supervisor` (que `CAJERO` no tiene), así
 > que el mostrador queda cubierto; la **excepción de crédito** exige además `credit:override` +
 > motivo, el **descuento sobre el tope** `discounts:authorize` y el **precio manual**
@@ -2155,6 +2399,10 @@ día. Es opcional y se configura por empresa.
 | «La cuenta de contrapartida …» (no existe en esta empresa / está inactiva o bloqueada / es agrupadora / no acepta asientos automáticos / exige socio, proyecto o dimensiones) | La cuenta elegida no sirve para el asiento; el movimiento no se registró. | Elija una cuenta activa, de detalle, que acepte asientos automáticos y sin requisitos de socio/proyecto/dimensiones; si falta, pida que la creen o activen. |
 | «Se requiere autorización de supervisor (usuario y contraseña) para esta operación de POS» al registrar **Retiro/Entrega** o **anular un movimiento** | La operación exige un usuario con `pos:supervisor` y no se completó la autorización. | Llame al supervisor para que escriba **su** usuario y contraseña en el modal; el cajero no puede autorizar con las suyas. |
 | No aparece la pestaña **Reporte de caja** / 403 «No tienes permiso para supervisor en pos» al consultar `GET /pos/reports/cash` | El usuario no tiene `pos:supervisor` (por ejemplo `CAJERO`). | Use un usuario con rol `POS_SUPERVISOR` o un administrador. |
+| En el **Reporte de caja** no hay filtro por **método de pago**, ni se puede abrir la sesión o reimprimir desde el reporte | Son **límites declarados** del 1.4: no hay selector de método (el desglose **Por método** ya lo muestra) ni drill-down/reimpresión desde el reporte. | Lea la fila del método en **Por método**; para el detalle o la reimpresión, abra la sesión en **Sesiones POS** (§8, §10). |
+| Con **Producto** filtrado, **Por producto** no coincide con **Ventas totales**, y **Esperado** no coincide con apertura + Efectivo + Movimientos netos | Es el comportamiento esperado: con **Producto**, **Por producto** es solo la porción del artículo, mientras que **Ventas totales** son las facturas que lo contienen y **Esperado/Contado/Diferencia** son de la **sesión completa** (el arqueo no se puede atribuir a un artículo). | Use **Ventas totales** para las facturas que contienen el artículo y **Esperado** para el arqueo de la sesión; la nota del PDF/CSV lo aclara (§10.3). |
+| Una sesión aparece en una **Sucursal** distinta de la que se abrió | El filtro **Sucursal** usa la sucursal **actual** del terminal de la sesión; si el terminal se reasignó de sucursal, sus sesiones históricas cuentan en la sucursal actual. | Revise a qué sucursal pertenece hoy el terminal de la sesión; para el histórico por sucursal de origen, use el detalle de la sesión. |
+| La venta falla por la **serie del terminal** (inactiva, vencida o de otra sucursal al momento de vender) | El motor de series valida vigencia/tipo/sucursal al vender; si la serie configurada dejó de ser válida, rechaza la venta con su 400 y no se registra. | Corrija la **Serie de facturación** del terminal en **Terminales POS** (o déjela en **Serie automática (motor)**) y reintente. |
 | No aparece el botón **Movimiento de caja** | No hay caja abierta en la terminal, o el usuario no tiene `pos:create`. | Abra caja (§3) o revise el rol; el botón solo aplica con sesión abierta. |
 | No aparece **Registrar movimiento** en el detalle | La sesión está **cerrada**: el detalle es de solo lectura. | Es el comportamiento esperado; los movimientos de una sesión cerrada no se registran ni anulan. |
 | No veo el esperado/desglose en mi caja abierta | **Arqueo ciego** activo y usuario sin `pos:supervisor`. | Es el comportamiento esperado: cuente y cierre; el Z publica el resultado. El supervisor sí ve el arqueo (§9). |
@@ -2162,8 +2410,12 @@ día. Es opcional y se configura por empresa.
 | «La sucursal (branchId) es obligatoria.» al registrar un movimiento | La terminal de la sesión no tiene sucursal asignada (terminal legada); el movimiento no se registra. | Asigne una **sucursal** a la terminal en **Terminales POS** y reintente. |
 | «El motivo del movimiento de caja es obligatorio» / «El motivo de la anulación del movimiento es obligatorio» / «El importe del movimiento de caja debe ser mayor que cero (mínimo 0,01)» | Faltó el motivo o el importe no es mayor que cero. | Escriba el **Motivo** y un **Importe** mayor a cero antes de guardar. |
 | «Debes configurar el tipo de cambio USD → BOB para hoy antes de operar» / popup «Tipo de cambio del día requerido» | Falta la tasa del día de la moneda secundaria. | Cárguela en **Tesorería → Tipos de Cambio** y reintente; el popup ofrece el acceso directo. |
-| «La venta POS requiere un almacén (warehouseId)» | El usuario no tiene almacén por defecto. | Asigne **Almacén por defecto** en la ficha del usuario (de la sucursal del terminal). |
-| «El almacén no pertenece a la sucursal del documento» | El almacén por defecto es de otra sucursal. | Corrija el almacén del usuario o la sucursal del terminal. |
+| «La venta POS requiere un almacén (warehouseId)» | La terminal no tiene almacén configurado y el usuario no tiene almacén por defecto. | Asigne **Almacén por defecto** en la ficha del usuario (de la sucursal del terminal) o configure el **Almacén** en la terminal (§2). |
+| «El almacén no pertenece a la sucursal del documento» | El almacén es de otra sucursal. | Corrija el almacén del usuario, el de la terminal o la sucursal del terminal. |
+| «La terminal POS tiene configurado el almacén "<código> (<nombre>)"; la venta debe usar ese almacén.» / «La línea <n> pide el almacén (ID <id>); la terminal POS tiene configurado el almacén "<código> (<nombre>)" y la venta debe usar ese almacén.» | Se intentó vender (por API o con una línea que sobrescribe el almacén) con un almacén distinto al configurado en la terminal. | Use el **almacén de la terminal** (el POS lo toma solo); si la línea trae otro almacén, quítelo o cambie la configuración de la terminal en **Terminales POS**. |
+| Al guardar un terminal: «El almacén "…" pertenece a la sucursal …; el terminal es de la sucursal …. Seleccione un almacén de la sucursal del terminal.» / «La serie "…" pertenece a la sucursal …; el terminal es de la sucursal …. Use una serie global o de la sucursal del terminal.» | El almacén o la serie configurados son de otra sucursal. | Elija un almacén de la sucursal del terminal y una serie global o de esa sucursal; al cambiar la sucursal, la pantalla limpia los incompatibles. |
+| Al guardar un terminal: «El almacén "…" está inactivo…» / «La serie "…" está inactiva…» / «La serie "…" no es de facturación (tipo …)…» / «El almacén (ID …) no existe en este tenant.» / «La serie de facturación (ID …) no existe en este tenant.» | El almacén o la serie elegidos no existen, están inactivos o la serie no es `SALE_INVOICE`. | Elija un **almacén activo** de la sucursal y una **serie `SALE_INVOICE` activa** (de la sucursal o global); o deje el campo vacío para usar la precedencia por defecto. |
+| Al editar un terminal: «El almacén guardado ya no está activo o no es de la sucursal del terminal: elige otro o «Sin almacén (usar el del usuario)».» / «La serie guardada ya no está activa o no es de la sucursal del terminal: elige otra o «Serie automática (motor)».» | El almacén o la serie guardados dejaron de ser válidos para la sucursal del terminal; el formulario **bloquea el guardado**. | Elija otro almacén/serie vigentes o los valores por defecto; el servidor revalida al guardar. |
 | No deja vender: stock insuficiente | El artículo no tiene stock disponible en el almacén para la cantidad/UoM pedida. | Verifique stock/almacén (cap. 08); use la cantidad disponible o **factura con entrega pendiente** si el stock llegará con la entrega (y coordine la entrega). |
 | «El pago (Bs …) es insuficiente para el total de la venta (Bs …)» | Suma de pagos menor que el total. | Agregue un medio de pago o suba el monto. |
 | «El pago (Bs …) excede el total de la venta (Bs …)…» | Escribió de más en **Monto**. | Escriba en **Monto** lo que cubre la venta y en **Recibido** lo que entregó el cliente; el cambio se calcula solo. |
@@ -2177,7 +2429,7 @@ día. Es opcional y se configura por empresa.
 | «El pago QR requiere una referencia para conciliar.» | Faltó la **Referencia \*** del pago **QR** (o quedó en blanco / solo espacios). | Escriba el N° de operación en **Referencia \***; el POS no envía el cobro sin ella y el backend la recorta y rechaza si queda vacía. |
 | «El pago QR está deshabilitado en la configuración del POS.» / no aparece el botón **QR** | El ajuste **Permitir pago QR** (`posQrEnabled`) está desactivado. | Actívelo en **Ajustes → POS**, sección **POS — Pago QR** (§5.8), o cobre con otro medio. |
 | «El motivo de la excepción de crédito es obligatorio» / «La excepción de crédito requiere autorización de supervisor con motivo» / «La excepción requiere motivo y credenciales de supervisor.» | Con política `block` y exceso de cupo, faltó el **Motivo de la excepción** o las credenciales del supervisor. | Complete **Motivo de la excepción**, **Usuario del supervisor** y **Contraseña** y pulse **Autorizar excepción (supervisor)**; se piden **siempre** ambos (§5.6). |
-| «El supervisor no tiene permiso para autorizar excepciones de crédito (credit:override).» | El supervisor existe pero su rol **no tiene `credit:override`** (o no tiene `pos:supervisor`). | Llame a un `POS_SUPERVISOR` con `credit:override` o a un administrador `*:*`; en un tenant existente el rol puede no tenerlo (no se backfillea): re-siembre o use el admin. Vea §12 y cap. 05. |
+| «El supervisor no tiene permiso para autorizar excepciones de crédito (credit:override).» | El supervisor existe pero su rol **no tiene `credit:override`** (o no tiene `pos:supervisor`). | Llame a un `POS_SUPERVISOR` con `credit:override` o a un administrador `*:*`; la migración 1.4 lo backfillea en los `POS_SUPERVISOR` existentes; si faltara, re-siembre o use el admin. Vea §12 y cap. 05. |
 | «El cliente supera su límite de crédito: no se puede crear …» (con límite, consumo, disponible y exceso) | La política es **`block`** y el crédito excede el **cupo disponible** del cliente; se confirmó sin autorización de excepción. | Cobre una parte mayor, reduzca el crédito, registre el cobro que libera cupo o pida la **autorización de excepción** (motivo + supervisor con `credit:override`). |
 | «Ya existe un cliente con el documento/NIT <nit>: <code> — <name>» (409, en el modal «Nuevo cliente») | Ya existe un socio con ese NIT/documento en la empresa; el POS **no** crea el cliente. | Busque y seleccione al cliente existente o corrija el documento; no se crea un duplicado. |
 | «El documento/NIT del cliente es obligatorio» / «El NIT / documento es obligatorio.» | Faltó el NIT/documento en «+ Nuevo cliente». | Complete **NIT / Documento** (§5.1). |
@@ -2186,12 +2438,12 @@ día. Es opcional y se configura por empresa.
 | No aparece **«+ Nuevo cliente»** | El usuario no tiene `pos:create` (el `CAJERO` lo trae). | Asigne un rol con `pos:create`; el alta rápida usa `POST /pos/customers` y no requiere `partners:create`. |
 | «No se pudo crear el cliente. Intenta de nuevo.» en el modal **«Nuevo cliente»** | Falló la llamada al servidor (red, sesión o error inesperado); el mensaje del backend no vino. | Reintente; si persiste, revise la conexión/sesión o el log del servidor. El carrito se conserva. |
 | «El descuento manual de la línea <n> (<pct>%) supera el tope del cajero (<cap>%): requiere autorización de supervisor (discounts:authorize).» | El descuento **manual** de la línea supera `posLineDiscountMaxPct` y se confirmó sin autorización. | Pida la **Autorización de excepción** a un supervisor con `pos:supervisor` + `discounts:authorize` (motivo opcional) o baje el descuento al tope. El descuento automático no cuenta contra el tope. |
-| «El supervisor no tiene permiso para autorizar descuentos manuales sobre el tope (discounts:authorize).» | El supervisor existe pero su rol no tiene `discounts:authorize` (o no tiene `pos:supervisor`). | Llame a un `POS_SUPERVISOR` con `discounts:authorize` o a un administrador `*:*`; en un tenant existente el rol puede no tenerlo (no se backfillea): re-siembre o use el admin (§12). |
+| «El supervisor no tiene permiso para autorizar descuentos manuales sobre el tope (discounts:authorize).» | El supervisor existe pero su rol no tiene `discounts:authorize` (o no tiene `pos:supervisor`). | Llame a un `POS_SUPERVISOR` con `discounts:authorize` o a un administrador `*:*`; la migración 1.4 lo backfillea en los `POS_SUPERVISOR` existentes; si faltara, re-siembre o use el admin (§12). |
 | «La línea <n>: el descuento porcentual (discountPct) debe estar entre 0 y 100.» / «La línea <n>: el descuento por monto no puede ser negativo.» / «La línea <n>: el descuento (Bs <monto>) supera el bruto de la línea (Bs <bruto>).» | El descuento manual de la línea es inválido (fuera de rango o mayor que el bruto). | Corrija el `%` o el **Monto** del descuento; el backend revalida al confirmar. |
 | «La línea <n> pide un precio manual sin motivo: el cambio de precio exige motivo.» | Se pidió `priceOverride` sin **Motivo del precio manual** (o el motivo quedó en blanco). | Complete **Motivo del precio manual** en «Cambiar precio (supervisor)»; el motivo es obligatorio. |
 | «La línea <n> pide un precio manual, pero el precio debe ser un número mayor a cero.» | El **Nuevo precio** no es un número > 0. | Escriba un precio mayor que 0. |
 | «La línea <n> pide un precio manual y su usuario no tiene el permiso sales:price-override; requiere autorización de supervisor.» | Un usuario sin `sales:price-override` intentó fijar el precio (por API) sin supervisor. | Llame a un supervisor con `pos:supervisor` + `sales:price-override` (o admin `*:*`); el cajero no puede fijar precios por UI ni por API. |
-| «El supervisor no tiene permiso para autorizar precios manuales (sales:price-override).» | El supervisor existe pero su rol no tiene `sales:price-override` (o no tiene `pos:supervisor`). | Llame a un `POS_SUPERVISOR` con `sales:price-override` o a un administrador `*:*`; en un tenant existente el rol puede no tenerlo (no se backfillea): re-siembre o use el admin (§12). |
+| «El supervisor no tiene permiso para autorizar precios manuales (sales:price-override).» | El supervisor existe pero su rol no tiene `sales:price-override` (o no tiene `pos:supervisor`). | Llame a un `POS_SUPERVISOR` con `sales:price-override` o a un administrador `*:*`; la migración 1.4 lo backfillea en los `POS_SUPERVISOR` existentes; si faltara, re-siembre o use el admin (§12). |
 | No se puede editar el precio de la línea (el cajero lo ve solo lectura) | Es el comportamiento esperado: el precio está bloqueado para el cajero. | Use **«Cambiar precio (supervisor)»** con **Nuevo precio**, **Motivo del precio manual** y supervisor (§5.3). |
 | Con descuento sobre el tope, **Completar Venta** sigue deshabilitado o no aparece «Excepción autorizada por <usuario>.» | Falta la autorización del descuento o alguna credencial/motivo requerido; o cambió el descuento/cliente y la autorización se invalidó. | Complete **Usuario del supervisor**, **Contraseña** y, si corresponde, **Motivo del descuento (opcional)** y pulse **Autorizar excepción (supervisor)**; si cambió el valor, vuelva a autorizar (§5.3). |
 | «Hay descuentos manuales por encima del tope: autoriza la excepción (supervisor).» (aviso al intentar completar) / «La excepción requiere credenciales de supervisor.» | Se intentó confirmar con un descuento manual sobre el tope sin la autorización activa o sin las credenciales del supervisor. | Autorice la excepción en el checkout con **Usuario del supervisor** y **Contraseña** (el motivo es opcional) o baje el descuento al tope (§5.3). |
@@ -2270,7 +2522,8 @@ día. Es opcional y se configura por empresa.
 8. Confirme **Cerrar caja**. El sistema recalcula y persiste el arqueo; se abre el **detalle** de
    la sesión cerrada.
 9. Pulse **Imprimir cierre (Z)** (primera impresión, sin sello) y guarde/archive el PDF del turno.
-   Si necesita otra copia, use **Reimprimir cierre (Z)**: la copia lleva el sello
+   El Z sale en el **formato del terminal** (**Rollo** o **Carta**; sin formato configurado,
+   **rollo**). Si necesita otra copia, use **Reimprimir cierre (Z)**: la copia lleva el sello
    **REIMPRESIÓN N° …** y queda trazada (§8.5).
 10. Verifique en el detalle: **ventas totales**, **efectivo esperado** (con movimientos,
     incluidos los **reembolsos de abono**), **contado**, **diferencia**, **movimientos de caja**
@@ -2286,11 +2539,13 @@ día. Es opcional y se configura por empresa.
 
 ---
 
-## 15. Lo que todavía no está (incremento 1.4 y Fase 2)
+## 15. Lo que todavía no está (Fase 2 y límites declarados)
 
-Para evitar expectativas equivocadas, esto **no** está disponible en la versión actual (Fase 0,
-incrementos 1.1 «caja completa», 1.2-a «post-venta financiera», 1.2-b «post-venta física y
-reembolsos», 1.3-a «cobro con pago parcial, crédito/fiado y QR» y 1.3-b «cliente y descuentos»):
+Con el **Incremento 1.4** queda **cerrada la Fase 1** del POS genérico estándar. Para evitar
+expectativas equivocadas, esto **no** está disponible en la versión actual (Fase 0 e incrementos
+1.1 «caja completa», 1.2-a «post-venta financiera», 1.2-b «post-venta física y reembolsos»,
+1.3-a «cobro con pago parcial, crédito/fiado y QR», 1.3-b «cliente y descuentos» y 1.4
+«terminal, roles y reportes»):
 
 | Capacidad | Estado / alternativa |
 |---|---|
@@ -2307,16 +2562,23 @@ reembolsos», 1.3-a «cobro con pago parcial, crédito/fiado y QR» y 1.3-b «cl
 | **Anticipo nuevo o financiación en cuotas** desde el POS | No: **Abono del cliente** solo aplica un anticipo existente; los anticipos se crean en **Cobros** y los términos de pago son los de la factura/ERP |
 | **Devolución de un pago QR** | No: **Devolver abono** admite **Caja (efectivo)** o **Transferencia (banco)**; el QR no es un destino de reembolso |
 | **Política `warn` que bloquee** | No: `warn` avisa y **permite**; bloquea **`block`**; `off` **no evalúa** el cupo |
-| **Backfill de `credit:override`, `discounts:authorize` y `sales:price-override` en roles `POS_SUPERVISOR` existentes** | No: los roles ya creados no se actualizan por migración; autoriza el admin `*:*` o se **re-siembra** el tenant. Además esos permisos no se muestran en `/roles` |
 | **Tope de descuento por cajero individual** | No: el ajuste **Tope de descuento manual por cajero (%)** (`posLineDiscountMaxPct`) es **por empresa (tenant)**; el nombre describe que mide el descuento manual del cajero. Ampliable en un incremento futuro |
 | **Descuento manual de cabecera desde el POS** | No: el POS solo captura descuento **manual de línea**; el descuento de cabecera de los documentos del ERP (cotizaciones/pedidos/facturas) no se captura en el POS y su política (`headerDiscountMaxPct`) es aparte |
 | **Columnas de auditoría del precio manual en la factura** | No: el precio original (resuelto), el autorizado, el motivo y el autorizador quedan en `AuditLog` (`priceOverrides`); no se agregan columnas a la factura. El ticket/PDF muestra el precio autorizado |
 | **Edición del maestro de socios desde el POS** | No: el alta rápida solo crea el mínimo; editar la ficha, el cupo o las cuentas se hace en **Datos Maestros → Partners** |
-| **Migración de esquema** en 1.3-a y 1.3-b | No hay: se usan columnas y motores existentes (factura, CxC, cupo, cobros, partners) |
-| **E2E UI nuevo** en 1.3-a y 1.3-b | No: la cobertura de UI es Karma; no se agrega un E2E de interfaz en estos incrementos |
-| Terminal con almacén/serie/formato de impresión por terminal | Incremento 1.4 |
-| Offline | Fase 2 |
-| ESC/POS + cajón; venta en espera; lealtad/cupones/regalos; multi-moneda; QR bancario; e-facturación; verticales (restaurante/mesas, delivery) | Fase 2 / fuera de v1 |
+| **Filtro dedicado por método de pago** en el Reporte de caja | No se implementó: el desglose **Por método** ya muestra todos los métodos presentes (Efectivo, Tarjeta, Transferencia, QR, etc.); no hay un selector «Método» |
+| **Drill-down y reimpresión desde el Reporte de caja** | No: el reporte no abre la sesión ni reimprime su Corte X/Cierre Z; para el detalle o la reimpresión, abra la sesión en **Sesiones POS** |
+| **Migración destructiva** | No: en 1.3-a/1.3-b no hubo migración; en 1.4 las migraciones son **aditivas** (columnas opcionales de configuración del terminal y backfill de permisos de roles de sistema), sin tocar documentos históricos ni roles ajenos |
+| **E2E UI nuevo** en 1.3-a, 1.3-b y 1.4 | No: la cobertura de UI de estos incrementos es Karma; no se agrega un E2E de interfaz nuevo en estos lotes |
+| **Impresora física / ESC/POS + cajón** | Fase 2: la impresión es **PDF** desde el navegador, con formato **Rollo** o **Carta** por terminal |
+| **Offline** | Fase 2 |
+| **Venta en espera (aparcar carritos)** | Fase 2 |
+| **Lealtad / cupones / regalos** | Fase 2 |
+| **Multi-moneda en el POS** | Fase 2 (v1 opera en BOB; la tasa del día se exige igual) |
+| **QR bancario / pasarela** | Fase 2: el QR se registra con referencia y conciliación manual |
+| **E-facturación** | Fuera de v1 |
+| **Verticales** (restaurante/mesas, talleres, delivery) | Fase 2 / fuera de v1 |
+| **Crear pedidos o cotizaciones desde el POS** | No: el POS consume pedidos y emite FVE/FRV; los pedidos y cotizaciones se crean en **Ventas → Documentos** |
 
 **Lo que sí existe hoy además de lo descrito:** el POS permite **cobrar en partes** (**pago
 parcial**), **vender a crédito (fiado)** a un cliente identificado y activo con **cupo** y
@@ -2339,9 +2601,16 @@ bancaria** (mapeo de Banco, conciliación manual), **devolver el abono** del cli
 **saldo a favor** aplicable o reembolsable, **cambio asistido** (**«Iniciar cambio (nueva
 venta)»**), **movimientos de caja** (§4), **arqueo ciego** (§9), **Corte X / Cierre Z** con
 movimientos (incluido **Reembolso de abono**) y **reimpresión sellada** (§8) y **Reporte de caja**
-(§10).
+(§10). Con el **Incremento 1.4** se agregan: **terminal con almacén, serie de facturación y
+formato de impresión** opcionales y con precedencia (§2), **formato del terminal** en el ticket y
+en el Corte X / Cierre Z (§5.9 y §8), **Reporte de caja** con filtros de **Sucursal**, **Estado de
+sesión** y **Producto** (además de Desde/Hasta, Terminal y Cajero), con CSV/PDF que reflejan los
+filtros (§10), la **guía de roles «quién puede qué»** (§12), el **catálogo de `/roles`** con
+`credit:override`, `discounts:authorize` y `sales:price-override` y el **backfill** de esos
+permisos en los `POS_SUPERVISOR` existentes (sin elevar al `CAJERO`). La **Fase 1** queda
+**cerrada**; lo que sigue es la **Fase 2**.
 
-> El detalle del incremento 1.4 y de la Fase 2 está en
+> El detalle de la Fase 1 y de la Fase 2 está en
 > [`docs/plans/plan-pos-estandar.md`](../plans/plan-pos-estandar.md). Lo que todavía no está
 > **no** debe anunciarse como disponible.
 
@@ -2353,9 +2622,10 @@ movimientos (incluido **Reembolso de abono**) y **reimpresión sellada** (§8) y
 - **Ventas (facturas, FRV, anulación, NC, devoluciones, cobros):** [capítulo 06](06-ventas.md).
 - **Tesorería (cobros, pagos, bancos, tasa del día):** [capítulo 10](10-tesoreria.md).
 - **Usuarios, roles y permisos:** [capítulo 05](05-usuarios-roles-permisos.md).
-- **Asientos contables (movimientos de caja, Reembolso de abono, NC parcial —que reutiliza el asiento de NC—, crédito/pago parcial/QR y descuento manual/precio manual autorizado):** [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §12, §13, §14 y §2.
-- **Flujos de documentos (los movimientos de caja y el `REFUND` no son documentos comerciales; cambio asistido = NC + venta nueva; crédito/pago parcial/QR = venta + cobros; alta rápida = socio en el maestro; descuento/precio = la misma venta):** [`FLUJOS_DOCUMENTOS.md`](../guides/FLUJOS_DOCUMENTOS.md).
-- **Plan del POS genérico estándar (Fase 0, incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b y plan del 1.4 / Fase 2):** [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
+- **Asientos contables (movimientos de caja, Reembolso de abono, NC parcial —que reutiliza el asiento de NC—, crédito/pago parcial/QR, descuento manual/precio manual autorizado y terminal con almacén/serie/formato —sin cambio de asiento—):** [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §12, §13, §14, §15 y §2.
+- **Flujos de documentos (los movimientos de caja y el `REFUND` no son documentos comerciales; cambio asistido = NC + venta nueva; crédito/pago parcial/QR = venta + cobros; alta rápida = socio en el maestro; descuento/precio = la misma venta; terminal = solo almacén del kardex y numeración de la serie configurada):** [`FLUJOS_DOCUMENTOS.md`](../guides/FLUJOS_DOCUMENTOS.md).
+- **Plan del POS genérico estándar (Fase 0 e incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b y 1.4; Fase 2):** [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
+- **Centro de ayuda de la aplicación:** temas del POS `pos-intro`, `pos-checkout`, `pos-customers`, `pos-discounts`, `pos-post-sale`, `pos-sessions-terminals`, `pos-cash-movements`, `pos-blind-count`, `pos-cash-report` y `pos-roles` («Roles y permisos del POS (quién puede qué)»); la ayuda de terminales resume la precedencia y las validaciones, y la del reporte los filtros y su límite (sin drill-down).
 
 ---
 

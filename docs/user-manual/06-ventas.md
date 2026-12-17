@@ -531,9 +531,10 @@ Cuando el saldo llega a cero, la factura pasa a **Cerrada**.
 
 Cada documento guardado tiene el botón **Imprimir** en el pie (o en la barra superior). Abre el PDF
 del documento con el membrete de la empresa (Perfil de la empresa → logo y datos fiscales) y el
-formato carta. El **ticket del POS** es el **PDF de la factura/FRV en formato rollo**; se obtiene
-desde el POS o desde la factura/FRV (capítulo 13). El POS no configura impresora ni formato
-ESC/POS en v1.
+formato carta. El **ticket del POS** es el **PDF de la factura/FRV** en el **formato de
+impresión del terminal** (**Rollo** o **Carta**; si el terminal no define formato, **rollo**); se
+obtiene desde el POS o desde la factura/FRV (capítulo 13). El POS no configura impresora física
+ni impresión ESC/POS en la Fase 1 (Fase 2).
 
 - El PDF se genera desde el servidor con los datos del documento; no requiere guardar de nuevo.
 - Si el navegador bloquea la ventana, aparece una barra de «ventana emergente bloqueada»: habilite las
