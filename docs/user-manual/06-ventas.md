@@ -341,6 +341,14 @@ Dto. Cabecera, Pagado y Estado**. La columna **PAGADO** admite dos lecturas: un 
   en la **FRV** (la factura de la entrega).
 - El pie muestra **Total descuentos aplicados**. El descuento no cambia el IVA por línea: se calcula
   sobre el neto de la línea y el IVA se recalcula con el indicador.
+- **En el POS:** el **descuento manual de línea** tiene un **tope por empresa**
+  (`posLineDiscountMaxPct`, `0` por defecto; el automático del motor no cuenta) y, si lo supera,
+  exige autorización de un supervisor con `pos:supervisor` + `discounts:authorize` y motivo
+  opcional; el POS **no** captura descuento de cabecera y la política `headerDiscountMaxPct` de
+  cabecera no cambia. El descuento de línea reduce la base y el IVA se recalcula sobre el neto,
+  igual que en cualquier documento; la autorización no cambia el asiento (deja traza en
+  `AuditLog`). Detalle en [cap. 13 §5](13-pos.md#5-vender) y
+  [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §14.
 
 ### 7.4 Moneda, tasa y «lista» de precios
 
@@ -351,7 +359,14 @@ Dto. Cabecera, Pagado y Estado**. La columna **PAGADO** admite dos lecturas: un 
 - **Lista de precios:** el precio de la línea se resuelve por el motor de precios (lista del cliente,
   precios especiales, descuentos por grupo). La columna **Precio lista (origen)** de la grilla
   muestra de dónde salió el precio; el vendedor puede modificarlo si su rol lo permite, y el cambio
-  queda registrado.
+  queda registrado. El cambio de precio exige el permiso **`sales:price-override`** (o `*:*`) y un
+  **motivo** (`priceOverride` + `priceOverrideReason`): sin `priceOverride` el precio del payload se
+  ignora y manda el motor; sin motivo el backend responde 400; sin permiso, 403. El POS reutiliza
+  esta misma política: el cajero no fija precios y el cambio lo autoriza un usuario con
+  `sales:price-override` (un supervisor con `pos:supervisor` + `sales:price-override`, o admin
+  `*:*`) y motivo obligatorio. Con `priceOverride`, el precio autorizado es el precio final: el
+  descuento automático del motor no se aplica encima (un descuento manual capturado sí)
+  ([cap. 13 §5](13-pos.md#5-vender)).
 
 ### 7.5 Servicio exento
 

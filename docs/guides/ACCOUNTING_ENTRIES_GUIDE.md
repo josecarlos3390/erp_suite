@@ -49,6 +49,17 @@
 > transferencia: **no hay cuenta QR propia** en 1.3-a. El **override** de crédito
 > (`credit:override` + motivo) solo deja `AuditLog` **`CREDIT_OVERRIDE`**: no cambia el asiento.
 > Ver **§13**.
+>
+> **Descuento manual y precio manual autorizado (Incremento 1.3-b del POS):** el POS **no agrega un
+> asiento propio**: la venta sigue siendo una **Sale Invoice** normal (§1). El **precio manual
+> autorizado** (`priceOverride`) es el precio de la línea: de ahí salen subtotal, IVA, total y el
+> asiento de venta; el **COGS y el kardex** de la FVE directa siguen al **costo promedio** (no al
+> precio de venta). El **descuento manual de línea** reduce la base y el IVA
+> se calcula sobre el neto (modo línea: el descuento no se desglosa en `SALES_DISCOUNT`). La
+> **autorización** del supervisor no cambia el asiento; la traza (precio original → autorizado,
+> descuento manual, tope, motivo y autorizador) vive en `AuditLog`. El **alta rápida de cliente**
+> (`POST /pos/customers`) crea un `Partner` con cuentas CxC/anticipo por defecto y **no genera
+> asiento propio**. Ver **§14**.
 
 ---
 
@@ -286,9 +297,11 @@ Línea 5:
 > Payment** (§10) con su asiento Dr Caja/Banco / Cr CxC. El **QR** usa `PaymentMethod.QR` y el
 > **mapeo de Banco** (`INCOMING_PAYMENT / BANK`), sin cuenta QR propia ni integración bancaria
 > (conciliación manual). El **override** de crédito deja `AuditLog` `CREDIT_OVERRIDE` y no cambia
-> el asiento (§13). Siguen planificados el alta rápida, el tope de descuento y el precio manual
-> (1.3-b); el reembolso en tarjeta y la pantalla combinada de cambio tampoco están. Ver
-> [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
+> el asiento (§13). En **1.3-b**, el **alta rápida de cliente** (crea el socio en el maestro, sin
+> asiento propio), el **descuento manual de línea con tope** y el **precio manual autorizado** se
+> documentan en §14: la venta sigue siendo la Sale Invoice normal y la autorización no cambia el
+> asiento (la traza va a `AuditLog`). Siguen planificados el reembolso en tarjeta y la pantalla
+> combinada de cambio; ver [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
 
 > ⚠️ **NC sobre factura YA COBRADA (abono / saldo a favor) — split CxC + Anticipo (2026-08-18):**
 > cuando la NC de venta supera la deuda pendiente de la factura (`debtCovered =
@@ -1198,7 +1211,110 @@ no bloquea; `off` no evalúa el cupo (el POS no inventa un límite).
 > Operación en el POS (métodos, totales, cupo, política y override):
 > [capítulo 13 · POS §5](../user-manual/13-pos.md#5-vender). Arqueo y reporte de caja:
 > [cap. 13 §8 y §10](../user-manual/13-pos.md#10-reporte-de-caja). Cobro del saldo:
-> [cap. 10 §2](../user-manual/10-tesoreria.md#2-cobros-de-clientes-pagos-recibidos).
+> [cap. 10 §2](../user-manual/10-tesoreria.md#2-cobros-de-clientes-pagos-recibidos). Descuento
+> manual y precio manual autorizado: **§14**.
+
+---
+
+### **14. POS SALE — DESCUENTO MANUAL CON TOPE Y PRECIO MANUAL AUTORIZADO (Incremento 1.3-b)**
+
+**Momento:** al confirmar la venta en el POS (`POST /pos`). El POS **no tiene un asiento propio**:
+sigue siendo una **Sale Invoice** normal (§1) —con el mismo asiento **Dr CxC / Cr Ventas + IVA**
+en la FVE directa o el de la FRV— y el mismo kardex. Lo que cambia es **con qué importe** se arma
+la línea cuando hay un **descuento manual** o un **precio manual autorizado**.
+
+| Pieza | Efecto en la línea | Asiento / kardex | Traza |
+|---|---|---|---|
+| **Descuento manual de línea** (el que teclea el cajero: `%` o monto) | Se aplica con el mismo motor de línea (`calcLineWithIndicator`); la base y el IVA se calculan sobre el neto de la línea, como cualquier descuento de línea | **El asiento no cambia por la autorización**: la venta se contabiliza por el total ya descontado (en modo línea el ingreso va al neto y el débito fiscal se calcula sobre la base neta; el descuento **no** se desglosa en `SALES_DISCOUNT`) | `AuditLog` **`CREATE`** de la venta: `changes.after.discountOverrides` (por línea: `lineNum`, `itemCode`, `descuentoPct`, `topePct`, `motivo` si vino, `autorizadoPor`) y `changes.reason` |
+| **Descuento manual sobre el tope** (`posLineDiscountMaxPct`) | Mismo tratamiento contable que cualquier descuento de línea; el **tope** no es un asiento distinto, solo una regla de autorización | Igual que el descuento manual: **sin asiento adicional**; el asiento sale del total ya descontado | Misma traza de `discountOverrides`; la autorización del supervisor con `discounts:authorize` queda en `autorizadoPor` (y en `changes.reason`) |
+| **Precio manual autorizado** (`priceOverride`) | El **precio autorizado** gana al resuelto por el motor: la línea se arma con él y de ahí salen subtotal, IVA y total; si además lleva descuento manual, se aplica **encima** del precio autorizado. Con `priceOverride`, el precio autorizado es el precio final: el **descuento automático** de esa línea **deja de aplicarse** (el POS lo limpia al fijar el precio) | **Dr CxC / Cr Ventas + IVA** por el **total autorizado**; el **COGS y el kardex** de la FVE directa siguen al **costo promedio** (la cantidad no cambia; el precio de venta no cambia el costo); no cambia el mapeo de cuentas ni el motor | `AuditLog` **`CREATE`** de la venta: `changes.after.priceOverrides` (por línea: `precioOrigen` = precio **por unidad** que habría aplicado el motor —con su descuento automático, si lo tenía—, `precioAplicado` = precio autorizado, `motivo`, `autorizadoPor`) y `changes.reason` |
+| **Alta rápida de cliente** (`POST /pos/customers`) | **No toca la línea ni el asiento**: crea el socio en el maestro con nombre, NIT/documento, teléfono y email | **Sin asiento propio**: es un `Partner` (tipo cliente) con cuentas CxC/anticipo por defecto, condición de pago Contado e indicador de impuesto por defecto; el asiento de la venta es el de siempre | `AuditLog` **`CREATE` / `Partner`** (la fila del alta se escribe fuera de la transacción del socio: límite declarado) |
+
+**Cómo se arma (descuento manual)**
+
+1. El **descuento automático** (grupos, acuerdos, listas, ofertas) lo resuelve el motor de precios y
+   se materializa como descuento de línea cuando el payload **no** trae descuento propio (BO). El
+   **automático no cuenta** contra el tope.
+2. El **descuento manual** es el que envía el payload de la línea (`discountPct` o `discountAmt`).
+   El backend mide su **% efectivo**: el `%` capturado; o, si es por monto, `monto ÷ (precio base ×
+   cantidad) × 100`, acotado al bruto. Si supera `posLineDiscountMaxPct` (`+ 1e-9`), exige
+   autorización de un supervisor con `pos:supervisor` + `discounts:authorize` (o `*:*`); el
+   **motivo** (`discountOverrideReason`) es opcional. Sin autorización, la venta no se registra
+   (403); el cajero no tiene `discounts:authorize`.
+3. La autorización queda en `AuditLog`; el asiento y el IVA se calculan igual que sin autorización:
+   **la autorización no cambia el asiento**.
+4. El descuento manual de línea **no** es el descuento de cabecera del ERP: el POS no captura
+   descuento de cabecera, y el tope `posLineDiscountMaxPct` es independiente del
+   `headerDiscountMaxPct` de cabecera. El descuento de cabecera sigue con su propia política
+   (`discounts:authorize` y su tratamiento de `SALES_DISCOUNT`/`SALES_DISCOUNT_TAX` en modo
+   cabecera).
+
+**Cómo se arma (precio manual autorizado)**
+
+1. Sin `priceOverride`, el `price` que envíe la pantalla **se ignora**: manda el motor de precios.
+   Un cajero no puede fijar un precio arbitrario por API.
+2. Con `priceOverride: true` el backend exige **motivo** (`priceOverrideReason`, 400 si falta o
+   queda en blanco) y un **precio > 0** (400), y un autorizador con `sales:price-override` (o
+   `*:*`): el **supervisor** con `pos:supervisor` si vienen sus credenciales; si el vendedor no
+   tiene el permiso y no hay supervisor, 403. El checkout del POS pide **siempre** el motivo para
+   «Cambiar precio (supervisor)»; las credenciales de supervisor solo cuando el usuario que captura
+   no tiene `sales:price-override` (con el permiso o `*:*` basta el motivo).
+3. El precio autorizado se usa en la línea y en **subtotal, IVA, total y asiento de venta**; el
+   **kardex/COGS** de la FVE directa sigue al costo promedio (la cantidad no cambia). En el
+   ticket/PDF el precio unitario de la línea es el autorizado. La traza del precio **original**,
+   el **autorizado**, el **motivo** y el **autorizador** queda en `AuditLog` (`priceOverrides`),
+   **sin columnas nuevas** en la factura. El «original» es el precio **por unidad** que habría
+   aplicado el motor antes del cambio: en una línea con **descuento automático**, el precio base
+   por unidad menos ese descuento (el `resolved.price`); en una con **descuento manual**, el precio
+   base, porque el descuento manual corre aparte.
+4. El **descuento automático** del motor **no se aplica** sobre el precio autorizado: el precio
+   autorizado es el precio final de la línea. Si la línea lleva además un **descuento manual**, el
+   descuento se calcula **sobre el precio autorizado**; si el descuento manual supera el tope, se
+   aplica la regla de descuento (puede requerir autorización adicional, que puede dar el mismo
+   supervisor).
+
+**Supervisor combinado.** Una misma venta puede necesitar hasta tres autorizaciones: crédito
+(`credit:override`), descuento sobre el tope (`discounts:authorize`) y precio manual
+(`sales:price-override`). Un **mismo supervisor** con `pos:supervisor` puede autorizarlas todas con
+sus credenciales; el backend valida las credenciales una vez y exige **cada** permiso que la venta
+necesite. Si le falta alguno, responde **403 nombrando el permiso**. El cajero no puede autorizar
+ninguna de las tres con sus credenciales.
+
+**Ejemplo (precio manual).** Línea de 2 unidades con precio resuelto Bs 100,00: el supervisor
+autoriza precio Bs 80,00 con motivo «acuerdo comercial». La línea se arma con Bs 80,00 (2 × 80 =
+160,00) y el IVA y el total salen de ese importe; el asiento de venta (Dr CxC / Cr Ventas + IVA)
+y se contabiliza por ese total; en FVE directa, el kardex/COGS se mueven por la cantidad al costo
+promedio (el precio autorizado no cambia el costo). En `AuditLog` queda `precioOrigen`
+100,00 → `precioAplicado` 80,00, el motivo y el supervisor. La factura **no** gana columnas: el
+ticket muestra el precio autorizado (Bs 80,00). Si la línea lleva además un descuento manual, la
+base y el IVA se calculan sobre el precio autorizado ya descontado.
+
+**Lo que no cambia**
+
+- **IVA y libros:** el descuento de línea reduce la base y el IVA se recalcula sobre el neto, como
+  en cualquier descuento de línea del ERP; el precio autorizado simplemente es el precio de la
+  línea. No hay una segunda aritmética de impuestos ni un asiento propio del POS.
+- **Mapeo contable:** las cuentas de la venta son las de siempre (`Ventas`, `IVA — Débito Fiscal`,
+  `CxC`, `COGS`, `Inventario`). El descuento manual no crea cuentas nuevas. El **COGS y el kardex**
+  de la FVE directa siguen al **costo promedio**; el precio manual autorizado cambia el importe de
+  la venta y del asiento, no el costo de la mercadería ni la cantidad.
+- **Arqueo y cobros:** el descuento y el precio cambian el **total** de la venta (y por tanto lo
+  que se cobra y, si hay efectivo, el esperado); **no** cambian cómo se cobra ni cómo se arquea.
+  El crédito, si lo hay, es el saldo sobre el total ya descontado/autorizado.
+- **Socio:** el alta rápida crea un socio normal (con sus cuentas CxC/anticipo por defecto) en el
+  maestro; no hay un «cliente POS» paralelo ni una cuenta contable propia.
+
+**Límites declarados (1.3-b):** el tope de descuento manual es **por empresa (tenant)**, no por
+cajero individual; solo existe descuento **manual de línea** (no hay descuento manual de cabecera
+nuevo en el POS); el descuento automático del motor no se toca; la traza del precio manual y del
+descuento sobre el tope vive en `AuditLog` (sin columnas nuevas en la factura); el alta rápida
+solo captura nombre/NIT/teléfono/email (sin cupo, cuentas, tipo ni condiciones) y el POS no edita
+el maestro; sin migración de esquema; sin E2E UI nuevo.
+
+> Operación en el POS (alta rápida, descuento con tope, precio manual y autorización):
+> [capítulo 13 · POS §5](../user-manual/13-pos.md#5-vender). Roles y permisos:
+> [cap. 05](../user-manual/05-usuarios-roles-permisos.md) y
+> [cap. 13 §12](../user-manual/13-pos.md#12-roles-cajero-pos_supervisor-y-administrador).
 
 ---
 
@@ -1304,6 +1420,9 @@ Cada línea de asiento DEBE incluir:
 | **POS Cash Movement — Reembolso de abono** (`REFUND`) | ❌ **No genera asiento propio** | Enlaza el asiento `ADVANCE_REFUND` del reembolso: Dr Anticipo de clientes / Cr Caja (o Banco si es transferencia) | Anticipo de clientes, Caja/Banco; afecta el arqueo aunque la contabilidad esté inactiva |
 | **POS — venta con pago parcial y crédito (fiado)** (1.3-a) | ✅ Sí (la venta); el crédito **no** genera asiento | La venta es una **Sale Invoice** normal (§1): Dr CxC (total) / Cr Ventas + IVA; los pagos parciales son **Incoming Payment** (§10): Dr Caja/Banco / Cr CxC; el **crédito no genera cobro ni asiento** (queda en CxC y la factura OPEN con saldo) | CxC, Ventas, IVA, Caja/Banco |
 | **POS — cobro QR** (1.3-a) | ✅ Sí | **Incoming Payment** con `PaymentMethod.QR`: Dr Banco (mapeo `INCOMING_PAYMENT / BANK`) / Cr CxC; la cuenta es la de Banco, no hay cuenta QR propia | Banco, CxC |
+| **POS — descuento manual de línea y descuento sobre el tope** (1.3-b) | ✅ Sí (la venta), con el total ya descontado | La venta es una **Sale Invoice** normal (§1) por el total descontado; el descuento de línea (manual o automático) reduce la base y el IVA se calcula sobre el neto (modo línea, sin `SALES_DISCOUNT`); la **autorización** (`discounts:authorize`) **no cambia el asiento**: solo deja traza en `AuditLog` (`discountOverrides`) | CxC, Ventas, IVA; (COGS/Inventario si es FVE directa) |
+| **POS — precio manual autorizado** (1.3-b) | ✅ Sí (la venta), con el **precio autorizado** | La venta es una **Sale Invoice** normal (§1) por el **total autorizado** (Dr CxC / Cr Ventas + IVA); el **COGS y el kardex** de la FVE directa siguen al **costo promedio** (la cantidad no cambia); la traza `precioOrigen → precioAplicado`, motivo y autorizador queda en `AuditLog` (`priceOverrides`), **sin columnas nuevas** | CxC, Ventas, IVA, COGS, Inventario |
+| **POS — alta rápida de cliente** (`POST /pos/customers`) (1.3-b) | ❌ **No genera asiento** | Crea un `Partner` (tipo cliente) con cuentas CxC/anticipo por defecto, condición Contado e indicador de impuesto por defecto; no hay asiento ni documento comercial nuevos | — (solo maestro de socios; `AuditLog` `CREATE`/`Partner`) |
 
 \* *Delivery Order solo si no está facturado*
 
@@ -1328,6 +1447,16 @@ Cada línea de asiento DEBE incluir:
 > crédito (`credit:override` + motivo) deja `AuditLog` `CREDIT_OVERRIDE` y **no cambia el
 > asiento**. El IVA y los libros no cambian por el método. Ver §13 y
 > [cap. 13 §5](../user-manual/13-pos.md#5-vender).
+>
+> **Descuento manual y precio manual del POS (1.3-b):** no agregan un asiento nuevo ni una cuenta
+> nueva. El **descuento manual de línea** reduce la base y el IVA se calcula sobre el neto; el
+> **precio manual autorizado** es el precio de la línea y de ahí salen subtotal, IVA, total y
+> asiento de venta; el kardex/COGS de la FVE directa sigue al costo promedio. La **autorización**
+> del supervisor (descuento sobre el tope, precio manual o
+> excepción de crédito) **no cambia el asiento**: la traza (precio original → autorizado, `%`
+> manual, tope, motivo y autorizador) queda en `AuditLog`; no hay columnas nuevas en la factura.
+> El **alta rápida de cliente** crea un socio con cuentas por defecto y no genera asiento. Ver §14
+> y [cap. 13 §5](../user-manual/13-pos.md#5-vender).
 
 ---
 

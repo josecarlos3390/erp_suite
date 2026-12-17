@@ -256,8 +256,9 @@ permite **generar ajustes** si hace falta.
 > **Alcance.** Esta sección resume la caja y el POS; el detalle operativo del capítulo está en
 > [**13 · POS**](13-pos.md). El POS es **genérico**; están vigentes la **Fase 0**, el
 > **Incremento 1.1 «caja completa»**, el **Incremento 1.2-a «post-venta financiera»** y el
-> **Incremento 1.2-b «post-venta física y reembolsos»** y el **Incremento 1.3-a «cobro con pago
-> parcial, crédito/fiado y QR»**: **movimientos de caja** (incluido el **Reembolso de abono** en el
+> **Incremento 1.2-b «post-venta física y reembolsos»**, el **Incremento 1.3-a «cobro con pago
+> parcial, crédito/fiado y QR»** y el **Incremento 1.3-b «cliente y descuentos»**:
+> **movimientos de caja** (incluido el **Reembolso de abono** en el
 > arqueo), **arqueo ciego**, **Corte X / Cierre Z** con movimientos y **reimpresión sellada**,
 > **reporte de caja** (5 tipos de movimiento), **NC parcial desde el POS** (regla anular vs NC por
 > plazo, **reingreso selectivo al stock** y saldo a favor), **cambio asistido**, **pago parcial y
@@ -265,12 +266,13 @@ permite **generar ajustes** si hace falta.
 > **no es un cobro** ni toca el cajón), **QR** con referencia obligatoria (sin integración
 > bancaria; mapeo de Banco), **Ajustes** (**Permitir pago QR** en la sección **POS — Pago QR** y la
 > **Política de crédito (fiado)** en **Crédito de clientes**, la misma del ERP) y la **excepción de
-> crédito** con supervisor y motivo (`credit:override`). Quedan
+> crédito** con supervisor y motivo (`credit:override`), **alta rápida de cliente** («+ Nuevo
+> cliente»), **descuento manual con tope** (`posLineDiscountMaxPct`) y **precio manual
+> autorizado**. Quedan
 > **fuera de esta edición (planificados o límites declarados)**: la devolución física de una
 > **FRV** desde el POS (se registra en **Ventas → Devoluciones**), el reembolso en **tarjeta** y la
-> pantalla combinada de cambio/venta automática; alta rápida de clientes, tope de descuento por
-> cajero y precio manual (incremento 1.3-b); y terminal con almacén/serie/impresión (incremento
-> 1.4). Ver [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
+> pantalla combinada de cambio/venta automática; y terminal con almacén/serie/impresión
+> (incremento 1.4). Ver [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
 
 ### 5.1 Terminales y sesiones de caja
 
@@ -354,6 +356,41 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
   **`CREDIT_OVERRIDE`**. El **crédito no toca el cajón** y **no es un cobro**; el saldo pendiente
   se cobra después en **Tesorería → Pagos Recibidos** (cap. 10 §2), no desde el POS en este
   incremento.
+- **Alta rápida de cliente («+ Nuevo cliente»):** junto al selector de cliente del POS (barra de
+  búsqueda), crea un socio mínimo en el maestro con **Nombre / Razón social** y **NIT / Documento**
+  obligatorios y **Teléfono** y **Email** opcionales; al guardar, el cliente queda **seleccionado**
+  en la venta.
+  Usa `POST /pos/customers` con **`pos:create`** (el cajero no necesita `partners:create`), delega
+  en el maestro (tipo cliente, **cuentas CxC/anticipo por defecto**, condición Contado e indicador
+  de impuesto por defecto) y **no** edita la ficha ni captura cupo, cuentas, tipo o condiciones.
+  Duplicado por NIT/documento → **409** `Ya existe un cliente con el documento/NIT <nit>: <code> —
+  <name>` (no crea). Deja `AuditLog` `CREATE`/`Partner`. Detalle en
+  [cap. 13 §5](13-pos.md#5-vender).
+- **Descuento manual con tope:** el **descuento automático** del motor de precios (grupos,
+  acuerdos, listas) **no cuenta** contra el tope; el **manual** de línea (el `%` o monto que
+  captura el cajero) se compara con el ajuste **Tope de descuento manual por cajero (%)**
+  (`posLineDiscountMaxPct`, `0..100`, **0 por defecto** → todo descuento manual exige supervisor).
+  Sobre el tope, el checkout activa **«Autorización de excepción»** de un supervisor con
+  **`pos:supervisor`** y **`discounts:authorize`** (motivo **opcional**, «Motivo del descuento
+  (opcional)»); sin autorización la venta no se completa (403) y las credenciales del cajero
+  responden 403. El descuento baja la base y el IVA se calcula sobre el neto; el total baja; la
+  **autorización no cambia el asiento** y queda en `AuditLog` (`discountOverrides`: líneas, `%`
+  manual, tope, motivo y autorizador). Solo existe descuento **manual de línea**; el POS no captura
+  descuento de cabecera. Detalle en [cap. 13 §5](13-pos.md#5-vender).
+- **Precio manual autorizado:** el campo de precio queda **bloqueado** para el cajero; el botón
+  **«Cambiar precio (supervisor)»** pide **Nuevo precio** (> 0), **Motivo del precio manual**
+  (obligatorio) y, si quien captura no tiene `sales:price-override`, las credenciales de un
+  supervisor con **`pos:supervisor`** y **`sales:price-override`** (o admin `*:*`; con el permiso
+  basta el motivo). Sin `priceOverride` el `price` se ignora y manda el motor; con
+  `priceOverride` sin permiso → **403**; sin motivo → **400**. El precio autorizado se aplica a la
+  línea, subtotal, IVA, total y **asiento de venta**; el ticket/PDF muestra el precio autorizado.
+  El **kardex/COGS** de la FVE directa sigue al costo promedio (la cantidad no cambia). El
+  **descuento automático** de esa línea deja de aplicarse (un descuento manual capturado sí se
+  calcula sobre el precio autorizado). La traza **precio original → precio autorizado, motivo y
+  autorizador** queda en `AuditLog`
+  (`priceOverrides`), **sin columnas nuevas** en la factura. Un **mismo supervisor** puede
+  autorizar crédito, descuento y precio en la misma venta; si le falta un permiso, 403 nombrando el
+  permiso. Detalle en [cap. 13 §5](13-pos.md#5-vender).
 - **QR:** método **QR** con **Referencia \*** obligatoria (N° de operación; se guarda **recortada**
   en el cobro; vacía o solo espacios se rechaza) y el aviso «QR: el POS registra el pago con su
   referencia; no hay integración bancaria ni
@@ -417,9 +454,8 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 
 > **Pendiente (no disponible aún):** la devolución física de una **FRV** desde el POS (se registra
 > en **Ventas → Devoluciones**), el **reembolso en tarjeta** desde el POS y la **pantalla
-> combinada de cambio/venta automática** (el cambio es asistido); alta rápida de clientes, tope
-> de descuento por cajero y precio manual autorizado por supervisor (incremento 1.3-b); y
-> terminal con almacén/serie/impresión (incremento 1.4). El detalle está en el
+> combinada de cambio/venta automática** (el cambio es asistido); y terminal con
+> almacén/serie/impresión (incremento 1.4). El detalle está en el
 > [capítulo 13](13-pos.md) y en el plan.
 
 > **Límites declarados:** el reembolso **en efectivo** desde el POS exige **caja abierta** (si no,
@@ -433,12 +469,20 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 > la entrega). El **crédito (fiado)** no es un método de cobro ni genera asiento ni toca el
 > arqueo: deja la factura **Abierta (`OPEN`)** con saldo en CxC y se cobra después desde **Cobros**
 > (Tesorería → Pagos Recibidos); el POS no cobra el saldo de una factura emitida, no crea ni edita
-> cupos o clientes en el checkout, no genera un anticipo nuevo y no ofrece financiación en cuotas
+> cupos ni la ficha del socio (el **alta rápida** solo crea el mínimo: nombre/NIT/teléfono/email),
+> no genera un anticipo nuevo y no ofrece financiación en cuotas
 > (los términos de pago son los de la factura/ERP). El **QR** no tiene integración bancaria ni
 > cuenta contable propia (mapeo de Banco) y su conciliación es manual. La política `warn` no
 > bloquea y `off` no evalúa el cupo. La excepción de crédito exige **supervisor + motivo** y queda
-> auditada; un `POS_SUPERVISOR` existente sin re-seed no tiene `credit:override` (el administrador
-> `*:*` sí autoriza).
+> auditada; un `POS_SUPERVISOR` existente sin re-seed no tiene `credit:override` (ni
+> `discounts:authorize`/`sales:price-override`); el administrador `*:*` sí autoriza. El **tope de
+> descuento manual** (`posLineDiscountMaxPct`) es **por empresa (tenant)**, no por cajero
+> individual, y **0 por defecto** implica que todo descuento manual exige supervisor; solo existe
+> descuento **manual de línea** (no hay descuento manual de cabecera en el POS) y el automático del
+> motor no cuenta contra el tope. El **precio manual** exige **motivo** y `sales:price-override`;
+> el cajero no lo fija por UI ni por API; la traza (precio original → autorizado, motivo y
+> autorizador) y la del descuento sobre el tope viven en `AuditLog` (sin columnas nuevas en la
+> factura) y **no cambian el asiento**.
 
 > Si su empresa no usa POS, estas pantallas pueden estar sin datos; no afectan la operatoria del
 > resto de los módulos.

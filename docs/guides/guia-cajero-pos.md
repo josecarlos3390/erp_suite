@@ -3,16 +3,16 @@
 > **Para quién es esta guía:** para quien opera la caja en el mostrador. No necesita saber
 > contabilidad ni configuración: aquí está lo que se hace antes, durante y después del turno.
 > Cubre la **Fase 0**, los **Incrementos 1.1 «caja completa»**, **1.2-a «post-venta financiera»**,
-> **1.2-b «post-venta física y reembolsos»** y **1.3-a «cobro con pago parcial, crédito/fiado y
-> QR»** del POS genérico estándar: **movimientos de caja** (incluido el **Reembolso de abono** en
+> **1.2-b «post-venta física y reembolsos»**, **1.3-a «cobro con pago parcial, crédito/fiado y
+> QR»** y **1.3-b «cliente y descuentos»** del POS genérico estándar: **movimientos de caja** (incluido el **Reembolso de abono** en
 > el arqueo), **arqueo ciego**, **Corte X / Cierre Z** con reimpresión sellada, **Reporte de
 > caja** para supervisores, **devolver / acreditar** (NC parcial con supervisor, **reingreso
 > selectivo al stock** y saldo a favor), **cambio asistido**, **pago parcial**, **venta a crédito
 > (fiado)** con cupo, política y autorización de excepción, y **cobro con QR** (referencia
-> obligatoria; sin integración bancaria). Lo que aún no está: devolución física de una **FRV**
+> obligatoria; sin integración bancaria), **alta rápida de cliente** («+ Nuevo cliente»),
+> **descuento manual con tope** y **precio manual autorizado por supervisor**. Lo que aún no está: devolución física de una **FRV**
 > desde el POS (se registra en **Ventas → Devoluciones**), reembolso en **tarjeta**, pantalla
-> combinada de cambio/venta automática, alta rápida de clientes y topes de descuento/precio
-> (incremento 1.3-b), integración bancaria del QR y terminal con almacén/serie/impresión
+> combinada de cambio/venta automática, integración bancaria del QR y terminal con almacén/serie/impresión
 > (incremento 1.4). El POS tampoco cobra el saldo de una factura con crédito ni crea anticipos
 > nuevos.
 >
@@ -58,12 +58,14 @@ Con la caja abierta ya puede **vender** (§3), **registrar movimientos de caja**
 ## 3. Vender (5 pasos)
 
 1. **Elija el cliente.** Si el POS ya muestra al **Consumidor final**, puede dejarlo así; si no,
-   seleccione el cliente. (Si el cliente no existe, pida que lo creen en **Datos Maestros →
-   Partners**; el alta rápida desde el POS todavía no está.) Para **vender a crédito (fiado)** el
-   cliente tiene que estar **identificado y activo**: al consumidor final no se le ofrece crédito.
+   seleccione el cliente. Si el cliente **no existe**, pulse **«+ Nuevo cliente»** y cárguelo en el
+   POS (nombre/razón social y NIT/documento obligatorios; teléfono y email opcionales; ver §4.5):
+   queda seleccionado en la venta. Para **vender a crédito (fiado)** el cliente tiene que estar
+   **identificado y activo**: al consumidor final no se le ofrece crédito.
 2. **Agregue los artículos:** búsquelos por nombre/código, pase el **lector de código de barras** o
    toque la tarjeta del producto. Ajuste **cantidad**, **unidad de medida**, **descuento**, **lote**
-   o **serie** si hace falta y pulse **Agregar al carrito**.
+   o **serie** si hace falta y pulse **Agregar al carrito**. Si captura un **descuento manual**,
+   revise el tope y, si lo supera, pida autorización al supervisor (§4.6).
 3. **Revise el carrito** (botón flotante o **Cobrar**): cantidades, descuentos, subtotal, IVA y
    total. Si un artículo maneja lote o serie, use **Asignar lotes/series**.
 4. **Elija el tipo de factura y cobre:**
@@ -214,6 +216,113 @@ efectivo). Sí aparece en el **desglose por método** de la sesión, del Corte X
 Reporte de caja. La **conciliación** con el extracto del banco es manual (pida el extracto al
 supervisor/contador). El QR **no** es un destino de **Devolver abono**.
 
+### 4.5 Crear un cliente nuevo en el POS
+
+Si el cliente no existe, no hace falta salir del POS:
+
+1. Pulse **«+ Nuevo cliente»**, junto al selector de cliente (barra de búsqueda del POS, pestaña
+   **Productos**).
+2. En el modal **«Nuevo cliente»** complete:
+   - **Nombre / Razón social** (obligatorio, 2 a 200 caracteres).
+   - **NIT / Documento** (obligatorio, hasta 30 caracteres).
+   - **Teléfono** (opcional, hasta 30 caracteres).
+   - **Email** (opcional, con formato de correo).
+3. Pulse **Crear cliente**. El cliente queda **seleccionado** en la venta y verá el aviso
+   **«Cliente <nombre> creado y seleccionado»**. El carrito no se pierde (los artículos se
+   conservan), pero al cambiar de cliente se recalculan los precios y se invalidan las
+   autorizaciones y los precios manuales, como en cualquier cambio de cliente.
+
+**Ojo:**
+
+- Si ya existe un cliente con ese NIT/documento verá **«Ya existe un cliente con el documento/NIT
+  …»** y **no se crea** un duplicado: busque y seleccione al cliente existente o corrija el
+  documento.
+- Solo se capturan esos cuatro datos. El **cupo**, las cuentas, el tipo y las condiciones se
+  editan en **Datos Maestros → Partners** (cap. 04); el POS no edita la ficha.
+- No necesita permiso de socios: el alta rápida usa el permiso de vender (`pos:create`).
+
+### 4.6 Descuento manual: tope y autorización
+
+**El descuento automático no cuenta.** El descuento que ponen las listas, los acuerdos y los
+grupos de artículos lo resuelve el sistema y se prellena en la línea; **no** se compara con el tope
+ni pide supervisor. El que se compara es el **descuento manual** que usted escribe.
+
+1. En el modal del artículo, en **Descuento**, escriba un **%** o un **Monto**. Debajo verá
+   **«Tope de descuento manual: X%»** (lo configura la empresa en Ajustes → POS, sección **POS —
+   Descuento manual**; por defecto **0 %**).
+2. Si el descuento manual **no supera** el tope, se aplica sin más.
+3. Si lo **supera**, el modal avisa **«Requiere autorización de supervisor»**, la línea del
+   carrito lleva el mismo aviso y, en el checkout, se activa el bloque **«Autorización de
+   excepción»**:
+   - Escriba el **Motivo del descuento (opcional)** si quiere dejar constancia.
+   - Pida a un **supervisor** con permiso para autorizar descuentos (`discounts:authorize`) que
+     escriba su **Usuario del supervisor** y **Contraseña**.
+   - Pulse **«Autorizar excepción (supervisor)»**. Cuando diga **«Excepción autorizada por
+     <usuario>.»** recién se habilita **Completar Venta**.
+4. **La autorización está atada al descuento:** si cambia el descuento, la cantidad o el cliente,
+   debe autorizarla de nuevo. Sin autorización, el backend **rechaza la venta** (403).
+
+**Ejemplo:** tope 10 % y usted captura 15 % → requiere supervisor. Con tope **0 %** (el default),
+**cualquier** descuento manual mayor que 0 requiere supervisor. El descuento que el sistema aplica
+solo (listas/acuerdos/grupos) no dispara el aviso.
+
+### 4.7 Cambiar un precio (solo supervisor)
+
+El **precio de la línea está bloqueado** para el cajero (se ve solo lectura). Para fijar otro
+precio:
+
+1. En la línea, pulse **«Cambiar precio (supervisor)»**.
+2. En el modal **«Precio manual (supervisor)»** verá **«Precio original: Bs X»** (el precio por
+   unidad que habría aplicado el sistema antes del cambio; y, si la línea ya tiene precio manual,
+   **«Precio autorizado actual: Bs Y»**); escriba el **Nuevo precio**
+   (mayor que 0) y el **Motivo del precio manual** (obligatorio). Si su usuario no tiene permiso
+   para cambiar precios, pida a un supervisor con `sales:price-override` que escriba su
+   **Usuario del supervisor** y **Contraseña**.
+3. Pulse **«Aplicar precio»**. La línea queda con **«Precio manual autorizado»** y la traza
+   **«Precio autorizado: Bs X (original: Bs Y) · Motivo: …»**; los totales se recalculan.
+
+El **precio autorizado** es el que va a la factura, al IVA y al asiento, y el ticket muestra ese
+precio; el **kardex** sigue valorizado al costo promedio (el precio de venta no cambia el costo).
+El **descuento automático** de esa línea deja de aplicarse (el precio
+autorizado es el precio final); un descuento manual que usted haya capturado sí corre sobre el
+precio autorizado. Usted **no** puede fijar un precio ni por pantalla ni por API (sin la marca de
+precio manual se ignora el precio que se envíe; con la marca sin permiso, el backend responde 403;
+sin motivo, 400). La traza (precio original, precio autorizado, motivo y supervisor) queda en
+auditoría.
+
+Si el precio manual ya se autorizó con un supervisor, el POS reutiliza esas credenciales para las
+demás excepciones de la venta (crédito/descuento); si cambia el cliente, los precios manuales se
+quitan y las excepciones se vuelven a autorizar. Volver a editar el precio pide de nuevo el motivo
+y, si su usuario no tiene el permiso, las credenciales del supervisor (el POS prellena las ya
+capturadas en la venta).
+
+### 4.8 Si el sistema pide supervisor
+
+Pasa cuando la operación necesita una autorización que usted no tiene:
+
+- **Crédito (fiado)** que excede el cupo con la política en **Bloquear (`block`)** → el
+  supervisor necesita `credit:override` y se escribe el **Motivo de la excepción** (obligatorio).
+- **Descuento manual por encima del tope** → `discounts:authorize`; el motivo es **opcional**.
+- **Precio manual** → `sales:price-override`; el motivo es **obligatorio**.
+- Anular factura, emitir NC (**Devolver / Acreditar**), Retiro/Entrega de turno y anulación de
+  movimientos de caja → el supervisor necesita los permisos de esa operación (`pos:supervisor` y el
+  permiso del documento o `pos:supervisor` según el caso).
+
+**Qué hacer:**
+
+1. Llame al supervisor y pídale que escriba **su** usuario y contraseña (no las suyas): si escribe
+   sus credenciales de cajero, el sistema responde **403**.
+2. Si la venta tiene **varias** excepciones (crédito + descuento + precio), un **mismo supervisor**
+   puede cubrirlas todas si reúne los permisos; si le falta uno, el sistema lo dice nombrando el
+   permiso (`credit:override`, `discounts:authorize` o `sales:price-override`).
+3. Si el backend rechaza la autorización, el popup muestra el error y el checkout queda abierto con
+   el carrito intacto: corrija o repita la autorización.
+4. Si no hay supervisor disponible: baje el descuento al tope, no cambie el precio o cobre con
+   otros medios. **No comparta contraseñas** ni pida a otro cajero que autorice con las suyas.
+5. Si un supervisor no puede autorizar un descuento o un precio y su rol es `POS_SUPERVISOR`, puede
+   que a su rol le falte `discounts:authorize` o `sales:price-override` (los roles antiguos no se
+   actualizan solos): pida que **re-siembren** el tenant o que autorice un administrador.
+
 **Errores comunes de cobro**
 
 | Lo que ve | Qué hacer |
@@ -228,6 +337,12 @@ supervisor/contador). El QR **no** es un destino de **Devolver abono**.
 | No aparece el botón **QR** / «El pago QR está deshabilitado…» | El ajuste **Permitir pago QR** está desactivado; cobre con otro medio o pida que lo activen. |
 | «El supervisor no tiene permiso para autorizar excepciones de crédito (credit:override).» | Llame a un supervisor con ese permiso o a un administrador (cap. 05). |
 | La factura quedó **Abierta** con saldo y no se cobra desde el POS | Es el comportamiento esperado del crédito: cobre el saldo en **Tesorería → Pagos Recibidos**. |
+| «Ya existe un cliente con el documento/NIT …» | Ese NIT/documento ya está en el maestro: busque y seleccione al cliente existente o corrija el documento; no se crea un duplicado. |
+| «El descuento manual de la línea … supera el tope del cajero …» | El descuento manual supera el tope: pida la **Autorización de excepción** a un supervisor con `discounts:authorize` o baje el descuento al tope. El descuento automático no cuenta. |
+| «El supervisor no tiene permiso para autorizar descuentos manuales sobre el tope (discounts:authorize).» | Llame a un supervisor con ese permiso o a un administrador; en un tenant existente puede faltar (no se backfillea). |
+| «La línea … pide un precio manual sin motivo…» | Complete **Motivo del precio manual** en «Cambiar precio (supervisor)». |
+| «La línea … pide un precio manual y su usuario no tiene el permiso sales:price-override…» / «El supervisor no tiene permiso para autorizar precios manuales (sales:price-override).» | El precio manual lo autoriza un supervisor con `sales:price-override` (o un administrador): llámelo; no intente fijar el precio con su usuario. |
+| No aparece **«+ Nuevo cliente»** / no deja crear el cliente | Su usuario no tiene `pos:create` (el cajero lo tiene): pida el rol. El alta rápida no necesita permiso de socios. |
 
 ---
 
@@ -607,6 +722,16 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 | «El pago QR requiere una referencia para conciliar.» | Escriba la **Referencia \*** (N° de operación) del pago QR; el POS no lo envía sin ella. |
 | El **QR** no aparece en el cajón / la diferencia no cambia por un QR | Es el comportamiento esperado: el QR **no** entra al arqueo (solo suma efectivo); sí aparece en el desglose por método. La conciliación con el banco es manual. |
 | La factura quedó **Abierta** con **saldo pendiente** y no se cobra desde el POS | El **crédito (fiado)** deja saldo en CxC: cobre el saldo en **Tesorería → Pagos Recibidos** aplicándolo a la factura. |
+| «Ya existe un cliente con el documento/NIT …» al usar **«+ Nuevo cliente»** | Ese NIT/documento ya está en el maestro y el POS no crea duplicados: busque y seleccione al cliente existente o corrija el documento; vea §4.5. |
+| «El documento/NIT del cliente es obligatorio» / «El nombre del cliente es obligatorio…» | Faltó el **NIT / Documento** o el **Nombre / Razón social** en «+ Nuevo cliente»; complete ambos (obligatorios). |
+| No se puede crear el cliente («+ Nuevo cliente» no aparece o responde 403) | Su usuario no tiene `pos:create` (el cajero lo tiene); el alta rápida no requiere permiso de socios. Pida el rol. |
+| «El descuento manual de la línea … supera el tope del cajero …» | El descuento manual supera el tope: pida la **Autorización de excepción** a un supervisor con `discounts:authorize` o baje el descuento al tope; el automático no cuenta; vea §4.6. |
+| «El supervisor no tiene permiso para autorizar descuentos manuales sobre el tope (discounts:authorize).» | Llame a un supervisor con `discounts:authorize` o a un administrador; en un tenant existente ese rol puede no tenerlo (no se backfillea). |
+| El descuento sobre el tope no deja completar la venta / no aparece «Excepción autorizada por …» | Falta la autorización del descuento o cambió el descuento/cliente y se invalidó: complete **Usuario del supervisor**, **Contraseña** y el **Motivo del descuento (opcional)** y pulse **Autorizar excepción (supervisor)**; vea §4.6. |
+| «La línea … pide un precio manual sin motivo…» / «…el precio debe ser un número mayor a cero.» | Complete **Motivo del precio manual** y un **Nuevo precio** mayor a 0 en «Cambiar precio (supervisor)»; vea §4.7. |
+| «La línea … pide un precio manual y su usuario no tiene el permiso sales:price-override…» / «El supervisor no tiene permiso para autorizar precios manuales (sales:price-override).» | El precio manual lo autoriza un supervisor con `sales:price-override` (o un administrador): llámelo; el cajero no fija precios ni por pantalla ni por API. |
+| No se puede editar el precio de la línea | Es el comportamiento esperado: el precio está bloqueado para el cajero; use **«Cambiar precio (supervisor)»** (§4.7). |
+| Cambié el cliente o el descuento y me pide supervisor de nuevo | La autorización está atada al valor: al cambiar el descuento, la cantidad, el precio o el cliente se invalida y debe autorizarla otra vez (§4.6, §4.7). |
 | «El pedido ya está facturado…» | No lo cargue otra vez; use la factura existente. |
 | «El usuario no tiene permisos de supervisor de caja» / credenciales inválidas | Llame a un supervisor activo con rol `POS_SUPERVISOR` o a un administrador. |
 | 403 «No tienes permiso para … en pos» al abrir la factura o acreditar | Su rol no tiene el permiso del POS (`pos:view`/`pos:create`) o falta la autorización de supervisor. Pida al administrador el rol/permiso (cap. 05). |
@@ -631,7 +756,12 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 - **Antes:** terminal asignada, almacén de la sucursal, tasa del día, caja abierta; si usa
   contabilidad, sepa qué **cuenta de contrapartida** corresponde a cada movimiento.
 - **Durante:** factura directa si se lleva la mercadería; entrega pendiente si se entrega después;
-  verifique el cliente y el vuelto. Si cobra **en partes**, mire **Pagado**, **A crédito** y
+  verifique el cliente y el vuelto. Si el cliente no existe, cree el mínimo con **«+ Nuevo
+  cliente»** (nombre/NIT/teléfono/email; queda seleccionado). Si captura un **descuento manual**,
+  mire el **tope** (`Tope de descuento manual: X%`): por encima del tope pida la autorización del
+  supervisor (el descuento automático no cuenta). El **precio** de la línea está bloqueado: si hay
+  que cambiarlo, pida **«Cambiar precio (supervisor)»** con motivo y supervisor. Si cobra **en
+  partes**, mire **Pagado**, **A crédito** y
   **Restante**; si vende **a crédito**, use un cliente identificado y activo y revise el **panel
   de cupo** (con política `block`, pida la autorización del supervisor con motivo). Si cobra por
   **QR**, exija la **referencia** y recuerde que el POS no confirma la acreditación del banco.
@@ -649,9 +779,10 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 - **Si hay algo raro:** no invente el cierre; llame al supervisor y deje la observación escrita.
 
 *Guía de Fase 0, Incrementos 1.1 «caja completa», 1.2-a «post-venta financiera», 1.2-b
-«post-venta física y reembolsos» y 1.3-a «cobro con pago parcial, crédito/fiado y QR». Lo que
+«post-venta física y reembolsos», 1.3-a «cobro con pago parcial, crédito/fiado y QR» y 1.3-b
+«cliente y descuentos». Lo que
 aún no está: devolución física de una **FRV** desde el POS (se registra en Ventas →
 Devoluciones), reembolso en **tarjeta** desde el POS, pantalla combinada de cambio/venta
-automática, alta rápida de clientes y topes de descuento/precio (1.3-b), integración bancaria del
+automática, integración bancaria del
 QR, terminal con almacén/serie/impresión y Reporte de caja para cajeros; está
 planificado y no disponible.*
