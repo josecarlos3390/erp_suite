@@ -2,12 +2,14 @@
 
 > **Para quién es esta guía:** para quien opera la caja en el mostrador. No necesita saber
 > contabilidad ni configuración: aquí está lo que se hace antes, durante y después del turno.
-> Cubre la **Fase 0**, el **Incremento 1.1 «caja completa»** y el **Incremento 1.2-a
-> «post-venta financiera»** del POS genérico estándar (2026-12-16): **movimientos de caja**,
-> **arqueo ciego**, **Corte X / Cierre Z** con reimpresión sellada, **Reporte de caja** para
-> supervisores y **devolver / acreditar** (NC parcial con supervisor y saldo a favor). Lo que aún
-> no está: devoluciones físicas y cambio desde el POS, reembolso en tarjeta, crédito/fiado, QR,
-> alta rápida de clientes y topes de descuento/precio (incrementos 1.2-b, 1.3 y 1.4).
+> Cubre la **Fase 0**, los **Incrementos 1.1 «caja completa»**, **1.2-a «post-venta financiera»**
+> y **1.2-b «post-venta física y reembolsos»** del POS genérico estándar: **movimientos de caja**
+> (incluido el **Reembolso de abono** en el arqueo), **arqueo ciego**, **Corte X / Cierre Z** con
+> reimpresión sellada, **Reporte de caja** para supervisores, **devolver / acreditar** (NC
+> parcial con supervisor, **reingreso selectivo al stock** y saldo a favor) y **cambio asistido**.
+> Lo que aún no está: devolución física de una **FRV** desde el POS (se registra en **Ventas →
+> Devoluciones**), reembolso en **tarjeta**, pantalla combinada de cambio/venta automática,
+> crédito/fiado, QR, alta rápida de clientes y topes de descuento/precio (incrementos 1.3 y 1.4).
 >
 > **Manual completo:** [capítulo 13 · POS](../user-manual/13-pos.md).
 
@@ -114,9 +116,13 @@ Con la caja abierta ya puede **vender** (§3), **registrar movimientos de caja**
   la sesión abierta: avise al supervisor y anótelo en el cierre.
 - **Devolver / Acreditar (Nota de Crédito parcial):** si el cliente devuelve o reclama una compra
   y la factura está **fuera del plazo de anulación**, use **Devolver / Acreditar** con el
-  supervisor. Elegir líneas y cantidades, motivo, stock y saldo a favor: todo está en **§7**.
-- **Devoluciones físicas o cambio:** todavía se hacen en **Ventas → Devoluciones** (no desde el
-  POS). La devolución física y el cambio desde el POS llegan en el incremento 1.2-b.
+  supervisor. Elegir líneas y cantidades, motivo, **si la mercadería vuelve o no al stock**
+  (**«Reingresar al stock»**), supervisor y saldo a favor: todo está en **§7**.
+- **Cambio:** desde el POS es **asistido**: acredite lo devuelto y pulse **Iniciar cambio (nueva
+  venta)**; luego cobre la venta nueva con **Abono del cliente** y la diferencia (§7). No hay
+  una pantalla combinada que calcule la diferencia ni una venta automática.
+- **Devolución física de una FRV:** se registra en **Ventas → Devoluciones** (no desde el POS).
+  El POS acredita lo financiero de la FRV, pero no crea la devolución física.
 
 > **El supervisor no es el cajero:** la autorización la da una persona con rol
 > `POS_SUPERVISOR` (o un administrador). No comparta contraseñas.
@@ -157,16 +163,17 @@ Con la caja abierta ya puede **vender** (§3), **registrar movimientos de caja**
      **Anular** en la fila (§6).
    - Si dice **Corrección por Nota de Crédito** («Fuera del plazo de anulación: corresponde Nota de
      Crédito (hasta …).»), continúe.
-   - En una **FVE directa**, la NC devuelve al inventario lo inventariable acreditado («La Nota de
-     Crédito devuelve al inventario las líneas inventariables acreditadas; los servicios no mueven
-     stock.»); en una **FRV** (entrega pendiente), la NC **no mueve stock** («Esta es una factura
-     con entrega pendiente (FRV): la Nota de Crédito acredita lo financiero y no mueve inventario;
-     la devolución física se gestiona aparte.»).
+   - En una **FVE directa**, el aviso de stock dice: «La Nota de Crédito devuelve al inventario
+     las líneas inventariables marcadas con “Reingresar al stock”; si lo desmarcás, la mercadería
+     no vuelve al stock (se acredita igual). Los servicios no mueven stock.». En una **FRV**
+     dice: «Esta es una factura con entrega pendiente (FRV): la Nota de Crédito acredita lo
+     financiero y no mueve inventario; la devolución física se gestiona aparte.».
 3. En la tabla de líneas vea **Vendido**, **Acreditado** y **Disponible** (vendido − acreditado), y
-   las columnas **Cantidad a acreditar** e **Importe estimado**. Elija las líneas y escriba las
-   **cantidades**: pueden ser **parciales** (por ejemplo, 1 de 3) y nunca más que el
-   **Disponible**. **Seleccionar todo** marca todas las líneas con saldo y lleva la cantidad al
-   máximo; **Limpiar** las pone en cero. Las líneas con **Disponible 0** no se pueden elegir. Para
+   las columnas **Cantidad a acreditar**, **Importe estimado** y —en una **FVE directa**— la
+   casilla **«Reingresar al stock»** por línea. Elija las líneas y escriba las **cantidades**:
+   pueden ser **parciales** (por ejemplo, 1 de 3) y nunca más que el **Disponible**.
+   **Seleccionar todo** marca todas las líneas con saldo y lleva la cantidad al máximo;
+   **Limpiar** las pone en cero. Las líneas con **Disponible 0** no se pueden elegir. Para
    acreditar toda la factura, use **Seleccionar todo** (si no había acreditaciones previas).
 4. Elija el **motivo** en **Motivo de la devolución o acreditación** (Devolución parcial,
    Descuento posterior, Error de digitación, Producto defectuoso, Garantía u **Otro**). Si elige
@@ -178,38 +185,88 @@ Con la caja abierta ya puede **vender** (§3), **registrar movimientos de caja**
    final lo calcula el sistema** (el estimado puede variar unos céntimos).
 7. En el resultado («Nota de Crédito generada») verá el **código de la NC**, el **total
    acreditado** y, si se generó, el **saldo a favor** («Saldo a favor generado: <código> por Bs
-   <importe>»), con el botón **Imprimir NC** (PDF rollo) y **Cerrar**. Las facturas y los abonos
-   se actualizan solos.
+   <importe>»). Si hay saldo a favor, verá además el botón **«Iniciar cambio (nueva venta)»**
+   (cambio asistido, más abajo); use **Imprimir NC** (PDF rollo) para la NC o **Cerrar**. Si
+   **no hubo saldo a favor** (factura impaga o NC que solo cubrió la deuda), el resultado dice
+   «La Nota de Crédito redujo la deuda de la factura; no generó saldo a favor.» y no hay botón
+   de cambio. Las facturas y los abonos se actualizan solos.
 
-**Qué pasa con el stock**
+**¿Vuelve la mercadería al stock? («Reingresar al stock»)**
 
-- **FVE directa:** la NC devuelve al inventario las líneas **inventariables** acreditadas (lo hace
-  el motor de NC; usted no registra una devolución aparte).
-- **FRV con entrega pendiente:** la NC **no mueve stock** (la mercadería salió por la entrega).
-  La devolución física de esa mercadería se registra en **Ventas → Devoluciones**; desde el POS
-  llega en el próximo incremento (1.2-b).
-- **Servicios y artículos no inventariables:** no mueven stock.
+- **FVE directa:** cada línea **inventariable** trae la casilla **«Reingresar al stock»**,
+  **marcada por defecto**.
+  - **Déjela marcada** si la mercadería vuelve al inventario: la NC devuelve stock por la cantidad
+    acreditada (kardex al costo).
+  - **Desmárquela** si la mercadería **no vuelve** (producto dañado, roto, vencido o perecedero,
+    consumido, etc.): la NC **acredita igual** (importe, IVA, deuda y saldo a favor), pero **no
+    mueve stock ni kardex**.
+  - La casilla se habilita cuando la cantidad a acreditar es mayor que 0; si la cantidad es 0
+    queda deshabilitada pero conserva su marca. **Seleccionar todo** y **Limpiar** solo tocan
+    cantidades: **conservan** la marca.
+- **Servicios y artículos no inventariables:** la columna dice **«No aplica»**; no mueven stock.
+- **FRV (entrega pendiente):** la columna dice **«No aplica»**; la NC **no mueve stock en ningún
+  caso**. La devolución física de esa mercadería se registra en **Ventas → Devoluciones** (ancla
+  la entrega); el POS no la crea.
 
-**Si la factura estaba cobrada: saldo a favor**
+**Si la NC genera saldo a favor**
 
-- Factura **impaga:** la NC solo reduce la deuda; no hay saldo a favor.
-- Factura **cobrada (total o parcial):** la parte ya cobrada de la NC queda como **abono/saldo a
-  favor** del cliente. Se ve en **Tesorería → Pagos Recibidos** y en los abonos del cliente.
-  - **Devolverlo:** seleccione al **cliente de la factura** en el POS (el botón **Devolver abono**
-    aparece cuando el cliente seleccionado tiene abonos con saldo), pulse **Devolver abono** y
-    elija importe y destino (caja o banco); o desde **Tesorería → Pagos Recibidos → ⋯ → Devolver
-    abono**.
+- **Factura impaga** (o NC que solo cubre la deuda pendiente): la NC reduce la deuda; **no hay
+  saldo a favor**.
+- **Factura cobrada (total o parcial) y NC que supera la deuda pendiente:** lo que excede la
+  deuda queda como **abono/saldo a favor** del cliente. Se ve en **Tesorería → Pagos Recibidos**
+  y en los abonos del cliente.
+  - **Devolverlo en efectivo:** necesita **caja abierta**. Con el **cliente de la factura**
+    seleccionado en el POS (el botón **Devolver abono** aparece cuando el cliente tiene abonos con
+    saldo), pulse **Devolver abono** y elija **Caja (efectivo)**. El reembolso sale de la caja y
+    **baja el esperado**; queda en la sesión como movimiento **Reembolso de abono**. Si no hay
+    caja abierta verá «Abrí una caja para devolver efectivo desde el POS; si no, devolvé por
+    transferencia.» y el modal queda abierto para cambiar a **Transferencia (banco)**.
+  - **Devolverlo por transferencia:** elija **Transferencia (banco)**; no crea movimiento de caja
+    ni cambia el arqueo.
+  - **Ojo:** el movimiento **Reembolso de abono** **no se anula desde caja** (no tiene «Anular
+    movimiento»): el saldo a favor ya se devolvió al cliente. Si se reembolsó mal, avise al
+    supervisor.
+  - **Desde Tesorería → Pagos Recibidos → ⋯ → Devolver abono:** el comportamiento no cambia; sin
+    sesión POS no hay movimiento de caja.
   - **Aplicarlo:** en la próxima venta, agregue el medio **Abono del cliente** y elija el abono.
-- **Ojo:** la devolución de abono **en efectivo** todavía no entra en el **esperado** de la caja;
-  si la usa, avise al supervisor y anote la diferencia.
+
+**Cambio: acreditar y vender de nuevo (cambio asistido)**
+
+El cambio no tiene una pantalla que calcule la diferencia ni una venta automática: haga **dos
+documentos** —la Nota de Crédito de lo devuelto y una venta nueva de lo reemplazado—.
+
+1. Acredite lo devuelto con **Devolver / Acreditar** (con el stock selectivo que corresponda).
+   Si la factura está **dentro del plazo de anulación**, anule (§6) y haga después una venta
+   nueva normal.
+2. En el resultado de la NC, si hay **saldo a favor**, pulse **«Iniciar cambio (nueva venta)»**.
+   El modal se cierra, queda seleccionado el **cliente de la factura**, el POS pasa a **Productos**
+   con el buscador listo. Si el carrito tiene líneas, confirme «¿Vaciar el carrito para iniciar
+   el cambio?» (**Sí, vaciar e iniciar cambio** / **Cancelar**).
+3. Agregue los artículos de reemplazo (el POS fija **Factura directa**).
+4. Pulse **Cobrar**: agregue **Abono del cliente** para usar el saldo; si la venta nueva cuesta
+   **más**, cobre la **diferencia** con efectivo, tarjeta o transferencia; si cuesta **menos** y
+   sobra saldo, reembolse con **Devolver abono** (en efectivo con caja abierta; transferencia si
+   no).
+5. Complete la venta. Verá: «Cambio: agregá los artículos de reemplazo y cobrá con Abono del
+   cliente; la diferencia se cobra o se devuelve con los medios del POS.».
+
+- **Sin saldo a favor** (factura impaga o NC que solo cubrió la deuda): no hay botón **«Iniciar
+  cambio (nueva venta)»**; el resultado dice «La Nota de Crédito redujo la deuda de la factura;
+  no generó saldo a favor.». Haga una **venta nueva** normal con los reemplazos.
+- **No hay pantalla combinada de diferencia ni venta automática**: el cambio es **asistido**.
 
 **Lo que aún no se hace desde aquí**
 
-- **Devolución física** y **cambio** desde el POS: llegan en el incremento 1.2-b. Hoy se registran
-  en **Ventas → Devoluciones**.
-- **Reembolso en tarjeta** desde este modal y **«no reingresar stock»** por línea: no disponibles.
+- **Devolución física de una FRV:** se registra en **Ventas → Devoluciones**; el POS no la crea.
+- **Reembolso en tarjeta:** no; **Devolver abono** solo **Caja (efectivo)** o **Transferencia
+  (banco)**.
+- **Pantalla combinada de cambio** que calcule la diferencia antes de vender y **venta
+  automática**: no; el cambio es asistido.
 - **Anular una NC** desde el POS: se hace en **Ventas → Notas de Crédito**.
-- La NC sobre una **FRV no revierte stock**.
+- **Anular un Reembolso de abono** desde caja: no se puede (ya se devolvió al cliente).
+- **Devolver efectivo sin caja abierta:** no desde el POS; use transferencia o abra caja.
+- **Servicios:** ni la acreditación ni un cambio de servicios mueven stock.
+- La NC sobre una **FRV no mueve stock**.
 
 **Errores comunes de esta operación**
 
@@ -224,6 +281,13 @@ Con la caja abierta ya puede **vender** (§3), **registrar movimientos de caja**
 | «El usuario no tiene permisos de supervisor de caja» / «Credenciales del supervisor inválidas» / «El supervisor no tiene permiso para generar notas de crédito» | Llame a un supervisor activo con permiso de NC; no use sus credenciales de cajero. |
 | «No quedan cantidades por acreditar en esta factura.» | Ya se acreditó todo; no hay nada más que hacer. |
 | «La factura está anulada: no se puede emitir una nota de crédito.» / «No se puede crear una nota de crédito desde una factura cancelada» | La factura está cancelada; no se acredita. |
+| No hay casilla **«Reingresar al stock»** en una línea | Es un **servicio/no inventariable** o la factura es una **FRV**: la columna dice **«No aplica»** y no se mueve stock (en la FRV la devolución física va por **Ventas → Devoluciones**). |
+| «Abrí una caja para devolver efectivo desde el POS; si no, devolvé por transferencia.» (eligió **Caja (efectivo)** sin caja abierta; el modal sigue abierto) | Abra caja (§2) o cambie el destino a **Transferencia (banco)**. |
+| «No se puede imputar un reembolso a una sesión cerrada» (la caja se cerró antes de confirmar el reembolso en efectivo) | Use una caja **abierta** o reembolse por **Transferencia (banco)**; recargue el POS. |
+| «El reembolso por transferencia no afecta la caja de la sesión POS» (se intentó imputar una transferencia a la sesión POS por API) | El POS no envía la sesión para transferencia; reembolse con destino **Transferencia (banco)**. |
+| «Los reembolsos de abono no se anulan desde caja: el saldo a favor ya se devolvió al cliente.» (o el aviso «Los reembolsos de abono no se anulan desde caja; se devuelven desde el POS con «Devolver abono».»; no hay **Anular movimiento** para un **Reembolso de abono**) | No se anula: el importe sigue restando en el esperado. Si fue un error, avise al supervisor. |
+| No aparece **«Iniciar cambio (nueva venta)»** en el resultado de la NC (factura **impaga** o NC que solo cubrió la deuda: no hubo saldo a favor; el resultado dice «La Nota de Crédito redujo la deuda de la factura; no generó saldo a favor.») | Haga una **venta nueva** normal con los artículos de reemplazo. |
+| El cambio no muestra la diferencia antes de vender (el cambio es **asistido**: NC + venta nueva; no hay pantalla combinada ni venta automática) | Acredite, pulse **Iniciar cambio (nueva venta)**, agregue los reemplazos y cobre con **Abono del cliente** y la diferencia; si sobra saldo, **Devolver abono**. |
 
 ---
 
@@ -241,6 +305,12 @@ fila de la sesión para abrir su detalle).
 | **Egreso** | Sale efectivo para un gasto menudeo (flete, compra urgente, caja menor). | No |
 | **Retiro** | Se saca efectivo para depositarlo en banco o resguardarlo (no es un gasto). | **Sí** |
 | **Entrega de turno** | Se entrega el efectivo al cajero del turno siguiente. | **Sí** |
+| **Reembolso de abono** (`REFUND`) | Sale efectivo para devolver al cliente un **abono/saldo a favor**. **No se elige en este formulario**: lo crea **Devolver abono** con destino **Caja (efectivo)** y caja abierta (§7). | No se registra a mano; **no se anula desde caja** |
+
+> **El formulario solo ofrece Ingreso, Egreso, Retiro y Entrega de turno.** El **Reembolso de
+> abono** aparece en la lista de la sesión, en el Corte X, en el Cierre Z y en el Reporte de caja,
+> pero nace de **Devolver abono** (parte superior de la pantalla, junto al cliente) cuando el
+> destino es **Caja (efectivo)**. Con **Transferencia (banco)** no se crea movimiento.
 
 1. Elija el **Tipo**.
 2. Escriba el **Importe** y el **Motivo** (obligatorio; puede elegir uno sugerido o escribir otro).
@@ -261,12 +331,13 @@ si hace falta, registre uno nuevo correcto.
 
 - Solo se registran y anulan movimientos con la **caja abierta**. Cerrada la sesión, el arqueo está
   congelado.
-- El **esperado** cambia por el movimiento: **ingresos suman**; **egresos, retiros y entregas
-  restan**.
+- El **esperado** cambia por el movimiento: **ingresos suman**; **egresos, retiros, entregas y
+  reembolsos de abono restan**.
 - Con la contabilidad activa, si falta la cuenta de contrapartida o el mapeo de Caja, el
   movimiento **no se registra** (verá el error en el modal).
-- La **devolución de abono en efectivo** todavía no está incluida en el esperado; avise al
-  supervisor si la usa (§11).
+- El **Reembolso de abono** (`REFUND`) **no se anula desde caja**: la fila no tiene **Anular
+  movimiento** y la API rechaza la anulación (el saldo a favor ya se devolvió al cliente). Baja el
+  esperado y así queda; si fue un error, avise al supervisor.
 
 ---
 
@@ -298,8 +369,10 @@ Es una opción que activa el administrador en **Administración → Configuraci�
 
 - En el POS no verá el esperado.
 - En el detalle de su sesión abierta no verá **Efectivo esperado**, **Diferencia** ni **Desglose
-  por método de pago**; sí verá **Ventas totales** y **Saldo final contado: —**.
-- En el **Corte X** no verá el esperado ni el desglose.
+  por método de pago**; sí verá **Ventas totales**, **Saldo final contado: —** y los
+  **movimientos de caja** (incluido **Reembolso de abono**).
+- En el **Corte X** no verá el esperado ni el desglose, pero **sí los movimientos de caja**
+  (incluido **Reembolso de abono**).
 - En el **modal de cierre**, el bloque de arqueo solo le pedirá **Efectivo contado** y mostrará el
   aviso de arqueo ciego.
 - El **supervisor** sí ve todo. El **Reporte de caja** es solo para supervisores.
@@ -320,8 +393,10 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 
 1. **Cuente el efectivo** del cajón (billetes y monedas) y anote el total. Con **arqueo ciego**,
    cuente **sin** consultar el esperado.
-2. **Movimientos de caja:** verifique que estén todos registrados (ingresos, egresos, retiros y
-   entregas de turno). Si alguno está mal, pida al supervisor **anularlo antes de cerrar** (§8).
+2. **Movimientos de caja:** verifique que estén todos registrados (ingresos, egresos, retiros,
+   entregas de turno y **reembolsos de abono**). Si un movimiento normal está mal, pida al
+   supervisor **anularlo antes de cerrar** (§8). Un **Reembolso de abono** (`REFUND`) **no se
+   anula desde caja**: si falta o sobra, avise al supervisor antes de cerrar.
 3. Si usa **ventas menores**, vaya a **Sesiones POS** y abra **Cerrar caja**: en **Ventas menores
    del día**, pulse **Consolidar** si quedan pendientes.
 4. En **Sesiones POS**, busque su sesión **abierta** y pulse **Cerrar caja**.
@@ -329,14 +404,16 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 6. Revise el **esperado** y la **vista previa de la diferencia**:
    - **Diferencia = contado − esperado.** Si contó más, es sobrante; si contó menos, es faltante.
    - El esperado es **saldo inicial + lo cobrado en efectivo de las ventas + ingresos − egresos −
-     retiros − entregas** (solo movimientos vigentes). La tarjeta, la transferencia y el abono
-     **no** entran al cajón; los movimientos anulados no suman.
+     retiros − entregas − reembolsos de abono** (solo movimientos vigentes). La tarjeta, la
+     transferencia y el abono **no** entran al cajón; los movimientos anulados no suman.
    - Con **arqueo ciego** activo y si usted no es supervisor, el modal le pedirá solo **Efectivo
      contado** y mostrará el aviso; el esperado y la diferencia se publican al cerrar.
-   - Si devolvió un abono en efectivo, esa salida **todavía no** está incluida en el esperado:
-     avise al supervisor y anote la diferencia.
+   - Si devolvió un abono **en efectivo** con caja abierta, esa salida **ya está** en el esperado
+     como **Reembolso de abono** (`REFUND`). Si devolvió por **Transferencia**, no hay movimiento
+     ni efecto en el arqueo.
 7. Si la diferencia no es cero, busque la causa antes de cerrar (vuelto, conteo, cobro no
-   registrado, movimiento faltante, devolución de abono) y anótela para el supervisor.
+   registrado, movimiento faltante, reembolso de abono en efectivo no registrado) y anótela para
+   el supervisor.
 8. Pulse **Cerrar caja**. El sistema recalcula el arqueo y abre el **detalle** de la sesión
    cerrada.
 9. Pulse **Imprimir cierre (Z)** y guarde el PDF. La **primera impresión** no lleva sello; si
@@ -383,9 +460,15 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 | No aparece la acción **Devolver / Acreditar** | La factura está **anulada** (las anuladas solo muestran **Ver/Imprimir**) o no es una factura/reserva. Revise el estado en **Ventas → Facturas**; vea §7. |
 | Al acreditar: banner **Corrección por anulación** con «Dentro del plazo de anulación (hasta …): la corrección es anular la factura. Usá el botón Anular.» | La factura está **dentro del plazo** de anulación: corresponde anular, no acreditar. Cierre el modal, pulse **Anular** y llame al supervisor (§6); vea §7. |
 | No aparece **Devolver abono** | El cliente seleccionado no tiene abonos con saldo, o su rol no lo permite. Seleccione al cliente de la factura; el saldo a favor de una NC parcial se ve como abono del cliente (§7). |
+| «Abrí una caja para devolver efectivo desde el POS; si no, devolvé por transferencia.» (eligió **Caja (efectivo)** sin caja abierta; el modal sigue abierto) | Abra caja (§2) o cambie el destino a **Transferencia (banco)**. |
+| «No se puede imputar un reembolso a una sesión cerrada» (la caja se cerró antes de confirmar el reembolso en efectivo) | Use una caja **abierta** o reembolse por **Transferencia (banco)**; recargue el POS. |
+| «El reembolso por transferencia no afecta la caja de la sesión POS» (se intentó imputar una transferencia a la sesión POS por API) | El POS no envía la sesión para transferencia; reembolse con destino **Transferencia (banco)**. |
+| «Los reembolsos de abono no se anulan desde caja: el saldo a favor ya se devolvió al cliente.» (o el aviso «Los reembolsos de abono no se anulan desde caja; se devuelven desde el POS con «Devolver abono».»; no hay **Anular movimiento** para un **Reembolso de abono**) | No se anula: el importe sigue restando en el esperado. Si fue un error, avise al supervisor. |
+| No aparece **«Iniciar cambio (nueva venta)»** en el resultado de la NC (factura **impaga** o NC que solo cubrió la deuda: no hubo saldo a favor; el resultado lo dice) | Haga una **venta nueva** normal con los artículos de reemplazo. |
+| El cambio no muestra la diferencia antes de vender (el cambio es **asistido**: NC + venta nueva; no hay pantalla combinada ni venta automática) | Acredite, pulse **Iniciar cambio (nueva venta)**, agregue los reemplazos y cobre con **Abono del cliente** y la diferencia; si sobra saldo, **Devolver abono**. |
 | No se abre el PDF/ticket | Permita ventanas emergentes para el dominio del ERP y reintente. |
 | No aparece **Corte X** | No hay caja abierta en la terminal; abra caja. |
-| La diferencia no cuadra tras devolver un abono en efectivo | Esa salida todavía no está en el esperado por movimientos de caja; avise al supervisor y anótelo. |
+| La diferencia de caja no cuadra tras **Devolver abono** en efectivo (el reembolso en efectivo **sí** baja el esperado como **Reembolso de abono**; si no figura, pudo hacerse por **Transferencia**, sin caja abierta o desde **Tesorería**) | Revise el destino y la sesión: en efectivo debe figurar el `REFUND` en el detalle/X/Z; si falta, avise al supervisor. Un `REFUND` no se anula desde caja. |
 
 ---
 
@@ -396,14 +479,18 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 - **Durante:** factura directa si se lleva la mercadería; entrega pendiente si se entrega después;
   verifique el cliente y el vuelto. Registre los **movimientos de caja** en cuanto ocurran; un
   Retiro o una Entrega de turno exige supervisor. Si un movimiento se registra mal, **no se
-  edita**: pida al supervisor **anularlo** y, si hace falta, registre uno nuevo.
-- **Al cerrar:** revise los movimientos, cuente el efectivo (sin ver el esperado si hay **arqueo
-  ciego**), consolide ventas menores si aplica, registre el contado, revise la diferencia e
-  imprima el **Z**. Si necesita una copia, use **Reimprimir cierre (Z)** (con sello).
+  edita**: pida al supervisor **anularlo** y, si hace falta, registre uno nuevo. Un **Reembolso
+  de abono** (`REFUND`) no se anula desde caja: si devuelve efectivo, use **Devolver abono** con
+  caja abierta; si no la hay, reembolse por transferencia.
+- **Al cerrar:** revise los movimientos (incluidos los **reembolsos de abono**), cuente el
+  efectivo (sin ver el esperado si hay **arqueo ciego**), consolide ventas menores si aplica,
+  registre el contado, revise la diferencia e imprima el **Z**. Si necesita una copia, use
+  **Reimprimir cierre (Z)** (con sello).
 - **Si hay algo raro:** no invente el cierre; llame al supervisor y deje la observación escrita.
 
-*Guía de Fase 0, Incremento 1.1 «caja completa» e Incremento 1.2-a «post-venta financiera» ·
-2026-12-16. Lo que aún no está: devoluciones físicas y cambio desde el POS, reembolso en tarjeta
-desde el modal de post-venta, devolución de abono en efectivo dentro del esperado/arqueo,
-crédito/pago parcial, QR, alta rápida, topes de descuento/precio, terminal con
-almacén/serie/impresión y Reporte de caja para cajeros; está planificado y no disponible.*
+*Guía de Fase 0, Incrementos 1.1 «caja completa», 1.2-a «post-venta financiera» y 1.2-b
+«post-venta física y reembolsos». Lo que aún no está: devolución física de una **FRV** desde el
+POS (se registra en Ventas → Devoluciones), reembolso en **tarjeta** desde el POS, pantalla
+combinada de cambio/venta automática, crédito/pago parcial, QR, alta rápida, topes de
+descuento/precio, terminal con almacén/serie/impresión y Reporte de caja para cajeros; está
+planificado y no disponible.*

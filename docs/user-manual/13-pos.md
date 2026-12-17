@@ -1,25 +1,28 @@
 # 13 · POS: punto de venta, caja y tickets
 
 > **Tomo 2 — Operación y reportes.** Este capítulo documenta el **POS genérico estándar** del
-> ERP en su **Fase 0**, su **Incremento 1.1 «caja completa»** y su **Incremento 1.2-a
-> «post-venta financiera (NC parcial desde el POS)»** (vigentes desde el lote del **2026-12-16**):
-> terminales, apertura y cierre de caja, **movimientos de caja**, venta, **factura directa** y
-> **factura con entrega pendiente**, pedidos, facturas y reservas, **anular vs NC por plazo**,
-> **NC parcial** (líneas y cantidades, motivo, supervisor y saldo a favor), **Corte X** y
-> **Cierre Z** con reimpresión sellada, **arqueo ciego**, **reporte de caja**, ventas menores y
-> roles del cajero.
+> ERP en su **Fase 0**, su **Incremento 1.1 «caja completa»**, su **Incremento 1.2-a
+> «post-venta financiera (NC parcial desde el POS)»** y su **Incremento 1.2-b «post-venta física
+> y reembolsos»**: terminales, apertura y cierre de caja, **movimientos de caja** (incluido el
+> **Reembolso de abono** en el arqueo), venta, **factura directa** y **factura con entrega
+> pendiente**, pedidos, facturas y reservas, **anular vs NC por plazo**, **NC parcial** (líneas y
+> cantidades, motivo, supervisor y saldo a favor), **reingreso selectivo al stock**
+> («Reingresar al stock» por línea), **cambio asistido**, **Corte X** y **Cierre Z** con
+> reimpresión sellada, **arqueo ciego**, **reporte de caja**, ventas menores y roles del cajero.
 >
-> **Alcance de esta edición.** Siguen **planificados y no implementados**: **devoluciones
-> físicas y cambio** desde el POS, reembolso en tarjeta desde el modal de post-venta y elección
-> de «no reingresar stock» por línea (incremento 1.2-b); crédito/fiado y pago parcial, QR, alta
-> rápida de clientes, tope de descuento y precio manual (incremento 1.3); terminal con
+> **Alcance de esta edición.** Quedan **fuera de esta edición (planificados o límites
+> declarados)**: la devolución física de una **FRV** desde el POS (se registra en **Ventas →
+> Devoluciones**), el reembolso en
+> **tarjeta** desde el POS, la pantalla combinada de cambio con cálculo de diferencia y venta
+> automática (el cambio es **asistido**), crédito/fiado y pago parcial, QR, alta rápida de
+> clientes, tope de descuento y precio manual (incremento 1.3) y terminal con
 > almacén/serie/impresión (incremento 1.4). No los use como si existieran; el detalle está en
 > [`docs/plans/plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
 >
 > **Capturas.** Las capturas de este capítulo no se regeneraron en los lotes de Fase 0 e
-> incrementos 1.1 y 1.2-a. Las capturas de capítulos anteriores (por ejemplo la de sesiones en el
-> capítulo 10) pueden mostrar la interfaz previa —etiquetas «Normal»/«Reserva», la tabla de
-> sesiones sin las columnas **Esperado** y **Diferencia** o sin los movimientos y la
+> incrementos 1.1, 1.2-a y 1.2-b. Las capturas de capítulos anteriores (por ejemplo la de
+> sesiones en el capítulo 10) pueden mostrar la interfaz previa —etiquetas «Normal»/«Reserva»,
+> la tabla de sesiones sin las columnas **Esperado** y **Diferencia** o sin los movimientos y la
 > reimpresión—. Los textos, botones y columnas descritos aquí son los vigentes; cuando no hay
 > una captura actual se indica.
 
@@ -45,20 +48,31 @@ cobros y libros que el resto del sistema.
 - **Movimientos de caja:** entradas y salidas de efectivo **ajenas a la venta** del turno
   (**Ingreso**, **Egreso**, **Retiro** y **Entrega de turno**) que se registran en la sesión
   abierta y ajustan el **esperado**; un movimiento no se edita ni se borra, se **anula** con
-  motivo y supervisor.
+  motivo y supervisor. El **Reembolso de abono** (`REFUND`) es el quinto tipo: no se registra
+  desde el formulario, lo crea el sistema al confirmar **Devolver abono** con destino
+  **Efectivo** y caja abierta; **baja el esperado** y **no se anula desde caja** (§4.1, §5.5).
 - **Post-venta financiera (Devolver / Acreditar):** sobre una factura o reserva **activa** de la
   pestaña **Facturas** se puede emitir una **Nota de Crédito parcial** (líneas y cantidades,
   motivo y autorización de supervisor). La regla de plazo es la del ERP: **dentro del plazo de
   anulación** (por defecto hasta el día 9 del mes siguiente) corresponde **Anular**; **fuera del
   plazo** corresponde la **NC** (con el tope configurable de días). La NC reutiliza el motor de
-  NC (mismo asiento e IVA; no hay asiento propio del POS); si la factura estaba cobrada, la parte
-  cobrada queda como **saldo a favor** del cliente, reembolsable con **Devolver abono** o
-  aplicable como **Abono del cliente** (§7.4).
+  NC (mismo asiento e IVA; no hay asiento propio del POS); si la NC **supera la deuda pendiente**
+  (factura cobrada), lo que excede queda como **saldo a favor** del cliente, reembolsable con
+  **Devolver abono** o aplicable como **Abono del cliente** (§7.4).
+- **Post-venta física y reembolsos:** en una **FVE directa**, cada línea **inventariable** trae
+  la casilla **«Reingresar al stock»** (marcada por defecto). Si se desmarca, la NC **acredita
+  igual** (importe, IVA, deuda y saldo a favor) pero **no devuelve stock** de esa línea; en
+  **servicios** y en **FRV** la casilla dice **«No aplica»**. La **devolución física de una
+  FRV** no se hace desde el POS: se registra en **Ventas → Devoluciones**. Cuando la NC genera
+  **saldo a favor**, el resultado ofrece **«Iniciar cambio (nueva venta)»**: es un **cambio
+  asistido** (NC + venta nueva cobrada con **Abono del cliente** y la diferencia por los medios
+  del POS), no una pantalla combinada (§7.4).
 - **Arqueo ciego (opcional):** si se activa en Ajustes → POS (`Administración → Configuración →
   Parametrización`), el cajero no ve el esperado, la
   diferencia ni el desglose por método antes de contar y cerrar; el supervisor sí.
 - **Reporte de caja:** en **Sesiones POS**, totales del rango por cajero, método de pago y
-  producto, con resumen de movimientos por tipo y exportación CSV/PDF (solo supervisores).
+  producto, con resumen de movimientos por tipo (**5 tipos**, incluido **Reembolso de abono**) y
+  exportación CSV/PDF (solo supervisores).
 - **Impresión:** el comprobante («ticket») es el **PDF** de la factura/FRV en formato **rollo**;
   el PDF **carta** sigue disponible. Se imprime desde el navegador.
 
@@ -80,11 +94,14 @@ cobros y libros que el resto del sistema.
 > nacen en el POS quedan en los mismos listados y reportes que los documentos creados desde
 > **Ventas → Documentos** y **Tesorería → Pagos Recibidos**. La venta con entrega pendiente se
 > completa después en el módulo de ventas. La **NC parcial** ya se emite desde el POS en la
-> pestaña **Facturas** (§7.4); la **devolución física** y el **cambio** desde el POS llegan en el
-> incremento 1.2-b: hoy la devolución física se registra en **Ventas → Devoluciones** (cap. 06).
-> Los **movimientos de caja** no son ventas ni compras: afectan el **arqueo** de la sesión y el
-> **reporte de caja** y, con contabilidad activa, generan su asiento de Caja contra la
-> contrapartida (§4).
+> pestaña **Facturas** (§7.4), con **reingreso selectivo al stock** en la FVE directa. La
+> **devolución física de una FRV** (la mercadería que salió por la **Entrega**) **no** se crea
+> desde el POS: se registra en **Ventas → Devoluciones** (cap. 06). El **cambio** desde el POS
+> es **asistido** (acreditar y luego hacer una venta nueva, §7.4); no hay un documento de cambio
+> ni una pantalla combinada que calcule la diferencia. Los **movimientos de caja** no son ventas
+> ni compras: afectan el **arqueo** de la sesión y el **reporte de caja** y, con contabilidad
+> activa, generan su asiento de Caja contra la contrapartida (§4). El **Reembolso de abono**
+> (`REFUND`) se enlaza con el asiento del reembolso del abono y **no genera un segundo asiento**.
 
 ### 1.2 Requisitos para operar
 
@@ -95,7 +112,7 @@ Antes de abrir caja y vender, verifique:
 | **Rol** | `CAJERO` para operar (incluye `accounts:view`, necesario para elegir la **cuenta de contrapartida** de los movimientos de caja); `POS_SUPERVISOR` (o un administrador) para autorizar anulaciones, notas de crédito (incluida la **NC parcial** de **Devolver / Acreditar**), **Retiros/Entregas de turno**, **anulación de movimientos** y ver el **arqueo ciego** y el **Reporte de caja**. | Administración → Acceso → Roles y ficha del usuario (cap. 05). |
 | **Terminal asignada** | Una terminal POS activa de la sucursal, asignada al usuario; el POS solo muestra las terminales asignadas (los administradores ven todas las activas, pero para abrir caja deben estar asignados). | Datos Maestros → Usuarios → **TERMINALES POS ASIGNADAS**; y Ventas → Punto de venta → Terminales POS. |
 | **Sucursal y almacén** | El usuario debe tener **sucursal** y **almacén por defecto**. El almacén del POS es el **almacén por defecto del usuario** y debe pertenecer a la **sucursal del terminal**. | Ficha del usuario; Datos Maestros → Sucursales/Almacenes. |
-| **Caja abierta** | Una **sesión** abierta en la terminal (saldo inicial en efectivo). | POS (botón **Abrir caja**) o Sesiones POS. |
+| **Caja abierta** | Una **sesión** abierta en la terminal (saldo inicial en efectivo). También es **obligatoria para «Devolver abono» con destino Efectivo**; sin caja abierta, el reembolso solo se puede hacer por **Transferencia** (no afecta el arqueo). | POS (botón **Abrir caja**) o Sesiones POS. |
 | **Tasa del día** | Si la empresa tiene moneda secundaria (por ejemplo USD), la **tasa de cambio del día** debe estar cargada. Sin ella el sistema bloquea la operación. | Tesorería → Tipos de Cambio (cap. 10). |
 | **Series** | La serie de facturación vigente para la fecha; la resuelve el sistema. Sin serie no se puede emitir la factura (la venta menor usa numeración de control hasta consolidarse, ver §11). | Administración → Configuración → Series de numeración (cap. 02). |
 | **Clientes y artículos** | Cliente activo (o el **consumidor final** configurado); artículos activos y vendibles; lote/serie si el artículo los maneja. | Datos Maestros → Partners/Artículos (cap. 04). |
@@ -116,12 +133,14 @@ Antes de abrir caja y vender, verifique:
 | Abrir/cerrar caja | `pos:create` / `pos:edit` |
 | Vender | `pos:create` |
 | Anular desde el POS (dentro del plazo) | `pos:create` + credenciales de un supervisor con `pos:supervisor` y `sale-invoices:cancel` |
-| **Devolver / Acreditar** (NC parcial desde el POS) | `pos:create` + credenciales de un supervisor con `pos:supervisor` y `sales-credit-notes:create`; el `CAJERO` no la ejecuta |
+| **Devolver / Acreditar** (NC parcial desde el POS, con o sin reingreso de stock por línea) | `pos:create` + credenciales de un supervisor con `pos:supervisor` y `sales-credit-notes:create`; el `CAJERO` no la ejecuta. El checkbox **«Reingresar al stock»** no añade permisos: viaja como `restock` en la misma solicitud |
+| **Devolución física de una FRV** | **No se hace desde el POS**: se registra en **Ventas → Devoluciones** (`sales-returns`, fuera del POS) |
+| **Devolver abono** (reembolso de un abono/saldo a favor) | `incoming-payments:create` (el rol `CAJERO` ya lo trae: `incoming-payments` ver/crear). Con destino **Efectivo** exige **caja abierta** y que el usuario esté **asignado a la terminal** de la sesión; con destino **Transferencia** no crea movimiento de caja |
 | Configurar plazo de anulación y días de la NC | `settings` (escritura): Parametrización, sección **Anulación y notas de crédito** |
 | Terminales POS (administrar) | `pos` (y los permisos de administración que correspondan) |
 | Ventas menores (configurar) | `settings` (escritura) |
-| Registrar movimiento de caja (Ingreso/Egreso) | `pos:create` + `accounts:view` (para elegir la cuenta de contrapartida) |
-| Retiro / Entrega de turno y anulación de un movimiento | `pos:create` + credenciales de un supervisor con `pos:supervisor` |
+| Registrar movimiento de caja (Ingreso/Egreso) | `pos:create` + `accounts:view` (para elegir la cuenta de contrapartida). El **Reembolso de abono** (`REFUND`) **no** se registra desde este formulario: lo crea **Devolver abono** |
+| Retiro / Entrega de turno y anulación de un movimiento | `pos:create` + credenciales de un supervisor con `pos:supervisor`. Un **Reembolso de abono** (`REFUND`) **no se anula** desde caja: el saldo a favor ya se devolvió al cliente |
 | Ver el esperado/desglose con **arqueo ciego** activo | `pos:supervisor` (o `*:*`); el cajero los ve recién en el Z al cerrar |
 | **Reporte de caja** | `pos:supervisor` (o `*:*`); `CAJERO` no ve la pestaña y el endpoint responde 403 «No tienes permiso para supervisor en pos» |
 | Configurar **Arqueo ciego** | `settings` (escritura) |
@@ -224,6 +243,13 @@ de una venta (ni de un cobro o devolución del módulo de ventas). Se registra d
 Corte X, en el Cierre Z y en el Reporte de caja. Si la contabilidad está activa, genera su
 asiento contable; **no es una venta ni una compra** y no genera IVA ni entra a libros (§4.8).
 
+El **Reembolso de abono** (`REFUND`) es el quinto tipo de movimiento, pero **no se registra a
+mano**: lo crea el sistema al confirmar **Devolver abono** con destino **Efectivo** y caja
+abierta (§5.5). **Baja el esperado** de la sesión abierta, se lista como cualquier movimiento
+(con la referencia y el motivo que el sistema arma) y **no se anula desde caja** (§4.7), porque
+el saldo a favor ya se devolvió al cliente. Su asiento es el del reembolso del abono: el
+movimiento **no genera un segundo asiento** (§4.8).
+
 > **No es un cobro ni un pago.** Para cobrar una venta use el checkout del POS (§5); para anular
 > o acreditar una factura, use anulación/NC (§7). El movimiento de caja es para el **efectivo del
 > turno**: fondo adicional para vuelto, gasto pagado en efectivo, retiro de efectivo a
@@ -237,6 +263,15 @@ asiento contable; **no es una venta ni una compra** y no genera IVA ni entra a l
 | **Egreso** | **− importe** | Sale efectivo del cajón para un gasto o pago menudeo (compra urgente, flete, gasto de caja menor). | Lo registra el cajero; la pantalla no pide autorización. |
 | **Retiro** | **− importe** | Se saca efectivo del cajón para depositarlo en banco o resguardarlo (no es un gasto). | **Exige autorización de supervisor.** |
 | **Entrega de turno** | **− importe** | Se entrega el efectivo del cajón al cajero del turno siguiente (cambio de turno). | **Exige autorización de supervisor.** |
+| **Reembolso de abono** (`REFUND`) | **− importe** | Sale efectivo del cajón para devolver al cliente un **abono/saldo a favor** (por ejemplo, el generado por una NC parcial). **No** se elige en el formulario: lo crea **Devolver abono** con destino **Efectivo** y caja abierta (§5.5). | No se registra a mano; nace con el reembolso, que confirma quien tiene `incoming-payments:create`. **No se anula desde caja.** |
+
+> **El tipo `REFUND` no aparece en el selector «Tipo» del modal de movimiento.** El formulario
+> registra **Ingreso**, **Egreso**, **Retiro** o **Entrega de turno**. Si necesita devolver un
+> abono en efectivo, use **Devolver abono**; el movimiento resultante se ve en la lista, en el
+> Corte X, en el Cierre Z y en el Reporte de caja. Con destino **Transferencia** no hay
+> movimiento de caja ni efecto en el arqueo. Si se intenta registrar un `REFUND` como movimiento
+> manual por API, el backend responde **400 «Los reembolsos de abono no se registran como
+> movimiento manual de caja: se generan al devolver el abono desde el POS»**.
 
 > **Entrega de turno.** Se registra como un movimiento de caja con autorización de supervisor. En
 > esta versión **no hay un flujo aparte de aceptación del receptor**: el movimiento documenta la
@@ -264,6 +299,14 @@ asiento contable; **no es una venta ni una compra** y no genera IVA ni entra a l
 - Si la contabilidad está activa y falta la cuenta de contrapartida (o el mapeo de Caja, o falla
   el asiento), **el movimiento no se registra**; el error se muestra en el modal (§4.8).
 
+**Campos del movimiento que crea «Devolver abono».** El sistema arma el `REFUND` sin pasar por
+el formulario: **Tipo** «Reembolso de abono»; **Importe** = lo reembolsado; **Motivo**
+`Reembolso de abono <código del abono>`; **Referencia** = código del abono; **Cuenta de
+contrapartida** vacía (no la elige el cajero: el asiento es el del reembolso); **Usuario** = quien
+confirma el reembolso; **Autorizador** vacío (no hay autorización de caja: lo autoriza la
+devolución del saldo). El movimiento queda **Posteado** y ligado al asiento del reembolso si la
+contabilidad está activa.
+
 ### 4.3 Quién puede registrar y autorizar
 
 | Perfil | Puede |
@@ -282,6 +325,9 @@ asiento contable; **no es una venta ni una compra** y no genera IVA ni entra a l
 - El modal pide **Usuario del supervisor** y **Contraseña** en Retiro y Entrega de turno; si el
   cajero escribe sus propias credenciales, el backend responde 403 (no tiene `pos:supervisor`).
   El **cajero** que registra el movimiento queda como creador y el supervisor como autorizador.
+- El **Reembolso de abono** (`REFUND`) no lo registra el cajero desde el modal: nace de
+  **Devolver abono** con caja abierta y destino Efectivo. Por eso **no** tiene «Anular
+  movimiento» en el detalle ni acepta anulación por API (§4.7).
 
 ### 4.4 Cómo registrar un movimiento
 
@@ -317,17 +363,19 @@ en el **Corte X**, en el **Cierre Z** y en el **Reporte de caja**.
 
 ```
 esperado = saldo inicial + efectivo imputado a las ventas
-           + ingresos − egresos − retiros − entregas
+           + ingresos − egresos − retiros − entregas − reembolsos
 ```
 
 - Solo suman los movimientos **posteados** (`POSTED`); los **anulados** (`REVERSED`) no suman.
+- Los **reembolsos de abono** (`REFUND`) **restan** del esperado y no se anulan desde caja: si
+  se registró mal un reembolso, avise al supervisor; no hay «Anular movimiento» para él.
 - El **efectivo imputado a las ventas** son las líneas de cobro en efectivo de cobros posteados
   aplicados a las ventas activas del turno; **no** incluye tarjeta, transferencia ni abono del
   cliente. El vuelto no se suma.
 - El **desglose por método de pago** sigue siendo el de los cobros de las ventas (efectivo,
   tarjeta, transferencia; el abono del cliente no crea un cobro nuevo y no aparece). Los
   movimientos de caja se muestran **aparte**, con su total por tipo y su **neto**
-  (`ingresos − egresos − retiros − entregas`).
+  (`ingresos − egresos − retiros − entregas − reembolsos`).
 
 **Ejemplo**
 
@@ -335,14 +383,16 @@ esperado = saldo inicial + efectivo imputado a las ventas
 - Ventas del turno: **Bs 2.000,00**, cobradas **Bs 1.200,00** en efectivo y **Bs 800,00** con
   tarjeta.
 - Movimientos registrados: **Ingreso** Bs 200,00; **Egreso** Bs 50,00; **Retiro** Bs 300,00;
-  **Entrega de turno** Bs 100,00 (neto = 200 − 50 − 300 − 100 = **−Bs 250,00**).
-- **Esperado** = 1.000,00 + 1.200,00 + 200,00 − 50,00 − 300,00 − 100,00 = **Bs 1.950,00**.
+  **Entrega de turno** Bs 100,00; **Reembolso de abono** Bs 80,00 (neto = 200 − 50 − 300 − 100 −
+  80 = **−Bs 330,00**).
+- **Esperado** = 1.000,00 + 1.200,00 + 200,00 − 50,00 − 300,00 − 100,00 − 80,00 = **Bs 1.870,00**.
 - **Ventas totales** = Bs 2.000,00 (no cambian por los movimientos).
 - Si se **anula** el Egreso de Bs 50,00 (por error), deja de sumar:
-  esperado = 1.000,00 + 1.200,00 + 200,00 − 300,00 − 100,00 = **Bs 2.000,00**.
-- Si contó **Bs 1.940,00**: **diferencia** = 1.940,00 − 1.950,00 = **−Bs 10,00** (faltante).
+  esperado = 1.000,00 + 1.200,00 + 200,00 − 300,00 − 100,00 − 80,00 = **Bs 1.920,00**.
+- Si contó **Bs 1.860,00**: **diferencia** = 1.860,00 − 1.870,00 = **−Bs 10,00** (faltante).
 - **Desglose por método** (ventas): efectivo Bs 1.200,00; tarjeta Bs 800,00. **Movimientos:**
-  ingreso Bs 200,00; egreso Bs 50,00; retiro Bs 300,00; entrega Bs 100,00; neto −Bs 250,00.
+  ingreso Bs 200,00; egreso Bs 50,00; retiro Bs 300,00; entrega Bs 100,00; reembolso de abono
+  Bs 80,00; neto −Bs 330,00.
 
 > El **listado** de sesiones abiertas muestra «—» en esperado y diferencia (no hay arqueo
 > cerrado); el **detalle** de la abierta, el **Corte X**, el **modal de cierre** y el **Z**
@@ -353,7 +403,9 @@ esperado = saldo inicial + efectivo imputado a las ventas
 
 El detalle de la sesión lista los movimientos con **tipo, importe, motivo, cuenta de
 contrapartida, usuario que registra, autorizador (si lo hubo), referencia, estado** y la traza de
-anulación cuando corresponde.
+anulación cuando corresponde. El **tipo** puede ser **Ingreso**, **Egreso**, **Retiro**,
+**Entrega de turno** o **Reembolso de abono** (`REFUND`, el que crea **Devolver abono** en
+efectivo).
 
 | Estado | Significado |
 |---|---|
@@ -361,7 +413,14 @@ anulación cuando corresponde.
 | **Anulado** (`REVERSED`) | Movimiento anulado con motivo y supervisor: **no** suma en el esperado, conserva su traza (quién, cuándo, motivo) y **queda en la lista**. |
 
 Un movimiento **no se edita ni se borra**: si se registró mal, se anula y, si hace falta, se
-registra uno nuevo correcto. Los movimientos anulados se muestran con estado **Anulado**.
+registra uno nuevo correcto. Los movimientos anulados se muestran con estado **Anulado**. La
+excepción es el **Reembolso de abono** (`REFUND`): **no se anula desde caja** (nace Posteado y
+así queda; el saldo a favor ya se devolvió al cliente).
+
+En el detalle, la fila del `REFUND` muestra **«No se anula desde caja»** en la columna de
+acciones (no hay botón **Anular movimiento**) y, cuando la sesión tiene algún reembolso, se ve la
+nota: «El reembolso de abono en efectivo lo registra el POS al devolver un abono con caja
+abierta: baja el efectivo esperado y no se anula desde caja.».
 
 ### 4.7 Cómo anular un movimiento
 
@@ -379,6 +438,10 @@ autoriza, cuándo y por qué. El esperado de caja se recalcula.»
 
 **Reglas de la anulación**
 
+- **No se anula un Reembolso de abono (`REFUND`).** La fila no ofrece **Anular movimiento** y la
+  API rechaza la anulación con **400 «Los reembolsos de abono no se anulan desde caja: el saldo
+  a favor ya se devolvió al cliente.»**. Su importe sigue restando en el esperado. Si cree que
+  el reembolso fue un error, avise al supervisor: no se corrige con «Anular movimiento».
 - Solo se anula un movimiento **posteado** de una sesión **abierta**. Si la sesión ya se
   cerró, el arqueo está congelado y el sistema rechaza la anulación («No se puede anular un
   movimiento de una sesión cerrada: el arqueo está congelado»).
@@ -410,6 +473,14 @@ del POS):
 | **Egreso** | Cuenta de contrapartida | Caja (`CASH`) |
 | **Retiro** | Cuenta de contrapartida | Caja (`CASH`) |
 | **Entrega de turno** | Cuenta de contrapartida | Caja (`CASH`) |
+
+> **Reembolso de abono: un solo asiento.** El asiento es el del **reembolso del abono**
+> (motor de `incoming-payments`, `sourceDocumentType = ADVANCE_REFUND`), que ya existe cuando el
+> reembolso se hace desde el POS o desde Tesorería. El movimiento de caja `REFUND` **no genera un
+> segundo asiento**: solo **enlaza** el existente (`journalEntryId`). Si la contabilidad está
+> **inactiva**, el movimiento se registra igual y **afecta el arqueo**, con `journalEntryId`
+> vacío. Con destino **Transferencia** no hay movimiento de caja ni efecto en el arqueo (el
+> asiento del reembolso va contra Banco).
 
 - Si falta la cuenta de contrapartida, si la cuenta no es válida, si falta el mapeo de Caja o si
   el asiento falla, **el movimiento no se registra** (rollback completo). Errores típicos:
@@ -443,9 +514,14 @@ Detalle contable: [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_G
 - **Entrega de turno:** se registra como movimiento con autorización de supervisor; **no** existe
   un flujo aparte de aceptación del receptor. La sesión siguiente se abre con su saldo inicial
   contado; anote quién recibe en la referencia/observaciones.
-- **Devolución de abono en efectivo:** la salida de efectivo de **Devolver abono** desde el POS
-  todavía **no** entra en el esperado por movimientos de caja; queda para el incremento 1.3.
-  Si la usa, avise al supervisor y documente la diferencia en la observación del cierre.
+- **Devolver abono en efectivo:** exige **caja abierta**; el reembolso se registra como
+  **Reembolso de abono** (`REFUND`) en la sesión abierta y **baja el esperado**. No se crea
+  desde el formulario de movimiento ni se anula desde caja. Con **Transferencia** no hay
+  movimiento de caja ni efecto en el arqueo. Sin caja abierta, el POS no permite devolver
+  efectivo (sí transferencia); desde **Tesorería → Pagos Recibidos** el reembolso no cambia su
+  comportamiento (sin sesión POS, sin movimiento de caja).
+- **Reembolso en tarjeta:** no está implementado; desde **Devolver abono** los destinos son
+  **Efectivo** y **Transferencia**.
 - La anulación de un movimiento solo procede con la sesión **abierta**; cerrada la sesión, el
   arqueo está congelado.
 
@@ -553,12 +629,21 @@ En **Métodos de Pago** puede agregar uno o varios medios. En esta versión est�
 - En tarjeta/transferencia, la **referencia** viaja al cobro y se ve en **Tesorería → Pagos
   Recibidos**.
 - Se puede **devolver el abono** del cliente desde el POS con **Devolver abono** (si el rol lo
-  permite). Elija el importe y el destino (caja o banco). Tenga en cuenta que una devolución de
-  abono **en efectivo** todavía **no** está incluida en el **esperado** por los movimientos de
-  caja (limitación declarada; se corrige en el incremento 1.3): si la usa, informe la
-  diferencia al supervisor y regístrela en la observación del cierre. El **saldo a favor**
-  generado por una **NC parcial** (§7.4) se reembolsa por esta misma vía o se aplica como
-  **Abono del cliente** en la próxima venta.
+  permite). Elija el **Importe a devolver** y el **Destino del dinero**: **Caja (efectivo)** o
+  **Transferencia (banco)**.
+  - **Efectivo:** exige **caja abierta**. El reembolso se registra en la sesión abierta como un
+    movimiento **Reembolso de abono** (`REFUND`) y **baja el esperado** (§4.1, §4.5, §8.4). Si
+    no hay caja abierta, el POS **no** permite devolver efectivo; puede usar transferencia. El
+    movimiento `REFUND` **no se anula desde caja** (§4.7) y **no genera un segundo asiento**
+    (§4.8). El reembolso y el movimiento se crean **en la misma transacción**: si la sesión no
+    está abierta, la terminal no es del usuario o el movimiento no se puede crear, **no se
+    reembolsa** (no se descuenta el saldo del abono ni se genera el asiento).
+  - **Transferencia:** no crea movimiento de caja y **no afecta el arqueo** de la sesión (el
+    asiento del reembolso va contra Banco).
+  - **Desde Tesorería → Pagos Recibidos → ⋯ → Devolver abono** el comportamiento no cambia: sin
+    sesión POS no se crea movimiento de caja.
+  - El **saldo a favor** generado por una **NC parcial** (§7.4) se reembolsa por esta misma vía
+    o se aplica como **Abono del cliente** en la próxima venta.
 
 ### 5.6 Completar la venta e imprimir
 
@@ -673,9 +758,9 @@ supervisor)»). Una factura **anulada** solo muestra **Ver/Imprimir**.
   - **Efectivo de una venta cobrada en una sesión anterior:** la anulación revierte el cobro en
     el sistema, **no** crea un movimiento de caja. Si la sesión en que se cobró sigue abierta, la
     venta deja de contar en su esperado; si esa sesión **ya está cerrada**, el efectivo que
-    devuelva hoy al cliente no entra solo en el esperado de la sesión abierta (mismo límite que
-    la devolución de abono en efectivo, §8.4): avise al supervisor y regístrelo en la
-    observación del cierre.
+    devuelva hoy al cliente no entra solo en el esperado de la sesión abierta: avise al
+    supervisor y regístrelo en la observación del cierre. (Esto es distinto de **Devolver abono**:
+    ese reembolso sí se registra como movimiento `REFUND` en la caja abierta, §8.4.)
   - La anulación revierte el asiento y, si la factura movió stock, el stock; **no se puede
     deshacer**.
   - El documento pasa a **CANCELADA**, con el usuario que la autorizó y el motivo.
@@ -688,6 +773,12 @@ La acción **Devolver / Acreditar** de la pestaña **Facturas** (o **Reserva**) 
 Crédito (NC) parcial** por las líneas y cantidades que se elijan. La NC **no es una anulación**:
 corrige importes (CxC, ingreso, IVA) y puede dejar **saldo a favor**; la anulación (§7.3) deja la
 factura sin efecto. La regla de plazo es **la misma del ERP**, no una regla nueva del POS.
+
+Esta acción también cubre el **reingreso selectivo al stock** (casilla **«Reingresar al stock»**
+por línea en una **FVE directa**) y, cuando la NC genera **saldo a favor**, ofrece **«Iniciar
+cambio (nueva venta)»** en el resultado (**cambio asistido**). La **devolución física de una
+FRV** no se crea aquí: se registra en **Ventas → Devoluciones**; el POS no crea esa devolución
+(límite declarado).
 
 **Cuándo Anular y cuándo acreditar**
 
@@ -732,6 +823,11 @@ factura sin efecto. La regla de plazo es **la misma del ERP**, no una regla nuev
      el tope es `0`, no se muestra fecha).
    - Si no se puede acreditar, el banner **No se puede acreditar** muestra el motivo (por
      ejemplo, «No quedan cantidades por acreditar en esta factura.») y no se envía nada.
+   - En una **FVE directa**, el aviso de stock dice: «La Nota de Crédito devuelve al inventario
+     las líneas inventariables marcadas con “Reingresar al stock”; si lo desmarcás, la mercadería
+     no vuelve al stock (se acredita igual). Los servicios no mueven stock.». En una **FRV** dice:
+     «Esta es una factura con entrega pendiente (FRV): la Nota de Crédito acredita lo financiero y
+     no mueve inventario; la devolución física se gestiona aparte.».
 3. Si corresponde NC, elija las **líneas y cantidades** en la tabla:
 
    | Columna | Qué significa |
@@ -742,10 +838,12 @@ factura sin efecto. La regla de plazo es **la misma del ERP**, no una regla nuev
    | **Disponible** | **Vendido − Acreditado**: el techo que se puede acreditar ahora. |
    | **Cantidad a acreditar** | Lo que se va a acreditar en esta NC; puede ser **parcial**. |
    | **Importe estimado** | Estimado proporcional de la línea (`importe de la línea / cantidad × cantidad a acreditar`). |
+   | **Reingresar al stock** | En una **FVE directa**, casilla por **línea inventariable**, **marcada por defecto**: si queda marcada, la NC devuelve al inventario la cantidad acreditada; si se desmarca, la NC **acredita igual** (importe, IVA, deuda y saldo a favor) pero **no devuelve stock** de esa línea. En **servicios/no inventariables** y en **FRV** la columna dice **«No aplica»**. |
 
    - **Seleccionar todo** marca todas las líneas con disponible y lleva la cantidad al máximo;
      **Limpiar** pone todas las cantidades en cero. También puede marcar una línea y escribir una
-     cantidad **parcial** (por ejemplo 1 de 3).
+     cantidad **parcial** (por ejemplo 1 de 3). **Seleccionar todo** y **Limpiar** solo tocan las
+     cantidades: **conservan** la marca de **«Reingresar al stock»** de cada línea.
    - Para acreditar **toda la factura**, use **Seleccionar todo** (si no había acreditaciones
      previas, cubre todas las líneas y cantidades vendidas).
    - No se puede pedir más que el **Disponible** de cada línea; las líneas sin disponible (ya
@@ -753,6 +851,16 @@ factura sin efecto. La regla de plazo es **la misma del ERP**, no una regla nuev
    - El **importe final lo calcula el backend** con el motor de NC (por línea, con su impuesto y
      descuento). La pantalla muestra un **estimado** que puede diferir en céntimos del importe
      final; verifique el **total acreditado** en el resultado.
+   - **Stock selectivo:** en una **FVE directa**, cada línea **inventariable** trae la casilla
+     **«Reingresar al stock»** (marcada por defecto). **Desmárquela** cuando la mercadería **no
+     vuelva al inventario** (por ejemplo, producto dañado o perecedero): la línea se **acredita
+     igual** (importe, IVA, deuda y saldo a favor) pero **no hay movimiento de kardex** ni vuelve
+     stock. Si queda **marcada**, la NC devuelve al inventario la **cantidad acreditada**, como
+     hasta ahora. En las líneas inventariables de FVE la casilla viaja en la solicitud como
+     `restock` por línea; en FRV y servicios se omite.
+   - En **servicios y artículos no inventariables** la columna muestra **«No aplica»**: no mueven
+     stock y no hay nada que marcar. En una **FRV** (entrega pendiente) la NC **no mueve stock en
+     ningún caso**; la columna dice **«No aplica»**.
 4. Elija el **motivo** en **«Motivo de la devolución o acreditación»**: **Devolución parcial**,
    **Descuento posterior**, **Error de digitación**, **Producto defectuoso**, **Garantía** u
    **Otro**. Si elige **Otro**, describa el motivo en **«Describe el motivo»**. El motivo es
@@ -766,23 +874,30 @@ factura sin efecto. La regla de plazo es **la misma del ERP**, no una regla nuev
    muestra «Acreditando…»). El importe final (subtotal e IVA) lo calcula el sistema al emitir la
    NC.
 7. En el **resultado** («Nota de Crédito generada») verá la **Nota de Crédito** (código) y el
-   **Total acreditado**; si corresponde, el **Saldo a favor generado** con su código e importe y
-   el aviso de que se puede devolver con **Devolver abono** o aplicar en la próxima venta como
-   **Abono del cliente**. Use **Imprimir NC** para abrir el **PDF de la NC en formato rollo** (el
-   formato carta de la NC está en **Ventas → Notas de Crédito**), o **Cerrar**. La lista de
-   facturas y los **abonos del cliente** se refrescan.
+   **Total acreditado**. Si la NC generó **saldo a favor**, verá el **Saldo a favor generado**
+   con su código e importe, el aviso de que se puede devolver con **Devolver abono** o aplicar en
+   la próxima venta como **Abono del cliente**, y el botón **«Iniciar cambio (nueva venta)»**
+   (**cambio asistido**, más abajo). Si **no** hubo saldo a favor (factura **impaga** o NC que
+   solo cubrió la deuda pendiente), el resultado indica «La Nota de Crédito redujo la deuda de la
+   factura; no generó saldo a favor.» y **no** ofrece el botón de cambio. Use **Imprimir NC**
+   para abrir el **PDF de la NC en formato rollo** (el formato carta de la NC está en **Ventas →
+   Notas de Crédito**), o **Cerrar**. La lista de facturas y los **abonos del cliente** se
+   refrescan.
 
 **Qué pasa con el stock**
 
 | Documento | Stock al acreditar |
 |---|---|
-| **Factura directa (FVE)** | La NC **devuelve al inventario** las líneas **inventariables** acreditadas (movimiento al costo; kardex). El modal avisa: «La Nota de Crédito devuelve al inventario las líneas inventariables acreditadas; los servicios no mueven stock.» |
-| **Factura con entrega pendiente (FRV)** | La NC **no mueve stock**: la mercadería salió por la **entrega**, no por la factura. El modal avisa: «Esta es una factura con entrega pendiente (FRV): la Nota de Crédito acredita lo financiero y no mueve inventario; la devolución física se gestiona aparte.» Hoy la devolución física está en **Ventas → Devoluciones**; desde el POS llega en el incremento 1.2-b. |
-| **Servicios y artículos no inventariables** | **No mueven stock** en ningún caso. |
+| **Factura directa (FVE)** | La NC **devuelve al inventario** las líneas **inventariables** que tengan marcada la casilla **«Reingresar al stock»** (movimiento al costo; kardex) por la **cantidad acreditada**. Si la casilla se **desmarca**, la NC **acredita igual** (importe, IVA, deuda y saldo a favor) pero **no mueve stock ni kardex** de esa línea. El modal avisa: «La Nota de Crédito devuelve al inventario las líneas inventariables marcadas con “Reingresar al stock”; si lo desmarcás, la mercadería no vuelve al stock (se acredita igual). Los servicios no mueven stock.» |
+| **Factura con entrega pendiente (FRV)** | La NC **no mueve stock** en ningún caso: la mercadería salió por la **entrega**, no por la factura; la columna **«Reingresar al stock»** dice **«No aplica»**. El modal avisa: «Esta es una factura con entrega pendiente (FRV): la Nota de Crédito acredita lo financiero y no mueve inventario; la devolución física se gestiona aparte.». La devolución física de la FRV se registra en **Ventas → Devoluciones** (ancla la **entrega**); **no** se crea desde el POS. |
+| **Servicios y artículos no inventariables** | **No mueven stock** en ningún caso; **«Reingresar al stock»** dice **«No aplica»** y no hay casilla que marcar. |
 
-En este lote **no** se elige «no reingresar stock» por línea: en una FVE la NC devuelve el stock de
-lo inventariable y lo no inventariable no mueve stock; la excepción se gestiona en el incremento
-1.2-b.
+El **reingreso selectivo** aplica solo a la **FVE directa**: la casilla **«Reingresar al stock»**
+existe por cada línea **inventariable** y viene **marcada por defecto**; se desmarca cuando la
+mercadería **no vuelve al inventario** (por ejemplo, producto dañado o perecedero), y la NC
+**acredita igual** sin movimiento de kardex. En **servicios/no inventariables** y en **FRV** no
+hay casilla: dice **«No aplica»** y no se mueve stock. La **devolución física de una FRV** no se
+crea desde el POS: se registra en **Ventas → Devoluciones** (límite declarado).
 
 **Asientos e IVA**
 
@@ -797,40 +912,81 @@ lo inventariable y lo no inventariable no mueve stock; la excepción se gestiona
 **Saldo a favor: reembolsarlo o aplicarlo**
 
 - Si la factura estaba **impaga** (sin cobros), la NC **solo reduce la deuda** (CxC).
-- Si la factura estaba **cobrada total o parcialmente**, la parte ya cobrada de la NC queda como
-  **saldo a favor** del cliente: el motor crea un **abono** (`IncomingPayment`, método **Nota de
-  crédito** / `CREDIT_NOTE`, `isAdvance`) por la parte reembolsable. Ese abono se ve en
-  **Tesorería → Pagos Recibidos**, en los abonos del cliente y en el selector **Abono del
-  cliente** del POS.
+- Si la NC **supera la deuda pendiente** (factura cobrada total o parcialmente), la parte que
+  excede esa deuda queda como **saldo a favor** del cliente: el motor crea un **abono**
+  (`IncomingPayment`, método **Nota de crédito** / `CREDIT_NOTE`, `isAdvance`) por la parte
+  reembolsable. Ese abono se ve en **Tesorería → Pagos Recibidos**, en los abonos del cliente y
+  en el selector **Abono del cliente** del POS.
 - **Reembolsarlo:** con el cliente seleccionado en el POS, pulse **Devolver abono** (§5.5) y elija
-  importe y destino (caja o banco); o hágalo desde **Tesorería → Pagos Recibidos → ⋯ → Devolver
-  abono** (cap. 10 §2.4).
+  importe y destino: **Caja (efectivo)** exige **caja abierta** y registra en la sesión el
+  movimiento **Reembolso de abono** (`REFUND`), que **baja el esperado**; **Transferencia
+  (banco)** no crea movimiento ni afecta el arqueo. Si no hay caja abierta, el POS no permite
+  devolver efectivo (sí transferencia). El `REFUND` **no se anula desde caja** (§4.7) y **no
+  genera un segundo asiento**: enlaza el asiento del reembolso del abono (§4.8). También puede
+  devolverlo desde **Tesorería → Pagos Recibidos → ⋯ → Devolver abono** (cap. 10 §2.4): desde
+  esa pantalla, sin sesión POS, no se crea movimiento de caja.
 - **Aplicarlo:** en la próxima venta, agregue el medio **Abono del cliente** y elija el abono;
   consume el saldo sin crear un cobro nuevo.
 - En el resultado de la NC el saldo a favor se muestra como **«Saldo a favor generado: <código>
   por Bs <importe>»**, con la indicación de que se puede devolver con **Devolver abono** o
   aplicar en la próxima venta como **Abono del cliente**.
 
-> **Límite declarado.** La **devolución de abono en efectivo** todavía **no** integra el
-> **esperado/arqueo** de la caja (se corrige en el incremento 1.3): si la usa, informe al
-> supervisor y anote la diferencia en la observación del cierre (§8.4).
+**Cambio asistido: acreditar y vender de nuevo**
+
+Cuando el cliente **cambia** mercadería, el POS no tiene una pantalla que calcule la diferencia
+ni emite una venta automática: hace un **cambio asistido** con **dos documentos** —la **Nota de
+Crédito** de lo devuelto y una **venta nueva** de lo reemplazado—.
+
+1. **Acredite lo devuelto** con **Devolver / Acreditar** (NC parcial o total, con el stock
+   selectivo que corresponda), como se describe arriba. Si la factura está **dentro del plazo de
+   anulación**, la vía no es la NC: **anule** (§7.3) y haga después una venta nueva normal.
+2. En el resultado de la NC, si se generó **saldo a favor**, pulse **«Iniciar cambio (nueva
+   venta)»**. El modal se cierra, queda seleccionado el **cliente de la factura** (se recargan
+   sus abonos), el POS pasa a la pestaña **Productos** con el buscador enfocado y listo para
+   agregar los artículos de reemplazo. Si el carrito ya tenía líneas, el POS pide confirmación
+   («¿Vaciar el carrito para iniciar el cambio?», botones «Sí, vaciar e iniciar cambio» /
+   «Cancelar»); si cancela, no cambia nada.
+3. Agregue los **artículos de reemplazo** al carrito (el POS fija **Factura directa**).
+4. Pulse **Cobrar**. En **Métodos de Pago** agregue **Abono del cliente** y elija el abono
+   (aplica el saldo a favor). Si la venta nueva cuesta **más**, cobre la **diferencia** con
+   efectivo, tarjeta o transferencia; si cuesta **menos** y sobra saldo, reembolse el excedente
+   con **Devolver abono** (en efectivo exige caja abierta; transferencia si no).
+5. Complete la venta. El POS muestra: «Cambio: agregá los artículos de reemplazo y cobrá con
+   Abono del cliente; la diferencia se cobra o se devuelve con los medios del POS.».
+
+- **Sin saldo a favor** (factura impaga o NC que solo cubrió la deuda pendiente): el resultado
+  dice «La Nota de Crédito redujo la deuda de la factura; no generó saldo a favor.» y **no**
+  ofrece **«Iniciar cambio (nueva venta)»**. El cambio se hace como una **venta nueva** normal,
+  sin abono previo.
+- **No hay neteo automático ni venta automática**: el cajero elige los reemplazos, cobra y, si
+  sobra saldo, lo devuelve. Es un **límite declarado** del cambio asistido.
+- La **devolución física** de la mercadería de una **FRV** sigue su circuito en **Ventas →
+  Devoluciones**; el POS no la crea.
 
 ### 7.5 Límites de esta versión
 
-- **No hay devolución física ni cambio desde el POS** (incremento 1.2-b): hoy la devolución
-  física se registra en **Ventas → Devoluciones** (cap. 06). En una **FRV** la NC parcial **no
-  revierte stock**; la mercadería se devuelve con la devolución física.
-- **No hay reembolso en tarjeta** desde el modal de post-venta, ni elección de «no reingresar
-  stock» por línea (incremento 1.2-b).
+- **Devolución física de una FRV:** no se crea desde el POS; se registra en **Ventas →
+  Devoluciones** (ancla la **entrega**). En una **FRV** la NC parcial **no mueve stock** y la
+  columna **«Reingresar al stock»** dice **«No aplica»**.
+- **Reembolso en tarjeta:** no está implementado. **Devolver abono** admite **Caja (efectivo)**
+  o **Transferencia (banco)**; en efectivo exige **caja abierta** (sin ella, solo transferencia).
+- **Cambio:** es **asistido** (NC + venta nueva cobrada con **Abono del cliente** y la diferencia
+  por los medios del POS). **No** hay pantalla combinada que calcule la diferencia antes de
+  vender ni venta automática. Si la factura estaba impaga no hay saldo a favor: la NC redujo la
+  deuda y el cambio se hace como venta nueva normal.
+- **Transferencia:** el reembolso por transferencia **no crea movimiento de caja** ni afecta el
+  arqueo de la sesión POS.
+- **No se anula un `REFUND` desde caja** (§4.7): el saldo a favor ya se devolvió al cliente. La
+  fila no muestra **Anular movimiento** y la API rechaza la anulación.
+- **Servicios:** las devoluciones, acreditaciones y cambios de **servicios o artículos no
+  inventariables** **no mueven stock**; la columna **«Reingresar al stock»** dice **«No aplica»**.
 - **No se anula una NC desde el POS**: la anulación de notas de crédito se hace en **Ventas →
   Notas de Crédito**, con sus reglas.
 - **Efectivo devuelto por una anulación:** la anulación revierte el cobro y el asiento, pero no
   registra la salida de efectivo del cajón; si la venta se cobró en una sesión ya cerrada, esa
-  devolución no entra sola en el esperado (mismo límite que la devolución de abono en efectivo,
-  §8.4).
+  devolución no entra sola en el esperado de la sesión abierta (§7.3).
 - **No hay campo de observaciones** en el modal: el detalle va en el motivo **«Otro»** (el
   contrato no envía `notes`).
-- **La devolución de abono en efectivo** aún **no** integra el esperado/arqueo (incremento 1.3).
 - Los **plazos** se muestran según la configuración vigente (plazo de anulación y
   `creditNoteMaxDays`); si la empresa cambia la configuración, el modal refleja el nuevo valor al
   abrirse.
@@ -852,11 +1008,11 @@ lo inventariable y lo no inventariable no mueve stock; la excepción se gestiona
 | **Cuándo se usa** | Con la sesión **abierta**, en cualquier momento del turno. | Al **cerrar** la sesión; es el reporte final del turno. |
 | **¿Cierra la caja?** | **No**. Puede repetirse; **no lleva sello**. | **Sí**: fija el arqueo y cierra la sesión. |
 | **Ventas totales** | Ventas no anuladas del turno, en vivo (sin la consolidada de ventas menores). | Las mismas, congeladas al cierre. |
-| **Efectivo esperado** | En vivo con la fórmula de §8.4 (apertura + efectivo de ventas + ingresos − egresos − retiros − entregas; solo movimientos posteados). | El persistido al cierre, con la misma fórmula. |
+| **Efectivo esperado** | En vivo con la fórmula de §8.4 (apertura + efectivo de ventas + ingresos − egresos − retiros − entregas − reembolsos; solo movimientos posteados). | El persistido al cierre, con la misma fórmula. |
 | **Contado** | **«—»** (no hay conteo). | El saldo final que declaró al cerrar. |
 | **Diferencia** | **«—»**. | `contado − esperado`. |
 | **Desglose por método** | Los métodos con cobro propio de las ventas activas: efectivo, tarjeta y transferencia. El **abono del cliente** no crea un cobro nuevo y no aparece como método. | El mismo desglose, congelado. |
-| **Movimientos de caja** | Los **posteados** de la sesión, con su total por tipo y su **neto**; los anulados no suman. | Los mismos, congelados; los anulados no suman. |
+| **Movimientos de caja** | Los **posteados** de la sesión (Ingreso, Egreso, Retiro, Entrega de turno y **Reembolso de abono**), con su total por tipo y su **neto**; los anulados no suman. | Los mismos, congelados; los anulados no suman. |
 | **Reimpresión** | Repetible mientras la sesión siga abierta; **sin sello** y sin tocar el contador del Z. | La **1.ª impresión** no lleva sello; desde la **2.ª** lleva **«REIMPRESIÓN N° … — fecha/hora — usuario»** (§8.5). |
 | **Botón** | **Corte X** (cabecera del POS o fila de la sesión abierta en Sesiones POS). | **Imprimir cierre (Z)** o **Reimprimir cierre (Z)** en el detalle de la sesión cerrada (§8.5). |
 
@@ -874,12 +1030,14 @@ lo inventariable y lo no inventariable no mueve stock; la excepción se gestiona
 2. Se abre el **PDF** del corte en formato **rollo** (el backend también admite `carta`; en la
    pantalla se usa rollo). El corte **no** cierra la caja ni bloquea el turno.
 3. El PDF muestra las ventas del turno, el efectivo esperado, los **movimientos de caja** (con
-   totales por tipo y neto), el desglose por método y, en la parte de conteo, **«—»** en contado
-   y diferencia.
+   totales por tipo —ingresos, egresos, retiros, entregas y **reembolsos**— y su neto; la fila
+   del movimiento sale como **«Reembolso de abono»** si lo hubo), el desglose por método y, en la
+   parte de conteo, **«—»** en contado y diferencia.
 4. Se puede repetir las veces que haga falta; el X **no** lleva sello ni mueve el contador de
    impresiones del Z.
 5. Con **arqueo ciego** activo y un usuario sin `pos:supervisor`, el X **oculta el esperado y el
-   desglose** y muestra la nota «Arqueo ciego: el esperado se publica al cerrar». El supervisor
+   desglose** y muestra la nota «Arqueo ciego: el esperado se publica al cerrar»; **los
+   movimientos de caja se siguen mostrando**, incluido el **Reembolso de abono**. El supervisor
    ve el X completo (§9).
 
 ### 8.3 Cómo cerrar la caja (Cierre Z)
@@ -904,9 +1062,9 @@ lo inventariable y lo no inventariable no mueve stock; la excepción se gestiona
 5. El sistema recalcula el arqueo con la fórmula del servidor y persiste el resultado. **No** se
    cierra con el número del navegador: el servidor es la fuente de verdad.
 6. Al cerrar, se abre el **detalle de la sesión cerrada**, con **ventas totales**, **efectivo
-   esperado**, **saldo final contado**, **diferencia**, **movimientos de caja**, **facturas** y
-   **desglose por método de pago**. Con arqueo ciego, el cierre publica contado, esperado y
-   diferencia (política por defecto; §9.4).
+   esperado**, **saldo final contado**, **diferencia**, **movimientos de caja** (incluido el
+   **Reembolso de abono**), **facturas** y **desglose por método de pago**. Con arqueo ciego, el
+   cierre publica contado, esperado y diferencia (política por defecto; §9.4).
 7. Pulse **Imprimir cierre (Z)** para obtener el PDF del cierre. El Z muestra el contado y la
    diferencia que en el X aparecían como «—», además de los movimientos. La primera impresión no
    lleva sello; las siguientes, sí (§8.5).
@@ -918,7 +1076,8 @@ lo inventariable y lo no inventariable no mueve stock; la excepción se gestiona
 - **Doble cierre:** si intenta cerrar dos veces (o dos personas a la vez), solo la primera cierra;
   la segunda recibe «La sesión ya está cerrada» y **no** pisa el arqueo. Refresque la pantalla.
 - El cierre de caja **no** anula ventas ni cobros: si detecta un error, use anulación/NC con
-  supervisor según las reglas de §7, o anule el movimiento de caja con supervisor (§4.7).
+  supervisor según las reglas de §7, o anule el movimiento de caja con supervisor (§4.7). Un
+  **Reembolso de abono** (`REFUND`) **no** se anula desde caja.
 - Después de cerrar, los botones de la sesión cambian: ya no se cierra de nuevo ni se registran
   o anulan movimientos; se **ve el detalle** y se **imprime o reimprime el cierre (Z)**.
 
@@ -930,16 +1089,18 @@ lo inventariable y lo no inventariable no mueve stock; la excepción se gestiona
   **consolidada de ventas menores** (es documental y no representa una venta nueva) ni las
   facturas **anuladas**.
 - **Efectivo esperado** = `saldo inicial + efectivo imputado a las ventas de la sesión +
-  ingresos − egresos − retiros − entregas`. Solo cuentan los movimientos **posteados**; los
-  **anulados** no suman.
+  ingresos − egresos − retiros − entregas − reembolsos`. Solo cuentan los movimientos
+  **posteados**; los **anulados** no suman.
   - El **efectivo imputado** es lo que el cliente pagó en efectivo y se aplicó a esas ventas; el
     **vuelto** no se suma (se registra en el cobro y el monto imputado es el que cubre la venta).
   - **No** incluye tarjeta, transferencia ni **abono del cliente** (ni, cuando exista en el
     incremento 3, QR). Una venta cobrada con el abono del cliente deja el cajón intacto.
-  - **Sí** incluye los **movimientos de caja** posteados (ingresos suman; egresos, retiros y
-    entregas restan). Los anulados no suman.
-  - **No** incluye todavía la **devolución de abono en efectivo** del POS (limitación declarada;
-    ver la nota de alcance).
+  - **Sí** incluye los **movimientos de caja** posteados: ingresos suman; egresos, retiros,
+    entregas y **reembolsos de abono** (`REFUND`) restan. Los anulados no suman.
+  - **Sí** incluye la **devolución de abono en efectivo** hecha desde el POS con **caja abierta**:
+    se registra como **Reembolso de abono** (`REFUND`) en la sesión y **resta** del esperado. Si
+    el reembolso se hizo por **Transferencia**, no hay movimiento de caja ni efecto en el arqueo.
+    Si se hizo desde **Tesorería → Pagos Recibidos** (sin sesión POS), tampoco hay movimiento.
 - **Diferencia** = `contado − esperado`, redondeada a centavos. Si contó **más** que el esperado,
   la diferencia es **sobrante**; si contó **menos**, es **faltante**.
 - **Desglose por método** = importes de los cobros aplicados a las ventas activas de la sesión,
@@ -952,21 +1113,23 @@ lo inventariable y lo no inventariable no mueve stock; la excepción se gestiona
 - **Una sola fórmula:** el listado, el detalle, el Corte X, el Cierre Z y el cierre usan la misma
   fórmula; el servidor la recalcula al registrar y al cerrar.
 
-> **Nota de alcance.** Si usa **Devolver abono** en efectivo desde el POS, esa salida de efectivo
-> **todavía no** está incluida en el esperado por movimientos de caja (queda para el incremento
-> 1.3) y producirá una diferencia. Regístrela en la observación del cierre y avise al supervisor.
+> **Nota de alcance.** El **Reembolso de abono** (`REFUND`) **no se anula desde caja** (§4.7): su
+> importe sigue restando en el esperado. Si necesita devolver efectivo sin caja abierta, el POS no
+> lo permite (puede usar transferencia). El reembolso por transferencia no afecta el arqueo.
 
 **Ejemplo**
 
 - Saldo inicial: Bs 100,00.
 - Ventas del turno: Bs 200,00 cobrados Bs 150,00 en efectivo y Bs 50,00 con tarjeta.
-- Movimientos: **Ingreso** Bs 50,00; **Egreso** Bs 20,00 (neto +Bs 30,00).
+- Movimientos: **Ingreso** Bs 50,00; **Egreso** Bs 20,00; **Reembolso de abono** Bs 30,00
+  (neto +Bs 0,00 = 50 − 20 − 30).
 - **Ventas totales** = Bs 200,00.
-- **Efectivo esperado** = 100,00 + 150,00 + 50,00 − 20,00 = **Bs 280,00** (no suma los Bs 50,00
-  de tarjeta).
-- Si contó Bs 278,00: **diferencia** = 278,00 − 280,00 = **−Bs 2,00** (faltante).
+- **Efectivo esperado** = 100,00 + 150,00 + 50,00 − 20,00 − 30,00 = **Bs 250,00** (no suma los
+  Bs 50,00 de tarjeta).
+- Si contó Bs 248,00: **diferencia** = 248,00 − 250,00 = **−Bs 2,00** (faltante).
 - **Desglose de ventas**: efectivo Bs 150,00; tarjeta Bs 50,00.
-- **Movimientos**: ingreso Bs 50,00; egreso Bs 20,00; neto +Bs 30,00.
+- **Movimientos**: ingreso Bs 50,00; egreso Bs 20,00; reembolso de abono Bs 30,00; neto
+  +Bs 0,00.
 
 ### 8.5 Reimpresión del Cierre Z y sello
 
@@ -1020,17 +1183,19 @@ la vista completa (`canSeeArqueo`).
 | Dónde | Cajero (sin `pos:supervisor`), con arqueo ciego | Supervisor (`pos:supervisor` o `*:*`) |
 |---|---|---|
 | **Modal de movimiento de caja** | Aviso «Arqueo ciego: el esperado se publica al cerrar la caja»; oculta **Esperado actual**, **Efecto del movimiento** y **Esperado resultante**. | Ve **Esperado actual**, **Efecto del movimiento** y **Esperado resultante**. |
-| **Detalle de sesión abierta** | Oculta **Efectivo esperado**, **Diferencia** y **Desglose por método de pago**; mantiene **Ventas totales** y **Saldo final contado: —**, con el aviso de arqueo ciego. | Ve todo el detalle. |
+| **Detalle de sesión abierta** | Oculta **Efectivo esperado**, **Diferencia** y **Desglose por método de pago**; mantiene **Ventas totales**, **Saldo final contado: —** y los **movimientos de caja** (incluido **Reembolso de abono**), con el aviso de arqueo ciego. | Ve todo el detalle. |
 | **Listado de Sesiones POS** | Abiertas: **«—»** en Esperado y Diferencia (igual para todos); cerradas: valores persistidos. | Igual (los valores de una sesión cerrada se publican). |
 | **Modal de cierre** | El bloque de arqueo muestra **solo «Efectivo contado»** y el aviso «Arqueo ciego: el esperado y la diferencia se publican al cerrar la caja»; oculta **Ventas totales**, **Efectivo esperado** y **Diferencia (contado − esperado)**. | Ve todo como antes. |
-| **Corte X (PDF)** | Oculta esperado y desglose; nota «Arqueo ciego: el esperado se publica al cerrar». | X completo. |
+| **Corte X (PDF)** | Oculta esperado y desglose; nota «Arqueo ciego: el esperado se publica al cerrar»; **mantiene los movimientos de caja** (incluido **Reembolso de abono**). | X completo. |
 | **Detalle de sesión cerrada / Cierre Z** | **Ve contado, esperado, diferencia, desglose y movimientos**: el Z publica el resultado. | Igual. |
 | **Reporte de caja** | No tiene acceso (exige `pos:supervisor`; §10). | Ve el reporte. |
 
 > **No es solo visual.** Con arqueo ciego, la sesión abierta consultada por un usuario sin
 > `pos:supervisor` devuelve `expectedBalance: null` y `paymentBreakdown: []` (y `difference:
 > null`); el PDF del Corte X no imprime el esperado ni el desglose. **Mantiene** `totalSales` y
-> los movimientos. El Z de una sesión cerrada y su detalle son completos.
+> los movimientos (incluido el **Reembolso de abono**, que el cajero ve en el detalle y en el X
+> como movimiento registrado, igual que en el incremento 1.1). El Z de una sesión cerrada y su
+> detalle son completos.
 
 ### 9.3 Cómo se cierra con arqueo ciego
 
@@ -1063,7 +1228,9 @@ la vista completa (`canSeeArqueo`).
 - El **supervisor** puede revisar en cualquier momento el **Corte X** completo y el detalle de
   una sesión abierta, incluido el esperado y el desglose, aunque el ciego esté activo.
 - Los **movimientos de caja** conservan su traza (quién los registró, quién autorizó, quién y por
-  qué los anuló); las ventas conservan su anulación/NC con supervisor.
+  qué los anuló); el **Reembolso de abono** (`REFUND`) queda con su referencia y motivo, no se
+  anula desde caja y se ve en el detalle y en el X aunque el arqueo esté ciego. Las ventas
+  conservan su anulación/NC con supervisor.
 - La **configuración** del ciego (`posBlindCount`) se administra en Parametrización con permiso
   `settings` (escritura); conviene revisar quién tiene ese permiso y quién tiene
   `pos:supervisor`.
@@ -1112,8 +1279,12 @@ rango seleccionado».
 - **Por método:** cantidad e importe de los cobros por método de pago presentes en el rango
   (Efectivo, Tarjeta, Transferencia, Cheque, QR, Nota de crédito, etc.).
 - **Por producto:** código, artículo, cantidad y total vendidos.
-- **Movimientos por tipo:** Ingreso, Egreso, Retiro y Entrega de turno, con cantidad y monto; el
-  neto coincide con **Movimientos netos** (`ingresos − egresos − retiros − entregas`).
+- **Movimientos por tipo:** **Ingreso**, **Egreso**, **Retiro**, **Entrega de turno** y
+  **Reembolso de abono**, con cantidad y monto; el neto coincide con **Movimientos netos**
+  (`ingresos − egresos − retiros − entregas − reembolsos`). El reporte publica los **cinco
+  tipos**; el **Reembolso de abono** (`REFUND`) es el que crea **Devolver abono** en efectivo
+  con caja abierta. La pantalla muestra la ayuda «Ingresos, egresos, retiros, entregas de turno
+  y reembolsos de abono registrados en el rango.».
 
 **Cómo se compone el rango**
 
@@ -1121,6 +1292,8 @@ rango seleccionado».
   activas** de las sesiones del rango: excluyen facturas **anuladas** y la **consolidada de
   ventas menores** (no hay doble conteo).
 - **Movimientos:** solo los **posteados** (`POSTED`); los **anulados** no suman.
+- **Reembolsos de abono:** los movimientos `REFUND` **restan** en el neto y en el esperado,
+  igual que un egreso; los de una sesión cerrada se conservan y **no se anulan desde caja**.
 - **Sesiones abiertas:** aportan su venta y su **esperado en vivo** (apertura + efectivo +
   movimientos netos), pero **no** tienen contado ni diferencia. El **contado** y la
   **diferencia** totales suman **solo sesiones cerradas**; si un cajero no tiene ninguna sesión
@@ -1150,25 +1323,28 @@ rango seleccionado».
 - Excluye **facturas anuladas** y la **consolidada de ventas menores**; sin doble conteo. Cada
   factura y cada movimiento pertenecen a una sola sesión.
 - Los **movimientos anulados** no suman; los **posteados** sí.
+- Los **reembolsos de abono** (`REFUND`) restan en **Movimientos netos** y en el **esperado**;
+  están incluidos en los **cinco tipos** del reporte y no se anulan desde caja.
 - El reporte no es un estado de resultados ni reemplaza a los libros/IVA, al reporte de ventas ni
   al arqueo por sesión: los **movimientos de caja no son ventas** y no generan IVA.
-- La **devolución de abono en efectivo** del POS todavía no está incluida en el esperado (queda
-  para el incremento 1.3); si se usó, explíquelo al conciliar el rango.
+- El **reembolso por transferencia** no crea movimiento de caja ni afecta el arqueo; no aparece
+  en **Movimientos por tipo**.
 
 ### 10.6 Ejemplo de lectura y conteo
 
 Rango **01/12/2026 – 07/12/2026**, terminal **Caja 1**, **Todos los cajeros**. El reporte muestra:
 
-- **Resumen:** Ventas totales **Bs 5.000,00**; Efectivo **Bs 3.200,00**; Esperado **Bs 3.650,00**;
-  Contado **Bs 3.660,00**; Diferencia **+Bs 10,00**; Movimientos netos **−Bs 50,00**.
-- **Por cajero (Ana):** ventas Bs 5.000,00; efectivo Bs 3.200,00; esperado **Bs 3.650,00**
-  (saldo inicial Bs 500,00 + efectivo 3.200,00 + movimientos netos −50,00); contado
-  Bs 3.660,00; diferencia **+Bs 10,00** (sobrante); movimientos netos **−Bs 50,00**.
+- **Resumen:** Ventas totales **Bs 5.000,00**; Efectivo **Bs 3.200,00**; Esperado **Bs 3.575,00**;
+  Contado **Bs 3.585,00**; Diferencia **+Bs 10,00**; Movimientos netos **−Bs 125,00**.
+- **Por cajero (Ana):** ventas Bs 5.000,00; efectivo Bs 3.200,00; esperado **Bs 3.575,00**
+  (saldo inicial Bs 500,00 + efectivo 3.200,00 + movimientos netos −125,00); contado
+  Bs 3.585,00; diferencia **+Bs 10,00** (sobrante); movimientos netos **−Bs 125,00**.
 - **Por método:** efectivo Bs 3.200,00; tarjeta Bs 1.300,00; transferencia Bs 500,00. La suma
   (Bs 5.000,00) coincide con **Ventas totales** si no hubo abono del cliente; si hubo abono, la
   suma de métodos es menor porque el abono no crea un cobro (su importe sí está en las ventas).
 - **Movimientos por tipo:** ingreso Bs 300,00; egreso Bs 100,00; retiro Bs 250,00; entrega de
-  turno Bs 0,00. Neto = 300 − 100 − 250 = **−Bs 50,00**, que coincide con **Movimientos netos**.
+  turno Bs 0,00; reembolso de abono Bs 75,00. Neto = 300 − 100 − 250 − 0 − 75 = **−Bs 125,00**,
+  que coincide con **Movimientos netos**.
 - **Por producto:** cada artículo con su cantidad y total; la suma de los totales de producto
   cuadra con las ventas del rango.
 
@@ -1180,8 +1356,8 @@ Rango **01/12/2026 – 07/12/2026**, terminal **Caja 1**, **Todos los cajeros**.
    **diferencia** = `contado − esperado`; compárela con el Z de cada sesión cerrada.
 3. **Movimientos:** el neto de **Movimientos por tipo** debe coincidir con **Movimientos netos**
    y con el efecto en el esperado. Si algo no cuadra, revise facturas anuladas, movimientos
-   anulados, sesiones abiertas, devolución de abono en efectivo (fuera del esperado) y el rango
-   por apertura.
+   anulados, sesiones abiertas, reembolsos de abono (ya restan en el neto) y el rango por
+   apertura.
 
 ---
 
@@ -1244,8 +1420,8 @@ día. Es opcional y se configura por empresa.
 
 | Rol | Qué puede hacer | Qué NO puede hacer |
 |---|---|---|
-| **`CAJERO`** (nuevo en Fase 0; ampliado en el incremento 1.1) | Operar el POS: vender, abrir/cerrar caja, consultar y cargar pedidos, ver/imprimir facturas y tickets, Corte X/Cierre Z, ver sus sesiones; devolver el abono del cliente; **registrar movimientos de caja** (Ingreso/Egreso directo; Retiro/Entrega de turno con autorización de supervisor) y **elegir la cuenta de contrapartida** (`accounts:view`); abrir **Devolver / Acreditar** (NC parcial) y **Anular**, que requieren autorización de un supervisor. | No puede autorizar anulaciones, notas de crédito (incluida la **NC parcial**), **Retiros/Entregas de turno** ni **anulación de movimientos**; no ve el arqueo ciego ni el **Reporte de caja**. El rol no concede `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel` ni `sales-credit-notes:create`. Tampoco administra terminales/configuración. |
-| **`POS_SUPERVISOR`** (existente; sin cambios de permisos en los incrementos 1.1 y 1.2-a) | Autorizar operaciones sensibles del POS con **sus propias credenciales** en el modal: **anular facturas**, **notas de crédito** (incluida la **NC parcial** desde el POS, acción **Devolver / Acreditar**), devoluciones sin documento de origen (anclas manual/garantía), **Retiro y Entrega de turno** y **anulación de movimientos de caja**; **ver el arqueo ciego** (esperado/desglose) y el **Reporte de caja** (permiso `pos:supervisor`). | No sustituye al administrador para configuración; para operar el POS completo (abrir/cerrar caja) necesita además `CAJERO` o el permiso `pos:edit`. |
+| **`CAJERO`** (nuevo en Fase 0; ampliado en el incremento 1.1) | Operar el POS: vender, abrir/cerrar caja, consultar y cargar pedidos, ver/imprimir facturas y tickets, Corte X/Cierre Z, ver sus sesiones; **devolver el abono del cliente** (`incoming-payments:create`; en efectivo con caja abierta crea el `REFUND`; por transferencia no afecta el arqueo); **registrar movimientos de caja** (Ingreso/Egreso directo; Retiro/Entrega de turno con autorización de supervisor) y **elegir la cuenta de contrapartida** (`accounts:view`); abrir **Devolver / Acreditar** (NC parcial, con o sin **«Reingresar al stock»**) y **Anular**, que requieren autorización de un supervisor. | No puede autorizar anulaciones, notas de crédito (incluida la **NC parcial**), **Retiros/Entregas de turno** ni **anulación de movimientos**; no ve el arqueo ciego ni el **Reporte de caja**. Tampoco anula un **Reembolso de abono** (`REFUND`): no tiene botón y la API lo rechaza. El rol no concede `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel` ni `sales-credit-notes:create`. Tampoco administra terminales/configuración. |
+| **`POS_SUPERVISOR`** (existente; sin cambios de permisos en los incrementos 1.1, 1.2-a y 1.2-b) | Autorizar operaciones sensibles del POS con **sus propias credenciales** en el modal: **anular facturas**, **notas de crédito** (incluida la **NC parcial** desde el POS, acción **Devolver / Acreditar**, con o sin reingreso de stock), devoluciones sin documento de origen (anclas manual/garantía), **Retiro y Entrega de turno** y **anulación de movimientos de caja** (salvo un `REFUND`, que no se anula); **ver el arqueo ciego** (esperado/desglose) y el **Reporte de caja** (permiso `pos:supervisor`). | No sustituye al administrador para configuración; para operar el POS completo (abrir/cerrar caja) necesita además `CAJERO` o el permiso `pos:edit`. Tampoco anula un **Reembolso de abono** (`REFUND`) desde caja. |
 | **`ADMIN`** | Todo el sistema (`*:*`), incluida la configuración y la autorización. | — |
 
 > **Novedades de roles del incremento 1.1 (caja completa).** `CAJERO` suma **`accounts:view`**
@@ -1260,6 +1436,16 @@ día. Es opcional y se configura por empresa.
 > **`pos:supervisor`** y **`sales-credit-notes:create`**; **Anular** exige `pos:supervisor` y
 > `sale-invoices:cancel`. `CAJERO` puede abrir el modal y leer la elegibilidad, pero **no puede
 > autorizar** la NC parcial con sus credenciales (403). `ADMIN` (`*:*`) conserva todo.
+>
+> **Novedades de roles del incremento 1.2-b (post-venta física y reembolsos).** Los permisos
+> **no cambian**. La casilla **«Reingresar al stock»** viaja como `restock` en la misma NC parcial
+> y la sigue autorizando un supervisor con `pos:supervisor` y `sales-credit-notes:create`.
+> **«Devolver abono»** usa **`incoming-payments:create`** (que el `CAJERO` ya trae): con destino
+> **Caja (efectivo)** exige caja abierta y crea el movimiento `REFUND`; con **Transferencia
+> (banco)** no crea movimiento. El `REFUND` **no se anula desde caja** (ni con `pos:supervisor`).
+> La **devolución física de una FRV** sigue en **Ventas → Devoluciones** (`sales-returns`, fuera
+> del POS); el POS no concede `returns:manual`/`returns:replacement` al `CAJERO`. El **cambio**
+> es asistido (NC + venta nueva). `ADMIN` (`*:*`) conserva todo.
 
 **Cómo se asignan**
 
@@ -1288,7 +1474,10 @@ día. Es opcional y se configura por empresa.
   modal de autorización (o el bloque **Autorización de supervisor**) y pide **usuario y
   contraseña** de un supervisor (no las del cajero). El sistema valida en el backend que el
   usuario esté activo y tenga el permiso requerido (`pos:supervisor` y, para anular/NC, los
-  permisos del documento: `sale-invoices:cancel` o `sales-credit-notes:create`).
+  permisos del documento: `sale-invoices:cancel` o `sales-credit-notes:create`). **«Devolver
+  abono» no pide credenciales de supervisor**: lo confirma quien tiene
+  `incoming-payments:create`; en efectivo exige caja abierta. Un `REFUND` **no se anula** desde
+  caja, así que no hay autorización que lo revierta.
 - El documento o movimiento queda atribuido al supervisor que autorizó y al cajero que operó; el
   motivo de la anulación/retiro/entrega queda guardado.
 - Si el supervisor no tiene el permiso, el sistema responde «El usuario no tiene permisos de
@@ -1340,14 +1529,15 @@ día. Es opcional y se configura por empresa.
 | El PDF/ticket no abre | El navegador bloquea ventanas emergentes. | Permita ventanas emergentes para el dominio del ERP y repita **Imprimir ticket** / **Corte X** / **Imprimir cierre (Z)** / **Reimprimir cierre (Z)**. |
 | El botón **Corte X** no aparece | No hay caja abierta en la terminal seleccionada. | Abra caja; el Corte X solo aplica con sesión abierta. |
 | «No hay ventas menores pendientes de consolidar…» / la consolidación falla | Régimen apagado, cliente genérico sin configurar o nada pendiente. | Revise §11.1; si ya consolidó, no hay nada más que hacer. |
-| La diferencia de caja no cuadra tras **Devolver abono** en efectivo | La devolución de abono en efectivo **todavía no** está incluida en el esperado por los movimientos de caja (limitación declarada; se corrige en el incremento 1.3). | Informe al supervisor y documente la diferencia en la observación del cierre. |
+| «Abrí una caja para devolver efectivo desde el POS; si no, devolvé por transferencia.» | Se eligió **Caja (efectivo)** en **Devolver abono** sin una sesión abierta en la terminal. El POS no llama al API y deja el modal abierto. | Abra caja (§3) y repita el reembolso en efectivo, o cambie el destino a **Transferencia (banco)** (no afecta el arqueo). |
+| La diferencia de caja no cuadra tras **Devolver abono** en efectivo | El reembolso en efectivo **sí** baja el esperado como movimiento **Reembolso de abono** (`REFUND`); si no aparece en la sesión, probablemente se hizo por **Transferencia** (no crea movimiento) o sin caja abierta, o desde **Tesorería → Pagos Recibidos** (sin sesión POS). | Revise el destino del reembolso y la sesión: en efectivo debe figurar el `REFUND` en el detalle/X/Z; si falta, avise al supervisor. Un `REFUND` no se anula desde caja. |
 | No aparece el cliente genérico/consumidor final | El campo **Cliente genérico** no está configurado o el régimen no está activo. | Configúrelo en Parametrización (§11.1); verifique que sea un cliente activo. |
 | **Devolver / Acreditar** → banner **Corrección por anulación**: «Dentro del plazo de anulación (hasta <AAAA-MM-DD>): la corrección es anular la factura. Usá el botón Anular.» y «La Nota de Crédito no se ofrece dentro de este plazo.» | La factura está dentro del plazo legal de anulación: la vía es **Anular**, no la NC. | Cierre el modal (solo ofrece **Cerrar**), pulse **Anular** en la fila y pida las credenciales del supervisor (§7.3). Si la anulación está bloqueada, el mensaje de **Anular** indica el paso que la libera. |
 | Banner **No se puede acreditar** con el motivo (por ejemplo «No quedan cantidades por acreditar en esta factura.» o «La factura está anulada: no se puede emitir una nota de crédito.») | El estado de post-venta determinó que la factura no admite NC; si el motivo es el del tope de días, se muestra el mensaje del motor. | Siga el mensaje; el modal no envía la solicitud. |
 | Al acreditar: «La factura <código> está dentro del plazo de anulación (hasta el <AAAA-MM-DD>, día <N> del mes siguiente a su emisión, RND 10-0016-17): dentro del plazo la corrección es la ANULACIÓN (revierte el IT); la nota de crédito aplica solo fuera de ese plazo…» | La factura está dentro del plazo (el backend revalida la regla al emitir; <N> es el día configurado, 9 por defecto). | Anule la factura con supervisor (§7.3); si el mensaje añade «La anulación no se puede ahora mismo: …», siga ese paso (por ejemplo, devolver la entrega). |
 | Al acreditar: «La factura se emitió hace N días y el plazo para acreditarla es de M días (parámetro «días para la nota de crédito»). Fuera de ese plazo la devolución se registra como un ajuste manual, no como nota de crédito contra la factura.» | Pasó el tope **`creditNoteMaxDays`** (180 días por defecto; `0` = sin límite). | La NC contra esa factura ya no procede; consulte al contador para el ajuste. Si la política de la empresa cambió, revise **«Días para la nota de crédito»** en Parametrización. |
 | «La factura está anulada: no se puede emitir una nota de crédito.» / «No se puede crear una nota de crédito desde una factura cancelada» | La factura está **CANCELADA** (aunque su fecha caiga dentro del plazo de anulación: el modal muestra el bloqueo, no la ruta Anular; en la lista las anuladas solo muestran **Ver/Imprimir**). | No se acredita una factura anulada; revise el estado y use la factura correcta. |
-| «No quedan cantidades por acreditar en esta factura.» | Ya se acreditó (por NC activas) todo lo vendido en la factura. | No hay nada más que acreditar; si el cliente devuelve mercadería, la devolución física se gestiona en **Ventas → Devoluciones** (incremento 1.2-b la trae al POS). |
+| «No quedan cantidades por acreditar en esta factura.» | Ya se acreditó (por NC activas) todo lo vendido en la factura. | No hay nada más que acreditar; si el cliente devuelve mercadería de una **FRV**, la devolución física se registra en **Ventas → Devoluciones** (el POS no la crea). |
 | «La cantidad solicitada para "<artículo>" (<solicitado>) supera la disponible por acreditar (<disponible>).» | La cantidad pedida excede el **Disponible** de la línea; puede que otra NC se haya emitido mientras el modal estaba abierto. | Baje la cantidad al disponible; cierre y reabra el modal para recargar las cantidades. |
 | «La línea <id> no pertenece a la factura <código>.» / «La línea <id> está repetida en la solicitud.» / «La cantidad de la línea <id> debe ser un número mayor a 0.» | La solicitud de NC trae una línea ajena, repetida o una cantidad inválida (por ejemplo, el modal quedó desactualizado). | Cierre y reabra **Devolver / Acreditar**; seleccione de nuevo las líneas y cantidades. |
 | «El motivo de la nota de crédito es obligatorio» | No se escribió el **motivo** al acreditar líneas. | Elija un motivo en **Motivo de la devolución o acreditación** (o **Otro** con su descripción) y reintente. |
@@ -1355,6 +1545,14 @@ día. Es opcional y se configura por empresa.
 | «Se requiere autorización de supervisor (usuario y contraseña) para esta operación de POS» (400) / «Credenciales del supervisor inválidas» (401) / «El usuario no tiene permisos de supervisor de caja» (403) / «El supervisor no tiene permiso para generar notas de crédito» (403) / «El usuario no tiene permisos de supervisor de caja o no tiene permiso para generar notas de crédito.» (403 sin mensaje) | Faltaron las credenciales, no son de un supervisor activo con `pos:supervisor`, o el supervisor no tiene `sales-credit-notes:create`; el cajero no puede autorizar con las suyas. | Llame a un `POS_SUPERVISOR` (o administrador) activo con permiso de NC; si falta el permiso, asígnelo en **Administración → Roles** (cap. 05). |
 | 403 «No tienes permiso para … en pos» al abrir **Devolver / Acreditar**, leer la factura o emitir la NC | El rol no tiene `pos:view` / `pos:create`, o el supervisor no tiene `pos:supervisor` / `sales-credit-notes:create`. | Revise el rol en **Administración → Acceso → Roles** (cap. 05). El `CAJERO` puede abrir el modal y leer la elegibilidad, pero no autorizar la NC. |
 | No aparece el botón **Devolver / Acreditar** en la fila | La factura está **anulada** (solo muestra **Ver/Imprimir**) o no es una factura/reserva (es un pedido). | Revise el estado y la pestaña; las anuladas no se acreditan. |
+| «El reembolso por transferencia no afecta la caja de la sesión POS» | Se envió `posSessionId` a **Devolver abono** con destino **Transferencia** (por API); el reembolso por transferencia no crea movimiento de caja. | No impute una transferencia a la sesión POS: reembolse sin `posSessionId` (el POS ya no lo envía para transferencia). No hay movimiento que anular. |
+| «No se puede imputar un reembolso a una sesión cerrada» | Se intentó registrar un **Reembolso de abono** en una sesión POS **cerrada** (por ejemplo, con una terminal que cambió de sesión). | Use la caja **abierta** de la terminal para el reembolso en efectivo, o reembolse por **Transferencia**; desde **Tesorería → Pagos Recibidos** no se imputa a la sesión. |
+| «Los reembolsos de abono no se registran como movimiento manual de caja: se generan al devolver el abono desde el POS» | Se intentó registrar un movimiento de tipo **Reembolso de abono** (`REFUND`) desde el formulario o por API (el selector no lo ofrece; la API lo rechaza). | No se registra a mano: use **Devolver abono** con destino **Caja (efectivo)** y caja abierta; el `REFUND` lo crea el sistema en la misma operación del reembolso. |
+| «Sesión de caja no encontrada» / 403 «No tiene permiso para operar en esta terminal POS» al reembolsar en efectivo | La sesión POS no existe o es de otro tenant, o el usuario no está asignado a la terminal de la sesión. | Verifique la terminal/sesión abierta y la asignación del usuario (**TERMINALES POS ASIGNADAS**); recargue el POS. |
+| «Los reembolsos de abono no se anulan desde caja: el saldo a favor ya se devolvió al cliente.» | Se intentó anular un movimiento **Reembolso de abono** (`REFUND`) desde caja (la fila no ofrece el botón; la API rechaza la anulación). En la pantalla puede verse el aviso «Los reembolsos de abono no se anulan desde caja; se devuelven desde el POS con «Devolver abono».» | No se anula: el saldo a favor ya se devolvió y el importe sigue restando en el esperado. Si el reembolso fue un error, avise al supervisor; no hay «Anular movimiento» para un `REFUND`. |
+| «El importe a devolver debe ser mayor a 0» / «El importe (…) excede el saldo del anticipo (…)» / «El anticipo no tiene saldo disponible» / «Solo se puede devolver un anticipo posteado» / «El pago no es un anticipo: solo el saldo a favor del cliente se devuelve» | El importe de **Devolver abono** no es válido, supera el saldo del abono o el documento no es un anticipo posteado con saldo. | Corrija el importe al saldo disponible; recargue los abonos del cliente; si el saldo cambió, cierre y reabra **Devolver abono**. |
+| No aparece el botón **Iniciar cambio (nueva venta)** en el resultado de la NC | La factura estaba **impaga** (la NC solo redujo la deuda y no generó saldo a favor). | Es el comportamiento esperado: el mensaje dice «La Nota de Crédito redujo la deuda de la factura; no generó saldo a favor.»; haga una **venta nueva** normal con los reemplazos. |
+| El cambio no calcula la diferencia antes de vender | El POS no tiene pantalla combinada de cambio ni venta automática: el cambio es **asistido** (NC + venta nueva con **Abono del cliente** y la diferencia por los medios del POS). | Siga el recorrido de **Cambio asistido** (§7.4): acredite, pulse **Iniciar cambio (nueva venta)**, agregue los reemplazos, cobre con **Abono del cliente** y la diferencia; si sobra saldo, **Devolver abono**. |
 
 ---
 
@@ -1363,8 +1561,10 @@ día. Es opcional y se configura por empresa.
 1. **Revise las ventas del turno** en la sesión (y las anulaciones/NC del turno, si las hubo).
 2. **Movimientos de caja:** confirme que todos los **ingresos, egresos, retiros y entregas de
    turno** del turno estén registrados, con su motivo y (si corresponde) su cuenta de
-   contrapartida y autorización. Si alguno se registró mal, **anúlelo con supervisor antes de
-   cerrar** (§4.7): un movimiento no se edita ni se borra.
+   contrapartida y autorización. Revise también los **reembolsos de abono** (`REFUND`): los crea
+   **Devolver abono** en efectivo con caja abierta y **no se anulan** desde caja (§4.7). Si un
+   movimiento normal se registró mal, **anúlelo con supervisor antes de cerrar**: un movimiento no
+   se edita ni se borra.
 3. **Ventas menores:** si usa el régimen, abra **Cerrar caja**, revise **Ventas menores del día**
    y pulse **Consolidar** si hay pendientes; confirme que no queden ventas menores sin consolidar.
 4. **Cuente el efectivo físico** del cajón (billetes y monedas) y tenga el importe a mano. Con
@@ -1376,16 +1576,18 @@ día. Es opcional y se configura por empresa.
    - Con **arqueo ciego**: el modal solo pide **Efectivo contado** y muestra el aviso; el
      esperado y la diferencia se publican al cerrar.
 7. Si la diferencia **no es cero**, identifique la causa antes de cerrar: vuelto mal dado,
-   movimiento de caja faltante o mal registrado, devolución de abono en efectivo, cobro no
-   registrado, conteo. Anote la explicación para el supervisor.
+   movimiento de caja faltante o mal registrado, reembolso de abono en efectivo no registrado
+   (debe figurar como **Reembolso de abono**), cobro no registrado, conteo. Anote la explicación
+   para el supervisor.
 8. Confirme **Cerrar caja**. El sistema recalcula y persiste el arqueo; se abre el **detalle** de
    la sesión cerrada.
 9. Pulse **Imprimir cierre (Z)** (primera impresión, sin sello) y guarde/archive el PDF del turno.
    Si necesita otra copia, use **Reimprimir cierre (Z)**: la copia lleva el sello
    **REIMPRESIÓN N° …** y queda trazada (§8.5).
-10. Verifique en el detalle: **ventas totales**, **efectivo esperado** (con movimientos),
-    **contado**, **diferencia**, **movimientos de caja** y **desglose por método**; revise
-    **Impresiones**/**Reimpresiones** y la **última reimpresión**.
+10. Verifique en el detalle: **ventas totales**, **efectivo esperado** (con movimientos,
+    incluidos los **reembolsos de abono**), **contado**, **diferencia**, **movimientos de caja**
+    y **desglose por método**; revise **Impresiones**/**Reimpresiones** y la **última
+    reimpresión**.
 11. Compruebe que la sesión figura como **Cerrada** en el listado y que no queda ninguna sesión
     abierta en la terminal. Para el siguiente turno, abra una **nueva** sesión con su saldo
     inicial.
@@ -1395,15 +1597,21 @@ día. Es opcional y se configura por empresa.
 
 ---
 
-## 15. Lo que todavía no está (incremento 1.2-b, 1.3, 1.4 y Fase 2)
+## 15. Lo que todavía no está (incrementos 1.3, 1.4 y Fase 2)
 
 Para evitar expectativas equivocadas, esto **no** está disponible en la versión actual (Fase 0,
-incremento 1.1 «caja completa» e incremento 1.2-a «post-venta financiera», 2026-12-16):
+incrementos 1.1 «caja completa», 1.2-a «post-venta financiera» y 1.2-b «post-venta física y
+reembolsos»):
 
-| Capacidad | Fase prevista |
+| Capacidad | Estado / alternativa |
 |---|---|
-| Devoluciones físicas y **cambio** desde el POS; reembolso en tarjeta desde el modal de post-venta; elección de «no reingresar stock» por línea | Incremento 1.2-b |
-| Devolución de abono en efectivo incluida en el **esperado/arqueo** de caja | Incremento 1.3 |
+| **Devolución física de una FRV** desde el POS | No se crea desde el POS: se registra en **Ventas → Devoluciones** (ancla la **entrega**). El POS solo acredita lo financiero |
+| **Reembolso en tarjeta** desde el POS | No implementado; **Devolver abono** admite **Caja (efectivo)** o **Transferencia (banco)** |
+| **Pantalla combinada de cambio** que calcule la diferencia antes de vender y emita una **venta automática** | No implementada: el cambio es **asistido** (NC + venta nueva con **Abono del cliente** y la diferencia por los medios del POS) |
+| **Anular una NC** desde el POS | No; la anulación de NC se hace en **Ventas → Notas de Crédito** |
+| **Botón «NC total»** directo (sin elegir líneas) | No hay uno aparte: la **NC total** se logra con **Seleccionar todo** en **Devolver / Acreditar** (si no había acreditaciones previas) |
+| **Anular un movimiento `REFUND`** desde caja | No: el saldo a favor ya se devolvió al cliente; no hay «Anular movimiento» ni acepta la API |
+| **Devolver abono en efectivo sin caja abierta** | No desde el POS; use **Transferencia (banco)** o abra caja |
 | Crédito/fiado y pago parcial con cupo del socio y CxC | Incremento 1.3 |
 | Método de pago **QR** (registro con cuenta/referencia; sin banco) | Incremento 1.3 |
 | Alta rápida de cliente desde el POS | Incremento 1.3 |
@@ -1413,14 +1621,16 @@ incremento 1.1 «caja completa» e incremento 1.2-a «post-venta financiera», 2
 | ESC/POS + cajón; venta en espera; lealtad/cupones/regalos; multi-moneda; QR bancario; e-facturación; verticales (restaurante/mesas, delivery) | Fase 2 / fuera de v1 |
 
 **Lo que sí existe hoy además de lo descrito:** el POS permite **devolver el abono** del cliente
-(con destino caja/banco), **anular** (dentro del plazo), **NC parcial o total** desde **Devolver /
-Acreditar** (§7.4; la total, con **Seleccionar todo** si no había acreditaciones previas),
-**saldo a favor** aplicable o reembolsable,
-**movimientos de caja** (§4), **arqueo ciego** (§9), **Corte X / Cierre Z** con movimientos y
-**reimpresión sellada** (§8) y **Reporte de caja** (§10). La devolución de abono en efectivo
-todavía **no** se refleja en el esperado (ver §8.4).
+(**Caja (efectivo)** con caja abierta → movimiento `REFUND` que baja el esperado; **Transferencia
+(banco)** sin movimiento), **anular** (dentro del plazo), **NC parcial o total** desde **Devolver
+/ Acreditar** (§7.4; la total, con **Seleccionar todo** si no había acreditaciones previas),
+**reingreso selectivo al stock** por línea (**«Reingresar al stock»** en FVE inventariable),
+**saldo a favor** aplicable o reembolsable, **cambio asistido** (**«Iniciar cambio (nueva
+venta)»**), **movimientos de caja** (§4), **arqueo ciego** (§9), **Corte X / Cierre Z** con
+movimientos (incluido **Reembolso de abono**) y **reimpresión sellada** (§8) y **Reporte de caja**
+(§10).
 
-> El detalle de los incrementos 1.2-b, 1.3, 1.4 y de la Fase 2 está en
+> El detalle de los incrementos 1.3, 1.4 y de la Fase 2 está en
 > [`docs/plans/plan-pos-estandar.md`](../plans/plan-pos-estandar.md). Lo que todavía no está
 > **no** debe anunciarse como disponible.
 
@@ -1432,9 +1642,9 @@ todavía **no** se refleja en el esperado (ver §8.4).
 - **Ventas (facturas, FRV, anulación, NC, devoluciones, cobros):** [capítulo 06](06-ventas.md).
 - **Tesorería (cobros, pagos, bancos, tasa del día):** [capítulo 10](10-tesoreria.md).
 - **Usuarios, roles y permisos:** [capítulo 05](05-usuarios-roles-permisos.md).
-- **Asientos contables (movimientos de caja y NC parcial, que reutiliza el asiento de NC):** [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §12 y §2.
-- **Flujos de documentos (los movimientos de caja no son documentos comerciales; cadena POS → NC parcial):** [`FLUJOS_DOCUMENTOS.md`](../guides/FLUJOS_DOCUMENTOS.md).
-- **Plan del POS genérico estándar (Fase 0, incremento 1.1, 1.2-a y plan de los incrementos 1.2-b–1.4 / Fase 2):** [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
+- **Asientos contables (movimientos de caja, Reembolso de abono y NC parcial, que reutiliza el asiento de NC):** [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §12 y §2.
+- **Flujos de documentos (los movimientos de caja y el `REFUND` no son documentos comerciales; cambio asistido = NC + venta nueva):** [`FLUJOS_DOCUMENTOS.md`](../guides/FLUJOS_DOCUMENTOS.md).
+- **Plan del POS genérico estándar (Fase 0, incrementos 1.1, 1.2-a, 1.2-b y plan de los incrementos 1.3–1.4 / Fase 2):** [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
 
 ---
 

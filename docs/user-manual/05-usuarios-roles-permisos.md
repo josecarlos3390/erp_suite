@@ -82,21 +82,22 @@ Un rol agrupa permisos por módulo y acción («estilo licencia ERP: Profesional
 |-----|--------|-------------|----------|
 | Administrador | `ADMIN` | Acceso total al sistema | 1 permiso (`*:*`) |
 | Usuario | `USER` | Rol base del usuario | 0 permisos **adicionales** en el AccessRole; el rol legacy `USER` concede el **mínimo operativo** (ver nota) |
-| Cajero | `CAJERO` | Opera el POS: vender, abrir/cerrar caja, imprimir tickets y devolver abono; **registra movimientos de caja** (Ingreso/Egreso directo; Retiro/Entrega de turno con autorización de supervisor); abre **Devolver / Acreditar** (NC parcial) pero la **autoriza un supervisor**; **no** autoriza anulaciones ni NC (tampoco la NC parcial), retiros, entregas ni anulación de movimientos, ni ve el reporte de caja (POS Fase 0, incrementos 1.1 «caja completa» y 1.2-a «post-venta financiera», 2026-12-16) | `pos` (view/create/edit); `accounts` (**view**, para elegir la cuenta de contrapartida del movimiento); lectura de `items`, `item-groups`, `partners`, `warehouses`, `uoms`, `price-lists`, `tax-indicators`, `exchange-rates`, `sales-orders`, `sale-invoices`, `sale-reserve-invoices`, `settings`; `incoming-payments` (view/create, para abonos/devolver abono). Sin `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel` ni `sales-credit-notes:create` |
-| Supervisor de caja | `POS_SUPERVISOR` | Autoriza operaciones sensibles del POS: **anular facturas**, **notas de crédito** (incluida la **NC parcial** desde el POS, acción **Devolver / Acreditar**), devoluciones sin documento de origen; **autoriza Retiro y Entrega de turno de caja y la anulación de movimientos**; **ve el arqueo ciego y el reporte de caja** (permiso `pos:supervisor`). Sin cambios de permisos en los incrementos 1.1 y 1.2-a | `pos` (view/create/cancel/supervisor), `sale-invoices` (view/cancel), `sale-reserve-invoices` (view/cancel), `sales-credit-notes` (view/create/cancel), `returns` (manual/replacement) |
+| Cajero | `CAJERO` | Opera el POS: vender, abrir/cerrar caja, imprimir tickets y **devolver abono** (en efectivo con caja abierta crea el **Reembolso de abono**; por transferencia no afecta el arqueo); **registra movimientos de caja** (Ingreso/Egreso directo; Retiro/Entrega de turno con autorización de supervisor); abre **Devolver / Acreditar** (NC parcial, con o sin **«Reingresar al stock»**) pero la **autoriza un supervisor**; **no** autoriza anulaciones ni NC (tampoco la NC parcial), retiros, entregas ni anulación de movimientos (tampoco de un **Reembolso de abono**), ni ve el reporte de caja (POS Fase 0, incrementos 1.1 «caja completa», 1.2-a «post-venta financiera» y 1.2-b «post-venta física y reembolsos») | `pos` (view/create/edit); `accounts` (**view**, para elegir la cuenta de contrapartida del movimiento); lectura de `items`, `item-groups`, `partners`, `warehouses`, `uoms`, `price-lists`, `tax-indicators`, `exchange-rates`, `sales-orders`, `sale-invoices`, `sale-reserve-invoices`, `settings`; `incoming-payments` (view/create, para abonos/devolver abono). Sin `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel`, `sales-credit-notes:create` ni `returns` (las devoluciones físicas siguen en Ventas → Devoluciones, fuera del POS) |
+| Supervisor de caja | `POS_SUPERVISOR` | Autoriza operaciones sensibles del POS: **anular facturas**, **notas de crédito** (incluida la **NC parcial** desde el POS, acción **Devolver / Acreditar**, con o sin reingreso de stock), devoluciones sin documento de origen; **autoriza Retiro y Entrega de turno de caja y la anulación de movimientos** (salvo un **Reembolso de abono**, que no se anula desde caja); **ve el arqueo ciego y el reporte de caja** (permiso `pos:supervisor`). Sin cambios de permisos en los incrementos 1.1, 1.2-a y 1.2-b | `pos` (view/create/cancel/supervisor), `sale-invoices` (view/cancel), `sale-reserve-invoices` (view/cancel), `sales-credit-notes` (view/create/cancel), `returns` (manual/replacement) |
 
 Los roles de sistema **no se pueden renombrar ni borrar**; **sí se editan sus permisos** (salvo el acceso total del `ADMIN`, que no requiere permisos individuales).
 
-> **Límite declarado del RBAC actual (Fase 0 e incrementos 1.1 y 1.2-a del POS, 2026-12-16; no se
-> toca en este incremento).** Los permisos efectivos son
+> **Límite declarado del RBAC actual (Fase 0 e incrementos 1.1, 1.2-a y 1.2-b del POS; no se toca
+> en este incremento).** Los permisos efectivos son
 > la **unión** del rol base legacy (`User.role`: `ADMIN` o `USER`) y los roles de acceso activos.
 > El default de `USER` conserva `sale-invoices:cancel`, `sales-credit-notes:create`, `pos:delete`
 > e `incoming-payments:create`; asignar `CAJERO` **no los quita**. En el POS, anular facturas y
 > emitir notas de crédito —incluida la **NC parcial**— exigen credenciales de un usuario con
 > `pos:supervisor` (que `CAJERO` no tiene); lo mismo vale para autorizar Retiro/Entrega de turno y
-> la anulación de un movimiento de caja y para ver el reporte de caja. Así, el mostrador queda
-> cubierto; para una separación estricta **fuera del POS** hay que revisar la matriz/rol base
-> (decisión de seguridad aparte).
+> la anulación de un movimiento de caja y para ver el reporte de caja. El **Reembolso de abono**
+> (`REFUND`) no se anula desde caja, así que no hay autorización que lo revierta. Así, el
+> mostrador queda cubierto; para una separación estricta **fuera del POS** hay que revisar la
+> matriz/rol base (decisión de seguridad aparte).
 
 > **Post-venta financiera (Incremento 1.2-a, 2026-12-16).** La acción **Devolver / Acreditar**
 > (NC parcial desde el POS) exige autorización de un supervisor que reúna **`sales-credit-notes:create`**
@@ -104,9 +105,19 @@ Los roles de sistema **no se pueden renombrar ni borrar**; **sí se editan sus p
 > y **`pos:supervisor`**. Los permisos de los roles no cambian en este incremento: `CAJERO`
 > conserva la operación del POS y `POS_SUPERVISOR` la autorización. La regla de plazo es la misma
 > del ERP (dentro del plazo de anulación se anula; fuera, la NC con el tope `creditNoteMaxDays`).
-> El **saldo a favor** que genera una NC sobre una factura cobrada se ve como **abono del cliente**
+> El **saldo a favor** que genera una NC que supera la deuda de una factura cobrada se ve como **abono del cliente**
 > (Tesorería → Pagos Recibidos) y se reembolsa con **Devolver abono** (cap. 10 §2.4) o se aplica
 > como **Abono del cliente** en la próxima venta.
+>
+> **Post-venta física y reembolsos (Incremento 1.2-b).** Los permisos **no cambian**: la casilla
+> **«Reingresar al stock»** viaja como `restock` en la misma NC parcial y la sigue autorizando un
+> supervisor con `sales-credit-notes:create` y `pos:supervisor`. **«Devolver abono»** usa
+> **`incoming-payments:create`** (que `CAJERO` ya trae): con destino **Caja (efectivo)** exige
+> **caja abierta** y crea el movimiento **Reembolso de abono** (`REFUND`); con **Transferencia
+> (banco)** no crea movimiento. El **`REFUND` no se anula desde caja** (ni con `pos:supervisor`).
+> La **devolución física de una FRV** queda fuera del POS, en **Ventas → Devoluciones**
+> (`sales-returns`); no se conceden `returns:manual`/`returns:replacement` al `CAJERO`. El
+> **cambio** es asistido (NC + venta nueva con Abono del cliente).
 
 > **Qué trae el rol base `USER` (mínimo operativo desde 2026-12-14).** El rol legacy `USER` concede lo necesario para operar: **dashboard**; **socios** (ver/crear/editar) y lectura de artículos, grupos, unidades, listas de precios, impuestos, condiciones de pago, tipos de cambio, sucursales, almacenes, bancos y cuentas; **documentos de venta** (cotizaciones, pedidos, entregas, facturas, facturas de reserva, devoluciones y notas de crédito), **compras**, **inventario** (entradas, salidas, transferencias, ajustes, revalorizaciones, lotes y seriados), **producción**, **cobros y pagos**, **POS**, **costos de importación** y los módulos operativos del canal (pedidos web, promociones, reseñas, solicitudes). Conserva además la **lectura** de `settings`, `users` y `document-series` (los formularios y selectores la necesitan) y `search`/`document-flow`.
 >
@@ -152,11 +163,16 @@ Muestra una **matriz de solo lectura** con una pestaña por rol (los roles del t
 > `POS_SUPERVISOR` o `ADMIN`; `CAJERO` recibe el 403 del guard, «No tienes permiso para
 > supervisor en pos»).
 >
-> **Post-venta en la matriz (Incremento 1.2-a, 2026-12-16).** La NC parcial desde el POS no agrega
-> un módulo ni un permiso nuevos: se ejecuta con **`sales-credit-notes:create`** (módulo
-> `sales-credit-notes`, que `POS_SUPERVISOR` ya tiene en **VER/CREAR/CANCELAR**) y la autorización
-> de **`pos:supervisor`**. La anulación usa `sale-invoices:cancel` + `pos:supervisor`. Por eso
-> `CAJERO` —sin `sales-credit-notes:create` ni `pos:supervisor`— no puede emitir la NC parcial.
+> **Post-venta en la matriz (Incrementos 1.2-a y 1.2-b).** La NC parcial desde el POS —con o sin
+> **«Reingresar al stock»**— no agrega un módulo ni un permiso nuevos: se ejecuta con
+> **`sales-credit-notes:create`** (módulo `sales-credit-notes`, que `POS_SUPERVISOR` ya tiene en
+> **VER/CREAR/CANCELAR**) y la autorización de **`pos:supervisor`**. La anulación usa
+> `sale-invoices:cancel` + `pos:supervisor`. Por eso `CAJERO` —sin `sales-credit-notes:create` ni
+> `pos:supervisor`— no puede emitir la NC parcial. **«Devolver abono»** usa
+> **`incoming-payments:create`** (módulo `incoming-payments`, que `CAJERO` ya tiene en
+> **VER/CREAR**); el movimiento `REFUND` que genera en efectivo no agrega permiso ni se anula. La
+> **devolución física de una FRV** sigue en **Ventas → Devoluciones** (`sales-returns`), fuera
+> del POS; el POS no concede `returns:*` al `CAJERO`.
 
 ---
 
@@ -216,3 +232,6 @@ Hay **dos niveles de acceso distintos**:
 | Un cajero puede vender pero no autorizar anulación ni NC desde el POS | Es el comportamiento esperado de `CAJERO`: en el POS esas acciones requieren credenciales de `POS_SUPERVISOR`/administrador. Llamar al supervisor para que autorice (cap. 13); no dar `ADMIN` al cajero. |
 | El cajero no ve el esperado/desglose de su caja abierta ni el **Reporte de caja** | Es el comportamiento esperado: con **arqueo ciego** activo, el cajero no ve el esperado, la diferencia ni el desglose hasta cerrar (el Z los publica); el reporte de caja exige `pos:supervisor`. El supervisor con `pos:supervisor` ve el arqueo y el reporte (cap. 13, §9 y §10). Si no debe ocultarse, desactive **Arqueo ciego** en Ajustes → POS. |
 | Se perdió la contraseña de un administrador | Otro administrador debe restablecerla desde la ficha del usuario. |
+| Un cajero no puede devolver un abono en efectivo desde el POS (no hay **caja abierta** en la terminal, o el usuario no tiene `incoming-payments:create`; **no** es un permiso nuevo: «Devolver abono» usa `incoming-payments:create` y en efectivo exige caja abierta) | Abra caja en el POS o reembolse por **Transferencia (banco)**; revise que el rol tenga `incoming-payments` ver/crear. |
+| No aparece **Anular movimiento** en un **Reembolso de abono** (es el comportamiento esperado: el movimiento `REFUND` **no se anula desde caja**, ni siquiera con `pos:supervisor`; el saldo a favor ya se devolvió al cliente) | No se anula; si fue un error, avise al supervisor. El importe sigue restando en el esperado. |
+| No aparece la casilla **«Reingresar al stock»** en una línea de **Devolver / Acreditar** (la línea es un servicio/no inventariable o la factura es una **FRV**: la columna dice **«No aplica»**) | Es el comportamiento esperado; no mueve stock. La devolución física de una FRV se registra en **Ventas → Devoluciones**. |

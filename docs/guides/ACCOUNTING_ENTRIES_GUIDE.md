@@ -22,9 +22,21 @@
 > **motor y el asiento de la Nota de Crédito de Venta** (§2): mismo tratamiento de IVA, CxC e
 > ingreso; **el POS no tiene un asiento propio** para la post-venta. En una **FVE directa** la NC
 > devuelve al inventario las líneas inventariables acreditadas (kardex al costo, Dr Inventario /
-> Cr COGS); en una **FRV** **no** mueve stock (la mercadería salió por la entrega). La parte ya
-> cobrada de la factura queda como **saldo a favor** (abono / «Anticipo Clientes»). Ver §2 y
+> Cr COGS); en una **FRV** **no** mueve stock (la mercadería salió por la entrega). La parte de la
+> NC que **excede la deuda pendiente** queda como **saldo a favor** (abono / «Anticipo
+> Clientes»). Ver §2 y
 > [cap. 13 §7](../user-manual/13-pos.md#7-facturas-y-reservas-ver-imprimir-repetir-anular-y-nc).
+>
+> **Post-venta física y reembolsos (Incremento 1.2-b del POS):** en una **FVE directa**, la NC
+> con **`restock=false`** por línea **acredita igual** el importe y el IVA (y conserva el asiento
+> financiero de la NC: ventas, IVA, CxC/Anticipo), pero **no mueve inventario ni kardex** de esa
+> línea (sin las líneas de Inventario/COGS); los servicios y artículos no inventariables, y toda
+> **FRV**, no mueven stock. El **Reembolso de abono en efectivo** del POS (`REFUND`) **no genera un
+> segundo asiento**: enlaza el asiento del reembolso del abono (motor de `incoming-payments`,
+> `ADVANCE_REFUND`: **Dr Anticipo de clientes / Cr Caja** o **Cr Banco** si es transferencia) y
+> **baja el arqueo**; con contabilidad inactiva, el movimiento afecta igual el arqueo, sin
+> asiento. La **devolución física de una FRV** se registra en **Ventas → Devoluciones** (Sales
+> Return: su asiento y kardex propios, §4) y no la crea el POS. Ver §2, §4 y §12.
 
 ---
 
@@ -233,14 +245,19 @@ Línea 5:
 > documentos históricos sigue mostrando su cadena, pero el flujo no está disponible.
 > Producción nace limpia.
 
-> **POS (Fase 0, incrementos 1.1 y 1.2-a, 2026-12-16).** El POS no tiene un asiento propio
+> **POS (Fase 0, incrementos 1.1, 1.2-a y 1.2-b).** El POS no tiene un asiento propio
 > distinto del de ventas, cobros y notas de crédito: emite **FVE directa** (factura normal, mueve
 > stock) o **FRV con entrega pendiente** (factura de reserva; el stock lo mueve la entrega) y
 > registra cada medio de pago como **pago entrante** aplicado a la factura, con las reglas de esta
 > guía. Los **movimientos de caja** (ingreso/egreso/retiro/entrega de turno) se contabilizan con el
-> mismo `AccountingEngine` (§12). La **NC parcial** (acción **Devolver / Acreditar**) reutiliza la
-> NC de venta de §2, sin asiento propio del POS. El **crédito/pago parcial** y el **QR** siguen
-> planificados para el incremento 1.3 y no están implementados. Ver
+> mismo `AccountingEngine` (§12); el **Reembolso de abono** (`REFUND`) **no tiene asiento propio**:
+> enlaza el `ADVANCE_REFUND` del reembolso (§12). La **NC parcial** (acción **Devolver /
+> Acreditar**) reutiliza la NC de venta de §2, sin asiento propio del POS, y en una FVE directa
+> solo mueve stock de las líneas con **`restock`** marcado (`restock=false` acredita igual sin
+> inventario/kardex). La **devolución física de una FRV** se registra en **Ventas → Devoluciones**
+> (`Sales Return`, §4), no en el POS. El **crédito/pago parcial** y el **QR** siguen planificados
+> para el incremento 1.3 y no están implementados; el reembolso en tarjeta y la pantalla combinada
+> de cambio tampoco. Ver
 > [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
 
 > ⚠️ **NC sobre factura YA COBRADA (abono / saldo a favor) — split CxC + Anticipo (2026-08-18):**
@@ -261,13 +278,16 @@ Línea 5:
 > sobre Ventas / Dr IVA — Débito Fiscal / Cr CxC por la deuda cubierta / Cr Anticipo Clientes por
 > lo reembolsable) y el **mismo tratamiento de IVA** (débito fiscal, no crédito fiscal). **No hay
 > un asiento propio del POS** ni un documento nuevo: el POS orquesta el motor de NC. En una **FVE
-> directa** la NC revierte el stock de las líneas inventariables acreditadas (Dr Inventario / Cr
-> COGS; kardex al costo); en una **FRV** **no** mueve stock (la salida fue la entrega; la
-> devolución física es un documento logístico aparte, aún no disponible desde el POS). Los
-> servicios y artículos no inventariables no mueven stock. La NC **no entra a los libros de
-> compras**; entra al libro de ventas/IVA como cualquier NC. Si la factura estaba cobrada, la
-> parte ya cobrada genera el **abono** descrito arriba; la NC por la deuda pendiente solo reduce
-> la CxC. Ver [cap. 13 §7](../user-manual/13-pos.md#7-facturas-y-reservas-ver-imprimir-repetir-anular-y-nc).
+> directa** la NC revierte el stock de las líneas inventariables acreditadas **con `restock`
+> marcado** (Dr Inventario / Cr COGS; kardex al costo); con **`restock=false`** en una línea, la
+> NC **acredita igual** el importe y el IVA (asiento financiero de la NC) pero **no mueve
+> inventario ni kardex** de esa línea (sin Inventario/COGS). En una **FRV** **no** mueve stock
+> (la salida fue la entrega; la devolución física es un
+> documento logístico aparte, **Ventas → Devoluciones**, `Sales Return` §4, que no crea el POS).
+> Los servicios y artículos no inventariables no mueven stock. La NC **no entra a los libros de
+> compras**; entra al libro de ventas/IVA como cualquier NC. Si la NC **supera la deuda
+> pendiente**, lo que excede genera el **abono** descrito arriba; la NC por la deuda pendiente
+> solo reduce la CxC. Ver [cap. 13 §7](../user-manual/13-pos.md#7-facturas-y-reservas-ver-imprimir-repetir-anular-y-nc).
 
 ---
 
@@ -952,7 +972,7 @@ Es gasto deducible del IUE. El ITF pagado también es **compensable contra el IT
 4. La tasa vigente se registra de forma informativa en BankAccount.itfRate
 ```
 
-### **12. POS CASH MOVEMENT (Movimiento de caja) — Incremento 1.1 del POS**
+### **12. POS CASH MOVEMENT (Movimiento de caja y Reembolso de abono) — Incrementos 1.1 y 1.2-b del POS**
 
 **Momento:** al registrar un **movimiento de caja** (Ingreso, Egreso, Retiro o Entrega de turno)
 en una sesión POS **abierta**, con la **contabilidad activa**. El movimiento y su asiento se crean
@@ -986,13 +1006,40 @@ sesión**.
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-**Anulación (asiento espejo).** Un movimiento `POSTED` solo se anula con la **sesión abierta**,
-**motivo** obligatorio y **autorización de un supervisor** (`pos:supervisor`). Si la contabilidad
+**Anulación (asiento espejo).** Un movimiento `POSTED` **salvo el `REFUND`** (que no se anula
+desde caja, ver abajo) solo se anula con la **sesión abierta**, **motivo** obligatorio y
+**autorización de un supervisor** (`pos:supervisor`). Si la contabilidad
 está activa y el movimiento tiene `journalEntryId`, se genera el **asiento espejo** (`REVERSAL`);
 el original pasa a `CANCELLED` y queda ligado por `reversalJournalEntryId`, en la misma
 transacción. El movimiento **no se edita ni se borra**: la anulación conserva la traza (quién,
 cuándo y por qué). Si la contabilidad está **inactiva**, la anulación solo cambia el estado a
 `REVERSED` y guarda la traza, sin asiento.
+
+**Reembolso de abono en efectivo (`REFUND`) — Incremento 1.2-b.** El movimiento de caja
+`REFUND` (tipo **«Reembolso de abono»**, creado por **Devolver abono** con destino **Caja
+(efectivo)** y caja abierta) **no genera un asiento propio**: su asiento es el del **reembolso
+del abono** del motor de `incoming-payments`, con `sourceDocumentType = ADVANCE_REFUND`:
+**Dr Anticipo de clientes / Cr Caja** (o **Cr Banco** si el reembolso fue por transferencia). El
+movimiento solo **enlaza** ese asiento (`journalEntryId`). Por eso:
+
+- **No hay doble asiento** ni un segundo cargo a Caja/Banco: el reembolso ya movió caja/banco y
+  el `REFUND` únicamente deja el rastro en el **arqueo** (baja el esperado: `… − entregas −
+  reembolsos`). El reembolso, su asiento y el movimiento se crean **en la misma transacción**:
+  si la sesión no está abierta, el usuario no está asignado a la terminal o el movimiento falla,
+  **no se reembolsa** (el abono y su asiento no cambian).
+- Si la contabilidad está **inactiva**, el movimiento se registra igual y **afecta el arqueo**,
+  con `journalEntryId = null` (sin asiento).
+- **No se anula desde caja**: la fila no ofrece «Anular movimiento» y la API rechaza la
+  anulación (400); el saldo a favor ya se devolvió al cliente, así que no hay asiento espejo ni
+  reversa del movimiento. Tampoco se registra como movimiento manual de caja (`POST
+  /pos-sessions/:id/cash-movements` con `type: REFUND` responde 400: «Los reembolsos de abono no
+  se registran como movimiento manual de caja: se generan al devolver el abono desde el POS»).
+- Con destino **Transferencia (banco)** no se crea movimiento de caja ni efecto en el arqueo:
+  el asiento del reembolso va contra Banco.
+
+> El detalle operativo (destinos, caja abierta y qué ve el cajero) está en
+> [cap. 13 §5.5 y §7.4](../user-manual/13-pos.md#7-facturas-y-reservas-ver-imprimir-repetir-anular-y-nc);
+> el efecto en el arqueo, en [cap. 13 §4 y §8](../user-manual/13-pos.md#4-movimientos-de-caja).
 
 **Lo que este asiento NO hace:**
 
@@ -1074,6 +1121,12 @@ cuándo y por qué). Si la contabilidad está **inactiva**, la anulación solo c
    la contrapartida es la cuenta elegida en el movimiento (validada: activa,
    de detalle, de la empresa y que acepte asiento automático). El asiento usa
    `sourceDocumentType = POS_CASH_MOVEMENT`.
+
+6. REEMBOLSO DE ABONO EN EFECTIVO DEL POS (REFUND):
+   NO tiene asiento propio: el asiento es el del reembolso del abono
+   (`ADVANCE_REFUND`: Dr Anticipo de clientes / Cr Caja o Banco). El movimiento
+   de caja solo enlaza ese asiento (`journalEntryId`). Si la contabilidad está
+   inactiva, el movimiento afecta el arqueo con `journalEntryId = null`.
 ```
 
 ### **Reglas de Referencia:**
@@ -1102,17 +1155,22 @@ Cada línea de asiento DEBE incluir:
 | **Incoming Payment** | ✅ Sí | Banco ↔ CxC | Banco, CxC |
 | **Outgoing Payment** | ✅ Sí | CxP ↔ Banco | CxP, Banco |
 | **POS Cash Movement** (Ingreso/Egreso/Retiro/Entrega de turno) | ✅ Sí, solo con contabilidad activa | Caja ↔ Contrapartida: Ingreso Dr Caja / Cr contrapartida; Egreso, Retiro y Entrega Dr contrapartida / Cr Caja | Caja (mapeo `INCOMING_PAYMENT / CASH`), cuenta de contrapartida |
+| **POS Cash Movement — Reembolso de abono** (`REFUND`) | ❌ **No genera asiento propio** | Enlaza el asiento `ADVANCE_REFUND` del reembolso: Dr Anticipo de clientes / Cr Caja (o Banco si es transferencia) | Anticipo de clientes, Caja/Banco; afecta el arqueo aunque la contabilidad esté inactiva |
 
 \* *Delivery Order solo si no está facturado*
 
 > **Movimientos de caja del POS:** no son ventas ni compras; **no generan IVA** ni entran a los
 > libros de compras/ventas. El **cierre/arqueo** (Corte X / Cierre Z) **no genera asiento**. Con
-> contabilidad inactiva no hay asiento (el movimiento solo afecta el arqueo). Ver §12 y
+> contabilidad inactiva no hay asiento (el movimiento solo afecta el arqueo). El **Reembolso de
+> abono** (`REFUND`) **no genera un segundo asiento**: enlaza el asiento del reembolso del abono
+> (`ADVANCE_REFUND`) y **baja el esperado**; **no se anula desde caja**. Ver §12 y
 > [cap. 13 §4](../user-manual/13-pos.md#4-movimientos-de-caja).
 >
 > **NC parcial desde el POS:** no agrega una fila nueva a esta tabla: es una **Sales Credit Note**
 > (§2) con el mismo asiento; el POS no genera un asiento propio de post-venta. En FVE directa
-> revierte stock (kardex) de las líneas inventariables; en FRV no mueve stock. Ver §2 y
+> revierte stock (kardex) de las líneas inventariables **con `restock` marcado**; con
+> **`restock=false`** acredita igual sin mover inventario/kardex; en FRV no mueve stock (la
+> devolución física va por Ventas → Devoluciones, §4). Ver §2 y
 > [cap. 13 §7](../user-manual/13-pos.md#7-facturas-y-reservas-ver-imprimir-repetir-anular-y-nc).
 
 ---
