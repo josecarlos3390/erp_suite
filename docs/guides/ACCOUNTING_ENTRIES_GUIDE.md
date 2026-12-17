@@ -77,6 +77,15 @@
 > permiso específico; `*:*` pasa): **sigue sin cambiar el asiento**, solo deja traza en
 > `AuditLog`. El POS **no tiene plan de cuentas propio** y la Caja es **una sola por empresa** (no
 > por terminal/caja física). Ver **§12**, **§14** y **§15**.
+>
+> **Venta en espera del POS (Incremento 2.1 de Fase 2):** **aparcar**, **retomar** y **descartar**
+> un carrito **no generan asiento** ni tocan stock, caja, numeración o libros: la venta en espera
+> es un **borrador de carrito** del POS, no un documento. La venta **retomada** se contabiliza
+> recién al **completarla** con el flujo normal (`POST /pos`): es una **Sale Invoice** normal (§1)
+> —o **Sales Credit Note** (§2) en la post-venta— con las reglas de descuento, precio, crédito y
+> QR ya documentadas (§13 y §14). El `AuditLog` de la venta en espera (alta, retomada/descartada)
+> es **trazabilidad**, no un asiento; **no hay vínculo** entre la factura emitida y la venta en
+> espera (la factura no tiene columnas ni referencia al carrito aparcado). Ver **§16**.
 
 ---
 
@@ -1406,14 +1415,51 @@ sin cambio de asientos.**
   Diferencia** = de la **sesión completa** (por eso **Por producto** no tiene por qué igualar
   **Ventas totales**). El reporte no tiene filtro dedicado por **método de pago** ni
   **drill-down/reimpresión**; la impresión es PDF (no ESC/POS).
-- **Cierre de Fase 1:** el Incremento 1.4 cierra la Fase 1 del POS genérico estándar. Lo previsto
-  para **Fase 2** (offline, ESC/POS + cajón, venta en espera, lealtad/cupones, multi-moneda, QR
-  bancario, e-facturación, verticales) y los límites de 1.2-b/1.3 (FRV física desde POS,
-  reembolso en tarjeta, cambio asistido, etc.) siguen fuera.
+- **Cierre de Fase 1:** el Incremento 1.4 cierra la Fase 1 del POS genérico estándar. La **Fase 2
+  está en curso**: el **Incremento 2.1 «Venta en espera»** (§16) ya está implementado y **no
+  cambia los asientos**; lo que falta de **Fase 2** (offline, ESC/POS + cajón, lealtad/cupones,
+  multi-moneda, QR bancario, e-facturación, verticales) y los límites de 1.2-b/1.3 (FRV física
+  desde POS, reembolso en tarjeta, cambio asistido, etc.) siguen fuera.
 
 > Operación y precedencia: [cap. 13 §2](../user-manual/13-pos.md#2-terminales-pos) y
 > [cap. 13 §10](../user-manual/13-pos.md#10-reporte-de-caja). Resumen de caja:
 > [cap. 10 §5](../user-manual/10-tesoreria.md#5-caja-y-pos).
+
+---
+
+### **16. POS — VENTA EN ESPERA (Incremento 2.1 de Fase 2)**
+
+**Momento:** al **aparcar**, **retomar** o **descartar** un carrito; y al **completar** la venta
+retomada. **Aparcar, retomar y descartar no generan asiento ni documento comercial.**
+
+| Pieza | ¿Genera asiento? | Efecto |
+|---|---|---|
+| **Aparcar** (`POST /pos/parked-sales`) | ❌ **No** | Guarda el carrito (cliente, líneas, total estimado, nota, terminal, cajero y vencimiento) como **venta en espera**. No crea factura, ni cobro, ni movimiento de caja, ni stock/kardex, ni numeración; **no reserva stock**. Deja `AuditLog` (trazabilidad) |
+| **Retomar** (`POST /pos/parked-sales/:id/resume`) | ❌ **No** | Consume la venta en espera (atómico: no se retoma dos veces) y reconstruye el carrito. No crea factura ni asiento; precios, stock, cupo y series se revalidan al **completar** |
+| **Descartar** (`DELETE /pos/parked-sales/:id`) | ❌ **No** | Marca la venta en espera como **descartada** (historia). **No es anulación fiscal**: no hay factura que anular; no mueve stock ni caja. Deja `AuditLog` (trazabilidad) |
+| **Completar la venta retomada** (`POST /pos`) | ✅ **Sí, flujo normal** | Es una **Sale Invoice** normal (§1) —o **FRV**—: Dr CxC / Cr Ventas + IVA (y COGS/Inventario si es FVE directa), cobros según los medios y CxC si hay crédito. Aplica descuento, precio manual, crédito y QR como cualquier venta (§13 y §14) |
+| **Vencimiento (TTL)** | ❌ **No** | Al vencer (`posParkedSaleTtlMinutes`, 5–10080 min, default 1440 = 24 h) desaparece de la lista y no se puede retomar; sin cron, se resuelve al listar/retomar/descartar. Las vencidas, descartadas y retomadas quedan como historia (sin purga en 2.1) |
+
+**Reglas y límites declarados (2.1):**
+
+- Aparcar **no reserva stock**: el stock, los precios, el cupo y las series se revalidan al
+  **completar** la venta (`POST /pos`), que es el único momento en que nace la factura, el
+  movimiento de stock, la numeración y el asiento.
+- **Retomar consume** la venta en espera (no se retoma dos veces); si no se completa la venta, el
+  carrito queda en el POS y se puede volver a aparcar.
+- La **autorización de supervisor** de precio/descuento **no se guarda** en la venta en espera: si
+  la línea la requiere, se pide de nuevo al cobrar.
+- **No hay vínculo** entre la factura emitida y la venta en espera (sin columnas nuevas en la
+  factura); el `AuditLog` de la venta en espera es trazabilidad, no asiento.
+- **Sin purga automática**: las ventas vencidas, descartadas y retomadas quedan como historia.
+- **Cierre de caja**: cerrar caja **no borra** las ventas en espera ni las suma al arqueo, al
+  esperado, a las ventas del día ni al reporte de caja; al completar la venta retomada se registra
+  como cualquier venta del POS.
+- **TTL por empresa** (`posParkedSaleTtlMinutes`): los cambios de TTL aplican a las ventas nuevas;
+  las ya aparcadas conservan su vencimiento.
+
+> Operación: [cap. 13 §5.10 — Venta en espera](../user-manual/13-pos.md#510-venta-en-espera-aparcar-retomar-y-descartar).
+> Resumen de caja: [cap. 10 §5](../user-manual/10-tesoreria.md#5-caja-y-pos).
 
 ---
 
@@ -1528,6 +1574,7 @@ Cada línea de asiento DEBE incluir:
 | **POS — terminal con almacén/serie/formato** (1.4) | ❌ **No genera asiento propio**: la venta es la Sale Invoice normal (§1) | La configuración solo decide el **almacén del kardex**, la **numeración de la serie configurada** (`SALE_INVOICE`; la venta menor conserva `POS-`) y el **formato del PDF**; no cambia la sucursal del documento, las cuentas ni el IVA | — (configuración del terminal; los documentos históricos no se tocan) |
 | **POS — Reporte de caja con filtros** (1.4) | ❌ **No genera asiento** | Consulta de lectura (Sucursal, Terminal, Cajero, Estado de sesión, Producto, etc.); mismas fórmulas y exclusiones; no es un estado de resultados ni reemplaza a los libros | — (solo lectura) |
 | **POS — habilitadores previos a Fase 2** (cuenta de Caja visible en el modal y excepciones solo por supervisor) | ❌ **No genera asiento nuevo ni cambia los existentes** | La **Caja** es `INCOMING_PAYMENT / CASH` (el modal la muestra resuelta; la contrapartida se elige ahí; una sola por empresa). La **autorización de excepciones** (crédito, descuento sobre el tope, precio manual) exige `pos:supervisor` + el permiso específico y solo deja traza en `AuditLog` | — (visibilidad/ayuda y autorización; sin cambio de cuentas, importes ni libros) |
+| **POS — venta en espera** (2.1) | ❌ **No genera asiento** al aparcar, retomar ni descartar | Es un **borrador de carrito**: no crea factura, stock, caja, numeración ni asiento. La venta retomada se contabiliza recién al **completarla** con el flujo normal: **Sale Invoice** (§1) —o FRV— con las reglas de descuento, precio, crédito y QR de §13 y §14. El `AuditLog` de la venta en espera es trazabilidad; **sin vínculo** factura↔venta en espera | — (sin cuentas ni importes nuevos; la venta usa las de siempre) |
 
 \* *Delivery Order solo si no está facturado*
 
@@ -1578,6 +1625,12 @@ Cada línea de asiento DEBE incluir:
 > (`*:*` pasa); un vendedor con solo el permiso específico recibe 403. La autorización solo deja
 > traza en `AuditLog` (`discountOverrides`, `priceOverrides`, `CREDIT_OVERRIDE`); no toca cuentas,
 > importes ni libros. Ver §12, §14 y §15.
+>
+> **Venta en espera del POS (2.1):** **no genera asiento** al aparcar, retomar ni descartar; no
+> toca stock, caja, numeración ni libros. La venta retomada se contabiliza con el flujo normal al
+> completarla (Sale Invoice/FRV, §1; NC si aplica, §2); el `AuditLog` de la venta en espera (alta,
+> retomada/descartada) es trazabilidad y **no hay vínculo** factura↔venta en espera. Ver §16 y
+> [cap. 13 §5.10](../user-manual/13-pos.md#510-venta-en-espera-aparcar-retomar-y-descartar).
 
 ---
 

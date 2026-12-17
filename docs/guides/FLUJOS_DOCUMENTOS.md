@@ -50,6 +50,10 @@ Regla de oro:
 > diferencia por los medios del POS, no un documento nuevo. La **devolución física de una FRV**
 > sigue siendo **Ventas → Devoluciones** (ancla `DELIVERY`), no la crea el POS. Ver
 > [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md) y manual cap. 13.
+>
+> **Venta en espera (Incremento 2.1 de Fase 2):** aparcar un carrito **no es un documento** ni un
+> hecho contable (no crea factura, stock, caja, numeración ni asiento); la factura nace recién al
+> retomar y **completar** la venta con el flujo normal. Ver «POS → venta en espera» en §2.
 
 ---
 
@@ -315,13 +319,49 @@ descarga el stock, **con qué serie** se numera y **en qué formato** sale el PD
   con otro almacén que el del terminal se rechaza.
 - **Límites declarados (1.4):** el reporte no tiene filtro dedicado por **método de pago** ni
   **drill-down/reimpresión** desde el reporte; la impresión sigue siendo PDF (no ESC/POS). El
-  **Incremento 1.4 cierra la Fase 1**; siguen fuera los límites de 1.2-b/1.3 (FRV física desde el
-  POS, reembolso en tarjeta, cambio asistido, etc.) y lo de Fase 2 (offline, ESC/POS + cajón,
-  venta en espera, lealtad/cupones, multi-moneda, QR bancario, e-facturación, verticales).
+  **Incremento 1.4 cierra la Fase 1**; la **Fase 2 está en curso** con el **Incremento 2.1 «venta
+  en espera»** implementado (no es un documento; ver «POS → venta en espera» en §2). Siguen fuera
+  los límites de 1.2-b/1.3 (FRV física desde el POS, reembolso en tarjeta, cambio asistido, etc.)
+  y lo que falta de Fase 2 (offline, ESC/POS + cajón, lealtad/cupones, multi-moneda, QR bancario,
+  e-facturación, verticales).
 
 Ver [cap. 13 §2 — Terminales POS](../user-manual/13-pos.md#2-terminales-pos),
 [cap. 13 §10 — Reporte de caja](../user-manual/13-pos.md#10-reporte-de-caja) y
 [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §15.
+
+---
+
+### POS → venta en espera: aparcar, retomar y descartar (Incremento 2.1 de Fase 2)
+
+El POS puede **aparcar** el carrito actual (cliente + líneas) y **retomarlo** después, o
+**descartarlo**. Aparcar **no es un documento ni un hecho contable**: es un **borrador de carrito**
+guardado en la terminal, del cajero que lo aparcó. La factura nace recién al **retomar** y
+**completar** la venta con el flujo normal del POS (`POST /pos`).
+
+| Pieza | Documento / dato | Efecto |
+|---|---|---|
+| **Aparcar** (`POST /pos/parked-sales`) | Venta en espera (sin factura) | Guarda cliente, líneas, total estimado, nota, terminal, cajero y vencimiento (`posParkedSaleTtlMinutes`). **No** crea factura, cobro, movimiento de caja, stock/kardex, numeración ni asiento; **no reserva stock**. Deja `AuditLog` (trazabilidad) |
+| **Listar** (`GET /pos/parked-sales`) | Consulta de lectura | Solo las **ACTIVE** no vencidas del ámbito: las propias de la terminal actual; un **supervisor** (`pos:supervisor`/`*:*`) puede ver las de otros cajeros de la **misma terminal** («Ver de otros cajeros»). No se ven desde otra terminal |
+| **Retomar** (`POST /pos/parked-sales/:id/resume`) | Consume la venta en espera (no es documento) | Reconstruye el carrito (cliente, líneas, descuentos manuales/automáticos y precio manual con su motivo). Es **atómico**: no se retoma dos veces. Si no se completa la venta, el carrito queda en el POS y se puede volver a aparcar. No genera asiento |
+| **Descartar** (`DELETE /pos/parked-sales/:id`) | Baja lógica de la venta en espera | La marca **DISCARDED** (historia). **No es anulación fiscal** ni mueve stock/caja; requiere `pos:create` (no `pos:cancel`). Deja `AuditLog` |
+| **Completar la venta retomada** (`POST /pos`) | **FVE directa** (V2) o **FRV** (V1/V3), como cualquier venta POS | Recién aquí nace la factura: stock/kardex (FVE), numeración/serie, caja/cobros, asiento, IVA, CxC si hay crédito y reporte. Precios, stock, cupo y series se **revalidan**; la autorización de supervisor no se guarda y se pide de nuevo al cobrar |
+| **Vencimiento (TTL)** | `expiresAt` | Al vencer desaparece de la lista y no se puede retomar; sin cron, se resuelve al listar/retomar/descartar. Las vencidas, descartadas y retomadas quedan como historia (sin purga en 2.1) |
+
+- **Caja y cierre:** cerrar caja **no borra** las ventas en espera ni las suma al arqueo, al
+  esperado, a las ventas del día ni al reporte de caja; al completar la venta retomada se registra
+  como cualquier venta del POS. Aparcar exige caja abierta en la terminal; retomar y descartar no
+  la exigen en el backend.
+- **Contabilidad:** aparcar, retomar y descartar **no generan asiento**; la venta retomada sigue
+  el flujo normal (§1). El `AuditLog` de la venta en espera es trazabilidad, no asiento; **sin
+  vínculo** factura↔venta en espera.
+- **Límites declarados (2.1):** no reserva stock; no se retoma dos veces; sin edición de la venta
+  en espera (se retoma y se modifica en el carrito); la autorización de supervisor no se guarda;
+  sin purga automática; pertenece a una terminal y a un cajero (salvo supervisor de la terminal);
+  sin polling en tiempo real ni compresión de carrito; TTL por empresa.
+
+Ver [cap. 13 §5.10 — Venta en espera](../user-manual/13-pos.md#510-venta-en-espera-aparcar-retomar-y-descartar),
+[cap. 10 §5](../user-manual/10-tesoreria.md#5-caja-y-pos) y
+[`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §16.
 
 ---
 

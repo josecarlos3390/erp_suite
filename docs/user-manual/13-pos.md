@@ -1,10 +1,11 @@
 # 13 · POS: punto de venta, caja y tickets
 
 > **Tomo 2 — Operación y reportes.** Este capítulo documenta el **POS genérico estándar** del
-> ERP en su **Fase 0** y los **Incrementos 1.1 «caja completa»**, **1.2-a «post-venta financiera
+> ERP en su **Fase 0**, los **Incrementos 1.1 «caja completa»**, **1.2-a «post-venta financiera
 > (NC parcial desde el POS)»**, **1.2-b «post-venta física y reembolsos»**, **1.3-a «cobro con
 > pago parcial, crédito/fiado y QR»**, **1.3-b «cliente y descuentos»** y **1.4 «terminal, roles
-> y reportes»** (con el que se **cierra la Fase 1**):
+> y reportes»** (con el que se **cierra la Fase 1**), y el **Incremento 2.1 de Fase 2 «Venta en
+> espera»** (con el que **arranca la Fase 2**):
 > terminales **con almacén, serie de facturación y formato de impresión** (opcionales, con
 > precedencia), apertura y cierre de caja, **movimientos de caja** (incluido el **Reembolso de
 > abono** en el arqueo), venta, **factura directa** y **factura con entrega pendiente**, **pago
@@ -13,29 +14,34 @@
 > línea con tope** y **precio manual autorizado**, pedidos, facturas y reservas, **anular vs NC
 > por plazo**, **NC parcial** (líneas y cantidades, motivo, supervisor y saldo a favor),
 > **reingreso selectivo al stock** («Reingresar al stock» por línea), **cambio asistido**,
-> **Corte X** y **Cierre Z** con reimpresión sellada, **arqueo ciego**, **reporte de caja** con
-> filtros de **sucursal, terminal, cajero, estado de sesión y producto**, ventas menores y los
-> roles del cajero y del supervisor.
+> **venta en espera** (aparcar, retomar y descartar el carrito, con vencimiento configurable y
+> **sin factura, stock, caja ni asiento** hasta completar la venta), **Corte X** y **Cierre Z**
+> con reimpresión sellada, **arqueo ciego**, **reporte de caja** con filtros de **sucursal,
+> terminal, cajero, estado de sesión y producto**, ventas menores y los roles del cajero y del
+> supervisor.
 >
-> **Alcance de esta edición.** El **Incremento 1.4** **cierra la Fase 1** del POS genérico
-> estándar. Quedan **fuera de la versión actual (Fase 2 o límites declarados)**: la devolución
+> **Alcance de esta edición.** La **Fase 1** quedó **cerrada** con el **Incremento 1.4** y la
+> **Fase 2 está en curso**: el **Incremento 2.1 «Venta en espera»** ya está implementado (§5.10).
+> Quedan **fuera de la versión actual (resto de Fase 2 o límites declarados)**: la devolución
 > física de una **FRV** desde el POS (se registra en **Ventas → Devoluciones**), el reembolso en
 > **tarjeta** desde el POS, la pantalla combinada de cambio con cálculo de diferencia y venta
-> automática (el cambio es **asistido**), y lo previsto para **Fase 2**: offline, ESC/POS + cajón,
-> venta en espera, lealtad/cupones/regalos, multi-moneda, QR bancario, e-facturación y verticales.
+> automática (el cambio es **asistido**), y lo previsto para el resto de **Fase 2**: offline,
+> ESC/POS + cajón, lealtad/cupones/regalos, multi-moneda, QR bancario, e-facturación y verticales.
 > El **QR** se registra con referencia y cuenta de **Banco**, **sin integración bancaria**
 > (conciliación manual); el POS no cobra el saldo de una factura con crédito (se cobra en
 > Cobros), no crea anticipos nuevos y no ofrece financiación en cuotas. No use lo que todavía no
 > está como si existiera; el detalle está en
+> [`docs/plans/plan-pos-fase2.md`](../plans/plan-pos-fase2.md) y
 > [`docs/plans/plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
 >
-> **Capturas.** Las capturas de este capítulo no se regeneraron en los lotes de Fase 0 e
-> incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b y 1.4. Las capturas de capítulos anteriores (por
-> ejemplo la de sesiones en el capítulo 10) pueden mostrar la interfaz previa —etiquetas
-> «Normal»/«Reserva», la tabla de sesiones sin las columnas **Esperado** y **Diferencia** o sin
-> los movimientos y la reimpresión, o el formulario de terminal sin **Almacén**, **Serie de
-> facturación** y **Formato de impresión**—. Los textos, botones y columnas descritos aquí son
-> los vigentes; cuando no hay una captura actual se indica.
+> **Capturas.** Las capturas de este capítulo no se regeneraron en los lotes de Fase 0,
+> incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b y 1.4 ni en el Incremento 2.1. Las capturas de
+> capítulos anteriores (por ejemplo la de sesiones en el capítulo 10) pueden mostrar la interfaz
+> previa —etiquetas «Normal»/«Reserva», la tabla de sesiones sin las columnas **Esperado** y
+> **Diferencia** o sin los movimientos y la reimpresión, el formulario de terminal sin **Almacén**,
+> **Serie de facturación** y **Formato de impresión**, o el POS sin **«Aparcar venta»** ni
+> **«En espera (N)»**—. Los textos, botones y columnas descritos aquí son los vigentes; cuando no
+> hay una captura actual se indica.
 
 ---
 
@@ -110,6 +116,14 @@ cobros y libros que el resto del sistema.
   exportación CSV/PDF (solo supervisores). Filtros **Desde/Hasta**, **Sucursal**, **Terminal**,
   **Cajero**, **Estado de sesión** y **Producto**; CSV/PDF respetan los filtros vigentes. **Por
   método** muestra el **QR**; el **crédito (fiado)** no es un cobro y no aparece como método (§10).
+- **Venta en espera (2.1):** el cajero puede **aparcar** el carrito actual (con su cliente y sus
+  líneas) y **retomarlo** después, o **descartarlo**. Aparcar **no crea factura, ni movimiento de
+  caja, ni asiento, ni mueve stock/kardex, ni consume serie/numeración, ni reserva stock**: la
+  venta nace recién al **retomar** y **completar** con el flujo normal del POS (que revalida
+  precios, stock, cupo, series y contabilidad). La venta en espera pertenece a la **terminal** y
+  al **cajero** que la aparcó; un supervisor puede ver, retomar y descartar las de otros cajeros
+  de la **misma terminal** («Ver de otros cajeros»). Tiene **vencimiento configurable**
+  (`posParkedSaleTtlMinutes`). Detalle en §5.10.
 - **Impresión:** el comprobante («ticket») es el **PDF** de la factura/FRV en el **formato del
   terminal** (**Rollo** o **Carta**) o, si el terminal no define formato, **rollo**; el PDF
   **carta** sigue disponible. El **Corte X** y el **Cierre Z** usan el **mismo formato del
@@ -153,12 +167,13 @@ Antes de abrir caja y vender, verifique:
 | **Rol** | `CAJERO` para operar (incluye `accounts:view`, necesario para elegir la **cuenta de contrapartida** de los movimientos de caja, y `partners:view`, que usa el **panel de cupo**); `POS_SUPERVISOR` (o un administrador) para autorizar anulaciones, notas de crédito (incluida la **NC parcial** de **Devolver / Acreditar**), **Retiros/Entregas de turno**, **anulación de movimientos**, **excepciones de crédito (fiado) con motivo** (`pos:supervisor` + `credit:override`), **descuentos manuales sobre el tope** (`pos:supervisor` + `discounts:authorize`) y **precios manuales** (`pos:supervisor` + `sales:price-override`), y para ver el **arqueo ciego** y el **Reporte de caja**. **Toda excepción exige un autorizador supervisor** (`pos:supervisor` + el permiso específico; admin `*:*` pasa); un vendedor con solo el permiso específico no autoriza (403). | Administración → Acceso → Roles y ficha del usuario (cap. 05). |
 | **Terminal asignada** | Una terminal POS activa de la sucursal, asignada al usuario; el POS solo muestra las terminales asignadas (los administradores ven todas las activas, pero para abrir caja deben estar asignados). La terminal puede tener **almacén**, **serie de facturación** y **formato de impresión** configurados (opcionales, §2). | Datos Maestros → Usuarios → **TERMINALES POS ASIGNADAS**; y Ventas → Punto de venta → Terminales POS. |
 | **Sucursal y almacén** | El usuario debe tener **sucursal** y **almacén por defecto**. El almacén del POS es el **del terminal** si está configurado; si no, el **almacén por defecto del usuario** (o el que se seleccione). En ambos casos debe pertenecer a la **sucursal del terminal**. | Ficha del usuario; Ventas → Punto de venta → Terminales POS; Datos Maestros → Sucursales/Almacenes. |
-| **Caja abierta** | Una **sesión** abierta en la terminal (saldo inicial en efectivo). También es **obligatoria para «Devolver abono» con destino Efectivo**; sin caja abierta, el reembolso solo se puede hacer por **Transferencia** (no afecta el arqueo). | POS (botón **Abrir caja**) o Sesiones POS. |
-| **Tasa del día** | Si la empresa tiene moneda secundaria (por ejemplo USD), la **tasa de cambio del día** debe estar cargada. Sin ella el sistema bloquea la operación. | Tesorería → Tipos de Cambio (cap. 10). |
+| **Caja abierta** | Una **sesión** abierta en la terminal (saldo inicial en efectivo). También es **obligatoria para «Devolver abono» con destino Efectivo** (sin caja abierta, el reembolso solo se puede hacer por **Transferencia**, que no afecta el arqueo) y para **aparcar una venta en espera** (como para vender); retomar y descartar no la exigen en el backend. | POS (botón **Abrir caja**) o Sesiones POS. |
+| **Tasa del día** | Si la empresa tiene moneda secundaria (por ejemplo USD), la **tasa de cambio del día** debe estar cargada. Sin ella el sistema bloquea la operación. La **venta en espera** no la exige al aparcar, retomar ni descartar (no valora nada); al completar la venta retomada sí se exige, como en cualquier venta. | Tesorería → Tipos de Cambio (cap. 10). |
 | **Series** | La serie de facturación **del terminal** si está configurada; si no, la vigente para la fecha que resuelve el sistema. Sin serie no se puede emitir la factura (la **venta menor** usa numeración de control `POS-` hasta consolidarse, ver §11). | Ventas → Punto de venta → Terminales POS; Administración → Configuración → Series de numeración (cap. 02). |
 | **Clientes y artículos** | Cliente activo (o el **consumidor final** configurado); artículos activos y vendibles; lote/serie si el artículo los maneja. Para **crédito (fiado)**: un **cliente identificado y activo** (no el consumidor final) con **límite de crédito (cupo)** en su ficha (si no tiene cupo, el POS lo advierte y no inventa un cupo). | Datos Maestros → Partners/Artículos (cap. 04); **Límite de crédito** en la ficha del socio. |
 | **Alta rápida de cliente (opcional)** | El botón **«+ Nuevo cliente»** está disponible para quien puede vender (`pos:create`); crea el socio mínimo en el maestro (nombre/razón social, NIT/documento, teléfono y email; cuentas CxC/anticipo por defecto). No requiere `partners:create` y no edita la ficha. | POS, junto al selector de cliente (barra de búsqueda, pestaña Productos) (§5.1). |
 | **Ventas menores (opcional)** | Si su empresa usa el régimen del Art. 16: consolidación activada, umbral y **cliente genérico**. | Administración → Configuración → Parametrización (ver §11). |
+| **Venta en espera (opcional)** | Ajuste **Vencimiento de ventas en espera (minutos)** (`posParkedSaleTtlMinutes`, `5..10080`; **1440 por defecto** = 24 h) y una terminal asignada. El TTL es por empresa; los cambios aplican a las ventas nuevas. | Administración → Configuración → Parametrización, sección **POS — Ventas en espera** (§5.8); `GET /pos/config.parkedSaleTtlMinutes`. |
 | **Contabilidad (si está activa)** | Plan de cuentas con la cuenta de **Caja** mapeada (**`INCOMING_PAYMENT / CASH`**, la misma que usa el efectivo cobrado en el POS y que el modal de movimiento muestra como **Cuenta de Caja**), la cuenta de **Banco** (**`INCOMING_PAYMENT / BANK`**, para tarjeta, transferencia y **QR**), la cuenta de **CxC** del socio y cuentas de contrapartida válidas. Sin el mapeo de Caja o Banco, el cobro o el movimiento se rechaza. El POS **no tiene plan de cuentas propio**: la Caja es **una sola por empresa** (no por terminal/caja física). | **Configuración → Mapeos contables** / Plan de cuentas; [guía de parametrización de cuentas](../guides/guia-parametrizacion-cuentas.md) §3. |
 | **Arqueo ciego (opcional)** | Interruptor **Arqueo ciego** apagado por defecto; si se activa, el cajero no ve el esperado hasta cerrar. | Administración → Configuración → Parametrización, sección **POS — Arqueo ciego** (§9). |
 | **QR (opcional)** | Ajuste **Permitir pago QR** activado (por defecto); si se desactiva, el POS no ofrece **QR** y el backend rechaza el pago. La **referencia** (N° de operación) es obligatoria en el checkout. | Administración → Configuración → Parametrización, sección **POS — Pago QR** (§5.8). |
@@ -180,6 +195,9 @@ Antes de abrir caja y vender, verifique:
 | POS, terminales, sesiones (ver/operar) | `pos` con `view`, `create`, `edit` |
 | Abrir/cerrar caja | `pos:create` / `pos:edit` |
 | Vender | `pos:create` |
+| **Aparcar, retomar y descartar una venta en espera** (propias, en la terminal actual) | `pos:create` (listar/ver: `pos:view`). El `CAJERO`, el `POS_SUPERVISOR` y el admin lo tienen. Aparcar exige **caja abierta** en la terminal; retomar y descartar **no** la exigen en el backend. Descartar **no es anulación fiscal** y no requiere `pos:cancel`; **no hay permiso nuevo** (§5.10, §12) |
+| **Ver, retomar o descartar ventas en espera de otros cajeros** | Solo un **supervisor de la terminal**: `pos:supervisor` (o admin `*:*`) + `pos:create` para retomar/descartar; toggle **«Ver de otros cajeros»** (ámbito terminal actual). Sin `pos:supervisor`: 403 `Solo un supervisor puede ver las ventas en espera de otros cajeros.`; si es de otro cajero: 403 `La venta en espera pertenece a otro cajero: solo un supervisor puede operarla.` |
+| Configurar **Vencimiento de ventas en espera (minutos)** | `settings` (escritura): `posParkedSaleTtlMinutes` (`5..10080`; default `1440`) |
 | **Pago parcial y crédito (fiado)** | `pos:create` + `partners:view` (para el **panel de cupo**; el `CAJERO` ya lo trae). Dentro del cupo, o con política `off`/`warn`, no requiere supervisor; con política `block` y exceso de cupo exige la **excepción** (fila siguiente). El crédito no se ofrece al consumidor final ni a un cliente inactivo/bloqueado |
 | **Autorizar excepción de crédito (fiado)** | `pos:create` + un **autorizador supervisor**: **`pos:supervisor`** **y** **`credit:override`** (o admin `*:*`), más **Motivo de la excepción** obligatorio. Un vendedor con solo `credit:override` (sin `pos:supervisor`) recibe **403** y debe pedir credenciales de supervisor. El `CAJERO` **no** tiene `credit:override` y no puede autorizar con sus credenciales. Queda `AuditLog` **`CREDIT_OVERRIDE`** |
 | **Alta rápida de cliente («+ Nuevo cliente»)** | `pos:create` (endpoint `POST /pos/customers`). El `CAJERO` **no** necesita ni recibe `partners:create`; el POS no edita el maestro. Solo captura nombre/razón social, NIT/documento, teléfono y email (§5.1) |
@@ -808,6 +826,8 @@ declarado).
    puede:
    - sumar o restar cantidades, editar la línea o quitarla;
    - **Asignar lotes/series** cuando el artículo lo exige;
+   - **Aparcar** el carrito (con su cliente y líneas) para retomarlo después, o **descartar** una
+     venta en espera (§5.10);
    - **Vaciar** el carrito;
    - ver **Descuento**, subtotal, IVA y total;
    - pulsar **Cobrar** para pasar al checkout.
@@ -1292,11 +1312,11 @@ conciliación automática; sin cuenta contable QR propia (mapeo de Banco); la re
 obligatoria y la conciliación manual; el ajuste **Permitir pago QR** puede desactivar el método
 (el POS deja de ofrecerlo y el backend lo rechaza).
 
-### 5.8 Ajustes POS: tope de descuento manual, pago QR, política de crédito y cuentas contables
+### 5.8 Ajustes POS: tope de descuento manual, pago QR, política de crédito, cuentas contables y venta en espera
 
 Los ajustes se administran en `Administración → Configuración → Parametrización` (URL `/settings`;
-requieren `settings` en escritura). El POS lee `lineDiscountMaxPct`, `qrEnabled`, `creditPolicyMode`
-y `cashAccount` de `GET /pos/config`.
+requieren `settings` en escritura). El POS lee `lineDiscountMaxPct`, `qrEnabled`, `creditPolicyMode`,
+`cashAccount` y `parkedSaleTtlMinutes` de `GET /pos/config`.
 
 **POS — Descuento manual** (nueva sección; en la pantalla va después de **POS — Pago QR** y antes
 de **POS — Cantidades**)
@@ -1347,7 +1367,7 @@ política que aplica el POS es esa, no una copia. El **default** de la política
 avisa y registra, y `block` rechaza salvo autorización con motivo.
 
 **POS — Cuentas contables** (nueva sección, informativa; en la pantalla va después de **POS —
-Cantidades**)
+Ventas en espera**)
 
 - No tiene campos editables: **explica** que **el POS no tiene un plan de cuentas propio** y que las
   cuentas se configuran en **Configuración → Mapeos contables** (`/account-mappings`).
@@ -1372,6 +1392,24 @@ Cantidades**)
   `SALES_CREDIT_NOTE` y `SALES_RETURN` son el respaldo documental). Detalle:
   [guía de parametrización de cuentas](../guides/guia-parametrizacion-cuentas.md) §3.
 
+**POS — Ventas en espera** (nueva sección en 2.1; en la pantalla va después de **POS — Cantidades**
+y antes de **POS — Cuentas contables**)
+
+- **Vencimiento de ventas en espera (minutos)** (`posParkedSaleTtlMinutes`; entero `5..10080`;
+  **1440 por defecto** = 24 h; 10080 = 7 días). La ayuda explica: «Tiempo que una venta aparcada
+  queda disponible antes de vencer. 1440 = 24 horas; rango 5–10080 (7 días). Al vencer desaparece
+  de la lista y no se puede retomar.».
+- **Alcance:** el TTL es **por empresa (tenant)**, no por terminal ni por cajero. El vencimiento
+  (`expiresAt`) se calcula al aparcar (`ahora + TTL`); los cambios de TTL aplican a las ventas
+  **nuevas** y las ya aparcadas conservan su vencimiento.
+- **Lectura y guardado:** `GET /pos/config` publica **`parkedSaleTtlMinutes`**; el backend aplica
+  el rango al leer y al guardar (`PUT /settings`; fuera de rango → 400). Se guarda con `settings`
+  en escritura.
+- **Sin cron:** al vencer, la venta desaparece de la lista y no se puede retomar; el vencimiento se
+  resuelve al listar, retomar o descartar. Las vencidas, descartadas y retomadas quedan como
+  **historia** (sin purga en 2.1).
+- **Operación:** cómo se aparca, retoma y descarta una venta en espera está en §5.10.
+
 > **Después de cambiar los ajustes**, recargue el POS para que tome la configuración vigente
 > (`GET /pos/config`). Los cambios los aplica el backend en cada venta: la pantalla no es la
 > fuente de verdad.
@@ -1386,8 +1424,8 @@ Cantidades**)
 > editan aquí: se configuran en **Configuración → Mapeos contables** y en los maestros
 > (socio/artículo); la sección **POS — Cuentas contables** solo informa y enlaza. El **Centro de
 > ayuda** de la aplicación
-> incluye los temas del POS (introducción, terminales, caja/reporte y **«Roles y permisos del POS
-> (quién puede qué)»**); la ayuda de la pantalla de terminales resume la precedencia y las
+> incluye los temas del POS (introducción, terminales, caja/reporte, **«Venta en espera»**
+> (`pos-parked-sales`) y **«Roles y permisos del POS (quién puede qué)»**); la ayuda de la pantalla de terminales resume la precedencia y las
 > validaciones, y la del reporte los filtros y su límite (sin drill-down).
 
 ### 5.9 Completar la venta e imprimir
@@ -1427,10 +1465,275 @@ Cantidades**)
 
 ---
 
+### 5.10 Venta en espera: aparcar, retomar y descartar
+
+**Qué es.** El cajero puede **aparcar** el carrito actual (con su cliente y sus líneas) y
+**retomarlo** después, sin perderlo si atiende a otro cliente; también puede **descartarlo**.
+Aparcar **no es vender**: no crea factura, ni movimiento de caja, ni asiento, ni mueve
+stock/kardex, ni consume serie/numeración, y **no reserva stock**. La venta se crea recién al
+**retomar** y **completar** con el flujo normal del POS (§5.9), que revalida precios, stock, cupo,
+series y contabilidad.
+
+| Hace | No hace |
+|---|---|
+| Guarda el carrito (cliente, líneas, descuentos, precio manual y su motivo, total estimado, nota, terminal, cajero y vencimiento) | Crear factura, cobro, movimiento de caja, asiento ni documento comercial |
+| Lo muestra en **«En espera (N)»** y en el modal **«Ventas en espera»** | Mover stock/kardex, consumir serie/numeración ni reservar stock |
+| Permite **retomarlo** (consume la venta en espera) o **descartarlo** | Sumar al arqueo, al esperado, a las ventas del día ni al Reporte de caja |
+| **Reconstruye** el carrito con cliente, líneas, descuentos y precio manual | Guardar la autorización de supervisor de precio/descuento (se pide de nuevo al cobrar) |
+| Respeta la **terminal** y el **cajero**; un supervisor ve las de otros cajeros de su terminal | Verse fuera de su terminal (el POS trabaja sobre la terminal activa), editarse como venta en espera ni retomarse dos veces |
+
+**Dónde está (UI).**
+
+- **Carrito:** botón **«Aparcar venta»** (en el drawer del carrito, en su propia fila sobre
+  **Vaciar** / **Cobrar**), visible con `pos:create` y **deshabilitado** si el carrito está vacío,
+  no hay caja abierta o hay una operación en curso; sin caja abierta el tooltip dice «Abre la caja
+  para aparcar una venta» y, si se intenta, el POS avisa «Debe abrir una sesión de caja antes de
+  aparcar una venta».
+- **Cabecera del POS:** botón **«En espera (N)»**, junto a las pestañas Productos/Facturas,
+  visible con `pos:view`; N es el contador de las ventas en espera **propias** en la terminal
+  actual (el badge usa siempre el alcance propio, también para un supervisor). Con N = 0 abre
+  igual el modal, vacío.
+- **Modales:** **«Aparcar venta»** y **«Ventas en espera»**.
+
+#### Aparcar una venta
+
+1. Arme el carrito con el cliente y los artículos (§5.1, §5.2). Para aparcar se exige una
+   **sesión de caja abierta** del cajero en la terminal, **como para vender**: sin ella el backend
+   responde **409** `Abre la caja para aparcar una venta.` y el POS no envía la solicitud.
+2. Pulse **«Aparcar venta»**. Se abre el modal **«Aparcar venta»** con el resumen: **cliente**,
+   **N ítems**, **Total estimado**, el campo **«Nota (opcional)»** (hasta **120** caracteres, con
+   contador), el aviso **«No se crea factura ni se mueve stock/caja; la venta queda en espera para
+   retomarla.»**, el aviso de que **la autorización de supervisor no se guarda** (se pedirá de
+   nuevo al retomar/cobrar) y la línea **«La venta vence en <TTL> (configurable en Ajustes →
+   POS).»**. Botones **«Aparcar»** y **«Cancelar»**.
+3. Pulse **«Aparcar»** (`POST /pos/parked-sales` con la terminal activa). El POS muestra **«Venta
+   en espera guardada»** (con ` — vence <fecha/hora>` si el backend lo devuelve), **vacía el
+   carrito** (el **cliente seleccionado se conserva**), limpia pagos, precio manual, descuentos
+   autorizados y excepciones, y actualiza el contador. Si el backend rechaza, el error se muestra
+   **dentro del modal** (no se cierra) y el carrito se conserva.
+4. **Qué guarda:** el cliente (o consumidor final), las líneas con su **artículo, cantidad, precio,
+   descuento automático y manual, precio manual con su motivo, lote/serie, campos personalizados
+   de línea, UoM, almacén e indicador de impuesto** del carrito, el **total estimado** (solo
+   referencia: se guarda redondeado a 2 decimales y **no se recalcula con impuestos**; el total
+   real se calcula al vender), la **nota**, la **terminal**, el **cajero** que la aparcó y el
+   **vencimiento**. **No se guarda la autorización de supervisor** (precio/descuento): si la línea
+   la requiere, se pide de nuevo al cobrar (§5.3). Tampoco guarda pagos, abonos, propina ni los
+   campos personalizados de **cabecera**.
+
+**Validaciones al aparcar (backend, además de la pantalla):** carrito con **al menos un artículo**
+y **hasta 200**; cada línea con artículo existente y disponible, cantidad > 0, precio ≥ 0,
+descuento `%` entre 0 y 100 y descuento que no supere el bruto, precio manual > 0 y con motivo,
+campos personalizados como objeto; **nota** de hasta 120 caracteres (tras recortar); **total
+estimado** ≥ 0 y finito; cliente existente en la empresa y de tipo cliente; terminal existente y
+accesible. Literales en la tabla de errores.
+
+#### La lista «En espera (N)» y «Ventas en espera»
+
+- El botón **«En espera (N)»** abre el modal **«Ventas en espera»**. Muestra las ventas en espera
+  **ACTIVE y no vencidas** del ámbito: por defecto, las **suyas** en la **terminal actual**
+  (`GET /pos/parked-sales?terminalId=<id>&scope=mine`, que devuelve un array plano).
+- Existe además `GET /pos/parked-sales/:id` (detalle: la misma fila con `lines` completo y las
+  trazas `consumedAt`/`consumedByUserId`/`discardedAt`/`discardedByUserId`); la lista del POS usa
+  `GET /pos/parked-sales`.
+- Cada fila muestra: **hora** (`createdAt`), **cliente** (o **«Consumidor final»**), **N ítems**
+  (las líneas del carrito, `linesCount`), **total estimado**, **vencimiento** (`Vence: dd/mm HH:mm`; si el backend
+  devolviera una vencida: `Venció: …` y la etiqueta **Vencida**), **nota** (`Nota: …`) si la hay
+  y el **cajero** («Cajero: <nombre>», o `Cajero #<id>` si no viniera el nombre; se muestra cuando
+  el ámbito es de terminal o la fila es de otro cajero), con las acciones **«Retomar»** y
+  **«Descartar»** y el botón **«Cerrar»** al pie.
+- **Vacío:** «No hay ventas en espera en esta terminal.».
+- **«Ver de otros cajeros»** (solo con `pos:supervisor` o `*:*`): cambia a
+  `scope=terminal` y muestra las ventas en espera de **todos los cajeros de la misma terminal**,
+  incluida la del usuario; permite retomarlas y descartarlas. El modal aclara **«Solo terminal
+  actual»**: no se ven ventas en espera de **otras terminales**. Sin `pos:supervisor`, el backend
+  responde **403** `Solo un supervisor puede ver las ventas en espera de otros cajeros.`.
+- La lista se refresca al abrir el modal y al operar (aparcar, retomar, descartar); si la carga
+  falla, se avisa con **Reintentar**; **no hay polling en tiempo real** ni aviso automático si
+  otro cajero aparca o retoma.
+- **No hay purga**: las vencidas, descartadas y retomadas quedan como **historia** en la base y no
+  se muestran en la lista (en 2.1 no hay borrado automático).
+
+#### Retomar una venta en espera
+
+1. Pulse **«Retomar»** en la fila. Si el carrito del POS tiene artículos, pide confirmación
+   (**«¿Reemplazar el carrito?»**): **«Ya hay un carrito con N ítems: se reemplazará por la venta
+   en espera. ¿Continuar?»** (con «1 ítem» en singular); botones **«Sí, retomar»** / **«Cancelar»**.
+   Si cancela, no se llama al backend y el carrito actual queda intacto.
+2. El POS llama a `POST /pos/parked-sales/:id/resume`. El backend **consume** la venta en espera de
+   forma **atómica** (`ACTIVE → CONSUMED`; si dos usuarios retoman a la vez, gana uno) y devuelve
+   el registro con sus líneas; el POS muestra **«Venta en espera retomada»** y **reconstruye el
+   carrito**:
+   - **cliente** de la venta en espera; si ya no existe o no está activo, el POS usa el
+     **consumidor final** (o deja la venta **sin cliente** si no hay genérico configurado) y
+     avisa: `El cliente <nombre> de la venta en espera ya no está activo; se usó el consumidor
+     final.` / `No se pudo cargar el cliente <nombre> de la venta en espera; se usó el consumidor
+     final.` (o la variante `; la venta queda sin cliente.`); al seleccionarlo se recargan
+     abonos, cupo y precios;
+   - **líneas** con artículo, cantidad, precio, descuento automático/manual, precio manual con su
+     motivo y precio original, lote/serie y demás datos guardados; los precios se **revalidan con
+     el motor de precios** como una venta nueva y el **descuento automático lo vuelve a resolver
+     el motor**; se limpian pagos y excepciones (la venta retomada no arrastra el pedido de origen
+     de cabecera) y el tipo de factura vuelve a **Factura directa**;
+   - **si el retomar responde 200 pero una línea no se pudo resolver** (el artículo ya no existe,
+     está inactivo o no es vendible), el POS la **omite** con el aviso `No se pudo cargar:
+     <código>` (varios códigos separados por coma) y sigue con las demás; si no se pudo cargar
+     **ninguna** línea, el carrito queda vacío, se muestra el error en el modal y se refresca la
+     lista/contador (el backend ya consumió la venta en espera).
+3. **Si al retomar un artículo ya no está disponible**, el backend responde **409**
+   `No se puede retomar la venta en espera porque estos artículos ya no están disponibles para la
+   venta: <c1>, <c2>.` y **no consume** la venta en espera (**sigue `ACTIVE`**: el retomar es
+   **todo-o-nada**). El POS muestra el mensaje en el modal, **no reemplaza su carrito** (conserva
+   el que tenía) y refresca la lista/contador. El cuerpo del error trae además
+   `unavailableItems` (`itemId`, `itemCode`, `itemName`, `reason`: `NOT_FOUND` o `NOT_SELLABLE`).
+   **No hay retomar parcial**: si quiere vender el resto, ármelo como una **venta nueva** y
+   **descarte** la venta en espera original; si no, descártela y rearme el carrito.
+4. **La autorización de supervisor no se guarda**: si una línea llevaba **precio manual** o
+   **descuento manual sobre el tope**, el checkout la pide de nuevo al cobrar (§5.3). La venta en
+   espera solo guarda el precio manual y su motivo; no el supervisor que lo autorizó.
+5. Complete la venta como cualquier otra (§5.9): **precios, stock, cupo, series, contabilidad y
+   pagos se revalidan al completar**; el **total real** se recalcula (el total estimado de la
+   venta en espera es solo una referencia). Ahí recién nace la **factura** (FVE o FRV), el
+   movimiento de stock, la numeración, el cobro, el asiento y el registro en caja/reporte.
+6. **La venta en espera ya quedó consumida**: no se puede retomar dos veces. Si no completa la
+   venta, el carrito queda en el POS y puede modificarlo y **volver a aparcarlo** (se crea una
+   venta en espera nueva) o vaciarlo.
+
+#### Descartar una venta en espera
+
+1. Pulse **«Descartar»** en la fila. El POS pide confirmación:
+   **«¿Descartar la venta en espera de <cliente>? No se crea factura ni se mueve stock.»**.
+2. Al confirmar (botón **«Sí, descartar»**; la ventana se titula **«¿Descartar la venta en
+   espera?»**), el POS llama a `DELETE /pos/parked-sales/:id`: la venta en espera pasa a
+   **DISCARDED** y desaparece de la lista; el POS avisa **«Venta en espera descartada»**. **No crea
+   factura, no mueve stock ni caja y no genera asiento**; **no es una anulación fiscal** (no hay
+   factura que anular), así que **no requiere `pos:cancel`** ni supervisor: usa **`pos:create`** y
+   cada cajero descarta **las suyas**; las de otro cajero, solo un supervisor de la terminal. Queda
+   como **historia** (no se borra de la base).
+
+#### Si la venta ya no está: retomada, descartada o vencida
+
+Si la venta en espera cambió de estado entre que se listó y que se intenta operar, el backend
+responde **409**, el POS muestra el mensaje (banner en el modal y toast de error), **conserva el
+carrito que tuviera** y **refresca la lista y el contador**:
+
+| Situación | Mensaje (backend) | Qué hacer |
+|---|---|---|
+| Ya fue retomada (por usted u otro) | `La venta en espera ya fue retomada.` | Refresque; la venta ya se cargó en otro carrito. No se retoma dos veces |
+| Fue descartada (al retomarla o consultarla) | `La venta en espera fue descartada.` | Refresque; la venta ya no está disponible |
+| Ya fue descartada (al intentar descartarla de nuevo) | `La venta en espera ya fue descartada.` | Refresque; la venta ya no está disponible |
+| Venció (TTL) | `La venta en espera expiró.` | Refresque; vuelva a armar el carrito (no se puede retomar) |
+| No existe / es de otra empresa | `La venta en espera no existe.` (404) | Refresque la terminal |
+
+#### Vencimiento (TTL)
+
+- **Ajuste:** `Ajustes → POS → POS — Ventas en espera → «Vencimiento de ventas en espera
+  (minutos)»` (`posParkedSaleTtlMinutes`): **default 1440** (24 h), rango **5–10080** (7 días);
+  `GET /pos/config.parkedSaleTtlMinutes`. Se edita con `settings` en escritura (§5.8).
+- **Al aparcar** se fija `expiresAt = ahora + TTL`. Una venta aparcada **vence a los N minutos**;
+  al vencer **desaparece de la lista** y **no se puede retomar** (`La venta en espera expiró.`).
+- **Los cambios de TTL aplican a las ventas nuevas**; las ya aparcadas conservan su vencimiento.
+  El TTL es **por empresa (tenant)**, no por terminal ni por cajero.
+- **Sin cron:** la expiración se resuelve **al listar, retomar o descartar** (marca `EXPIRED`); no
+  hay proceso periódico ni purga: las filas vencidas, descartadas y retomadas quedan como
+  **historia** en 2.1 (declarado).
+
+#### Alcance y permisos
+
+| Acción | Permiso | Alcance |
+|---|---|---|
+| **Aparcar** una venta en espera | `pos:create` + **caja abierta** del cajero en la terminal | Crea la venta en espera en la **terminal** del cajero, a su nombre |
+| **Listar/ver** ventas en espera | `pos:view` | Por defecto, **las propias de la terminal actual**; con `pos:supervisor` (o `*:*`), **las de todos los cajeros de la misma terminal** («Ver de otros cajeros») |
+| **Retomar** una venta en espera | `pos:create` | Las **propias**; las de otro cajero, un **supervisor** de la misma terminal. **No** exige caja abierta en el backend |
+| **Descartar** una venta en espera | `pos:create` (no `pos:cancel`; no es anulación fiscal) | Las **propias**; las de otro cajero, un **supervisor** de la misma terminal. **No** exige caja abierta en el backend |
+| Configurar el **TTL** | `settings` (escritura) | `posParkedSaleTtlMinutes` |
+
+- **Misma terminal:** una venta en espera pertenece a la **terminal** y al **cajero** que la
+  aparcó; el contador, la lista y las acciones trabajan sobre la **terminal activa**. Para operar
+  una venta en espera de otra terminal hay que **cambiar primero a esa terminal** (si el usuario
+  está asignado a ella; un administrador `*:*` ve todas las activas); si el usuario no está
+  asignado y no es admin, el backend responde 403 `No tiene permiso para operar en esta terminal
+  POS`. El cajero puede retomar/descartar solo las suyas; un supervisor (`pos:supervisor`/`*:*`)
+  ve, retoma y descarta las de la **misma terminal**.
+- **Sin permiso nuevo:** no se agrega un permiso al catálogo, al seed ni a la matriz; `CAJERO`,
+  `POS_SUPERVISOR` y el admin ya tienen `pos:create`/`pos:view` (§12). **Descartar no es anulación
+  fiscal**: no pide `pos:cancel` (que sigue siendo el permiso de anular facturas).
+
+#### Caja, cierre y contabilidad
+
+- **Aparcar no toca la caja:** no crea factura ni cobro ni movimiento de caja; **no entra en el
+  arqueo** (esperado, contado, diferencia), en las **ventas del día** ni en el **Reporte de caja**.
+  **Cerrar caja no borra las ventas en espera**: quedan en la terminal para cuando el cajero vuelva
+  a abrir; el turno cerrado no las suma (cap. 10 §5.3).
+- **Al completar la venta retomada**, recién entonces se registra como **cualquier venta del POS**:
+  caja/cobros, stock/kardex (FVE), serie, asiento, IVA, CxC si hay crédito y reporte de caja (con
+  las reglas de §5.4 a §5.9). El cobro queda en la **sesión en que se completa** la venta. Aparcar,
+  retomar y descartar **no exigen la tasa del día**; completar la venta sí (como cualquier venta).
+- **Contabilidad:** aparcar, retomar y descartar **no generan asiento**. La venta retomada se
+  contabiliza con el **flujo normal** (`POST /pos`) y las reglas ya documentadas (descuento/precio
+  manual/crédito/QR). No hay columnas nuevas en la factura; **no hay vínculo** entre la factura y
+  la venta en espera (la factura no referencia el carrito aparcado). El `AuditLog` de la venta en
+  espera (`POS_PARKED_SALE`: `CREATE` al aparcar, `UPDATE` al retomar, `CANCEL` al descartar, con
+  motivo `Descarte de venta en espera`) es **trazabilidad**, no asiento (guía contable §16).
+
+#### Errores y validaciones
+
+| Mensaje / síntoma | Causa | Qué hacer |
+|---|---|---|
+| `Abre la caja para aparcar una venta.` (409) | No hay sesión de caja **abierta** del cajero en la terminal al aparcar. | Abra caja (§3) y vuelva a aparcar; retomar y descartar no la exigen |
+| No aparece **«Aparcar venta»** o está deshabilitado | Carrito vacío, sin caja abierta, operación en curso o el usuario no tiene `pos:create`. | Agregue artículos, abra caja y revise el rol |
+| `La venta en espera debe tener al menos un artículo.` (400) | Carrito vacío al aparcar (por API). | Agregue al menos un artículo |
+| `La venta en espera no puede superar los 200 artículos.` (400) | El carrito supera 200 líneas. | Divida la venta en dos o quite líneas |
+| `La nota de la venta en espera no puede superar los 120 caracteres.` (400; en pantalla, antes de enviar: `La nota no puede superar 120 caracteres.`) | La nota (tras recortar) supera 120 caracteres. | Acorte la nota |
+| `El total estimado de la venta en espera debe ser un número mayor o igual a cero.` (400) | Total estimado negativo o no finito (por API). | Envíe un total válido; el POS lo calcula del carrito |
+| `La línea N: la cantidad debe ser un número mayor a cero.` / `La línea N: el precio debe ser un número mayor o igual a cero.` / `La línea N: el descuento porcentual (discountPct) debe estar entre 0 y 100.` / `La línea N: el descuento por monto no puede ser negativo.` / `La línea N: el descuento no puede superar el bruto de la línea.` / `La línea N pide un precio manual sin motivo: el cambio de precio exige motivo.` / `La línea N pide un precio manual, pero el precio debe ser un número mayor a cero.` / `La línea N: el precio manual (priceOverride) debe ser booleano.` / `La línea N: el descuento automático (autoDiscount) debe ser booleano.` / `La línea N: los campos personalizados deben ser un objeto.` / `La línea N: el artículo (itemId) debe ser un entero mayor a cero.` / `La línea N: <campo> debe ser un entero positivo.` / `La línea N: el precio original debe ser un número mayor o igual a cero.` / `La línea N: la línea debe ser un objeto.` (400) | Línea inválida en la solicitud. | Corrija la línea en el carrito; el backend revalida al aparcar |
+| `Las líneas de la venta en espera deben ser un arreglo.` / `Cada línea de la venta en espera debe ser un objeto.` / `La nota de la venta en espera debe ser texto.` / `El total estimado de la venta en espera excede el máximo permitido.` / `El terminal (terminalId) debe ser un entero positivo.` / `El cliente (partnerId) debe ser un entero positivo.` / `El identificador de la venta en espera debe ser un entero positivo.` (400) | Forma o tipo de la solicitud inválida (por API). | Envíe la forma esperada; el POS no produce estos casos |
+| `El artículo <code> no está disponible para la venta.` (400; plural `Los artículos <c1>, <c2> no están disponibles para la venta.`) | Una o más líneas usan un artículo no vendible (inactivo/no disponible). | Quite o reemplace la línea; recargue el POS si el artículo cambió de estado |
+| `El artículo 999 no existe en este tenant.` / `Los artículos 999, 998 no existen en este tenant.` (400) | La línea referencia un artículo inexistente o de otra empresa. | Corrija el artículo; el carrito no debe traer artículos ajenos |
+| `El cliente (ID N) no existe en este tenant.` / `El socio (ID N) no es un cliente válido para el POS.` (400) | El cliente de la venta en espera no existe o no es un cliente. | Seleccione un cliente activo o use el consumidor final |
+| `No se puede retomar la venta en espera porque estos artículos ya no están disponibles para la venta: <c1>, <c2>.` (409; `code: POS_PARKED_SALE_ITEMS_UNAVAILABLE`, `unavailableItems`) | Al retomar, uno o más artículos ya no están disponibles; la venta en espera **sigue `ACTIVE`** (todo-o-nada), el POS no reemplaza su carrito y refresca la lista. | Venda el resto con una **venta nueva** y **descarte** la venta en espera original, o descártela y rearme el carrito; no hay retomar parcial |
+| `La venta en espera ya fue retomada.` / `La venta en espera fue descartada.` / `La venta en espera ya fue descartada.` / `La venta en espera expiró.` (409) | La venta en espera cambió de estado o venció. | Refresque la lista; si expiró, vuelva a armar el carrito |
+| `La venta en espera ya no está activa.` (409, fallback de carrera extrema) | Estado no accionable que no se clasifica en los anteriores; no ocurre en la operación normal. | Refresque la lista; la venta ya no está disponible |
+| `La venta en espera no existe.` (404) | La venta no existe o es de otra empresa. | Refresque la lista |
+| `Solo un supervisor puede ver las ventas en espera de otros cajeros.` (403) | Se pidió `scope=terminal` sin `pos:supervisor`. | Use un `POS_SUPERVISOR` o un administrador `*:*` |
+| `La venta en espera pertenece a otro cajero: solo un supervisor puede operarla.` (403) | Se intentó retomar o descartar la venta en espera de otro cajero sin `pos:supervisor`. | Pida a un supervisor de la misma terminal que la opere |
+| `No tiene permiso para operar en esta terminal POS` (403) / `Terminal no encontrado` (404) | El usuario no está asignado a la terminal o la terminal no existe/es de otra empresa. | Asigne la terminal al usuario (**TERMINALES POS ASIGNADAS**); verifique que exista y sea de la empresa |
+| `Ámbito (scope) inválido: use "mine" o "terminal".` (400) / `Falta el parámetro terminalId (entero positivo) en la consulta de ventas en espera.` (400) | Parámetros de la consulta inválidos (por API). | Use `scope=mine` o `scope=terminal` y un `terminalId` válido |
+| `No hay ventas en espera en esta terminal.` | Estado vacío (no es un error). | Aparque una venta o active «Ver de otros cajeros» (requiere `pos:supervisor`) |
+| `No se pudo cargar: <código>` / `No se pudo cargar ninguna línea de la venta en espera…` | Ruta defensiva: el retomar devolvió 200 pero una o todas las líneas no se pudieron resolver (artículo inexistente, inactivo o no vendible). | Revise el carrito; el backend ya consumió la venta en espera. Reemplace las líneas o vuelva a armar la venta |
+| `No se pudo guardar la venta en espera.` / `No se pudo retomar la venta en espera.` / `No se pudo descartar la venta en espera.` | Fallback del POS si la respuesta de error no trae mensaje del backend (red, sesión o error inesperado). | Reintente; si persiste, revise la conexión/sesión. Al aparcar o retomar con error, el carrito se conserva |
+
+#### Límites declarados de 2.1
+
+- Aparcar **no reserva stock**: otra venta puede usar el mismo stock mientras la venta está en
+  espera; al completar se revalida.
+- Retomar **consume** la venta en espera (no se retoma dos veces); si no se completa la venta, el
+  carrito queda en el POS y se puede volver a aparcar (nuevo registro).
+- La **autorización de supervisor** de precio/descuento **no se guarda**: se pide de nuevo al
+  cobrar.
+- **No hay edición** de una venta en espera como tal: se retoma y se modifica en el carrito.
+- **No hay purga automática** de vencidas, descartadas ni retomadas: quedan como historia.
+- Una venta en espera pertenece a **una terminal** y a **un cajero** (salvo supervisor de la misma
+  terminal); el ámbito del POS es la **terminal activa** (para otra, cambie de terminal).
+- La lista se refresca **al abrir/operar** (sin polling en tiempo real).
+- El **TTL es por empresa** (no por terminal ni por cajero).
+- **No hay compresión de carrito** ni producto/servicio no vendible.
+- **Sin E2E UI completo de Fase 2**: se agrega el spec nuevo (`e2e/pos-parked-sales-ui.spec.ts`,
+  no ejecutado en el lote; lo corre el root) y se corren los dirigidos; los gates completos al
+  cierre de Fase 2. **Capturas no regeneradas.**
+- **Sin vínculo** factura↔venta en espera y **sin columnas nuevas** en la factura.
+
+---
+
 ## 6. Pedidos
 
 La pestaña **Pedidos** del POS permite facturar pedidos de venta existentes sin salir del
 mostrador.
+
+> **Una venta en espera no es un pedido.** La **venta en espera** (§5.10) es un **carrito
+> guardado** de la terminal: no es un documento, no tiene numeración y no aparece en **Ventas →
+> Documentos**. Un **pedido** sí es un documento de venta; cargarlo y facturarlo es la operación de
+> esta sección. La venta en espera no se factura desde «Pedidos»: se retoma desde **«En espera
+> (N)»** (§5.10).
 
 **Cargar un pedido**
 
@@ -2281,8 +2584,8 @@ día. Es opcional y se configura por empresa.
 
 | Rol | Qué puede hacer | Qué NO puede hacer |
 |---|---|---|
-| **`CAJERO`** (nuevo en Fase 0; ampliado en 1.1, 1.3-a y 1.3-b; **sin cambios de permisos en 1.4 ni en los habilitadores previos a Fase 2**) | Operar el POS: vender, abrir/cerrar caja, consultar y cargar pedidos, ver/imprimir facturas y tickets, Corte X/Cierre Z, ver sus sesiones; **devolver el abono del cliente** (`incoming-payments:create`; en efectivo con caja abierta crea el `REFUND`; por transferencia no afecta el arqueo); **registrar movimientos de caja** (Ingreso/Egreso directo; Retiro/Entrega de turno con autorización de supervisor) y **elegir la cuenta de contrapartida** (`accounts:view`), **no** la cuenta de Caja (la pone el mapeo `INCOMING_PAYMENT / CASH`); **cobrar con pago parcial** y **QR** (referencia obligatoria; sin integración bancaria); **vender a crédito (fiado)** consultando el **panel de cupo** (`partners:view`) y, con política `block` y exceso, pedir la **autorización de excepción** a un supervisor; **crear el cliente mínimo** con **«+ Nuevo cliente»** (`pos:create`; sin `partners:create` y sin editar el maestro); **capturar descuento manual de línea dentro del tope** (`posLineDiscountMaxPct`; el automático no cuenta) y, si lo supera, pedir la **autorización de excepción** a un supervisor; abrir **Devolver / Acreditar** (NC parcial, con o sin **«Reingresar al stock»**) y **Anular**, que requieren autorización de un supervisor. Opera con la **configuración del terminal** (almacén, serie, formato) que administración haya definido; no la edita como parte de su operación. | No puede autorizar anulaciones, notas de crédito (incluida la **NC parcial**), **Retiros/Entregas de turno** ni **anulación de movimientos**; **no** autoriza **excepciones de crédito**, **descuentos manuales sobre el tope** ni **precios manuales** (no tiene `credit:override`, `discounts:authorize` ni `sales:price-override`, y tampoco `pos:supervisor`); no ve el arqueo ciego ni el **Reporte de caja** (los filtros nuevos del reporte no agregan permisos). Tampoco anula un **Reembolso de abono** (`REFUND`): no tiene botón y la API lo rechaza. El rol no concede `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel`, `sales-credit-notes:create`, `credit:override`, `discounts:authorize`, `sales:price-override` ni `partners:create`. Tampoco administra la configuración del POS. |
-| **`POS_SUPERVISOR`** (existente; sin cambios en 1.1, 1.2-a, 1.2-b, **1.4** ni en los habilitadores previos a Fase 2; **suma `credit:override` en 1.3-a** y **`discounts:authorize` + `sales:price-override` en 1.3-b**) | Autorizar operaciones sensibles del POS con **sus propias credenciales**: **anular facturas**, **notas de crédito** (incluida la **NC parcial** desde el POS, acción **Devolver / Acreditar**, con o sin reingreso de stock), devoluciones sin documento de origen (anclas manual/garantía), **Retiro y Entrega de turno** y **anulación de movimientos de caja** (salvo un `REFUND`, que no se anula); **autorizar excepciones de crédito (fiado)** con **motivo obligatorio** (`pos:supervisor` + **`credit:override`**); **autorizar descuentos manuales sobre el tope** con **motivo opcional** (`pos:supervisor` + **`discounts:authorize`**) y **precios manuales** con **motivo obligatorio** (`pos:supervisor` + **`sales:price-override`**); **ver el arqueo ciego** (esperado/desglose) y el **Reporte de caja** con todos sus filtros (permiso `pos:supervisor`). **Toda excepción exige un autorizador supervisor** (`pos:supervisor` + el permiso específico; el admin `*:*` pasa); el `POS_SUPERVISOR` reúne ambos y es el autorizador que la operación espera. | No sustituye al administrador para la configuración del POS ni del terminal; para operar el POS completo (abrir/cerrar caja) necesita además `CAJERO` o el permiso `pos:edit`. Tampoco anula un **Reembolso de abono** (`REFUND`) desde caja. En tenants existentes, la **migración de datos de 1.4** le backfillea `credit:override`, `discounts:authorize` y `sales:price-override` si faltaban; en un tenant sin migrar, re-siembre o use un admin `*:*` (ver nota siguiente). |
+| **`CAJERO`** (nuevo en Fase 0; ampliado en 1.1, 1.3-a y 1.3-b; **sin cambios de permisos en 1.4, los habilitadores previos a Fase 2 ni el 2.1 de Fase 2**) | Operar el POS: vender, abrir/cerrar caja, consultar y cargar pedidos, ver/imprimir facturas y tickets, Corte X/Cierre Z, ver sus sesiones; **devolver el abono del cliente** (`incoming-payments:create`; en efectivo con caja abierta crea el `REFUND`; por transferencia no afecta el arqueo); **registrar movimientos de caja** (Ingreso/Egreso directo; Retiro/Entrega de turno con autorización de supervisor) y **elegir la cuenta de contrapartida** (`accounts:view`), **no** la cuenta de Caja (la pone el mapeo `INCOMING_PAYMENT / CASH`); **cobrar con pago parcial** y **QR** (referencia obligatoria; sin integración bancaria); **vender a crédito (fiado)** consultando el **panel de cupo** (`partners:view`) y, con política `block` y exceso, pedir la **autorización de excepción** a un supervisor; **crear el cliente mínimo** con **«+ Nuevo cliente»** (`pos:create`; sin `partners:create` y sin editar el maestro); **capturar descuento manual de línea dentro del tope** (`posLineDiscountMaxPct`; el automático no cuenta) y, si lo supera, pedir la **autorización de excepción** a un supervisor; abrir **Devolver / Acreditar** (NC parcial, con o sin **«Reingresar al stock»**) y **Anular**, que requieren autorización de un supervisor; **aparcar, retomar y descartar sus ventas en espera** en la terminal actual (`pos:create`; listar/ver con `pos:view`; descartar no es anulación fiscal y no requiere `pos:cancel`). Opera con la **configuración del terminal** (almacén, serie, formato) que administración haya definido; no la edita como parte de su operación. | No puede autorizar anulaciones, notas de crédito (incluida la **NC parcial**), **Retiros/Entregas de turno** ni **anulación de movimientos**; **no** autoriza **excepciones de crédito**, **descuentos manuales sobre el tope** ni **precios manuales** (no tiene `credit:override`, `discounts:authorize` ni `sales:price-override`, y tampoco `pos:supervisor`); no ve el arqueo ciego, ni el **Reporte de caja** (los filtros nuevos del reporte no agregan permisos), ni las **ventas en espera de otros cajeros** (solo las suyas de la terminal actual). Tampoco anula un **Reembolso de abono** (`REFUND`): no tiene botón y la API lo rechaza. El rol no concede `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel`, `sales-credit-notes:create`, `credit:override`, `discounts:authorize`, `sales:price-override` ni `partners:create`. Tampoco administra la configuración del POS. |
+| **`POS_SUPERVISOR`** (existente; sin cambios en 1.1, 1.2-a, 1.2-b, **1.4**, los habilitadores previos a Fase 2 ni el **2.1 de Fase 2**; **suma `credit:override` en 1.3-a** y **`discounts:authorize` + `sales:price-override` en 1.3-b**) | Autorizar operaciones sensibles del POS con **sus propias credenciales**: **anular facturas**, **notas de crédito** (incluida la **NC parcial** desde el POS, acción **Devolver / Acreditar**, con o sin reingreso de stock), devoluciones sin documento de origen (anclas manual/garantía), **Retiro y Entrega de turno** y **anulación de movimientos de caja** (salvo un `REFUND`, que no se anula); **autorizar excepciones de crédito (fiado)** con **motivo obligatorio** (`pos:supervisor` + **`credit:override`**); **autorizar descuentos manuales sobre el tope** con **motivo opcional** (`pos:supervisor` + **`discounts:authorize`**) y **precios manuales** con **motivo obligatorio** (`pos:supervisor` + **`sales:price-override`**); **ver el arqueo ciego** (esperado/desglose) y el **Reporte de caja** con todos sus filtros (permiso `pos:supervisor`); **ver, retomar y descartar las ventas en espera de otros cajeros de la misma terminal** (permiso `pos:supervisor`, toggle «Ver de otros cajeros»; ámbito terminal actual). **Toda excepción exige un autorizador supervisor** (`pos:supervisor` + el permiso específico; el admin `*:*` pasa); el `POS_SUPERVISOR` reúne ambos y es el autorizador que la operación espera. | No sustituye al administrador para la configuración del POS ni del terminal; para operar el POS completo (abrir/cerrar caja) necesita además `CAJERO` o el permiso `pos:edit`. Tampoco anula un **Reembolso de abono** (`REFUND`) desde caja. En tenants existentes, la **migración de datos de 1.4** le backfillea `credit:override`, `discounts:authorize` y `sales:price-override` si faltaban; en un tenant sin migrar, re-siembre o use un admin `*:*` (ver nota siguiente). |
 | **`ADMIN`** | Todo el sistema (`*:*`), incluida la configuración, la autorización y **`credit:override`**, **`discounts:authorize`** y **`sales:price-override`** (puede autorizar excepciones de crédito y precios manuales con motivo, y descuentos sobre el tope con motivo opcional). El comodín `*:*` **pasa la regla de supervisor** en todas las excepciones. | — |
 
 **Guía «quién puede qué» (operación → quién → cómo)**
@@ -2298,9 +2601,12 @@ día. Es opcional y se configura por empresa.
 | **Crédito sobre el cupo** (política `block`) | **Solo Supervisor** (o admin `*:*`) | `pos:supervisor` + `credit:override` + **motivo obligatorio**; un vendedor con solo `credit:override` recibe **403** y debe pedir supervisor |
 | **Descuento manual sobre el tope** | **Solo Supervisor** (o admin `*:*`) | `pos:supervisor` + `discounts:authorize` (motivo opcional); un vendedor con solo `discounts:authorize` (p. ej. `USER` con la matriz legacy) recibe **403** |
 | **Precio manual** | **Solo Supervisor** con `pos:supervisor` + `sales:price-override` (o admin `*:*`) | `pos:supervisor` + `sales:price-override` + **motivo obligatorio**; un vendedor con solo `sales:price-override` recibe **403**; el checkout pide credenciales salvo que el usuario tenga ambos |
+| **Aparcar, retomar y descartar una venta en espera** propia | **Cajero** (`CAJERO`) o quien opere el POS | `pos:create` (listar/ver: `pos:view`); aparcar exige **caja abierta** en la terminal; descartar **no** es anulación fiscal (**no** pide `pos:cancel`); sin permiso nuevo |
+| Ver, retomar o descartar **ventas en espera de otros cajeros** (misma terminal) | **Solo Supervisor** (`POS_SUPERVISOR`) o admin `*:*` | `pos:supervisor` + `pos:create`; toggle «Ver de otros cajeros» (ámbito terminal actual); una venta en espera no se ve desde otra terminal |
+| Configurar el **vencimiento de ventas en espera** (TTL) | Administrador o rol con `settings` en escritura | Ajustes → POS, sección **POS — Ventas en espera**: `posParkedSaleTtlMinutes` (default 1440; rango 5–10080) |
 | Ver el **arqueo ciego** y el **Reporte de caja** con sus filtros | **Supervisor** o admin | `pos:supervisor` (el `CAJERO` recibe 403) |
 | Configurar el **terminal** (almacén, serie de facturación, formato) | Administración del POS | Pantalla **Terminales POS**: crear exige `pos:create` y editar `pos:edit` (los mismos permisos del POS; **no hay un permiso nuevo**). El seed de `CAJERO` trae `pos:create/edit` para operar la caja, así que la separación «quién configura el terminal» es **de proceso/UI**, no de un permiso nuevo: no asigne esa tarea al cajero |
-| Configurar **Ajustes POS** (arqueo ciego, ventas menores, QR, crédito, tope de descuento) | Administrador o rol con `settings` en escritura | Parametrización (`settings:edit`) |
+| Configurar **Ajustes POS** (arqueo ciego, ventas menores, QR, crédito, tope de descuento, vencimiento de ventas en espera) | Administrador o rol con `settings` en escritura | Parametrización (`settings:edit`) |
 | Configurar las **cuentas contables** que usa el POS (Caja, Banco/QR, CxC, ingresos, IVA, devoluciones) | Administrador / contador | **Configuración → Mapeos contables** (`/account-mappings`) y maestros (socio/artículo); **no** se configura en Ajustes POS ni en la terminal y el POS no tiene plan de cuentas propio |
 
 > **El incremento 1.4 no eleva al `CAJERO`.** No gana `pos:supervisor`, `credit:override`,
@@ -2390,6 +2696,17 @@ día. Es opcional y se configura por empresa.
 > último solo si estaban vacías o eran la descripción vieja por defecto; una personalizada se
 > respeta).
 >
+> **Novedades de roles del Incremento 2.1 de Fase 2 (venta en espera).** **Los permisos no
+> cambian**: no hay permiso nuevo en el catálogo, el seed, el backfill ni la matriz; `CAJERO`,
+> `POS_SUPERVISOR` y el admin conservan `pos:create`/`pos:view`. **Aparcar, retomar y descartar**
+> usan **`pos:create`** (listar/ver: `pos:view`); aparcar exige **caja abierta** en la terminal y
+> retomar/descartar no la exigen en el backend. **Descartar no es anulación fiscal**: no pide
+> `pos:cancel` (que sigue siendo el de anular facturas). Cada cajero ve, retoma y descarta **lo
+> suyo en la terminal actual**; un **supervisor** (`pos:supervisor` o `*:*`) puede ver, retomar y
+> descartar lo de **otros cajeros de la misma terminal** (`scope=terminal`, toggle «Ver de otros
+> cajeros»); una venta en espera no se ve ni se retoma desde otra terminal. El TTL se configura
+> con `settings:edit` (`posParkedSaleTtlMinutes`). `ADMIN` (`*:*`) conserva todo.
+>
 > **Backfill y catálogo (1.4) — cómo verificar.** La migración de datos del 1.4 es **aditiva e
 > idempotente**: en cada tenant agrega a `POS_SUPERVISOR` (solo roles de sistema) las tres
 > autorizaciones si faltan, y a `CAJERO` `accounts:view`/`partners:view` si faltan; **no** toca
@@ -2432,8 +2749,8 @@ día. Es opcional y se configura por empresa.
    comportamiento de la Fase 0 (almacén del usuario, serie del motor y formato rollo); la
    configuración es opcional.
 
-> **Límite declarado del RBAC actual (Fase 0, incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b y
-> 1.4, y habilitadores previos a Fase 2; la unión no se toca).**
+> **Límite declarado del RBAC actual (Fase 0, incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b, 1.4,
+> habilitadores previos a Fase 2 y 2.1 de Fase 2; la unión no se toca).**
 > Los permisos efectivos son la **unión** del rol base legacy (`User.role`: `ADMIN` o `USER`) y
 > los roles de acceso. El default de `USER` conserva permisos como `sale-invoices:cancel`,
 > `sales-credit-notes:create`, `pos:delete` e `incoming-payments:create`; asignar `CAJERO` **no
@@ -2451,7 +2768,10 @@ día. Es opcional y se configura por empresa.
 > (`partners:view`), el QR no
 > agrega permiso y el alta rápida usa `pos:create` sin conceder `partners:create`. Para una
 > separación estricta **fuera del POS** hay que revisar la matriz/rol base (decisión de seguridad
-> aparte). Ver capítulo 05.
+> aparte). La **venta en espera** (2.1) **no agrega permiso**: aparcar, retomar y descartar usan
+> `pos:create`, y listar/ver `pos:view`; el **supervisor de la terminal** (`pos:supervisor` o
+> `*:*`) ve, retoma y descarta las de otros cajeros de la **misma terminal** (ámbito terminal
+> actual), y **descartar no requiere `pos:cancel`** (no es anulación fiscal). Ver capítulo 05.
 
 **Cómo autoriza un supervisor**
 
@@ -2477,7 +2797,9 @@ día. Es opcional y se configura por empresa.
   venta; si le falta un permiso, el backend responde 403 nombrando el permiso. **«Devolver abono»
   no pide credenciales de supervisor**: lo confirma quien tiene `incoming-payments:create`; en
   efectivo exige caja abierta. Un `REFUND` **no se anula** desde caja, así que no hay autorización
-  que lo revierta.
+  que lo revierta. Para **ver, retomar o descartar ventas en espera de otros cajeros** no se piden
+  credenciales de supervisor: la operación la hace un usuario que **tenga `pos:supervisor`** (o
+  `*:*`) en la **misma terminal** (§5.10); el cajero opera las suyas sin autorización.
 - El documento o movimiento queda atribuido al supervisor que autorizó y al cajero que operó; el
   motivo de la anulación/retiro/entrega y de la **excepción de crédito** queda guardado (esta
   última en `AuditLog` **`CREDIT_OVERRIDE`**). El descuento sobre el tope y el precio manual quedan
@@ -2610,6 +2932,16 @@ día. Es opcional y se configura por empresa.
 | «El importe a devolver debe ser mayor a 0» / «El importe (…) excede el saldo del anticipo (…)» / «El anticipo no tiene saldo disponible» / «Solo se puede devolver un anticipo posteado» / «El pago no es un anticipo: solo el saldo a favor del cliente se devuelve» | El importe de **Devolver abono** no es válido, supera el saldo del abono o el documento no es un anticipo posteado con saldo. | Corrija el importe al saldo disponible; recargue los abonos del cliente; si el saldo cambió, cierre y reabra **Devolver abono**. |
 | No aparece el botón **Iniciar cambio (nueva venta)** en el resultado de la NC | La factura estaba **impaga** (la NC solo redujo la deuda y no generó saldo a favor). | Es el comportamiento esperado: el mensaje dice «La Nota de Crédito redujo la deuda de la factura; no generó saldo a favor.»; haga una **venta nueva** normal con los reemplazos. |
 | El cambio no calcula la diferencia antes de vender | El POS no tiene pantalla combinada de cambio ni venta automática: el cambio es **asistido** (NC + venta nueva con **Abono del cliente** y la diferencia por los medios del POS). | Siga el recorrido de **Cambio asistido** (§7.4): acredite, pulse **Iniciar cambio (nueva venta)**, agregue los reemplazos, cobre con **Abono del cliente** y la diferencia; si sobra saldo, **Devolver abono**. |
+| «Abre la caja para aparcar una venta.» (409) al pulsar **Aparcar venta** | No hay sesión de caja abierta del cajero en la terminal. | Abra caja (§3); retomar y descartar no exigen caja abierta en el backend. |
+| No aparece **«Aparcar venta»** o está deshabilitado | Carrito vacío, sin caja abierta, operación en curso o el usuario no tiene `pos:create`. | Agregue artículos, abra caja y revise el rol (§5.10). |
+| «El artículo <código> no está disponible para la venta.» / «Los artículos <c1>, <c2> no están disponibles para la venta.» al aparcar | Una o más líneas usan un artículo no vendible. | Quite o reemplace la línea (§5.10). |
+| «No se puede retomar la venta en espera porque estos artículos ya no están disponibles para la venta: <códigos>.» (409) | Al retomar, un artículo ya no está disponible; la venta en espera **sigue ACTIVE** (el retomar es todo-o-nada) y el POS no reemplaza su carrito. | Revise los artículos; venda el resto con una venta nueva y **descarte** la venta en espera original, o descártela y rearme el carrito (§5.10). |
+| «La venta en espera ya fue retomada.» / «La venta en espera fue descartada.» / «La venta en espera ya fue descartada.» / «La venta en espera expiró.» (409) | La venta en espera cambió de estado o venció por TTL; el POS conserva su carrito y refresca la lista y el contador. | Refresque; si expiró, vuelva a armar el carrito; no se retoma dos veces (§5.10). |
+| «No se pudo cargar: <código>» / «No se pudo cargar ninguna línea de la venta en espera…» | El retomar devolvió 200 pero una o todas las líneas no se pudieron resolver (artículo inexistente, inactivo o no vendible); el backend ya consumió la venta en espera. | Revise el carrito; reemplace las líneas o rearme la venta. |
+| «Solo un supervisor puede ver las ventas en espera de otros cajeros.» (403) / «La venta en espera pertenece a otro cajero: solo un supervisor puede operarla.» (403) | Se pidió «Ver de otros cajeros» o se operó la venta en espera de otro cajero sin `pos:supervisor`. | Use un `POS_SUPERVISOR` o admin `*:*` de la **misma terminal**; el cajero solo opera las suyas (§5.10, §12). |
+| «La venta en espera no existe.» (404) / «No hay ventas en espera en esta terminal.» | La venta no existe o es de otra empresa, o es el estado vacío del ámbito actual. | Refresque la lista; si esperaba la de otro cajero, active «Ver de otros cajeros» (requiere `pos:supervisor`). |
+| «No tiene permiso para operar en esta terminal POS» (403) / «Terminal no encontrado» (404) | El usuario no está asignado a la terminal o la terminal no existe/es de otra empresa. | Asigne la terminal (**TERMINALES POS ASIGNADAS**) y verifique que exista y sea de la empresa. |
+| «La venta en espera debe tener al menos un artículo.» / «La venta en espera no puede superar los 200 artículos.» / «La nota de la venta en espera no puede superar los 120 caracteres.» (400) y demás validaciones de línea/cliente/total | Solicitud inválida al aparcar (por API o desde el modal). | Corrija el carrito, la nota o el cliente; literales completos en §5.10. |
 
 ---
 
@@ -2623,41 +2955,46 @@ día. Es opcional y se configura por empresa.
    `AuditLog` (líneas, `%`/tope, precio original → autorizado, motivo y autorizador): si hay una
    diferencia o un reclamo, el supervisor puede revisar quién autorizó y por qué; el descuento y el
    precio cambian el total y por tanto lo cobrado, no el arqueo por sí mismos.
-2. **Movimientos de caja:** confirme que todos los **ingresos, egresos, retiros y entregas de
+2. **Ventas en espera:** abra **«En espera (N)»** y revise las ventas en espera de la terminal.
+   Las que no se van a cobrar, **descártelas**; las que se retomarán, déjelas para cuando vuelva a
+   abrir (si no vencen). **No se suman** al arqueo, al esperado, a las ventas del turno ni al
+   reporte, y **cerrar caja no las borra**; el cierre no cambia por ellas. Si retoma y completa una
+   venta, recién entonces se registra como cualquier venta del POS (§5.10, cap. 10 §5.3).
+3. **Movimientos de caja:** confirme que todos los **ingresos, egresos, retiros y entregas de
    turno** del turno estén registrados, con su motivo y (si corresponde) su cuenta de
    contrapartida y autorización. Revise también los **reembolsos de abono** (`REFUND`): los crea
    **Devolver abono** en efectivo con caja abierta y **no se anulan** desde caja (§4.7). Si un
    movimiento normal se registró mal, **anúlelo con supervisor antes de cerrar**: un movimiento no
    se edita ni se borra.
-3. **Ventas menores:** si usa el régimen, abra **Cerrar caja**, revise **Ventas menores del día**
+4. **Ventas menores:** si usa el régimen, abra **Cerrar caja**, revise **Ventas menores del día**
    y pulse **Consolidar** si hay pendientes; confirme que no queden ventas menores sin consolidar.
-4. **Cuente el efectivo físico** del cajón (billetes y monedas) y tenga el importe a mano. Con
+5. **Cuente el efectivo físico** del cajón (billetes y monedas) y tenga el importe a mano. Con
    **arqueo ciego** activo, cuente **sin** consultar el esperado.
-5. Abra **Sesiones POS**, localice la sesión abierta de su terminal y pulse **Cerrar caja**.
-6. Escriba el **saldo final contado**.
+6. Abra **Sesiones POS**, localice la sesión abierta de su terminal y pulse **Cerrar caja**.
+7. Escriba el **saldo final contado**.
    - Con **arqueo visible**: revise el **esperado** y la **vista previa de la diferencia** antes
      de confirmar.
    - Con **arqueo ciego**: el modal solo pide **Efectivo contado** y muestra el aviso; el
      esperado y la diferencia se publican al cerrar.
-7. Si la diferencia **no es cero**, identifique la causa antes de cerrar: vuelto mal dado,
+8. Si la diferencia **no es cero**, identifique la causa antes de cerrar: vuelto mal dado,
    movimiento de caja faltante o mal registrado, reembolso de abono en efectivo no registrado
    (debe figurar como **Reembolso de abono**), cobro no registrado, conteo. Anote la explicación
    para el supervisor.
-8. Confirme **Cerrar caja**. El sistema recalcula y persiste el arqueo; se abre el **detalle** de
+9. Confirme **Cerrar caja**. El sistema recalcula y persiste el arqueo; se abre el **detalle** de
    la sesión cerrada.
-9. Pulse **Imprimir cierre (Z)** (primera impresión, sin sello) y guarde/archive el PDF del turno.
+10. Pulse **Imprimir cierre (Z)** (primera impresión, sin sello) y guarde/archive el PDF del turno.
    El Z sale en el **formato del terminal** (**Rollo** o **Carta**; sin formato configurado,
    **rollo**). Si necesita otra copia, use **Reimprimir cierre (Z)**: la copia lleva el sello
    **REIMPRESIÓN N° …** y queda trazada (§8.5).
-10. Verifique en el detalle: **ventas totales**, **efectivo esperado** (con movimientos,
+11. Verifique en el detalle: **ventas totales**, **efectivo esperado** (con movimientos,
     incluidos los **reembolsos de abono**), **contado**, **diferencia**, **movimientos de caja**
     y **desglose por método** (efectivo, tarjeta, transferencia y **QR**; el crédito y el abono no
     aparecen como método); revise **Impresiones**/**Reimpresiones** y la **última
     reimpresión**.
-11. Compruebe que la sesión figura como **Cerrada** en el listado y que no queda ninguna sesión
+12. Compruebe que la sesión figura como **Cerrada** en el listado y que no queda ninguna sesión
     abierta en la terminal. Para el siguiente turno, abra una **nueva** sesión con su saldo
     inicial.
-12. Si hay diferencia o alguna operación fuera de lo normal, entréguela al supervisor con el PDF
+13. Si hay diferencia o alguna operación fuera de lo normal, entréguela al supervisor con el PDF
     del Z y la observación escrita. Si alguien reimprimió el Z, el sello y la traza indican quién
     y cuándo.
 
@@ -2665,11 +3002,12 @@ día. Es opcional y se configura por empresa.
 
 ## 15. Lo que todavía no está (Fase 2 y límites declarados)
 
-Con el **Incremento 1.4** queda **cerrada la Fase 1** del POS genérico estándar. Para evitar
-expectativas equivocadas, esto **no** está disponible en la versión actual (Fase 0 e incrementos
+Con el **Incremento 1.4** queda **cerrada la Fase 1** del POS genérico estándar y la **Fase 2 está
+en curso**: el **Incremento 2.1 «Venta en espera»** ya está implementado (§5.10). Para evitar
+expectativas equivocadas, esto **no** está disponible en la versión actual (Fase 0, incrementos
 1.1 «caja completa», 1.2-a «post-venta financiera», 1.2-b «post-venta física y reembolsos»,
-1.3-a «cobro con pago parcial, crédito/fiado y QR», 1.3-b «cliente y descuentos» y 1.4
-«terminal, roles y reportes»):
+1.3-a «cobro con pago parcial, crédito/fiado y QR», 1.3-b «cliente y descuentos», 1.4
+«terminal, roles y reportes» y 2.1 «venta en espera»):
 
 | Capacidad | Estado / alternativa |
 |---|---|
@@ -2696,9 +3034,11 @@ expectativas equivocadas, esto **no** está disponible en la versión actual (Fa
 | **Autoautorización de excepciones sin supervisor** (crédito, descuento sobre el tope o precio manual) | No: toda excepción exige un **autorizador supervisor** (`pos:supervisor` + el permiso específico; admin `*:*` pasa). Un vendedor con solo el permiso específico (p. ej. `USER` con `discounts:authorize` en la matriz legacy) recibe **403** y debe pedir credenciales de supervisor (§12) |
 | **Migración destructiva** | No: en 1.3-a/1.3-b no hubo migración; en 1.4 las migraciones son **aditivas** (columnas opcionales de configuración del terminal y backfill de permisos de roles de sistema), sin tocar documentos históricos ni roles ajenos |
 | **E2E UI nuevo** en 1.3-a, 1.3-b y 1.4 | No: la cobertura de UI de estos incrementos es Karma; no se agrega un E2E de interfaz nuevo en estos lotes |
+| **E2E UI de Fase 2 completo** | No: en 2.1 se agrega un spec Playwright nuevo (`e2e/pos-parked-sales-ui.spec.ts`; no ejecutado en el lote, lo corre el root) y se corren los dirigidos; los gates completos (backend `test:e2e`, `e2e:functional` y `e2e:mobile`) al cierre de Fase 2. **Capturas no regeneradas** |
 | **Impresora física / ESC/POS + cajón** | Fase 2: la impresión es **PDF** desde el navegador, con formato **Rollo** o **Carta** por terminal |
 | **Offline** | Fase 2 |
-| **Venta en espera (aparcar carritos)** | Fase 2 |
+| **Venta en espera** | **Implementada en el Incremento 2.1 de Fase 2** (§5.10): aparcar, retomar y descartar carritos con TTL configurable (`posParkedSaleTtlMinutes`); **sin factura, stock, caja, numeración ni asiento** hasta completar la venta. Límites en §5.10 |
+| **Reserva de stock al aparcar, retomar parcial, edición de una venta en espera, purga automática y vínculo factura↔venta en espera** | **No en 2.1** (límites declarados): aparcar **no reserva stock**; retomar es todo-o-nada y **consume** la venta en espera (si un artículo no está disponible: 409 y la venta **sigue ACTIVE**; se descarta y se rearma, o se vende el resto con una venta nueva y se descarta la original); no se edita como venta en espera (se retoma y modifica en el carrito); las vencidas/descartadas/retomadas quedan como historia; la factura no referencia la venta en espera |
 | **Lealtad / cupones / regalos** | Fase 2 |
 | **Multi-moneda en el POS** | Fase 2 (v1 opera en BOB; la tasa del día se exige igual) |
 | **QR bancario / pasarela** | Fase 2: el QR se registra con referencia y conciliación manual |
@@ -2741,25 +3081,32 @@ la contrapartida se elige ahí; **Ajustes → POS** y **Mapeos contables** expli
 tiene plan de cuentas propio y qué roles usa; (2) **autorización de excepciones solo por
 supervisor**: toda excepción exige `pos:supervisor` + el permiso específico (admin `*:*` pasa);
 un vendedor con solo el permiso específico recibe 403. El **asiento no cambia** por estos
-habilitadores. La **Fase 1** queda **cerrada**; lo que sigue es la **Fase 2**.
+habilitadores. La **Fase 1** queda **cerrada**; la **Fase 2 está en curso** con el **Incremento
+2.1 «Venta en espera»** implementado: **aparcar, retomar y descartar** el carrito (con nota y
+vencimiento configurable, `posParkedSaleTtlMinutes`), **sin crear factura, stock, caja ni
+asiento** hasta completar la venta; la venta retomada se registra como cualquier venta del POS
+(§5.10). El resto de la Fase 2 (pedido/cotización desde el POS, propinas, ESC/POS, lealtad,
+delivery, multi-moneda, QR bancario, offline y verticales) sigue planificado.
 
 > El detalle de la Fase 1 y de la Fase 2 está en
-> [`docs/plans/plan-pos-estandar.md`](../plans/plan-pos-estandar.md). Lo que todavía no está
-> **no** debe anunciarse como disponible.
+> [`docs/plans/plan-pos-estandar.md`](../plans/plan-pos-estandar.md) y
+> [`docs/plans/plan-pos-fase2.md`](../plans/plan-pos-fase2.md). Lo que todavía no está **no** debe
+> anunciarse como disponible.
 
 ---
 
 ## 16. Para seguir
 
 - **Guía rápida del cajero:** [`docs/guides/guia-cajero-pos.md`](../guides/guia-cajero-pos.md).
+- **Venta en espera (Incremento 2.1 de Fase 2):** [§5.10](#510-venta-en-espera-aparcar-retomar-y-descartar) de este capítulo y [cap. 10 §5.3](10-tesoreria.md#53-venta-en-espera-y-cierre-de-caja).
 - **Ventas (facturas, FRV, anulación, NC, devoluciones, cobros):** [capítulo 06](06-ventas.md).
 - **Tesorería (cobros, pagos, bancos, tasa del día):** [capítulo 10](10-tesoreria.md).
 - **Usuarios, roles y permisos:** [capítulo 05](05-usuarios-roles-permisos.md).
 - **Parametrización de cuentas (qué cuenta usa el POS y dónde se configura):** [`guia-parametrizacion-cuentas.md`](../guides/guia-parametrizacion-cuentas.md) §3.
-- **Asientos contables (movimientos de caja, Reembolso de abono, NC parcial —que reutiliza el asiento de NC—, crédito/pago parcial/QR, descuento manual/precio manual autorizado, terminal con almacén/serie/formato y habilitadores previos a Fase 2 —sin cambio de asiento—):** [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §12, §13, §14, §15 y §2.
-- **Flujos de documentos (los movimientos de caja y el `REFUND` no son documentos comerciales; cambio asistido = NC + venta nueva; crédito/pago parcial/QR = venta + cobros; alta rápida = socio en el maestro; descuento/precio = la misma venta; terminal = solo almacén del kardex y numeración de la serie configurada):** [`FLUJOS_DOCUMENTOS.md`](../guides/FLUJOS_DOCUMENTOS.md).
-- **Plan del POS genérico estándar (Fase 0 e incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b y 1.4; habilitadores previos a Fase 2; Fase 2):** [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
-- **Centro de ayuda de la aplicación:** temas del POS `pos-intro`, `pos-checkout`, `pos-customers`, `pos-discounts`, `pos-post-sale`, `pos-sessions-terminals`, `pos-cash-movements`, `pos-blind-count`, `pos-cash-report` y `pos-roles` («Roles y permisos del POS (quién puede qué)»), más el tema de Ajustes `pos-settings` («POS: cuentas contables y autorizaciones»); la ayuda de terminales resume la precedencia y las validaciones, y la del reporte los filtros y su límite (sin drill-down).
+- **Asientos contables (movimientos de caja, Reembolso de abono, NC parcial —que reutiliza el asiento de NC—, crédito/pago parcial/QR, descuento manual/precio manual autorizado, terminal con almacén/serie/formato, habilitadores previos a Fase 2 y venta en espera —sin cambio de asiento—):** [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §12, §13, §14, §15, §16 y §2.
+- **Flujos de documentos (los movimientos de caja y el `REFUND` no son documentos comerciales; la venta en espera no es un documento: la factura nace al retomar y completar; cambio asistido = NC + venta nueva; crédito/pago parcial/QR = venta + cobros; alta rápida = socio en el maestro; descuento/precio = la misma venta; terminal = solo almacén del kardex y numeración de la serie configurada):** [`FLUJOS_DOCUMENTOS.md`](../guides/FLUJOS_DOCUMENTOS.md).
+- **Plan del POS genérico estándar (Fase 0 e incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b y 1.4; habilitadores previos a Fase 2; Fase 2 con 2.1 implementado):** [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md) y [`plan-pos-fase2.md`](../plans/plan-pos-fase2.md).
+- **Centro de ayuda de la aplicación:** temas del POS `pos-intro`, `pos-checkout`, `pos-customers`, `pos-discounts`, `pos-post-sale`, `pos-parked-sales` («Venta en espera»), `pos-sessions-terminals`, `pos-cash-movements`, `pos-blind-count`, `pos-cash-report` y `pos-roles` («Roles y permisos del POS (quién puede qué)»), más el tema de Ajustes `pos-settings` («POS: cuentas contables y autorizaciones», que incluye el vencimiento de ventas en espera); la ayuda de terminales resume la precedencia y las validaciones, y la del reporte los filtros y su límite (sin drill-down).
 
 ---
 

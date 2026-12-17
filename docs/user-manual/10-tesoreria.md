@@ -257,7 +257,8 @@ permite **generar ajustes** si hace falta.
 > [**13 · POS**](13-pos.md). El POS es **genérico**; están vigentes la **Fase 0** y los
 > **Incrementos 1.1 «caja completa»**, **1.2-a «post-venta financiera»**, **1.2-b «post-venta
 > física y reembolsos»**, **1.3-a «cobro con pago parcial, crédito/fiado y QR»**, **1.3-b «cliente
-> y descuentos»** y **1.4 «terminal, roles y reportes»** (con el que se **cierra la Fase 1**):
+> y descuentos»**, **1.4 «terminal, roles y reportes»** (con el que se **cierra la Fase 1**) y el
+> **Incremento 2.1 de Fase 2 «venta en espera»**:
 > **terminal con almacén, serie de facturación y formato de impresión** (opcionales, con
 > precedencia), **movimientos de caja** (incluido el **Reembolso de abono** en el
 > arqueo), **arqueo ciego**, **Corte X / Cierre Z** con movimientos y **reimpresión sellada**,
@@ -270,10 +271,14 @@ permite **generar ajustes** si hace falta.
 > **POS — Pago QR** y la **Política de crédito (fiado)** en **Crédito de clientes**, la misma del
 > ERP) y la **excepción de crédito** con supervisor y motivo (`credit:override`), **alta rápida
 > de cliente** («+ Nuevo cliente»), **descuento manual con tope** (`posLineDiscountMaxPct`) y
-> **precio manual autorizado**. Quedan **fuera de esta edición (Fase 2 o límites declarados)**:
+> **precio manual autorizado**. La **venta en espera** (Incremento 2.1 de Fase 2) ya está
+> **implementada**: permite **aparcar**, **retomar** y **descartar** carritos **sin crear factura,
+> stock, caja ni asiento**; **no entra en el arqueo, el esperado, las ventas ni el reporte**, y
+> cerrar caja **no la borra** (§5.3). Quedan **fuera de esta edición (Fase 2 o límites
+> declarados)**:
 > la devolución física de una **FRV** desde el POS (se registra en **Ventas → Devoluciones**), el
 > reembolso en **tarjeta**, la pantalla combinada de cambio/venta automática, y lo de **Fase 2**
-> (offline, ESC/POS + cajón, venta en espera, lealtad/cupones, multi-moneda, QR bancario,
+> que falta (offline, ESC/POS + cajón, lealtad/cupones, multi-moneda, QR bancario,
 > e-facturación, verticales). Ver [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
 
 > **Habilitadores previos a Fase 2 (no es un incremento de Fase 1).** Dos cambios transversales
@@ -484,6 +489,13 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
   **Carta**; si el terminal no define formato, **rollo**); el PDF **carta** también está
   disponible. Se imprime desde el navegador (no hay impresora física configurada en el terminal
   ni ESC/POS en la Fase 1).
+- **Venta en espera (Incremento 2.1 de Fase 2):** el cajero puede **aparcar** el carrito,
+  **retomarlo** o **descartarlo** (§5.3). Aparcar **no crea factura ni movimiento de caja, no
+  mueve stock ni consume numeración y no reserva stock**; la venta nace recién al retomar y
+  completar con el flujo normal del POS. **No entra en el arqueo, el esperado, las ventas ni el
+  reporte de caja**, y cerrar caja **no borra** las ventas en espera. TTL en Ajustes → POS
+  (`posParkedSaleTtlMinutes`, 5–10080 min; default 1440); detalle en
+  [cap. 13 §5.10](13-pos.md#510-venta-en-espera-aparcar-retomar-y-descartar).
 - **Corte X / Cierre Z:** con caja abierta, **Corte X** (en la cabecera del POS o en el detalle)
   muestra ventas, esperado en vivo, **movimientos** y desglose, con contado/diferencia **«—»**;
   es repetible y no lleva sello. Al cerrar, **Cierre Z** fija contado, esperado y diferencia e
@@ -509,12 +521,13 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
   [cap. 13 §4](13-pos.md#4-movimientos-de-caja) y
   [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §12.
 
-> **Pendiente (no disponible aún; Fase 2 o límites declarados):** la devolución física de una
-> **FRV** desde el POS (se registra en **Ventas → Devoluciones**), el **reembolso en tarjeta**
+> **Pendiente (no disponible aún; resto de Fase 2 o límites declarados):** la devolución física de
+> una **FRV** desde el POS (se registra en **Ventas → Devoluciones**), el **reembolso en tarjeta**
 > desde el POS, la **pantalla combinada de cambio/venta automática** (el cambio es asistido) y lo
-> previsto para **Fase 2** (offline, ESC/POS + cajón, venta en espera, lealtad/cupones,
-> multi-moneda, QR bancario, e-facturación, verticales). Con el **Incremento 1.4** la **Fase 1**
-> queda **cerrada**. El detalle está en el [capítulo 13](13-pos.md) y en el plan.
+> previsto para **Fase 2** que falta (offline, ESC/POS + cajón, lealtad/cupones, multi-moneda, QR
+> bancario, e-facturación, verticales). Con el **Incremento 1.4** la **Fase 1** queda **cerrada**;
+> la **venta en espera** (2.1) ya está implementada y **no afecta la caja** (§5.3). El detalle está
+> en el [capítulo 13](13-pos.md) y en el plan.
 
 > **Límites declarados:** el reembolso **en efectivo** desde el POS exige **caja abierta** (si no,
 > solo **Transferencia**, que no afecta el arqueo); el movimiento **Reembolso de abono** (`REFUND`)
@@ -564,6 +577,43 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 > pago ni drill-down/reimpresión desde el reporte; los filtros nuevos no cambian las fórmulas de
 > ventas/esperado/desglose (siguen excluyendo anuladas y consolidadas; `CLOSED` usa el esperado
 > persistido y contado/diferencia solo de `CLOSED`).
+>
+> **Venta en espera (2.1):** aparcar **no reserva stock**; retomar **consume** la venta en espera
+> (no se retoma dos veces) y, si no se completa la venta, el carrito queda en el POS y se puede
+> volver a aparcar; la autorización de supervisor de precio/descuento **no se guarda** y se pide
+> de nuevo al cobrar; no hay edición de una venta en espera (se retoma y se modifica en el
+> carrito); no hay purga automática de vencidas/descartadas/retomadas (quedan como historia); una
+> venta en espera pertenece a una **terminal** y a un **cajero** (salvo supervisor de la misma
+> terminal); la lista se refresca al abrir/operar (sin polling); el **TTL es por empresa** (no por
+> terminal ni cajero); sin compresión de carrito. Cerrar caja **no borra** las ventas en espera ni
+> las suma al arqueo, esperado, ventas o reporte; al completar la venta retomada, recién entonces
+> se registra como cualquier venta del POS. Sin vínculo factura↔venta en espera;
+> aparcar/retomar/descartar **no generan asiento** (el `AuditLog` de la venta en espera es
+> trazabilidad).
+
+### 5.3 Venta en espera y cierre de caja
+
+El **Incremento 2.1 de Fase 2** agrega la **venta en espera** del POS: el cajero puede **aparcar**
+el carrito actual (cliente y líneas) y **retomarlo** después, o **descartarlo**; el detalle
+operativo está en [cap. 13 §5.10](13-pos.md#510-venta-en-espera-aparcar-retomar-y-descartar). Para
+la caja y la tesorería, la regla es una sola: **mientras está en espera no es una venta**.
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Aparcar crea factura, cobro o movimiento de caja? | **No.** Tampoco mueve stock/kardex, ni consume serie/numeración, ni reserva stock, ni genera asiento |
+| ¿Entra en el **arqueo** (esperado, contado, diferencia) del turno? | **No.** No hay cobro ni movimiento de caja; el arqueo y el reporte de caja **no cambian** |
+| ¿Entra en las **ventas totales** de la sesión o del **Reporte de caja**? | **No.** Solo se registra cuando la venta se crea al **retomar y completar** (`POST /pos`) |
+| ¿Cerrar caja **borra** las ventas en espera? | **No.** Quedan en la terminal para cuando el cajero vuelva a abrir; no se suman al turno cerrado |
+| Si retomo y **completo** la venta, ¿se registra? | **Sí**, como cualquier venta del POS: caja/cobros, stock/kardex (FVE), serie, asiento, IVA, CxC si hay crédito y reporte, con las reglas de §5.2 y del cap. 13 |
+| ¿Dónde se configura el vencimiento? | Ajustes → POS, sección **POS — Ventas en espera**, **«Vencimiento de ventas en espera (minutos)»** (`posParkedSaleTtlMinutes`, 5–10080; default 1440 = 24 h; requiere `settings:edit`); `GET /pos/config.parkedSaleTtlMinutes` |
+| ¿Aparcar exige caja abierta? | **Sí**, como vender («Abre la caja para aparcar una venta.»). Retomar y descartar no la exigen en el backend, pero el POS se usa con caja abierta |
+| ¿Hay vínculo entre la factura y la venta en espera? | **No** hay columnas ni referencia en la factura; el `AuditLog` de la venta en espera (alta, retomada/descartada) es trazabilidad y no asiento |
+
+**Error típico:** creer que una venta en espera «cuenta» en el turno. No cuenta: si el turno cierra
+con ventas en espera, el arqueo, las ventas totales y el reporte son los mismos que sin ellas. Al
+volver a abrir caja en la terminal, el cajero puede retomarlas (si no vencieron) y completarlas; el
+cobro y la factura quedan en la sesión en que se **completan**. Las vencidas desaparecen de la
+lista y no se pueden retomar («La venta en espera expiró.»).
 
 > Si su empresa no usa POS, estas pantallas pueden estar sin datos; no afectan la operatoria del
 > resto de los módulos.
@@ -613,6 +663,12 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 | «No se pudo recuperar la cuenta de BANK del documento INCOMING_PAYMENT…» al cobrar por **QR** | Falta el mapeo contable de **Banco** (`INCOMING_PAYMENT / BANK`), que el QR comparte con la transferencia. | Configure la fila `INCOMING_PAYMENT / BANK` en **Configuración → Mapeos contables**; la venta no se registra si el asiento falla. |
 | La factura del POS queda **Abierta** con **saldo pendiente** y no se cobra desde el POS | El checkout cobró una parte y el resto quedó **a crédito (fiado)**: el crédito **no es un cobro** y no se cobra en el POS en este incremento. | Cobre el saldo en **Tesorería → Pagos Recibidos** (cap. 10 §2): **+ Nuevo Pago**, aplíquelo a la factura; o corríjalo con anulación/NC (cap. 13 §7). La factura y el aging lo muestran en **CxC**. |
 | Se cree que el **QR** ya acreditó en el banco | El POS **registra** el pago con su referencia; **no hay integración bancaria ni confirmación automática**. | Concilie manualmente con el **extracto bancario** (cap. 10 §4); el reporte de caja lo muestra en **Por método → QR**. |
+| «Abre la caja para aparcar una venta.» | No hay caja abierta en la terminal al pulsar **Aparcar venta**. | Abra caja en la terminal (cap. 13 §3); retomar y descartar no exigen caja abierta en el backend. |
+| El arqueo o el reporte de caja no incluyen una venta en espera | Es el comportamiento esperado: mientras está en espera **no es una venta** (no hay factura, cobro ni movimiento de caja). | Complete la venta retomada (o cierre y reabra caja y retómela si no venció); recién al completarla se registra en caja, ventas y reporte (cap. 13 §5.10). |
+| «La venta en espera ya fue retomada.» / «La venta en espera fue descartada.» / «La venta en espera expiró.» | La venta en espera cambió de estado o venció por TTL. | Refresque la lista; la venta ya no está disponible. Si expiró, vuelva a armar el carrito. |
+| «No se puede retomar la venta en espera porque estos artículos ya no están disponibles para la venta: <códigos>.» (409) / «No se pudo cargar: <código>» | Al retomar, uno o más artículos ya no están disponibles. Con el 409 la venta en espera **sigue ACTIVE** (todo-o-nada), el POS no reemplaza su carrito (conserva el que tenía) y refresca la lista; si el carrito se cargó y una línea no se pudo resolver, la omite con «No se pudo cargar». | No hay retomar parcial: venda el resto con una venta nueva y descarte la venta en espera original, o descártela y rearme el carrito antes de cobrar. |
+| «Solo un supervisor puede ver las ventas en espera de otros cajeros.» (403) / «La venta en espera pertenece a otro cajero: solo un supervisor puede operarla.» (403) | Se activó «Ver de otros cajeros» sin `pos:supervisor`, o se intentó operar la venta en espera de otro cajero sin ser supervisor. | Use un usuario `POS_SUPERVISOR` o un administrador `*:*`; el cajero ve, retoma y descarta solo las suyas de la terminal actual. |
+| Cerré caja y no encuentro las ventas en espera de otro turno | La venta en espera pertenece a su **terminal y al cajero** que la aparcó; solo la ve, retoma o descarta ese cajero o un **supervisor** de la misma terminal. | Consulte con el cajero que la aparcó o con un `POS_SUPERVISOR`; no se ve desde otra terminal. |
 
 ---
 
@@ -625,10 +681,13 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 5. **Sesiones de caja** cerradas con su arqueo: **esperado** (con movimientos), **contado**,
    **diferencia**, **desglose por método** y **movimientos de caja** revisados; Z impreso o
    reimpreso con su sello y archivado (cap. 13). Si la empresa lo usa, revise el **Reporte de
-   caja** del período (por cajero, método y producto) con los filtros de **Sucursal**, **Estado
-   de sesión** y **Producto**; exporte CSV/PDF con los filtros vigentes (cap. 13 §10). Verifique
-   también que el mapeo **`INCOMING_PAYMENT / CASH`** (cuenta de **Caja** del POS) esté activo y
-   que, con contabilidad activa, el modal de movimiento muestre la **Cuenta de Caja**.
+    caja** del período (por cajero, método y producto) con los filtros de **Sucursal**, **Estado
+    de sesión** y **Producto**; exporte CSV/PDF con los filtros vigentes (cap. 13 §10). Verifique
+    también que el mapeo **`INCOMING_PAYMENT / CASH`** (cuenta de **Caja** del POS) esté activo y
+    que, con contabilidad activa, el modal de movimiento muestre la **Cuenta de Caja**. Las
+    **ventas en espera** del POS **no se suman** al arqueo, a las ventas ni al reporte, y cerrar
+    caja **no las borra**: si el turno cierra con ventas en espera, quedan para el siguiente turno
+    de la terminal (cap. 13 §5.10).
 6. **Diferencia de cambio**: revaluación de fin de período ejecutada y revisada (si aplica).
 7. Saldos de bancos y caja contra el **Balance de comprobación** (cap. 11).
 

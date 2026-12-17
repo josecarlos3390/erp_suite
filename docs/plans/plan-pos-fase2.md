@@ -1,8 +1,8 @@
 # Plan del POS genérico estándar — Fase 2 (post-v1)
 
-> **Estado:** **propuesto por el root y presentado al usuario el 2026-12-17**, con el orden de
+> **Estado:** **aprobado por el usuario el 2026-12-17** («vamos con tu sugerencia»), con el orden de
 > incrementos pedido («todas las funcionalidades, con un orden para ver por cuál empezar»).
-> **Habilitadores 2.0 implementados** (T1188, 2026-12-17: mapeos contables explícitos, excepciones solo supervisor, restore drill y este plan). **Pendiente de aprobación explícita del orden y del arranque del primer incremento (2.1).**
+> **Habilitadores 2.0 implementados** (T1188, 2026-12-17: mapeos contables explícitos, excepciones solo supervisor, restore drill y este plan). **Incremento 2.1 «Venta en espera» implementado** (T1189, 2026-12-17; backend ``7f67ec70` (origin = deploy; `7075358a` feat, `428ea186` test, `7f67ec70` CHANGELOG 102)`, frontend `002fbb02`). **Siguiente: 2.2 Pedido y cotización desde POS.**
 >
 > **Base:** Fase 0 y Fase 1 **cerradas** el 2026-12-17 (acta en
 > [`plan-pos-estandar.md`](plan-pos-estandar.md) §8.4; ledger T1180–T1187). El alcance de Fase 2
@@ -97,6 +97,8 @@ verificación UAT2 y on-premise, ledger en `AUDIT.md`, CHANGELOG por repo y comm
 estimación es de orden de magnitud.
 
 ### 2.1 Venta en espera
+
+> **Estado: implementado (2026-12-17; T1189).** Backend ``7f67ec70` (origin = deploy; `7075358a` feat, `428ea186` test, `7f67ec70` CHANGELOG 102)` (migración `pos_parked_sales`; unit 394/5.039; E2E nuevo `pos-parked-sales` 26/26 + regresión dirigida POS/roles; `erp_uat2` en 123 migraciones con backup y datos manuales intactos), frontend `002fbb02` (Karma 4.602; bundle 2.116,5/2.125; E2E UI `pos-parked-sales-ui` 3 escenarios), docs 7 `.md`, Playwright dirigido `[PLAYWRIGHT]`, on-premise `[ONPREM]`. **Decisiones cerradas**: retomar **consume** (ACTIVE→CONSUMED atómico; dos retomar → uno gana) y es **todo-o-nada** (si un artículo no está disponible → 409 y sigue ACTIVE; sin retomar parcial); TTL `posParkedSaleTtlMinutes` 5–10080 default 1440, por empresa, expiración perezosa sin cron ni purga; alcance propia o supervisor de la misma terminal; `pos:create`/`pos:view`, sin permiso nuevo; `AuditLog POS_PARKED_SALE` CREATE/UPDATE/CANCEL; sin factura/stock/caja/asiento/serie al aparcar y sin vínculo factura↔venta; la autorización de supervisor no se guarda; `@SkipExchangeRate` en aparcar/retomar/descartar; cerrar caja no borra ventas en espera. **Límites**: sin purga, sin edición de la venta en espera, sin reserva de stock, sin retomar parcial, sin UDF de cabecera, sin aviso en el cierre de caja, lista sin polling, TTL por empresa, una terminal/cajero por venta (salvo supervisor de la terminal), y gates completos (E2E backend completa, `e2e:functional`, `e2e:mobile`) al cierre de Fase 2. Evidencia en el ledger T1189.
 
 **Objetivo.** Que el cajero pueda **aparcar** un carrito (con cliente y líneas) y **retomarlo**
 después, sin perderlo si atiende a otro cliente.
@@ -419,4 +421,4 @@ acta; ningún pendiente de Fase 2 sin declarar.
 2.2 Pedido/cotización → 2.3 Propinas → 2.4 ESC/POS+cajón (gate hardware; puede adelantarse) →
 2.5 Lealtad/cupones/regalos → 2.6 Delivery → 2.7 Multi-moneda → 2.8 QR bancario → 2.9 Offline →
 2.10 Verticales. Cada incremento actualiza este plan y el ledger al abrirse y cerrarse. Fase 1
-cerrada en [`plan-pos-estandar.md`](plan-pos-estandar.md) §8.4.*
+cerrada en [`plan-pos-estandar.md`](plan-pos-estandar.md) §8.4. **2.0 (T1188) y 2.1 (T1189) implementados el 2026-12-17**; siguiente 2.2.*
