@@ -1,6 +1,6 @@
 # FLUJOS DE DOCUMENTOS — Ventas y Compras (mejores prácticas)
 
-> **Última actualización:** 2026-12-17.
+> **Última actualización:** 2026-12-18.
 > Guía canónica de los flujos de documentos comerciales del ERP. Define cuándo
 > usar entrega/recepción vs. factura directa, el movimiento de stock, la
 > contabilidad y los documentos de ajuste (NC/ND/devolución).
@@ -61,6 +61,14 @@ Regla de oro:
 > físico, caja ni asiento**; la **factura** nace recién al **convertir a venta** por el camino
 > único `POST /pos` con `orderId`, y mueve stock y asiento **una sola vez**. Ver «POS → pedido y
 > cotización» en §2.
+>
+> **Propina en el cobro (Incremento 2.3 de Fase 2):** la propina va **dentro de la factura del
+> POS** (`tipAmount`/`tipPaymentMethod`) pero **se cobra aparte** y **no cambia el total fiscal**:
+> la factura sigue siendo una **FVE** o **FRV** normal (V1/V2/V3) con su **asiento único** (dos
+> líneas más: Dr Caja/Banco / Cr Ingresos). Los pagos siguen cubriendo exactamente el
+> total de la factura; la propina no crea un cobro ni un documento. El ticket/PDF la muestra
+> aparte; el arqueo/Corte X/Z y el reporte de caja la publican aparte (`tipsTotal`/`cashTips`/
+> `tips`). **Anular** la revierte; la **NC no**. Ver «POS → propina en el cobro» en §2.
 
 ---
 
@@ -415,6 +423,47 @@ Ver [cap. 13 §5.11 — Pedidos y cotizaciones desde el POS](../user-manual/13-p
 
 ---
 
+### POS → propina en el cobro (Incremento 2.3 de Fase 2)
+
+La propina es un **importe único** (`tipAmount`) que el cliente deja al personal **sobre el total
+de la venta**, con su **forma de pago** propia (`tipPaymentMethod`: **Efectivo**, **Tarjeta**,
+**Transferencia** o **QR**). **No agrega un documento comercial ni un cobro**: va **dentro de la
+factura del POS** y **se cobra aparte** del total de la factura. La factura sigue siendo una
+**FVE directa** (V2) con su numeración, su stock y su asiento único; la **FRV con entrega
+pendiente** (V1/V3) **no admite propina** (el checkout la deshabilita y el backend la rechaza).
+
+| Pieza | Documento / dato | Efecto |
+|---|---|---|
+| **Bloque Propina del checkout** | `tipAmount` y `tipPaymentMethod` (sin documento propio) | El cajero escribe el monto o usa **5 % / 10 % / 15 % / Sin propina** (sobre el **Total venta**); elige **Efectivo** (por defecto), **Tarjeta**, **Transferencia** o **QR**; ve **Total venta / Propina / Total a pagar**. La propina **no** cambia **Pagado**, **A crédito**, **Restante** ni el vuelto |
+| **Factura del POS** (FVE directa; la FRV no admite propina) | `SaleInvoice` normal + `tipAmount`/`tipPaymentMethod` | El **total de la factura**, `paidAmount`, `balanceDue`, la **CxC**, el **IVA** y el **IT** **no** incluyen la propina. Los pagos reales + el crédito siguen cubriendo exactamente el total de la factura. La propina no crea `IncomingPayment`, `PaymentReconciliation` ni `DocumentLink` |
+| **Asiento de la factura** | Las de **siempre** + **dos líneas** de propina | **Dr Caja** (`INCOMING_PAYMENT / CASH`, efectivo) o **Dr Banco** (`INCOMING_PAYMENT / BANK`, tarjeta, transferencia y QR) según la forma de pago / **Cr Ingresos por Ventas** (`SALES_REVENUE`) por `tipAmount`, con descripción `Factura Venta <código> — Propina`. Débitos = créditos = `total + tipAmount`; **sin** CxC, IVA, ICE, IT ni COGS |
+| **Ticket / PDF** (carta y rollo) | PDF de la factura/FRV | Con propina > 0 muestra **«Propina:»** y **«Total a pagar:»** (`total + propina`) **aparte** del total fiscal; con propina 0 se ve igual que antes. El ticket del POS es el PDF de la factura en el formato del terminal |
+| **Arqueo y Corte X / Cierre Z** | `tipsTotal` (Σ de facturas activas), `cashTips` (Σ en efectivo) | El **efectivo esperado** incluye la propina en **efectivo** (`cashTips`); la de tarjeta, transferencia o **QR** no toca el cajón. El desglose por método incluye la propina en su método; **Ventas totales** sigue **sin** propina. El **PDF** del X/Z muestra **Propinas:** y **Propinas en efectivo:** y la columna **Propinas** del desglose; en pantalla no hay fila/columna «Propinas» aparte (el esperado y el **Monto** ya la incluyen) |
+| **Reporte de caja** (`GET /pos/reports/cash`) | `totals.tips`, `byCashier.tips`, `byMethod[].tips`, `cashSales` | La propina se publica aparte y en **Por método** en la **API**, el **CSV** y el **PDF**; **Efectivo** incluye la propina en efectivo; **Ventas totales**/`salesTotal` **sin** propina. El **CSV** y el **PDF** muestran **Propinas**; en pantalla no hay fila/columna «Propinas» aparte (el **Efectivo**, el **Esperado** y el **Monto** ya la incluyen) |
+| **Anular** la factura (con supervisor, dentro del plazo) | `SALE_INVOICE` → `CANCELLED` + asiento espejo | Revierte el asiento **completo** (líneas de propina incluidas) y los cobros aplicados; la factura deja de contar en el arqueo y en el reporte (también la propina en efectivo) |
+| **Nota de Crédito** (parcial o total, POS o Ventas) | `SalesCreditNote` (§2) | Acredita venta, IVA y CxC, pero **no revierte la propina**: la propina sigue en la factura, en el arqueo y en el reporte. Regla: la propina corresponde al servicio ya prestado |
+
+- **Cuándo no se admite:** la propina **no** se admite en ventas a **crédito** (algún pago
+  `credit`), en **facturas de reserva** (`isReserve = 'Y'`) ni en **ventas menores**
+  (`isMinorSale`). El checkout deshabilita el bloque con el motivo («La propina no se admite en
+  ventas a crédito.» / «…en facturas de reserva.» / «…en ventas menores.») y el backend responde
+  **400** con el mismo literal; la venta no se registra.
+- **Sin tope, motivo ni propina por ítem**, **sin** propina fuera del POS (**Ventas**) y **sin**
+  propina en pedidos ni cotizaciones (no cobran; se registra al convertirlos a venta).
+- **Sin cuenta, `EntryType` ni mapeo nuevos** y **sin ajuste ni interruptor por empresa**: la
+  propina está siempre disponible en el checkout del POS.
+- **Sin reparto:** la propina es ingreso de la empresa y no se reparte entre el personal en 2.3.
+- **Sin documento ni movimiento de caja de propina:** se revierte con la **anulación** de la
+  factura; no hay una vía propia de reembolso.
+- **Ventas (módulo):** la factura de Ventas no captura propina; su asiento no cambia.
+
+Ver [cap. 13 §5.12 — Propina en el checkout](../user-manual/13-pos.md#512-propina-en-el-checkout-incremento-23-de-fase-2),
+[cap. 10 §5.5 — Propina en la caja](../user-manual/10-tesoreria.md#55-propina-en-la-caja-arqueo-corte-xz-y-reporte-de-caja),
+[cap. 06 §7 — Facturas de venta](../user-manual/06-ventas.md#7-facturas-de-venta) y
+[`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §18.
+
+---
+
 ## 3. COMPRAS
 
 ### C1 — Flujo con recepción (GRIR)
@@ -479,6 +528,7 @@ PREQ → PCOT → PO → FCP (mueve stock ↑) → [NC] + [Devolución]
 - [x] **Cobro con pago parcial, crédito (fiado) y QR del POS (Incremento 1.3-a)**: la venta puede cobrarse en parte y dejar el resto **a crédito**, que **no es un cobro** sino el saldo en **CxC** de la factura (**OPEN** con `balanceDue`); los pagos reales son **Incoming Payment** aplicados con `PaymentReconciliation` (Dr Caja/Banco / Cr CxC). El **QR** es un cobro `PaymentMethod.QR` con **referencia** obligatoria y **mapeo de Banco** (`INCOMING_PAYMENT / BANK`), **sin integración bancaria** (conciliación manual). El **cupo** se lee de `GET /credit/partners/:partnerId` (misma fórmula de `CreditService`) y la **política** `off`/`warn`/`block` es la del tenant; el exceso con `block` se autoriza con `pos:supervisor` + `credit:override` + **motivo** y queda `AuditLog` **`CREDIT_OVERRIDE`** (no cambia el asiento). El **arqueo** sigue sumando solo efectivo; el reporte de caja muestra QR en **Por método**. Sin alta rápida, tope de descuento ni precio manual (1.3-b).
 - [x] **Cliente y descuentos del POS (Incremento 1.3-b)**: **alta rápida de cliente** con `POST /pos/customers` (`pos:create`, sin `partners:create`) que crea el socio mínimo en el maestro y lo deja seleccionado; **descuento manual de línea** con tope por empresa (`posLineDiscountMaxPct`, default 0): sobre el tope exige supervisor con `pos:supervisor` + `discounts:authorize` (motivo opcional), el automático no cuenta y la autorización no cambia el asiento; **precio manual autorizado** (`priceOverride` + motivo + `sales:price-override`, 403/400) que se usa en línea, total, IVA y asiento de venta (el kardex/COGS sigue al costo promedio), con traza en `AuditLog` (`priceOverrides`/`discountOverrides`, sin columnas nuevas) y un mismo supervisor para las tres excepciones.
 - [x] **Pedido y cotización desde el POS (Incremento 2.2, 2026-12-17)**: el POS crea **`SalesOrder`** y **`SalesQuotation`** por los motores de Ventas (misma numeración, sucursal y reglas), con origen POS (`posSessionId`/`posTerminalId`) y `createdById` = cajero; **no** generan factura, stock físico, caja ni asiento (la cotización mantiene `stockQuoted` referencial). La **cotización → pedido** reutiliza el motor de conversión de Ventas (todo-o-nada, actualiza el estado y `stockQuoted`); el **pedido → venta** carga el pedido al carrito y factura por el camino único `POST /pos` con `orderId`/`orderItemId`, con el asiento único de venta. Sin cobro/anticipo en el pedido ni en la cotización; vencimiento informativo; lista del POS por terminal; sin permisos nuevos (`pos:create`/`pos:view`) ni cambios de RBAC de Ventas. Ver «POS → pedido y cotización» en §2 y `ACCOUNTING_ENTRIES_GUIDE.md` §17.
+- [x] **Propina en el cobro del POS (Incremento 2.3, 2026-12-18)**: la propina es un **importe único** (`tipAmount`) con forma de pago propia (`cash`/`card`/`transfer`/`qr`, por defecto efectivo) que va **dentro de la factura POS** pero **se cobra aparte** del total fiscal: no cambia `total`, `paidAmount`, `balanceDue`, CxC, IVA ni los libros; no crea cobro ni documento. El asiento de la factura suma **dos líneas** (Dr Caja/Banco según el medio / Cr `SALES_REVENUE`). El ticket/PDF la muestra aparte (**Propina** / **Total a pagar**); el arqueo/Corte X/Z publica `tipsTotal`/`cashTips` y el **esperado** incluye la propina en efectivo; el reporte de caja publica `totals.tips` y la incluye en **Por método** y **Por cajero**. **Anular** la revierte; la **NC no**. Prohibida en ventas a crédito, facturas de reserva y ventas menores. Sin reparto entre el personal, sin tope/motivo, sin ajuste por empresa, sin cuenta/mapeo nuevos y sin cambios de permisos (`pos:create`). Ver «POS → propina en el cobro» en §2 y `ACCOUNTING_ENTRIES_GUIDE.md` §18.
 - [ ] **Regla de negocio para elegir V1 vs V2 / C1 vs C2**: ¿configurable por tipo de venta (mostrador → directa, crédito/logística → con entrega) o decisión del usuario al facturar? Recomendado: decisión del usuario con defaults inteligentes.
 - [ ] **Estado de trazabilidad**: unificar el mapa visual por flujo (qué documentos quedan OPEN/PARTIAL/CLOSED en cada eslabón).
 - [ ] **Verificar cuenta de IVA en NC de venta**: el builder revierte contra "IVA — Crédito Fiscal" (decisión documentada en `sales.journal-builder`); validar si debe ser "IVA — Débito Fiscal" para el balance de la deuda tributaria.

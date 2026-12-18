@@ -370,6 +370,20 @@ La FRV registra la parte financiera y fiscal **sin mover stock**. Se usa como **
 > Recibidos** (cap. 10 §2), no desde el POS en este incremento. El crédito no es un cobro y no
 > cambia el IVA ni los libros; el arqueo de caja solo suma el efectivo cobrado. Detalle en
 > [cap. 13 §5](13-pos.md#5-vender).
+>
+> **Factura del POS con propina (Incremento 2.3).** La propina del POS **no cambia el total fiscal
+> de la factura**: se guarda en la misma factura (`tipAmount` y `tipPaymentMethod`, con su forma
+> de pago) y **se cobra aparte** (`Total a pagar` = total + propina); la factura conserva su
+> `total`, su IVA, su IT, su CxC y sus pagos. El **PDF** de la factura (carta y rollo) muestra
+> **«Propina:»** y **«Total a pagar:»** cuando hay propina; sin propina se ve como siempre. La
+> propina se acredita a **ingresos por ventas** y se debita a la cuenta de cobro de su medio
+> (**Caja** o **Banco**) en el mismo asiento
+> ([`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §18). **La Nota de
+> Crédito no revierte la propina** (§9.1) y la **anulación sí** (§10). El **Reporte de caja** y el
+> arqueo del POS la publican aparte (`tipsTotal`/`cashTips`/`tips`) en su **PDF/CSV/API**; en
+> pantalla, el **Efectivo** y el **Esperado** ya la incluyen. Solo se captura en el
+> **checkout del POS** (no en Ventas) y no se admite en ventas a crédito, facturas de reserva ni
+> ventas menores. Detalle en [cap. 13 §5.12](13-pos.md#512-propina-en-el-checkout-incremento-23-de-fase-2).
 
 En la cabecera encontrará **Cliente, Sucursal, Almacén, Fecha, F. Contab., Moneda, Tipo de cambio,
 Condiciones de pago, Vencimiento**, los datos de contacto/envío y el interruptor **Venta de
@@ -490,6 +504,10 @@ corresponde ANULARLA»).
 - Acredita total o parcialmente: devuelve saldo al cliente o deja un **crédito a favor**. La lista
   muestra **FACTURA, CLIENTE, MONEDA, TOTAL, APLICADO, SALDO, ESTADO**.
 - No se edita una vez posteada: se corrige con otra nota o con su anulación.
+- **Propina:** la NC **no revierte la propina** de una factura del POS; acredita venta, IVA y CxC
+  de la factura y la propina sigue en la factura, en el arqueo y en el reporte. Si corresponde
+  devolver también la propina, la vía es la **anulación** de la factura (dentro del plazo), no la
+  NC ([cap. 13 §5.12](13-pos.md#512-propina-en-el-checkout-incremento-23-de-fase-2)).
 
 ![Lista de notas de crédito](img/06-nc-lista.png)
 
@@ -529,6 +547,10 @@ El diálogo muestra el motivo y las reglas:
 - **Fuera del plazo**: no se anula; corresponde **Nota de Crédito** (dentro del plazo de días configurado para NC). El menú **Copiar a → Nota de Crédito** sigue disponible y el de anulación no. En el POS, la NC (parcial o total) se emite desde **Devolver / Acreditar** (ver cap. 13 §7.4).
 - **Dentro del plazo con cobro aplicado:** se revierte/anula primero el cobro y luego se anula la factura; el sistema no permite anular con pagos aplicados (el POS revierte los cobros automáticamente). La NC **no** se ofrece dentro del plazo de anulación: la corrección es anular.
 - La anulación **no se puede deshacer**.
+- **Propina:** si la factura del POS llevó propina, la anulación revierte el asiento **completo**
+  (incluidas las líneas de propina) y los cobros aplicados; la propina en efectivo deja de contar
+  en el arqueo. La **NC no** la revierte (§9.1). Detalle en
+  [cap. 13 §5.12](13-pos.md#512-propina-en-el-checkout-incremento-23-de-fase-2).
 
 Las anulaciones quedan visibles en **Ventas → Facturas de Venta → Cancelaciones** (documento
 **ANV-1**, con la factura que anula, cliente, fecha e importe).
@@ -588,6 +610,9 @@ Cuando el saldo llega a cero, la factura pasa a **Cerrada**.
 | No veo en **Ventas** el pedido o la cotización que se guardó en el POS | El cajero no tiene permisos de Ventas (no los gana por 2.2); las pantallas de Ventas conservan su matriz. | Use **«Pedidos y cotizaciones»** del POS con `pos:view`/`pos:create` (cap. 13 §5.11); el documento sí está en Ventas para quien tenga el permiso del módulo. |
 | Una cotización creada en el POS ya no se puede convertir en pedido o venta | La cotización quedó **Cerrada** (el motor la cierra al quedar todas sus líneas pedidas), **Anulada** o ya convertida; el POS no hace conversión parcial. | Siga las reglas del documento: si necesita otro pedido, créelo en Ventas o desde el POS; una cotización cerrada no se reconvierte (salvo que el pedido que la consumió se **cancele**: la cotización se reabre y se puede volver a convertir). |
 | No se puede editar desde el POS un pedido creado en el POS | Límite declarado de 2.2: el POS no edita el pedido. | Edítelo en **Ventas → Documentos → Pedidos** (con permisos de Ventas) o ajústelo en el carrito al convertirlo a venta (cap. 13 §5.11). |
+| No aparece la propina en el **total** de la factura del POS | Es el comportamiento esperado: la propina se guarda en la factura (`tipAmount`) pero **no integra el total fiscal**; se cobra **aparte** (`Total a pagar`) y se publica aparte en el **PDF** del arqueo y en el **CSV/PDF/API** del reporte (`tipsTotal`/`cashTips`/`tips`); en pantalla el **Esperado** y el **Monto** por método ya la incluyen. | Mire **Propina:** en el PDF de la factura (carta o rollo) y en el **PDF del Corte X/Cierre Z** o en el **CSV/PDF/API** del reporte (cap. 13 §5.12 y §10). |
+| La **Nota de Crédito** no devolvió la propina de una factura del POS | Es el comportamiento esperado: la NC **no revierte la propina**; solo la **anulación** la revierte. | Si corresponde devolver también la propina, **anule** la factura (dentro del plazo, con supervisor) en lugar de emitir NC (cap. 13 §7.3). |
+| Al anular una factura del POS con propina, la propina dejó de contar en el arqueo | Es el comportamiento esperado: la anulación revierte el asiento completo (propina incluida) y la factura `CANCELLED` deja de contar; la propina en efectivo sale del esperado. | Verifique en el **PDF del Corte X/Cierre Z** (o en el CSV/PDF/API del reporte) que **Propinas** ya no incluya la factura anulada; en pantalla, el **Esperado** ya no la incluye (cap. 13 §8.4 y §10.3). |
 | El PDF no abre | Bloqueador de ventanas del navegador. | Permita ventanas emergentes para el dominio del ERP y repita **Imprimir**. |
 
 ---
@@ -605,6 +630,10 @@ ni impresión ESC/POS en la Fase 1 (Fase 2).
 - Si el navegador bloquea la ventana, aparece una barra de «ventana emergente bloqueada»: habilite las
   ventanas emergentes para el sitio.
 - El PDF de una factura anulada muestra su estado **CANCELADA** y referencia la anulación.
+- Si la factura del POS llevó **propina**, el PDF muestra **«Propina:»** y **«Total a pagar:»**
+  (`total + propina`) **aparte** del total fiscal; el total de la factura sigue siendo el de la
+  venta (sin propina) y la propina no integra la base de IVA. Con propina 0, el PDF no cambia
+  ([cap. 13 §5.12](13-pos.md#512-propina-en-el-checkout-incremento-23-de-fase-2)).
 
 ---
 

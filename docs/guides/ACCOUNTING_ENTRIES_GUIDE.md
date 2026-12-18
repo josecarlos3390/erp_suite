@@ -96,6 +96,15 @@
 > —**FVE directa** o **FRV** según el tipo elegido— con el **asiento único de venta**; el pedido
 > origen solo se enlaza (`orderId`/`orderItemId`) y actualiza su progreso, sin un segundo asiento.
 > Ver **§17**.
+>
+> **Propina en el cobro (Incremento 2.3 de Fase 2):** la propina es **ingreso** y agrega **dos
+> líneas al mismo asiento de la factura** —**débito** a la cuenta de cobro del medio (**Caja**
+> para efectivo; **Banco** para tarjeta, transferencia y QR) y **crédito** a **ingresos por
+> ventas** (`SALES_REVENUE`)— por
+> `tipAmount`, con descripción `Factura Venta <código> — Propina`. **No** toca CxC, IVA, ICE, IT
+> ni COGS; **no** integra la base de IVA ni el total de la venta; **no** crea cuenta, `EntryType` ni
+> mapeo nuevo. La **anulación** revierte el asiento completo (propina incluida); la **NC no
+> revierte** la propina. Ver **§18**.
 
 ---
 
@@ -211,6 +220,16 @@ factura y el saldo del socio. El IVA, la base imponible y los libros **no cambia
 venta sea parcial o a crédito. La parte cobrada y la parte fiada no cambian el asiento de la venta:
 el total del documento se reconoce íntegro en la venta. El detalle consolidado (con ejemplo y
 override) está en **§13**.
+
+**Venta POS con propina — Incremento 2.3 de Fase 2.** Cuando la factura del POS lleva propina
+(`tipAmount > 0`), el asiento de la factura **suma dos líneas** por ese importe: **débito** a la
+cuenta de cobro del medio de la propina (**Caja** para efectivo; **Banco** para tarjeta,
+transferencia y **QR**) y **crédito** a **ingresos por ventas**
+(`SALES_REVENUE`), con descripción **`Factura Venta <código> — Propina`**. La parte de la venta
+sigue siendo el **Dr CxC / Cr Ventas + IVA** de arriba; la propina **no** cambia `total`, CxC, IVA,
+ICE, IT ni COGS y **no** es base de IVA. El asiento sigue cuadrado: débitos = créditos = `total +
+tipAmount`. La **anulación** revierte el asiento completo (propina incluida) y la **NC no**
+revierte la propina. El detalle y el ejemplo están en **§18**.
 
 ---
 
@@ -1426,8 +1445,10 @@ sin cambio de asientos.**
   **Ventas totales**). El reporte no tiene filtro dedicado por **método de pago** ni
   **drill-down/reimpresión**; la impresión es PDF (no ESC/POS).
 - **Cierre de Fase 1:** el Incremento 1.4 cierra la Fase 1 del POS genérico estándar. La **Fase 2
-  está en curso**: los **Incrementos 2.1 «Venta en espera»** (§16) y **2.2 «Pedido y cotización
-  desde el POS»** (§17) ya están implementados y **no cambian los asientos del ERP**; lo que falta
+  está en curso**: los **Incrementos 2.1 «Venta en espera»** (§16), **2.2 «Pedido y cotización
+  desde el POS»** (§17) y **2.3 «Propina en el cobro»** (§18) ya están implementados: los dos
+  primeros **no cambian los asientos del ERP** y la propina agrega **dos líneas al asiento de la
+  factura** (sin cuentas, `EntryType` ni mapeos nuevos); lo que falta
   de **Fase 2** (offline, ESC/POS + cajón, lealtad/cupones,
   multi-moneda, QR bancario, e-facturación, verticales) y los límites de 1.2-b/1.3 (FRV física
   desde POS, reembolso en tarjeta, cambio asistido, etc.) siguen fuera.
@@ -1534,6 +1555,134 @@ factura, al convertir a venta.
 
 ---
 
+### **18. POS — PROPINA EN EL COBRO (Incremento 2.3 de Fase 2)**
+
+**Momento:** al confirmar la venta en el POS (`POST /pos`) con **`tipAmount > 0`**. La propina
+agrega **dos líneas al mismo asiento de la factura**; **no** hay un asiento ni un documento
+comercial aparte, y el POS no tiene un asiento propio de propina. La venta sigue siendo una
+**Sale Invoice** normal (§1) —FVE directa; la **FRV** no admite propina— con su asiento de siempre.
+
+| Pieza | ¿Genera asiento? | Asiento |
+|---|---|---|
+| **Propina en efectivo** (`tipPaymentMethod = CASH`) | ✅ **Sí**, dentro del asiento de la factura | **Dr Caja** (`INCOMING_PAYMENT / CASH`) / **Cr Ingresos por Ventas** (`SALES_REVENUE`) por `tipAmount` |
+| **Propina con Tarjeta** (`CARD`) | ✅ **Sí**, dentro del asiento de la factura | **Dr Banco** (`INCOMING_PAYMENT / BANK`) / **Cr Ingresos por Ventas** (`SALES_REVENUE`) por `tipAmount`. La tarjeta usa el mapeo de **Banco**, igual que el cobro con `PaymentMethod.CARD` |
+| **Propina por Transferencia** (`BANK_TRANSFER`) o **QR** (`QR`) | ✅ **Sí**, dentro del asiento de la factura | **Dr Banco** (`INCOMING_PAYMENT / BANK`) / **Cr Ingresos por Ventas** (`SALES_REVENUE`) por `tipAmount`. El **QR** no tiene cuenta propia: usa el mapeo de Banco |
+| **Venta sin propina** (`tipAmount = 0`) | El asiento **no cambia** | Sin líneas de propina; `tipPaymentMethod = null` |
+| **Anular** la factura (dentro del plazo, con supervisor) | ✅ Revierte el asiento **completo** | Asiento espejo del asiento de la factura, **con las líneas de propina incluidas** (descripción `Reversa — Factura Venta <código> — Propina`), y reversa de los cobros aplicados; la factura queda `CANCELLED` y la propina en efectivo deja de contar en el arqueo |
+| **Nota de Crédito** (parcial o total, POS o Ventas) | ❌ **No revierte la propina** | La NC acredita venta, IVA y CxC según §2; las líneas de propina **no se tocan** y la propina sigue en la factura, en el arqueo y en el reporte |
+| **Pago de la venta** (medios) | ✅ **Incoming Payment** (§10), como hoy | **Dr Caja/Banco / Cr CxC** por el importe aplicado; la propina **no** crea un cobro ni una `PaymentReconciliation` ni mueve `paidAmount`/`balanceDue`/CxC |
+
+**Cómo se arma (orden de los hechos)**
+
+1. **La venta:** se emite la factura (FVE directa; la **FRV** no admite propina) con su asiento normal: **Dr CxC** por el
+   total de la factura (sin propina) / **Cr Ventas + IVA** (y COGS/Inventario si es FVE directa
+   inventariable, como en §1). El **total de la factura**, la base de IVA, el ICE, el IT y los libros
+   **no** incluyen la propina.
+2. **La propina:** con `tipAmount > 0`, se agregan al **mismo asiento** dos líneas por el importe
+   de la propina:
+   - **débito** a la cuenta de cobro del medio: **Caja** (`CASH`, mapeo
+     `INCOMING_PAYMENT / CASH`) o **Banco** (`CARD`, `BANK_TRANSFER` o `QR`, mapeo
+     `INCOMING_PAYMENT / BANK`; la tarjeta cae en **Banco**, igual que el cobro con
+     `PaymentMethod.CARD`), con la misma resolución que usa el cobro (`payments.journal-builder`);
+   - **crédito** a **ingresos por ventas** (`SALES_REVENUE` del mapeo; en una línea de servicio con
+     cuenta capturada, el crédito de la propina va a la cuenta de ingresos del mapeo);
+   - **descripción** de las líneas: **`Factura Venta <código> — Propina`**;
+   - **sin** CxC, IVA, ICE, IT ni COGS.
+3. **Los pagos de la venta:** los medios reales (efectivo, tarjeta, transferencia, QR o abono)
+   siguen cubriendo **exactamente el total de la factura** y se contabilizan como Incoming
+   Payment (§10) contra CxC; el **crédito (fiado)** no es un cobro y queda en CxC. La propina **no**
+   cambia esa parte.
+4. **El cuadre:** el asiento de la factura **cuadra**: débitos = créditos =
+   `total + tipAmount`. La parte de la venta suma `total` (Dr CxC = `total`; Cr Ventas + IVA =
+   `total`; y el par COGS/Inventario, si aplica); las dos líneas de propina se compensan entre sí
+   por `tipAmount`.
+5. **La anulación:** revierte el asiento completo (espejo con todas las líneas, propina incluida)
+   y los cobros aplicados; la propina en efectivo deja de contar en el arqueo. La **NC** no
+   revierte la propina.
+
+**Ejemplo.** Venta POS de **Bs 113,00** (neto Bs 100,00 + IVA 13 % Bs 13,00), cobrada con
+**Bs 113,00 en efectivo**, con una **propina de Bs 11,30 (10 %)** en **efectivo**:
+
+```
+Factura FVE-POS (total 113,00; tipAmount 11,30; tipPaymentMethod CASH):
+  Dr CxC                          Bs 113,00
+    Cr Ventas                     Bs 100,00
+    Cr IVA — Débito Fiscal        Bs  13,00
+
+  Propina (misma factura, 2 líneas):
+  Dr Caja (INCOMING_PAYMENT/CASH) Bs  11,30
+    Cr Ventas (SALES_REVENUE)     Bs  11,30
+    Descripción: "Factura Venta <código> — Propina"
+
+  TOTALES: Débitos 124,30 = Créditos 124,30
+
+Cobro de la venta (Efectivo, total de la factura):
+  Dr Caja (INCOMING_PAYMENT/CASH) Bs 113,00
+    Cr CxC                        Bs 113,00
+
+Arqueo del turno: tipsTotal 11,30; cashTips 11,30;
+  el efectivo esperado suma 113,00 + 11,30 (la propina en efectivo);
+  Ventas totales = 113,00 (sin propina).
+```
+
+Si la propina de Bs 11,30 se cobrara con **Tarjeta**, el asiento de la propina sería **Dr Banco
+(`INCOMING_PAYMENT / BANK`) 11,30 / Cr Ventas 11,30** (la tarjeta usa el mapeo de Banco); el
+efectivo esperado **no** sube (sigue en Bs 113,00) y la propina se concilia en el método
+**Tarjeta**. Con **Transferencia** o **QR** el débito va también a **Banco**
+(`INCOMING_PAYMENT / BANK`).
+
+**Lo que no cambia**
+
+- **IVA, IT y libros:** la propina **no** integra la base imponible, el IVA ni el total de la
+  factura; el **IT (3 %)** se calcula sobre el **total de la factura** (no sobre `total + propina`)
+  y los libros de ventas/IVA se registran por el total fiscal, como siempre.
+- **CxC y socio:** la propina no toca CxC, `paidAmount`, `balanceDue` ni el saldo del socio; no
+  crea cobro ni aplicación.
+- **Cuentas y mapeos:** no se crea una cuenta, un `EntryType` ni un mapeo nuevo, y no hay backfill
+  de cuentas. Se usan las cuentas de cobro existentes (**Caja** y **Banco**) y `SALES_REVENUE`;
+  la **tarjeta** usa el mapeo de **Banco** (igual que el cobro con `PaymentMethod.CARD`) y el
+  **QR** sigue sin cuenta propia.
+- **Ventas (módulo):** la factura creada en **Ventas** no captura propina: los llamadores de
+  `sale-invoices` pasan propina **0** y su asiento no cambia. `backfillAccounting` del POS pasa la
+  propina si recalcula una factura con propina.
+- **Arqueo, Corte X/Z y reporte de caja:** no generan asiento; publican la propina aparte
+  (`tipsTotal`/`cashTips`/`tips`) en su **PDF/CSV/API** (en pantalla, el esperado y el **Monto**
+  por método ya la incluyen; no hay fila/columna «Propinas» aparte). La propina en efectivo entra
+  al esperado; la de tarjeta, transferencia o **QR** no.
+- **Comprobante:** el ticket/PDF muestra **«Propina:»** y **«Total a pagar:»** aparte; no es un
+  documento contable distinto.
+
+**Reglas y límites declarados (2.3)**
+
+- **La propina es ingreso de la empresa**, no un pasivo: se acredita a `SALES_REVENUE` y **no se
+  reparte** entre el personal en 2.3 (no hay cuenta de pasivo ni asiento de reparto).
+- **Prohibiciones:** la propina **no se admite** en ventas a **crédito** (algún pago `credit`), en
+  **facturas de reserva** (`isReserve = 'Y'`) ni en **ventas menores** (`isMinorSale`). El backend
+  responde **400** con el literal correspondiente y la venta **no se registra** (no hay asiento).
+- **Sin tope, motivo ni propina por ítem**, **sin** propina fuera del POS (**Ventas**) y **sin**
+  propina en pedidos/cotizaciones (no cobran; se registra al convertirlos a venta). **Sin ajuste
+  ni interruptor por empresa.**
+- **Anulación vs NC:** la **anulación** revierte la propina (asiento completo y arqueo); la **NC**
+  —parcial o total, del POS o de Ventas— **no** la revierte. La propina corresponde al servicio
+  ya prestado.
+- **Cuadre y `_persist`:** el asiento suma `total + tipAmount` (el `documentTotal` de la
+  verificación de cuadre es `total + tipAmount`); el `JournalEntry` no tiene una columna de total:
+  la suma de sus líneas es `total + tipAmount`. Las líneas de propina llevan el
+  `sourceTransactionType` del asiento (`SALE_INVOICE` en la factura directa; la **FRV** no admite
+  propina) y el `sourceTransactionId` de la factura, como el resto del asiento. La propina **no**
+  altera el `total` del documento.
+- **Solo POS:** la factura de **Ventas** no tiene captura de propina; el asiento de Ventas no
+  cambia.
+
+> Operación: [cap. 13 §5.12 — Propina en el checkout](../user-manual/13-pos.md#512-propina-en-el-checkout-incremento-23-de-fase-2).
+> Arqueo, Corte X/Z y reporte: [cap. 13 §8](../user-manual/13-pos.md#8-corte-x-y-cierre-z),
+> [cap. 13 §10](../user-manual/13-pos.md#10-reporte-de-caja) y
+> [cap. 10 §5.5](../user-manual/10-tesoreria.md#55-propina-en-la-caja-arqueo-corte-xz-y-reporte-de-caja).
+> Ventas: [cap. 06 §7](../user-manual/06-ventas.md#7-facturas-de-venta). Flujos:
+> [`FLUJOS_DOCUMENTOS.md`](FLUJOS_DOCUMENTOS.md).
+
+---
+
 ## ✅ Validaciones y Reglas
 
 ### **Reglas de Anulación (reversa) — T149:**
@@ -1562,6 +1711,13 @@ factura, al convertir a venta.
 6. SALDOS E INFORMES: un asiento cuenta si está POSTED y NO es REVERSAL
    (common/journal-entry-scope.ts). El par revertido se excluye completo: para
    saldos, mayor, informes fiscales y cierres, el documento anulado no existió.
+
+7. PROPINA DE LA VENTA POS (Incremento 2.3): el asiento de la factura con
+   propina tiene dos líneas más (Dr Caja/Banco / Cr Ingresos por Ventas).
+   La anulación revierte el asiento COMPLETO (asiento espejo con todas las líneas,
+   propina incluida) y los cobros aplicados; la propina en efectivo deja de contar
+   en el arqueo. La NOTA DE CRÉDITO (parcial o total) NO revierte la propina:
+   acredita venta/IVA/CxC sin tocar las líneas de propina.
 ```
 
 ### **Reglas de Balance:**
@@ -1647,6 +1803,7 @@ Cada línea de asiento DEBE incluir:
 | **POS — habilitadores previos a Fase 2** (cuenta de Caja visible en el modal y excepciones solo por supervisor) | ❌ **No genera asiento nuevo ni cambia los existentes** | La **Caja** es `INCOMING_PAYMENT / CASH` (el modal la muestra resuelta; la contrapartida se elige ahí; una sola por empresa). La **autorización de excepciones** (crédito, descuento sobre el tope, precio manual) exige `pos:supervisor` + el permiso específico y solo deja traza en `AuditLog` | — (visibilidad/ayuda y autorización; sin cambio de cuentas, importes ni libros) |
 | **POS — venta en espera** (2.1) | ❌ **No genera asiento** al aparcar, retomar ni descartar | Es un **borrador de carrito**: no crea factura, stock, caja, numeración ni asiento. La venta retomada se contabiliza recién al **completarla** con el flujo normal: **Sale Invoice** (§1) —o FRV— con las reglas de descuento, precio, crédito y QR de §13 y §14. El `AuditLog` de la venta en espera es trazabilidad; **sin vínculo** factura↔venta en espera | — (sin cuentas ni importes nuevos; la venta usa las de siempre) |
 | **POS — pedido y cotización** (2.2) | ❌ **No** al crear el pedido o la cotización; ✅ **Sí** la factura al convertir a venta | Crear el **`SalesOrder`** o la **`SalesQuotation`** no genera asiento (igual que en Ventas): no crea factura, stock físico, caja ni serie de factura. La **cotización** mantiene `stockQuoted` (regla de Ventas). La **factura** que nace al convertir a venta en el POS (`POST /pos` con `orderId`) es la **Sale Invoice** normal (§1) —FVE directa o FRV— con el **asiento único de venta**; el pedido origen solo se enlaza (`orderId`/`orderItemId`) y actualiza su progreso | CxC, Ventas, IVA; (COGS/Inventario si es FVE directa) |
+| **POS — propina en el cobro** (2.3) | ✅ **Sí**, como **dos líneas del asiento de la factura** (no hay asiento aparte) | La venta conserva su asiento normal (Dr CxC / Cr Ventas + IVA); por la propina se agrega **Dr cuenta de cobro del medio** —**Caja** (`CASH`) o **Banco** (`CARD`, `BANK_TRANSFER` o `QR`)— / **Cr Ingresos por Ventas** (`SALES_REVENUE`) por `tipAmount`, con descripción `Factura Venta <código> — Propina`. Débitos = créditos = `total + tipAmount`; **sin** CxC, IVA, ICE, IT ni COGS. **Anular** revierte todo (propina incluida); la **NC no** revierte la propina | Caja (`INCOMING_PAYMENT / CASH`), Banco (`INCOMING_PAYMENT / BANK`), Ventas (`SALES_REVENUE`) |
 
 \* *Delivery Order solo si no está facturado*
 
@@ -1710,6 +1867,14 @@ Cada línea de asiento DEBE incluir:
 > de venta** (§1: FVE directa o FRV) y enlaza el pedido (`orderId`/`orderItemId`) sin duplicarlo.
 > La cotización mantiene `stockQuoted` (referencial, regla de Ventas). Ver §17 y
 > [cap. 13 §5.11](../user-manual/13-pos.md#511-pedidos-y-cotizaciones-desde-el-pos).
+>
+> **Propina del POS (2.3):** no agrega un asiento ni una cuenta nuevos: agrega **dos líneas al
+> asiento de la factura** —**Dr Caja/Banco** según `tipPaymentMethod` / **Cr Ingresos por
+> Ventas** (`SALES_REVENUE`)— por `tipAmount`, con descripción `Factura Venta <código> —
+> Propina`. La propina **no** es base de IVA, **no** toca CxC/ICE/IT/COGS ni el total de la factura,
+> y el asiento **cuadra** (`total + tipAmount`). **Anular** revierte el asiento completo (propina
+> incluida); la **NC no** revierte la propina. Ver §18 y
+> [cap. 13 §5.12](../user-manual/13-pos.md#512-propina-en-el-checkout-incremento-23-de-fase-2).
 
 ---
 
@@ -1748,6 +1913,17 @@ Bien: La NC de compra (ajuste POSTERIOR) ADICIONA al DÉBITO fiscal el 13%
      descuento en la misma hoja usa el crédito NETO directo (Art. 8, inc.
      a). En ventas es el espejo: la NC/devolución de venta RESTA del
      impuesto (Dr IVA — Crédito Fiscal) por Art. 8, inc. b.
+```
+
+### **❌ ERROR 6: Tratar la propina como base de IVA o como cobro de la factura**
+```
+Mal: Sumar la propina al total de la factura, a la base de IVA o a CxC, o
+     crearle un IncomingPayment / un asiento aparte.
+Bien: La propina es un ingreso aparte del total fiscal: dos líneas más en el
+      asiento de la factura (Dr Caja/Banco / Cr Ingresos por Ventas),
+      sin IVA, sin CxC y sin tocar paidAmount/balanceDue. Los pagos de la venta
+      siguen cubriendo exactamente el total de la factura. Anular la revierte;
+      la NC no. Ver §18.
 ```
 
 ---

@@ -258,7 +258,8 @@ permite **generar ajustes** si hace falta.
 > **Incrementos 1.1 «caja completa»**, **1.2-a «post-venta financiera»**, **1.2-b «post-venta
 > física y reembolsos»**, **1.3-a «cobro con pago parcial, crédito/fiado y QR»**, **1.3-b «cliente
 > y descuentos»**, **1.4 «terminal, roles y reportes»** (con el que se **cierra la Fase 1**) y el
-> **Incremento 2.1 de Fase 2 «venta en espera»** y el **2.2 «pedido y cotización desde el POS»**:
+> **Incremento 2.1 de Fase 2 «venta en espera»**, el **2.2 «pedido y cotización desde el POS»** y
+> el **2.3 «propina en el cobro»**:
 > **terminal con almacén, serie de facturación y formato de impresión** (opcionales, con
 > precedencia), **movimientos de caja** (incluido el **Reembolso de abono** en el
 > arqueo), **arqueo ciego**, **Corte X / Cierre Z** con movimientos y **reimpresión sellada**,
@@ -277,7 +278,11 @@ permite **generar ajustes** si hace falta.
 > cerrar caja **no la borra** (§5.3). El **pedido y la cotización desde el POS** (Incremento 2.2)
 > ya están **implementados**: se guardan con caja abierta y cliente obligatorio, pero **no mueven
 > la caja** (ni cobro, ni movimiento, ni arqueo); el cobro ocurre recién al **convertir a venta**
-> (§5.4). Quedan **fuera de esta edición (Fase 2 o límites
+> (§5.4). La **propina en el cobro** (Incremento 2.3) ya está **implementada**: se cobra **aparte**
+> del total de la factura con su **forma de pago** propia; la **propina en efectivo** entra al
+> cajón y al **esperado**, y el arqueo, el Corte X/Z y el Reporte de caja la publican aparte
+> (`tipsTotal`, `cashTips`, `totals.tips`, **Por método** y **Por cajero**); **Anular** la
+> revierte y la **NC no** (§5.5). Quedan **fuera de esta edición (Fase 2 o límites
 > declarados)**:
 > la devolución física de una **FRV** desde el POS (se registra en **Ventas → Devoluciones**), el
 > reembolso en **tarjeta**, la pantalla combinada de cambio/venta automática, y lo de **Fase 2**
@@ -337,7 +342,11 @@ permite **generar ajustes** si hace falta.
   del botón **Movimiento de caja** del POS); en una **cerrada** ofrece **Imprimir cierre (Z)** o
   **Reimprimir cierre (Z)** según si ya se imprimió, con **sello de reimpresión** desde la 2.ª
   impresión. Tras cerrar, se abre el detalle de la sesión. El **esperado en vivo** de una abierta
-  se ve en el Corte X, en el modal de cierre y en su detalle.
+  se ve en el Corte X, en el modal de cierre y en su detalle. Si hubo **propina**, el detalle
+  expone en su **API** `tipsTotal` (Σ de la propina de las facturas activas del turno) y
+  `cashTips` (Σ de la propina en efectivo) y el **desglose por método** incluye la propina en su
+  **Monto**; el **PDF del Corte X/Cierre Z** los imprime como **Propinas:** y **Propinas en
+  efectivo:**. La **pantalla** del detalle no tiene una fila «Propinas» aparte (§5.5).
 - **Reporte de caja:** en **Sesiones POS**, pestaña **Reporte de caja**, visible solo para quien
   tiene `pos:supervisor` o `*:*` (endpoint `GET /pos/reports/cash`). Filtros **Desde/Hasta**
   (día del tenant, por apertura de sesión, `to` inclusivo), **Sucursal**, **Terminal**, **Cajero**,
@@ -347,17 +356,20 @@ permite **generar ajustes** si hace falta.
   descuenta los reembolsos); exportación **CSV** y **PDF**, que reflejan los filtros vigentes.
   El filtro **Producto** acota las sesiones a las que tienen una factura activa con una línea de
   ese artículo: **Ventas totales** = facturas activas que lo contienen; **Efectivo** = sus cobros
-  `CASH` posteados; **Por método** = todos los cobros posteados de esas facturas; **Por producto**
+  `CASH` posteados **+ la propina en efectivo** de esas facturas; **Por método** = todos los
+  cobros posteados de esas facturas **+ la propina**; **Por producto**
   = solo la fila del artículo; **Movimientos** = los de esas sesiones; **Esperado/Contado/
   Diferencia** = de la **sesión completa** (con Producto, **Por producto** no tiene por qué igualar
   **Ventas totales**). **Sucursal** filtra por la sucursal **actual** del terminal de la sesión y
   **Estado de sesión** por `OPEN`/`CLOSED`; ambos restringen todas las secciones y conservan la
   fórmula (contado/diferencia solo de `CLOSED`; `CLOSED` con esperado persistido). **Por método**
-  agrupa los cobros de las ventas: efectivo, tarjeta, transferencia y
-  **QR**; el **abono del cliente** no crea un cobro nuevo y el **crédito (fiado)** no es un cobro,
+  agrupa los cobros de las ventas —efectivo, tarjeta, transferencia y **QR**— **más la propina en
+  el método de su forma de pago** (`Monto` = cobros + propina; en CSV/PDF/API, columna
+  **Propinas**); el **abono del cliente** no crea un cobro nuevo y el **crédito (fiado)** no es un cobro,
   así que ninguno de los dos aparece como método (su importe sí está en las ventas totales). El
-  **esperado** de caja sigue sumando **solo efectivo**: **QR**, transferencia, tarjeta, abono y
-  crédito no entran al cajón. **Límites:** no hay filtro dedicado por método de pago (el desglose
+  **esperado** de caja sigue sumando **solo efectivo** (cobros + **propina en efectivo**):
+  **QR**, transferencia, tarjeta, abono y crédito no entran al cajón. **Límites:** no hay filtro
+  dedicado por método de pago (el desglose
   **Por método** ya lo muestra) ni drill-down/reimpresión desde el reporte (para el detalle o el
   Z, abra la sesión en **Sesiones POS**).
 - **Arqueo ciego:** si está activo (Ajustes → POS, `Administración → Configuración →
@@ -446,6 +458,19 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
   (`priceOverrides`), **sin columnas nuevas** en la factura. Un **mismo supervisor** puede
   autorizar crédito, descuento y precio en la misma venta; si le falta un permiso, 403 nombrando el
   permiso. Detalle en [cap. 13 §5](13-pos.md#5-vender).
+- **Propina en el cobro (Incremento 2.3 de Fase 2):** en el checkout, el cajero registra la
+  **propina** como monto único (`tipAmount`, editable o botones **5 % / 10 % / 15 % / Sin
+  propina**) con su **forma de pago** (**Efectivo**, **Tarjeta**, **Transferencia** o **QR**) y el
+  resumen **Total venta / Propina / Total a pagar**. **Se cobra aparte del total de la factura**:
+  los pagos siguen cubriendo exactamente el total de la venta; la propina **no** crea un cobro ni
+  `PaymentReconciliation`, no mueve `paidAmount`/`balanceDue`/CxC y **no** integra la base de IVA
+  ni el total fiscal. No se admite en **ventas a crédito**, **facturas de reserva** ni **ventas
+  menores**. La **propina en efectivo** suma al **esperado**; la cobrada por tarjeta,
+  transferencia o **QR** se concilia por su método; la **API**, el **CSV** y el **PDF** la publican
+  aparte (`tipsTotal`/`cashTips`/`tips`); en la pantalla, el **Efectivo**, el **Esperado** y el
+  **Monto** por método ya la incluyen (sin fila/columna «Propinas» aparte). **Anular** la
+  revierte; la **NC no**. Detalle en
+  [cap. 13 §5.12](13-pos.md#512-propina-en-el-checkout-incremento-23-de-fase-2) y **§5.5**.
 - **QR:** método **QR** con **Referencia \*** obligatoria (N° de operación; se guarda **recortada**
   en el cobro; vacía o solo espacios se rechaza) y el aviso «QR: el POS registra el pago con su
   referencia; no hay integración bancaria ni
@@ -513,11 +538,13 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
   incluye los movimientos; **ambos** salen en el **formato del terminal** (**Rollo** o **Carta**;
   sin formato configurado, **rollo**), y la **reimpresión** desde la 2.ª impresión lleva sello
   (**REIMPRESIÓN N° … — fecha/hora — usuario**). El esperado de caja es **saldo inicial +
-  efectivo imputado a las ventas + ingresos − egresos − retiros − entregas − reembolsos de
+  efectivo imputado a las ventas + propina en efectivo + ingresos − egresos − retiros − entregas − reembolsos de
   abono** (solo movimientos posteados; los anulados no suman; no incluye tarjeta, transferencia,
   abono, **QR ni crédito (fiado)**). Un **Reembolso de abono** en efectivo **baja el esperado**;
   el reembolso por transferencia no afecta el arqueo. Las ventas totales son las no anuladas, sin
-  la consolidada de ventas menores.
+  la consolidada de ventas menores y **sin propina**. Si hubo **propina**, el **PDF** del X/Z
+  muestra **Propinas:** y **Propinas en efectivo:**, y el desglose agrega la columna **Propinas**
+  con el **Monto** = cobros + propina (§5.5).
 - **Contabilidad de los movimientos:** con contabilidad activa, cada movimiento exige cuenta de
   contrapartida y genera un asiento posteado (**Ingreso:** Dr Caja / Cr contrapartida;
   **Egreso/Retiro/Entrega:** Dr contrapartida / Cr Caja); si falta la cuenta o el mapeo de Caja,
@@ -571,6 +598,15 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 > autoriza (403); el cajero no lo fija por UI ni por API; la traza (precio original → autorizado, motivo y
 > autorizador) y la del descuento sobre el tope viven en `AuditLog` (sin columnas nuevas en la
 > factura) y **no cambian el asiento**.
+>
+> **Propina (2.3):** es un **ingreso de la empresa** (no un pasivo, no se reparte entre el
+> personal) y **se cobra aparte** del total de la factura: no integra `total`, `paidAmount`,
+> `balanceDue`, CxC, IVA ni `Ventas totales`. Solo la **propina en efectivo** entra al cajón y al
+> **esperado**; la de tarjeta, transferencia o **QR** se concilia por su método. **Anular** la
+> factura revierte la propina; la **NC no**. No se admite en **ventas a crédito**, **facturas de
+> reserva** ni **ventas menores**; no hay tope, motivo, propina por ítem, ajuste ni interruptor por
+> empresa; no se captura fuera del POS ni en pedidos/cotizaciones. Sin cuenta, `EntryType` ni mapeo
+> nuevos. Detalle en §5.5 y [cap. 13 §5.12](13-pos.md#512-propina-en-el-checkout-incremento-23-de-fase-2).
 >
 > **Cuentas del POS y una sola Caja por empresa:** la **Caja** del POS es el mapeo
 > `INCOMING_PAYMENT / CASH` (la misma cuenta que el modal muestra como «Cuenta de Caja»; no se
@@ -656,6 +692,78 @@ el pedido y la cotización no tocan la caja ni el arqueo; el cobro y la factura 
 
 ---
 
+### 5.5 Propina en la caja: arqueo, Corte X/Z y reporte de caja
+
+La **propina en el cobro** (Incremento 2.3 de Fase 2) se registra en el checkout del POS como un
+**importe único** (`tipAmount`) con su **forma de pago** (**Efectivo**, **Tarjeta**,
+**Transferencia** o **QR**) y **se cobra aparte del total de la factura**. Para la caja y la
+tesorería la regla es una sola: **la propina no es una venta ni un cobro**; se publica **aparte**
+y solo la **propina en efectivo** toca el cajón. El detalle operativo está en
+[cap. 13 §5.12](13-pos.md#512-propina-en-el-checkout-incremento-23-de-fase-2).
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿La propina entra en **Ventas totales** / `salesTotal`? | **No.** `totalSales`/`salesTotal` sigue siendo Σ `total` de las facturas activas, **sin** propina. La propina se publica aparte: `tipsTotal`/`cashTips` en la API del arqueo y `totals.tips`/`byCashier.tips`/`byMethod[].tips` en la API del reporte, además del **CSV** y del **PDF** |
+| ¿La propina cambia los pagos, la CxC o el saldo del socio? | **No.** Los pagos de la venta siguen cubriendo exactamente el total de la factura; la propina no crea `IncomingPayment` ni `PaymentReconciliation`, no mueve `paidAmount`/`balanceDue` ni la CxC, y **no** integra la base de IVA |
+| ¿Qué propina entra al **efectivo esperado**? | **Solo la propina en efectivo** (`cashTips`): `esperado = apertura + efectivo imputado + cashTips + movimientos netos`. La propina por **tarjeta**, **transferencia** o **QR** no toca el cajón y se concilia por su método |
+| ¿Qué pasa en el **Corte X / Cierre Z**? | El **PDF** muestra **Propinas:** y **Propinas en efectivo:** cuando las hubo, y el desglose agrega la columna **Propinas** (en rollo, **Prop.**) con el **Monto** = cobros + propina; el **efectivo esperado** ya incluye la propina en efectivo. En la **pantalla** del detalle/cierre no hay una fila «Propinas» aparte: el esperado y el **Monto** del desglose ya la incluyen |
+| ¿Qué pasa en el **Reporte de caja**? | `totals.tips` = Σ propina de las facturas activas del alcance; `byCashier.tips` por cajero; **Por método** suma la propina a su método (`byMethod[].tips`); **Efectivo** (`cashSales`) incluye `cashTips`; **Ventas totales** sigue sin propina. El **CSV** y el **PDF** muestran **Propinas** y agregan la columna **Propinas** en la tabla por cajero y en **Por método** (CSV `POR CAJERO`/`POR METODO`; PDF `POR MÉTODO`); la **pantalla** no tiene fila/columna «Propinas» aparte: el **Efectivo**, el **Esperado** y el **Monto** por método ya la incluyen |
+| ¿Dónde veo la propina **en pantalla**? | En las pantallas de **Sesiones POS** y del **Reporte de caja** no hay una fila/columna «Propinas»: el **efectivo esperado** (y el **Efectivo** del reporte) ya suman la propina en efectivo, **Ventas totales** no la incluye y el **Monto** por método la incluye. El detalle aparte (`tipsTotal`/`cashTips`/`tips`) se ve en el **PDF del Corte X/Cierre Z**, en el **CSV/PDF** del reporte y en la **API** |
+| ¿Qué pasa al **anular** la factura? | La factura queda **CANCELADA**, se revierte el asiento completo (incluida la propina) y la propina **deja de contar** en el arqueo y en el reporte (también la de efectivo) |
+| ¿Qué pasa con una **Nota de Crédito** (parcial o total, POS o Ventas)? | La **propina no se revierte**: sigue en la factura, en el arqueo y en el reporte. Solo la **anulación** la revierte |
+| ¿Hay un movimiento de caja o un asiento aparte por la propina? | **No.** La propina no crea un movimiento de caja; su asiento son **dos líneas dentro del asiento de la factura** (Dr cuenta de cobro del medio / Cr `SALES_REVENUE`), sin CxC, IVA, ICE ni COGS ([`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §18) |
+
+**Fórmulas (las mismas del arqueo)**
+
+- `tipsTotal` = Σ `tipAmount` de las **facturas activas** del turno (excluye anuladas y la
+  consolidada de ventas menores). En el JSON de la API, `tipsTotal` y `cashTips` viajan como
+  **cadena decimal** (Prisma `Decimal`).
+- `cashTips` = Σ `tipAmount` de las facturas activas con `tipPaymentMethod = CASH`.
+- **Efectivo imputado (`cashSales`)** = Σ líneas `CASH` de cobros `POSTED` sobre las facturas
+  activas **+ `cashTips`**.
+- **Esperado (`expectedBalance`)** = `apertura + cashSales + movimientos netos` (movimientos
+  `POSTED`; los `REVERSED` no suman). La propina en efectivo entra por `cashTips`.
+- **Desglose por método (`paymentBreakdown`)** = importe de **cobros + propinas** de cada método;
+  la propina se agrupa por su forma de pago: **Efectivo** (`CASH`), **Tarjeta** (`CARD`),
+  **Transferencia** (`BANK_TRANSFER`) o **QR** (`QR`). (En contabilidad, la tarjeta, la
+  transferencia y el QR se debitan a la cuenta de **Banco**; el efectivo, a **Caja**.)
+- **Reporte de caja:** `totals.tips`, `byCashier.tips`; `byMethod` con el importe de
+  `cobros + propinas` por método y `byMethod[].tips`; `cashSales` con `cashTips`; `salesTotal`
+  **sin** propina. El `expected` usa la fórmula de siempre (apertura + `cashSales` + movimientos
+  netos). En pantalla, la tabla **Por método** muestra **Monto** (cobros + propina) y **Por
+  cajero** **Efectivo** (con la propina en efectivo). La **Cantidad** de **Por método** suma las
+  líneas de cobro **más una por cada factura con propina** en ese medio (el `count` de la fila).
+- **Límite del reporte:** el arreglo `sessions[]` **no** agrega un campo `tips` por sesión; la
+  propina se publica en `totals.tips`, `byCashier[].tips` y `byMethod[].tips` (y en `sessions[]`
+  solo los datos de sesión de siempre). La propina por sesión sale del detalle/arqueo de la
+  sesión.
+
+**Ejemplo**
+
+- Saldo inicial: **Bs 100,00**.
+- Ventas del turno: **Bs 200,00**, cobradas **Bs 150,00 en efectivo** y **Bs 50,00 con tarjeta**.
+- Propina del turno: **Bs 20,00 en efectivo** (de una venta; no cambia **Ventas totales** ni los
+  cobros).
+- Movimientos: **Ingreso** Bs 50,00; **Egreso** Bs 20,00; **Reembolso de abono** Bs 30,00
+  (neto +Bs 0,00 = 50 − 20 − 30).
+- **Ventas totales** = Bs 200,00; **Propinas** = Bs 20,00; **Propinas en efectivo** = Bs 20,00
+  (en el **PDF** del X/Z y en el **CSV/PDF/API** del reporte).
+- **Efectivo esperado** = 100,00 + 150,00 + 20,00 + 50,00 − 20,00 − 30,00 = **Bs 270,00** (no
+  suma los Bs 50,00 de tarjeta).
+- **Desglose por método:** efectivo Bs 170,00 (150,00 de cobros + 20,00 de propina); tarjeta
+  Bs 50,00. En pantalla, la columna **Monto** muestra esos importes (con la propina incluida).
+- Si la propina de Bs 20,00 se hubiera cobrado con **Tarjeta**: **Propinas** = Bs 20,00,
+  **en efectivo** = Bs 0,00, **Efectivo esperado** = Bs 250,00 y **Tarjeta** = Bs 70,00.
+- Si la factura con la propina en efectivo se **anula**: **Ventas totales**, **Propinas** y
+  **en efectivo** bajan; el esperado deja de incluir esos Bs 20,00.
+
+**Error típico:** sumar la propina a **Ventas totales** o esperar que la propina por **tarjeta**
+o **QR** infle el cajón. No: la propina va **aparte** (`tipsTotal`/`cashTips`/`tips` en PDF, CSV
+y API), y solo la **efectivo** entra al esperado. Tampoco la revierte una **NC**: para devolver
+la propina hay que **anular** la factura.
+
+---
+
 ## 6. Errores típicos y qué hacer
 
 | Mensaje / síntoma | Causa | Qué hacer |
@@ -707,6 +815,11 @@ el pedido y la cotización no tocan la caja ni el arqueo; el cobro y la factura 
 | No se puede cobrar un **anticipo** ni parte del pedido/cotización desde el POS | Límite declarado de 2.2: el pedido y la cotización no registran pagos ni consumen abono; el cobro (total o parcial, con crédito o abono) es al **convertir a venta** en el POS. | Convierta el pedido o la cotización a venta y cobre en el checkout con los medios de siempre; el crédito deja saldo en CxC como cualquier venta. |
 | «Solo un supervisor puede ver las ventas en espera de otros cajeros.» (403) / «La venta en espera pertenece a otro cajero: solo un supervisor puede operarla.» (403) | Se activó «Ver de otros cajeros» sin `pos:supervisor`, o se intentó operar la venta en espera de otro cajero sin ser supervisor. | Use un usuario `POS_SUPERVISOR` o un administrador `*:*`; el cajero ve, retoma y descarta solo las suyas de la terminal actual. |
 | Cerré caja y no encuentro las ventas en espera de otro turno | La venta en espera pertenece a su **terminal y al cajero** que la aparcó; solo la ve, retoma o descarta ese cajero o un **supervisor** de la misma terminal. | Consulte con el cajero que la aparcó o con un `POS_SUPERVISOR`; no se ve desde otra terminal. |
+| La **propina en efectivo** no está en el esperado o el arqueo no cuadra por la propina | El **efectivo esperado** sí incluye la propina en efectivo (`cashTips`); la de **tarjeta**, **transferencia** o **QR** no entra al cajón. La propina de una factura **anulada** deja de contar. | Revise la **forma de pago de la propina** y que la factura esté **activa**; el **PDF del Corte X/Z** muestra **Propinas:** y **Propinas en efectivo:**, y la API del detalle publica `tipsTotal`/`cashTips`; en pantalla el esperado y el **Monto** del desglose ya la incluyen (§5.5). |
+| La propina no aparece en **Ventas totales** o en `salesTotal` | Es el comportamiento esperado: **Ventas totales** es Σ `total` **sin** propina; la propina se publica aparte (`tipsTotal`/`cashTips` en la API del arqueo; `totals.tips`/`byCashier.tips` en la del reporte) y en **Por método** (CSV/PDF/API). | Mire **Propinas** en el **PDF del Corte X/Z** o en el **CSV/PDF/API** del reporte; en pantalla, el **Efectivo** y el **Monto** por método ya la incluyen (§5.5). |
+| La **NC** no revirtió la propina; o al anular una factura con propina el esperado bajó | Es el comportamiento esperado: la **NC no revierte la propina** (solo la anulación); la **anulación** revierte el asiento completo y saca la factura del arqueo, incluida la propina en efectivo. | Si corresponde devolver la propina, **anule** la factura (dentro del plazo, con supervisor). Al anular, verifique que la propina ya no figure en **Propinas** del PDF/CSV/API (§5.5). |
+| No se puede registrar la propina en una venta a **crédito**, **reserva** o **venta menor** | Está **prohibida** en los tres casos: el checkout deshabilita el bloque con el motivo y el backend responde 400 («La propina no se admite en ventas a crédito.» / «…en facturas de reserva.» / «…en ventas menores.»). | Quite la propina o la restricción; complete la venta sin propina (cap. 13 §5.12). |
+| Al cobrar una propina con **tarjeta**, **transferencia** o **QR** el asiento falla | Falta el mapeo de **Banco** (`INCOMING_PAYMENT / BANK`), que usan la tarjeta, la transferencia y el QR (la propina en efectivo usa `INCOMING_PAYMENT / CASH`). La propina se debita a la cuenta de cobro de su forma de pago. | Configure la fila del mapeo que falte en **Configuración → Mapeos contables**; el detalle está en [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §18. |
 
 ---
 
@@ -725,7 +838,12 @@ el pedido y la cotización no tocan la caja ni el arqueo; el cobro y la factura 
     que, con contabilidad activa, el modal de movimiento muestre la **Cuenta de Caja**. Las
     **ventas en espera** del POS **no se suman** al arqueo, a las ventas ni al reporte, y cerrar
     caja **no las borra**: si el turno cierra con ventas en espera, quedan para el siguiente turno
-    de la terminal (cap. 13 §5.10).
+    de la terminal (cap. 13 §5.10). Si hubo **propina**, verifique en el **PDF del Z** que
+    **Propinas:** y **Propinas en efectivo:** cuadren con el esperado (la propina en efectivo
+    suma; la de tarjeta/transferencia/QR no) y que **Ventas totales** no la incluya; el
+    **CSV/PDF/API** del reporte de caja publica `totals.tips` y la propina en **Por método**
+    (§5.5). En pantalla no hay fila/columna «Propinas» aparte: el **Efectivo**, el **Esperado** y
+    el **Monto** por método ya la incluyen.
 6. **Diferencia de cambio**: revaluación de fin de período ejecutada y revisada (si aplica).
 7. Saldos de bancos y caja contra el **Balance de comprobación** (cap. 11).
 

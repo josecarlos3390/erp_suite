@@ -6,7 +6,7 @@
 > **1.2-b «post-venta física y reembolsos»**, **1.3-a «cobro con pago parcial, crédito/fiado y
 > QR»**, **1.3-b «cliente y descuentos»** y **1.4 «terminal, roles y reportes»** (que **cierra la
 > Fase 1**) del POS genérico estándar, y los **Incrementos 2.1 «venta en espera»** y **2.2
-> «pedido y cotización desde el POS»** de Fase 2:
+> «pedido y cotización desde el POS»** y **2.3 «propina en el cobro»** de Fase 2:
 > **movimientos de caja** (incluido el **Reembolso de abono**
 > en el arqueo), **arqueo ciego**, **Corte X / Cierre Z** con reimpresión sellada, **Reporte de
 > caja** para supervisores (con filtros de **sucursal**, **estado de sesión** y **producto**),
@@ -18,7 +18,11 @@
 > configurable; sin factura, stock, caja ni asiento hasta completar la venta), y **tomar un pedido o
 > una cotización en el mostrador** (modos **«Vender» / «Pedido» / «Cotización»**, guardar con nota y
 > validez, lista **«Pedidos y cotizaciones»**, convertir a venta o a pedido e imprimir; **sin
-> factura, stock, caja ni asiento** hasta convertir a venta). El **terminal** puede traer configurados **almacén**, **serie de
+> factura, stock, caja ni asiento** hasta convertir a venta), y **cobrar la propina** en el checkout
+> (monto editable o botones **5 % / 10 % / 15 % / Sin propina**, **forma de pago de la propina**
+> **Efectivo / Tarjeta / Transferencia / QR**, **Total venta / Propina / Total a pagar**; se cobra
+> **aparte** de la venta y no se admite en ventas a crédito, reservas ni ventas menores; §4.9).
+> El **terminal** puede traer configurados **almacén**, **serie de
 > facturación** y **formato de impresión**; para el cajero son **transparentes**: el POS usa lo
 > que administración definió (§1 y §13). **Antes de la Fase 2** se agregaron dos habilitadores: la
 > **Cuenta de Caja** visible en el modal de movimiento (mapeo `INCOMING_PAYMENT / CASH`; el POS no
@@ -27,7 +31,8 @@
 > desde el POS (se registra en **Ventas → Devoluciones**), reembolso en **tarjeta**, pantalla
 > combinada de cambio/venta automática, integración bancaria del QR y lo previsto para **Fase 2**
 > que falta (offline, ESC/POS + cajón, lealtad/cupones, multi-moneda, QR bancario,
-> e-facturación, verticales). El POS tampoco cobra el saldo de una factura con crédito ni crea
+> e-facturación, verticales). La **propina no se reparte** entre el personal ni tiene tope, motivo,
+> propina por ítem ni interruptor por empresa. El POS tampoco cobra el saldo de una factura con crédito ni crea
 > anticipos nuevos; el **pedido y la cotización** no admiten cobro ni anticipo en el mostrador (el
 > cobro es al convertirlos a venta), no se editan desde el POS y no hay conversión parcial.
 >
@@ -101,6 +106,10 @@ Con la caja abierta ya puede **vender** (§3), **guardar un pedido o una cotizac
    - Agregue el o los **medios de pago** (ver §4): efectivo, tarjeta, transferencia, **QR**,
      **abono del cliente** o **crédito (fiado)**. Puede cobrar una **parte** y dejar el resto a
      crédito; el checkout muestra **Total**, **Pagado**, **A crédito** y **Restante**.
+   - Si el cliente deja **propina**, complétela en el bloque **Propina** (§4.9): monto editable o
+     botones **5 % / 10 % / 15 % / Sin propina**, **Forma de pago de la propina** y **Total a
+     pagar**. La propina se cobra **aparte** de la venta: no cambia **Pagado**, **A crédito**,
+     **Restante** ni el vuelto.
 5. Pulse **Completar Venta**. Si todo está bien, aparece **¡Venta Exitosa!** con el código. Pulse
    **Imprimir ticket** para abrir el PDF del ticket (en el **formato de su terminal**: **Rollo** o
    **Carta**; si el terminal no tiene formato configurado, **rollo**) y luego **Nueva Venta**.
@@ -119,13 +128,18 @@ Con la caja abierta ya puede **vender** (§3), **guardar un pedido o una cotizac
 
 ---
 
-## 4. Cobrar: efectivo, mixto, pago parcial, crédito y QR
+## 4. Cobrar: efectivo, mixto, pago parcial, crédito, QR y propina
 
 En **Finalizar Venta** el checkout muestra siempre cuatro totales: **Total**, **Pagado**, **A
 crédito** y **Restante**. **Pagado** es lo que el cliente paga con medios que mueven dinero
 (efectivo, tarjeta, transferencia, QR y abono); **A crédito** es lo que queda fiado; **Restante**
 es lo que falta. **Completar Venta** se habilita recién cuando **Pagado + A crédito = Total**; si
 falta verá «Faltan Bs X por cobrar o asignar a crédito.» y si se pasa, «El pago excede el total.».
+
+> **La propina no es un pago de la venta.** El bloque **Propina** (§4.9) se agrega **aparte**: los
+> **Métodos de Pago** siguen cubriendo **exactamente el Total** y la propina se suma en **Total a
+> pagar** (`Total + Propina`). No agregue la propina como una fila de pago ni sume la propina al
+> **Monto** de un medio.
 
 Los botones para agregar medios son **Efectivo**, **Tarjeta**, **Transferencia**, **QR** (si está
 permitido), **Abono del cliente** (si el cliente tiene abonos con saldo) y **Crédito (fiado)**
@@ -386,6 +400,121 @@ Pasa cuando la operación necesita una autorización que usted no tiene. **A qui
 | «La línea … pide un precio manual sin motivo…» | Complete **Motivo del precio manual** en «Cambiar precio (supervisor)». |
 | «La línea … pide un precio manual y su usuario no es supervisor (pos:supervisor + sales:price-override)…» / «El supervisor no tiene permiso para autorizar precios manuales (sales:price-override).» | El precio manual lo autoriza un supervisor con **`pos:supervisor` + `sales:price-override`** (o un administrador): llámelo; un vendedor con solo `sales:price-override` no autoriza. No intente fijar el precio con su usuario. |
 | No aparece **«+ Nuevo cliente»** / no deja crear el cliente | Su usuario no tiene `pos:create` (el cajero lo tiene): pida el rol. El alta rápida no necesita permiso de socios. |
+
+---
+
+### 4.9 Propina en el cobro
+
+**Qué es.** La **propina** es lo que el cliente deja al personal. Se registra en el checkout como
+un **monto único** (por defecto 0), con su **forma de pago** (**Efectivo**, **Tarjeta**,
+**Transferencia** o **QR**), y **se cobra aparte del total de la venta**: el cliente paga
+`Total + Propina`. La propina **no** es un método de pago de la venta: los **Métodos de Pago**
+siguen cubriendo **exactamente el Total** (`Pagado + A crédito = Total`); no agregue la propina al
+**Monto** de un medio ni al **Recibido**. Es **ingreso de la empresa** (no se reparte entre el
+personal) y se guarda en la misma factura.
+
+**Paso a paso**
+
+1. En **Finalizar Venta**, arme primero los **Métodos de Pago** hasta que **Pagado + A crédito =
+   Total** (como siempre, §4).
+2. En el bloque **Propina**, pulse un botón rápido **5 %**, **10 %** o **15 %** —calculan sobre el
+   **Total venta** (`round(total × %, 2)`)— o escriba el **monto en Bs** a mano; **Sin propina**
+   lo deja en **0**. El monto se puede corregir después.
+3. Con propina mayor que 0, elija **Forma de pago de la propina**: **Efectivo** (por defecto),
+   **Tarjeta**, **Transferencia** o **QR**. La propina **no pide una referencia propia** (no crea
+   un cobro): la **Referencia** es la del pago de la venta si se cobra por tarjeta, transferencia
+   o **QR** (en QR es obligatoria).
+4. Revise el resumen: **Total venta** (la venta, sin propina), **Propina** y **Total a pagar**
+   (`Total venta + Propina`). Verá el aviso
+   **«La propina se cobra aparte del total de la venta y se registra con su forma de pago.»**; si
+   eligió **Efectivo**, también **«Recibes Bs X de propina en efectivo.»**. Bajo el aviso se
+   recuerda: **«Los pagos de la venta siguen cubriendo el total de la venta; el vuelto no cambia.»**.
+5. Pulse **Completar Venta**. Se abre **¡Venta Exitosa!** con el código y el **total de la venta**
+   (sin propina). Si hubo propina, el **ticket/PDF** la imprime aparte y el modal **Devolver /
+   Acreditar** (post-venta) muestra **Propina** y **Total a pagar** (§4.9, «Qué se imprime»).
+6. Si la venta falla por la propina (por ejemplo, la forma de pago no es válida), el popup muestra
+   el mensaje del servidor, el checkout sigue **abierto** y el carrito **intacto**; corrija la
+   propina y reintente.
+
+> **La propina no cambia el vuelto ni el cuadre de pagos.** **Recibido** y **Cambio** se calculan
+> contra el **Monto** del medio de pago de la venta; el **Total a pagar** solo agrega la propina.
+> La propina arranca en **0** y **Efectivo** cada vez que se abre **Finalizar Venta**, al
+> **completar** la venta o pulsar **Nueva Venta**, al **vaciar** el carrito, al **cambiar de
+> modo** (**Pedido** / **Cotización**), al **aparcar** una venta, al **cargar un pedido** y al
+> **repetir una venta**. La venta en espera y el pedido/cotización no guardan propina.
+
+**Cuándo no se admite**
+
+| Situación | Lo que verá (bloque deshabilitado con el motivo; el backend responde 400) |
+|---|---|
+| La venta tiene **algún pago a crédito (fiado)**, aunque sea parcial | **«La propina no se admite en ventas a crédito.»** |
+| La factura es **de reserva** (**Factura con entrega pendiente**) | **«La propina no se admite en facturas de reserva.»** |
+| Es una **venta menor** (Art. 16) | **«La propina no se admite en ventas menores.»** |
+
+- **Sin tope ni motivo:** no hay un máximo ni un motivo que escribir; no hay propina **por
+  ítem** (es un monto único sobre el total).
+- **El Abono del cliente no es crédito:** una venta pagada con **Abono del cliente** (y, si queda
+  saldo, con efectivo u otro medio) **sí** admite propina; solo el pago **Crédito (fiado)** la
+  prohíbe.
+- **Sin propina en pedidos ni cotizaciones** (no cobran; la propina se registra al convertirlos a
+  venta) ni **fuera del POS** (**Ventas** no la captura).
+- **Validaciones:** el monto debe ser **≥ 0** con hasta **2 decimales**, y la **forma de pago** es
+  obligatoria cuando la propina es mayor que 0. Si la propina es 0, el método no importa.
+- **Prohibiciones:** si ve el bloque deshabilitado, quite la propina (o el pago a crédito / la
+  reserva / la venta menor) y complete la venta sin propina. **No es un permiso**: la propina la
+  registra el cajero con `pos:create`.
+
+**Qué se imprime**
+
+- Con propina mayor que 0, el **ticket/PDF** (carta y rollo) muestra **«Propina:»** y **«Total a
+  pagar:»** (`total + propina`) **aparte** del total fiscal: la factura sigue teniendo el **total
+  de la venta** y la propina **no** integra la base de IVA.
+- Sin propina, el ticket/PDF se ve **igual que antes**.
+- El **PDF** del **Corte X / Cierre Z** muestra **Propinas:** y **Propinas en efectivo:** cuando la
+  hubo (y la columna **Propinas** del desglose); el **Reporte de caja** (solo supervisor) la
+  publica aparte en su **CSV/PDF/API** y en **Por método**. En las pantallas de sesiones/reporte
+  no hay fila/columna «Propinas» aparte: el **Efectivo**, el **Esperado** y el **Monto** ya la
+  incluyen.
+
+**Anular vs Nota de Crédito**
+
+| Corrección | ¿Revierte la propina? | Qué hacer |
+|---|---|---|
+| **Anular** la factura (dentro del plazo, con **supervisor**; §8) | **Sí** | La anulación revierte el asiento completo (incluida la propina) y los cobros aplicados; la factura queda **CANCELADA** y la propina en efectivo **deja de contar** en el arqueo. |
+| **Devolver / Acreditar** (NC parcial o total; §9) | **No** | La NC acredita la venta (importes, IVA y CxC) pero la **propina sigue** en la factura, en el arqueo y en el reporte. Solo **Anular** la revierte. |
+
+> **Regla de oro:** la propina corresponde al servicio ya prestado. Si el cliente devuelve la
+> compra y hay que devolver **también** la propina, corresponde **Anular** (si está dentro del
+> plazo); la **Nota de Crédito no la devuelve**.
+
+**Arqueo y cierre de caja**
+
+- La **propina en efectivo** **entra al cajón** y al **efectivo esperado**; la cobrada con
+  **Tarjeta**, **Transferencia** o **QR** **no** entra al cajón y se concilia por su método.
+- En el **PDF** del **Corte X** y del **Cierre Z** verá **Propinas:** y **Propinas en efectivo:**
+  (y la columna **Propinas** del desglose); el **desglose por método** incluye la propina en su
+  método. En la **pantalla** del detalle/cierre no hay una fila «Propinas» aparte: el **efectivo
+  esperado** y el **Monto** del desglose ya la incluyen. **Ventas totales** sigue siendo el total
+  de las ventas **sin** propina.
+- Al **cerrar** (§13), si hay propina en efectivo, verifique en el **PDF del Z** que figure en
+  **Propinas en efectivo:** y que el **esperado** la incluya. Si la diferencia no es cero y
+  sospecha de la propina, revise que la factura con propina esté **activa** (no anulada) y que su
+  **forma de pago** sea la correcta.
+
+**Errores comunes de propina**
+
+| Lo que ve | Qué hacer |
+|---|---|
+| «La propina no se admite en ventas a crédito.» | Hay una fila de **Crédito (fiado)**: quite la propina o cubra la venta con medios reales (sin crédito). |
+| «La propina no se admite en facturas de reserva.» | La factura es **con entrega pendiente**: quite la propina o elija **Factura directa** si corresponde. |
+| «La propina no se admite en ventas menores.» | Es una **venta menor** (cliente genérico y total bajo el umbral): cobre sin propina o use una factura normal. |
+| «La propina (tipAmount) debe ser un número mayor o igual a cero.» / «La propina no puede tener más de dos decimales.» (mismo literal en el campo y en el backend) | Corrija el monto: número ≥ 0 con hasta dos decimales. |
+| «La propina requiere indicar la forma de pago (cash, card, transfer o qr).» / «La forma de pago de la propina no es válida: use cash, card, transfer o qr.» (mismo literal en pantalla y en el backend) | Elija **Efectivo**, **Tarjeta**, **Transferencia** o **QR** con la propina mayor que 0 (por API, `cash`/`card`/`transfer`/`qr`). |
+| La **propina en efectivo** no está en el esperado | Verifique que la **forma de pago de la propina** sea **Efectivo** y que la factura esté **activa** (no anulada); la de tarjeta/transferencia/QR no suma al cajón. El **PDF del X/Z** muestra **Propinas:** y **Propinas en efectivo:**; en pantalla el esperado y el **Monto** del desglose ya la incluyen. |
+| La **NC** no devolvió la propina | Es el comportamiento esperado: la NC no revierte la propina; si corresponde devolverla, **Anule** la factura (con supervisor, dentro del plazo). |
+
+> Manual completo: [cap. 13 §5.12 — Propina en el checkout](../user-manual/13-pos.md#512-propina-en-el-checkout-incremento-23-de-fase-2)
+> y [cap. 10 §5.5 — Propina en la caja](../user-manual/10-tesoreria.md#55-propina-en-la-caja-arqueo-corte-xz-y-reporte-de-caja).
 
 ---
 
@@ -710,10 +839,14 @@ En los tres casos, refresque la lista y vuelva a armar el carrito si aún lo nec
   el POS la anulación revierte primero los cobros aplicados a la factura. Si la venta se cobró en
   una **sesión ya cerrada**, el efectivo que devuelva al cliente no entra solo en el esperado de
   la sesión abierta: avise al supervisor y anótelo en el cierre.
+  Si la factura llevó **propina**, la anulación revierte el asiento **completo** (incluida la
+  propina) y los cobros; la factura queda **CANCELADA** y la propina en efectivo deja de contar
+  en el arqueo y en el reporte (§4.9).
 - **Devolver / Acreditar (Nota de Crédito parcial):** si el cliente devuelve o reclama una compra
   y la factura está **fuera del plazo de anulación**, use **Devolver / Acreditar** con el
   supervisor. Elegir líneas y cantidades, motivo, **si la mercadería vuelve o no al stock**
-  (**«Reingresar al stock»**), supervisor y saldo a favor: todo está en **§9**.
+  (**«Reingresar al stock»**), supervisor y saldo a favor: todo está en **§9**. La NC **no
+  revierte la propina**: si hay que devolverla, corresponde **Anular** la factura (§4.9).
 - **Cambio:** desde el POS es **asistido**: acredite lo devuelto y pulse **Iniciar cambio (nueva
   venta)**; luego cobre la venta nueva con **Abono del cliente** y la diferencia (§9). No hay
   una pantalla combinada que calcule la diferencia ni una venta automática.
@@ -748,6 +881,10 @@ En los tres casos, refresque la lista y vuelva a armar el carrito si aún lo nec
 > **Ver/Imprimir**, y si el modal se abre igual queda en **No se puede acreditar** con el motivo
 > («La factura está anulada: no se puede emitir una nota de crédito.»), aunque su fecha caiga
 > dentro del plazo de anulación.
+>
+> **La NC no devuelve la propina.** Acredita importes, IVA y CxC de la venta, pero la propina
+> (si la hubo) **sigue** en la factura, en el arqueo y en el reporte. La propina solo se revierte
+> **anulando** la factura (§4.9, §8).
 
 **Cómo acreditar (Devolver / Acreditar)**
 
@@ -952,6 +1089,9 @@ si hace falta, registre uno nuevo correcto.
   caja** (por tipo y neto) y el **desglose por método de pago**. En contado y diferencia verá
   **«—»**, porque todavía no cerró. El PDF sale en el **formato de su terminal** (**Rollo** o
   **Carta**; si el terminal no tiene formato configurado, **rollo**).
+- Si hubo **propina**, el PDF muestra **Propinas** (total y en efectivo) y el **desglose por
+  método** la incluye en su método; el **efectivo esperado** ya incluye la propina en efectivo
+  (§4.9).
 - Puede repetirlo las veces que necesite. El Corte X **no** lleva sello.
 - Con **arqueo ciego** activo y si usted no es supervisor, el Corte X oculta el esperado y el
   desglose, y muestra la nota «Arqueo ciego: el esperado se publica al cerrar». El supervisor ve
@@ -975,7 +1115,8 @@ Es una opción que activa el administrador en **Administración → Configuraci�
   por método de pago**; sí verá **Ventas totales**, **Saldo final contado: —** y los
   **movimientos de caja** (incluido **Reembolso de abono**).
 - En el **Corte X** no verá el esperado ni el desglose, pero **sí los movimientos de caja**
-  (incluido **Reembolso de abono**).
+  (incluido **Reembolso de abono**) y las **Propinas** (total y en efectivo), igual que
+  **Ventas totales** (§4.9).
 - En el **modal de cierre**, el bloque de arqueo solo le pedirá **Efectivo contado** y mostrará el
   aviso de arqueo ciego.
 - El **supervisor** sí ve todo. El **Reporte de caja** es solo para supervisores: **usted no ve la
@@ -1010,14 +1151,20 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 6. Revise el **esperado** y la **vista previa de la diferencia**:
    - **Diferencia = contado − esperado.** Si contó más, es sobrante; si contó menos, es faltante.
    - El esperado es **saldo inicial + lo cobrado en efectivo de las ventas + ingresos − egresos −
-     retiros − entregas − reembolsos de abono** (solo movimientos vigentes). La tarjeta, la
-     transferencia, el **QR**, el abono y el **crédito (fiado)** **no** entran al cajón; los
-     movimientos anulados no suman.
+      retiros − entregas − reembolsos de abono + la propina en efectivo** (solo movimientos
+      vigentes). La tarjeta, la
+      transferencia, el **QR**, el abono y el **crédito (fiado)** **no** entran al cajón; los
+      movimientos anulados no suman.
    - Con **arqueo ciego** activo y si usted no es supervisor, el modal le pedirá solo **Efectivo
      contado** y mostrará el aviso; el esperado y la diferencia se publican al cerrar.
    - Si devolvió un abono **en efectivo** con caja abierta, esa salida **ya está** en el esperado
      como **Reembolso de abono** (`REFUND`). Si devolvió por **Transferencia**, no hay movimiento
      ni efecto en el arqueo.
+   - Si hubo **propina**, el **PDF del Z** muestra **Propinas:** y **Propinas en efectivo:**. La
+     **propina en efectivo** ya está en el esperado; la de **tarjeta**, **transferencia** o
+     **QR** no entra al cajón y se concilia por su método. **Ventas totales** no incluye la
+     propina (§4.9). En la **pantalla** del detalle/cierre no hay una fila «Propinas» aparte: el
+     esperado y el **Monto** del desglose ya la incluyen.
 7. Si la diferencia no es cero, busque la causa antes de cerrar (vuelto, conteo, cobro no
    registrado, movimiento faltante, reembolso de abono en efectivo no registrado) y anótela para
    el supervisor.
@@ -1124,6 +1271,12 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 | No se abre el PDF/ticket | Permita ventanas emergentes para el dominio del ERP y reintente. |
 | No aparece **Corte X** | No hay caja abierta en la terminal; abra caja. |
 | La diferencia de caja no cuadra tras **Devolver abono** en efectivo (el reembolso en efectivo **sí** baja el esperado como **Reembolso de abono**; si no figura, pudo hacerse por **Transferencia**, sin caja abierta o desde **Tesorería**) | Revise el destino y la sesión: en efectivo debe figurar el `REFUND` en el detalle/X/Z; si falta, avise al supervisor. Un `REFUND` no se anula desde caja. |
+| «La propina no se admite en ventas a crédito.» / «La propina no se admite en facturas de reserva.» / «La propina no se admite en ventas menores.» | Quite la propina o la restricción (crédito, reserva o venta menor): el checkout deshabilita el bloque con el motivo y el backend rechaza la solicitud; complete la venta sin propina (§4.9). |
+| «La propina (tipAmount) debe ser un número mayor o igual a cero.» / «La propina no puede tener más de dos decimales.» / «La propina requiere indicar la forma de pago (cash, card, transfer o qr).» / «La forma de pago de la propina no es válida: use cash, card, transfer o qr.» — **mismos literales en pantalla y en el backend** | Corrija el monto (≥ 0, hasta dos decimales) o elija **Efectivo / Tarjeta / Transferencia / QR** cuando la propina es mayor que 0 (§4.9). |
+| No aparece el bloque **Propina** o está deshabilitado | Hay una venta a **crédito**, una **factura de reserva** o una **venta menor** (el motivo se muestra con el bloque); no es un permiso (§4.9). |
+| La **propina en efectivo** no está en el esperado / la diferencia no cuadra por la propina | Revise que la **forma de pago de la propina** sea **Efectivo** y que la factura esté **activa** (no anulada): la propina en efectivo suma al esperado; la de tarjeta/transferencia/QR no entra al cajón. El **PDF del Corte X/Z** muestra **Propinas:** y **Propinas en efectivo:**, y la API del detalle publica `tipsTotal`/`cashTips`; en la pantalla del reporte no hay fila/columna «Propinas» aparte, pero el **Efectivo**, el **Esperado** y el **Monto** por método ya la incluyen (§4.9, §13). |
+| La **NC** no revirtió la propina | Es el comportamiento esperado: la Nota de Crédito **no** revierte la propina; si corresponde devolverla, **Anule** la factura con supervisor (dentro del plazo) (§4.9, §8, §9). |
+| La propina no aparece en **Ventas totales** del corte/reporte | Es el comportamiento esperado: **Ventas totales** no incluye la propina; se muestra aparte en **Propinas** (PDF/CSV/API) y en **Por método** (`Monto` = cobros + propina; en CSV/PDF/API, columna **Propinas**) (§4.9, §11). |
 
 ---
 
@@ -1160,8 +1313,10 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 - **Al cerrar:** revise los movimientos (incluidos los **reembolsos de abono**), cuente el
   efectivo (sin ver el esperado si hay **arqueo ciego**), consolide ventas menores si aplica,
   registre el contado, revise la diferencia e imprima el **Z** (en el **formato del terminal** o,
-  si no tiene, rollo). Recuerde que las ventas con **crédito (fiado)** quedan **Abiertas** con
-  saldo en CxC y que las de **QR** están en el desglose por método, no en el cajón. Si necesita
+  si no tiene, rollo). Recuerde que las **propinas** se muestran aparte en el **PDF** (**Propinas:**
+  y **Propinas en efectivo:**) y que la **propina en efectivo** suma al esperado; que las ventas con **crédito
+  (fiado)** quedan **Abiertas** con saldo en CxC; y que las de **QR** están en el desglose por
+  método, no en el cajón. Si necesita
   una copia, use **Reimprimir cierre (Z)** (con sello). Las **ventas en espera** no se suman al
   arqueo ni al reporte y **no se borran** al cerrar: quedan para el próximo turno de la misma
   terminal (§7). Los **pedidos y cotizaciones del POS** tampoco se suman al arqueo ni al reporte
@@ -1171,13 +1326,15 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 
 *Guía de Fase 0, Incrementos 1.1 «caja completa», 1.2-a «post-venta financiera», 1.2-b
 «post-venta física y reembolsos», 1.3-a «cobro con pago parcial, crédito/fiado y QR», 1.3-b
-«cliente y descuentos», 1.4 «terminal, roles y reportes» y **2.1 «venta en espera»** y **2.2
-«pedido y cotización desde el POS»** de Fase 2.
-Con el 1.4 la **Fase 1** queda cerrada y la **Fase 2 está en curso** (2.1 y 2.2 implementados). **Antes de
+«cliente y descuentos», 1.4 «terminal, roles y reportes» y **2.1 «venta en espera»**, **2.2
+«pedido y cotización desde el POS»** y **2.3 «propina en el cobro»** de Fase 2.
+Con el 1.4 la **Fase 1** queda cerrada y la **Fase 2 está en curso** (2.1, 2.2 y 2.3 implementados). **Antes de
 la Fase 2** se agregaron dos habilitadores (no son un incremento de Fase 1): la **Cuenta de Caja**
 visible en el modal de movimiento (mapeo `INCOMING_PAYMENT / CASH`) y la **autorización de
 excepciones solo por supervisor**. Lo que aún no está: devolución física de una **FRV** desde el
 POS (se registra en Ventas → Devoluciones), reembolso en **tarjeta** desde el POS, pantalla
 combinada de cambio/venta automática, integración bancaria del QR y el resto de **Fase 2**
-(offline, ESC/POS + cajón, lealtad/cupones, multi-moneda, QR bancario, e-facturación, verticales);
-el Reporte de caja sigue siendo solo de supervisor; está planificado y no disponible.*
+(offline, ESC/POS + cajón, lealtad/cupones, multi-moneda, QR bancario, e-facturación, verticales)
+siguen planificados y no disponibles. Límites de la propina: no se reparte entre el personal ni
+tiene tope, motivo, propina por ítem ni interruptor por empresa; la **NC no revierte la propina**
+(solo la anulación). El Reporte de caja sigue siendo solo de supervisor.*
