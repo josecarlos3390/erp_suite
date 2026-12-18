@@ -105,6 +105,13 @@
 > ni COGS; **no** integra la base de IVA ni el total de la venta; **no** crea cuenta, `EntryType` ni
 > mapeo nuevo. La **anulación** revierte el asiento completo (propina incluida); la **NC no
 > revierte** la propina. Ver **§18**.
+>
+> **Impresión y cajón (Incremento 2.4 de Fase 2):** **no generan asiento ni cambian importes.**
+> Imprimir el ticket, el Corte X, el Cierre Z o la prueba (por **PDF/navegador** o por el
+> **agente local ESC/POS**) es solo la **salida** de los mismos datos; **abrir el cajón**
+> (automático o manual) deja **`AuditLog` `POS_DRAWER_OPEN`** (trazabilidad de la apertura
+> ordenada, no un asiento ni un movimiento de caja) y no toca el arqueo ni el esperado. Sin
+> cuenta, `EntryType`, mapeo ni migración contable nueva. Ver **§19**.
 
 ---
 
@@ -1443,13 +1450,15 @@ sin cambio de asientos.**
   facturas activas que lo contienen, **Por producto** = solo esa fila, **Esperado/Contado/
   Diferencia** = de la **sesión completa** (por eso **Por producto** no tiene por qué igualar
   **Ventas totales**). El reporte no tiene filtro dedicado por **método de pago** ni
-  **drill-down/reimpresión**; la impresión es PDF (no ESC/POS).
+  **drill-down/reimpresión**; su exportación es **PDF/CSV**. El Corte X / Cierre Z de la sesión
+  sí puede salir por el **agente local ESC/POS** desde 2.4 (§19).
 - **Cierre de Fase 1:** el Incremento 1.4 cierra la Fase 1 del POS genérico estándar. La **Fase 2
   está en curso**: los **Incrementos 2.1 «Venta en espera»** (§16), **2.2 «Pedido y cotización
-  desde el POS»** (§17) y **2.3 «Propina en el cobro»** (§18) ya están implementados: los dos
-  primeros **no cambian los asientos del ERP** y la propina agrega **dos líneas al asiento de la
-  factura** (sin cuentas, `EntryType` ni mapeos nuevos); lo que falta
-  de **Fase 2** (offline, ESC/POS + cajón, lealtad/cupones,
+  desde el POS»** (§17), **2.3 «Propina en el cobro»** (§18) y **2.4 «Impresión y cajón»** (§19)
+  ya están implementados: los dos primeros **no cambian los asientos del ERP**, la propina agrega
+  **dos líneas al asiento de la factura** (sin cuentas, `EntryType` ni mapeos nuevos) y la
+  impresión/cajón **no genera asiento ni cambia importes**; lo que falta
+  de **Fase 2** (offline, lealtad/cupones,
   multi-moneda, QR bancario, e-facturación, verticales) y los límites de 1.2-b/1.3 (FRV física
   desde POS, reembolso en tarjeta, cambio asistido, etc.) siguen fuera.
 
@@ -1679,6 +1688,50 @@ efectivo esperado **no** sube (sigue en Bs 113,00) y la propina se concilia en e
 > [cap. 13 §10](../user-manual/13-pos.md#10-reporte-de-caja) y
 > [cap. 10 §5.5](../user-manual/10-tesoreria.md#55-propina-en-la-caja-arqueo-corte-xz-y-reporte-de-caja).
 > Ventas: [cap. 06 §7](../user-manual/06-ventas.md#7-facturas-de-venta). Flujos:
+> [`FLUJOS_DOCUMENTOS.md`](FLUJOS_DOCUMENTOS.md).
+
+---
+
+### **19. POS — IMPRESIÓN Y CAJÓN (Incremento 2.4 de Fase 2)**
+
+**Momento:** al imprimir el ticket, el Corte X, el Cierre Z o la prueba (`POST /pos/print-jobs`) y
+al abrir el cajón (`POST /pos/drawer/open` → agente local). **Imprimir y abrir el cajón no
+generan asiento contable ni cambian importes, IVA, stock, arqueo ni libros**: son la salida de
+los mismos datos del PDF y un periférico de caja. No hay cuenta, `EntryType`, mapeo ni migración
+contable nueva.
+
+| Pieza | ¿Genera asiento? | Efecto |
+|---|---|---|
+| **Ticket** (agente **ESC/POS** de rollo 58/80 o **PDF** en el navegador) | ❌ **No** | Es la **salida** del mismo contenido del PDF de la factura/FRV (empresa, líneas, subtotal, IVA, total, propina aparte, pagos). No crea factura, cobro, stock ni asiento; no cambia importes |
+| **Corte X / Cierre Z** (agente o PDF) | ❌ **No** | Mismos datos del reporte de sesión (`getSessionReport`); el formato y el transporte son presentación. El cierre de caja ya tiene su propio efecto (arqueo) en `pos-sessions`; imprimir el Z no lo altera ni crea asiento |
+| **Prueba de impresión** (`kind: 'test'`) | ❌ **No** | Ticket de prueba de la terminal; sin documento ni efecto contable |
+| **Cajón** (automático en cada cobro o manual) | ❌ **No** | Deja **`AuditLog` `POS_DRAWER_OPEN`** (`CREATE`, `entityId: invoiceId ?? 0`, `changes.after: {terminalId, terminalCode, sessionId, source, invoiceId, printerName, drawerPrinterName}` y `changes.reason` **«Apertura de cajón por cobro»** / **«Apertura manual de cajón»**). Es **trazabilidad**; no es un movimiento de caja, ni un asiento, ni cambia el **efectivo esperado** |
+| **Fallback** (agente/impresora fallan) | ❌ **No** | Se abre el **PDF** equivalente y se avisa; la venta no se bloquea. El cajón fallido tampoco bloquea la venta (aviso **«No se pudo abrir el cajón: <motivo>»**) |
+
+**Lo que no cambia**
+
+- **Importes, IVA, IT, total, propina, CxC, stock/kardex y libros:** nada de esto se toca por
+  imprimir ni por abrir el cajón. La venta (`POST /pos`) no espera a la impresora ni al cajón.
+- **Arqueo, esperado, diferencia y desglose por método:** la apertura del cajón **no** es un
+  movimiento de caja; el esperado sigue siendo la fórmula de §5.5 del cap. 10. La auditoría
+  `POS_DRAWER_OPEN` no suma ni resta.
+- **Reporte de caja:** no cambia; no hay campos nuevos de impresión/cajón.
+- **Ventas (módulo):** la factura de Ventas no cambia; imprimir desde el POS o desde el ERP es la
+  misma salida.
+
+**Límites declarados (2.4)**
+
+- **Zebra/ZPL:** el agente habla **ESC/POS**; una Zebra que solo hable **ZPL** se imprime por
+  `BROWSER` (driver/PDF rollo). El pulso ESC/POS no abre un cajón conectado a una Zebra ZPL.
+- **Sin hardware en el repo:** las pruebas del agente se hacen con `--dry-run`; el spool real no
+  se probó sin hardware.
+- **Sin auto-impresión del ticket** al cobrar (el cajón sí es automático según la terminal). La
+  auditoría registra la apertura **ordenada**; el éxito físico del pulso lo reporta el agente al
+  navegador y no se audita aparte.
+
+> Operación: [cap. 13 §5.13 — Impresión y cajón](../user-manual/13-pos.md#513-impresión-y-cajón-incremento-24-de-fase-2).
+> Caja, Corte X/Z y auditoría: [cap. 10 §5.6](../user-manual/10-tesoreria.md#56-impresión-y-cajón-corte-xz-y-auditoría-de-aperturas).
+> Instalación del agente: [guía del agente de impresión](guia-agente-impresion-pos.md). Flujos:
 > [`FLUJOS_DOCUMENTOS.md`](FLUJOS_DOCUMENTOS.md).
 
 ---

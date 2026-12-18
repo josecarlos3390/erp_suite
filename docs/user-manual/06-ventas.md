@@ -374,7 +374,7 @@ La FRV registra la parte financiera y fiscal **sin mover stock**. Se usa como **
 > **Factura del POS con propina (Incremento 2.3).** La propina del POS **no cambia el total fiscal
 > de la factura**: se guarda en la misma factura (`tipAmount` y `tipPaymentMethod`, con su forma
 > de pago) y **se cobra aparte** (`Total a pagar` = total + propina); la factura conserva su
-> `total`, su IVA, su IT, su CxC y sus pagos. El **PDF** de la factura (carta y rollo) muestra
+> `total`, su IVA, su IT, su CxC y sus pagos. El **PDF** de la factura (carta, media carta y rollo) muestra
 > **«Propina:»** y **«Total a pagar:»** cuando hay propina; sin propina se ve como siempre. La
 > propina se acredita a **ingresos por ventas** y se debita a la cuenta de cobro de su medio
 > (**Caja** o **Banco**) en el mismo asiento
@@ -614,6 +614,8 @@ Cuando el saldo llega a cero, la factura pasa a **Cerrada**.
 | La **Nota de Crédito** no devolvió la propina de una factura del POS | Es el comportamiento esperado: la NC **no revierte la propina**; solo la **anulación** la revierte. | Si corresponde devolver también la propina, **anule** la factura (dentro del plazo, con supervisor) en lugar de emitir NC (cap. 13 §7.3). |
 | Al anular una factura del POS con propina, la propina dejó de contar en el arqueo | Es el comportamiento esperado: la anulación revierte el asiento completo (propina incluida) y la factura `CANCELLED` deja de contar; la propina en efectivo sale del esperado. | Verifique en el **PDF del Corte X/Cierre Z** (o en el CSV/PDF/API del reporte) que **Propinas** ya no incluya la factura anulada; en pantalla, el **Esperado** ya no la incluye (cap. 13 §8.4 y §10.3). |
 | El PDF no abre | Bloqueador de ventanas del navegador. | Permita ventanas emergentes para el dominio del ERP y repita **Imprimir**. |
+| **«No se pudo imprimir en la impresora: se abrió el PDF para imprimir.»** | El agente local o la impresora del POS fallaron; el POS abrió el PDF equivalente y la venta no se bloqueó | Imprima el PDF; revise la impresora, el agente y la terminal; detalle en [cap. 13 §5.13](13-pos.md#513-impresión-y-cajón-incremento-24-de-fase-2) |
+| El ticket del POS no sale por la impresora térmica y sale por PDF | La terminal está en **Navegador/PDF** (`BROWSER`), el formato es **carta/media carta**, o el agente falló (fallback) | Configure **Agente local (ESC/POS)** y formato **Rollo** en la terminal (cap. 13 §2 y §5.13); carta/media carta siempre van por PDF |
 
 ---
 
@@ -621,18 +623,34 @@ Cuando el saldo llega a cero, la factura pasa a **Cerrada**.
 
 Cada documento guardado tiene el botón **Imprimir** en el pie (o en la barra superior). Abre el PDF
 del documento con el membrete de la empresa (Perfil de la empresa → logo y datos fiscales) y el
-formato carta. El **ticket del POS** es el **PDF de la factura/FRV** en el **formato de
-impresión del terminal** (**Rollo** o **Carta**; si el terminal no define formato, **rollo**); se
-obtiene desde el POS o desde la factura/FRV (capítulo 13). El POS no configura impresora física
-ni impresión ESC/POS en la Fase 1 (Fase 2).
+formato **carta** por defecto. Los PDF aceptan **`format=rollo|carta|media-carta`** (si no se
+indica, **carta**): **carta** = Letter; **media carta** = **396×612 pt**; **rollo** = **80 mm**
+(el PDF rollo sigue en 80 mm aunque el ESC/POS use 58). El **ticket del POS** y el **Corte X /
+Cierre Z** usan el **formato de impresión del terminal** (**Rollo**, **Carta** o **Media carta**;
+si el terminal no define formato, **rollo**); se obtienen desde el POS o desde la factura/FRV,
+sesión y documentos (capítulos 13 y 10).
 
 - El PDF se genera desde el servidor con los datos del documento; no requiere guardar de nuevo.
+  **Imprimir no cambia importes, IVA, stock ni asientos**: es el mismo documento, en otro formato
+  o por otra salida.
+- **Ticket del POS (Incremento 2.4):** con la terminal en **transporte `AGENT`** y formato
+  **rollo**, el ticket se imprime en la impresora térmica **ESC/POS** por el agente local y el POS
+  avisa **«Ticket enviado a la impresora»**; si la terminal está en **`BROWSER`** o el formato es
+  **carta** o **media carta**, se abre el **PDF** en una pestaña (impresión por driver). Si el
+  agente falla, el POS **no bloquea**: abre el **PDF equivalente** y avisa **«No se pudo imprimir
+  en la impresora: se abrió el PDF para imprimir.»**. El contenido es el mismo del PDF; en el
+  rollo ESC/POS los acentos se transliteran a ASCII. El **Corte X** y el **Cierre Z** siguen el
+  mismo flujo ([cap. 13 §5.13](13-pos.md#513-impresión-y-cajón-incremento-24-de-fase-2) y
+  [cap. 10 §5.6](10-tesoreria.md#56-impresión-y-cajón-corte-xz-y-auditoría-de-aperturas)).
+- **Zebra/ZPL:** el agente habla **ESC/POS**; una Zebra que solo hable **ZPL** se imprime por el
+  **driver/navegador** (`BROWSER`, PDF rollo). No hay ZPL en 2.4.
 - Si el navegador bloquea la ventana, aparece una barra de «ventana emergente bloqueada»: habilite las
   ventanas emergentes para el sitio.
 - El PDF de una factura anulada muestra su estado **CANCELADA** y referencia la anulación.
-- Si la factura del POS llevó **propina**, el PDF muestra **«Propina:»** y **«Total a pagar:»**
-  (`total + propina`) **aparte** del total fiscal; el total de la factura sigue siendo el de la
-  venta (sin propina) y la propina no integra la base de IVA. Con propina 0, el PDF no cambia
+- Si la factura del POS llevó **propina**, el PDF (carta, media carta y rollo) muestra
+  **«Propina:»** y **«Total a pagar:»** (`total + propina`) **aparte** del total fiscal; el total
+  de la factura sigue siendo el de la venta (sin propina) y la propina no integra la base de IVA.
+  Con propina 0, el PDF no cambia
   ([cap. 13 §5.12](13-pos.md#512-propina-en-el-checkout-incremento-23-de-fase-2)).
 
 ---

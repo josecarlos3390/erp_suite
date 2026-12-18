@@ -5,8 +5,8 @@
 > (NC parcial desde el POS)»**, **1.2-b «post-venta física y reembolsos»**, **1.3-a «cobro con
 > pago parcial, crédito/fiado y QR»**, **1.3-b «cliente y descuentos»** y **1.4 «terminal, roles
 > y reportes»** (con el que se **cierra la Fase 1**), y los **Incrementos 2.1 «Venta en espera»**
-> (con el que **arranca la Fase 2**), **2.2 «Pedido y cotización desde el POS»** y **2.3 «Propina
-> en el cobro»**:
+> (con el que **arranca la Fase 2**), **2.2 «Pedido y cotización desde el POS»**, **2.3 «Propina
+> en el cobro»** y **2.4 «Impresión y cajón»**:
 > terminales **con almacén, serie de facturación y formato de impresión** (opcionales, con
 > precedencia), apertura y cierre de caja, **movimientos de caja** (incluido el **Reembolso de
 > abono** en el arqueo), venta, **factura directa** y **factura con entrega pendiente**, **pago
@@ -29,12 +29,17 @@
 >
 > **Alcance de esta edición.** La **Fase 1** quedó **cerrada** con el **Incremento 1.4** y la
 > **Fase 2 está en curso**: los **Incrementos 2.1 «Venta en espera»** (§5.10), **2.2 «Pedido y
-> cotización desde el POS»** (§5.11) y **2.3 «Propina en el cobro»** (§5.12) ya están implementados.
-> Quedan **fuera de la versión actual (resto de Fase 2 o límites declarados)**: la devolución
-> física de una **FRV** desde el POS (se registra en **Ventas → Devoluciones**), el reembolso en
-> **tarjeta** desde el POS, la pantalla combinada de cambio con cálculo de diferencia y venta
-> automática (el cambio es **asistido**), y lo previsto para el resto de **Fase 2**: offline,
-> ESC/POS + cajón, lealtad/cupones/regalos, multi-moneda, QR bancario, e-facturación y verticales.
+> cotización desde el POS»** (§5.11), **2.3 «Propina en el cobro»** (§5.12) y **2.4 «Impresión y
+> cajón»** (§5.13) ya están implementados. Quedan **fuera de la versión actual (resto de Fase 2 o
+> límites declarados)**: la devolución física de una **FRV** desde el POS (se registra en
+> **Ventas → Devoluciones**), el reembolso en **tarjeta** desde el POS, la pantalla combinada de
+> cambio con cálculo de diferencia y venta automática (el cambio es **asistido**), y lo previsto
+> para el resto de **Fase 2**: offline, lealtad/cupones/regalos, multi-moneda, QR bancario,
+> e-facturación y verticales. La **impresión y el cajón** (2.4) añaden dos transportes por
+> terminal (**`BROWSER`**: PDF por el driver del sistema/navegador; **`AGENT`**: agente local que
+> recibe **ESC/POS** de rollo 58/80 mm y abre el cajón), los formatos **rollo / carta / media
+> carta**, el cajón **automático en cada cobro o manual** y el **fallback al PDF** cuando el
+> agente falla; **sin ZPL**, sin cambio de importes, asientos, stock ni arqueo.
 > La **propina** (2.3) es un **ingreso de la empresa**: **no se reparte** entre el personal, no
 > tiene **tope ni motivo**, no se captura **por ítem**, no se admite en **pedidos ni cotizaciones**
 > (no cobran) ni **fuera del POS** (**Ventas**), y no tiene un **interruptor por empresa**: está
@@ -47,14 +52,16 @@
 > [`docs/plans/plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
 >
 > **Capturas.** Las capturas de este capítulo no se regeneraron en los lotes de Fase 0,
-> incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b y 1.4 ni en los Incrementos 2.1, 2.2 y 2.3. Las capturas de
+> incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b y 1.4 ni en los Incrementos 2.1, 2.2, 2.3 y 2.4. Las capturas de
 > capítulos anteriores (por ejemplo la de sesiones en el capítulo 10) pueden mostrar la interfaz
 > previa —etiquetas «Normal»/«Reserva», la tabla de sesiones sin las columnas **Esperado** y
 > **Diferencia** o sin los movimientos y la reimpresión, el formulario de terminal sin **Almacén**,
-> **Serie de facturación** y **Formato de impresión**, o el POS sin **«Aparcar venta»** ni
-> **«En espera (N)»**, sin los modos **«Vender» / «Pedido» / «Cotización»** ni **«Pedidos y
-> cotizaciones»**, o el checkout sin el bloque **Propina**—. Los textos, botones y columnas
-> descritos aquí son los vigentes; cuando no hay una captura actual se indica.
+> **Serie de facturación**, **Formato de impresión** (con **Media carta**) ni la sección
+> **Impresión y cajón** (transporte, impresora, URL del agente, ancho del rollo, copias y cajón),
+> o el POS sin **«Aparcar venta»** ni **«En espera (N)»**, sin los modos **«Vender» / «Pedido» /
+> «Cotización»** ni **«Pedidos y cotizaciones»**, sin el botón **«Abrir cajón»**, o el checkout
+> sin el bloque **Propina**—. Los textos, botones y columnas descritos aquí son los vigentes;
+> cuando no hay una captura actual se indica.
 
 ---
 
@@ -119,12 +126,15 @@ cobros y libros que el resto del sistema.
 - **Arqueo ciego (opcional):** si se activa en Ajustes → POS (`Administración → Configuración →
   Parametrización`), el cajero no ve el esperado, la
   diferencia ni el desglose por método antes de contar y cerrar; el supervisor sí.
-- **Terminal (almacén, serie y formato):** cada terminal puede fijar, **opcionalmente**, su
-  **almacén** (solo de su sucursal), su **serie de facturación** (`SALE_INVOICE`) y su **formato
-  de impresión** (**Rollo** o **Carta**). Si no los define, rige la precedencia de siempre:
-  **almacén** del usuario o el seleccionado en el POS, **serie** del motor de numeración y
-  **formato** rollo. La **sucursal** del documento es siempre la del terminal, y la **venta
-  menor** (Art. 16) conserva su numeración `POS-` sin usar la serie del terminal (§2).
+- **Terminal (almacén, serie, formato, impresión y cajón):** cada terminal puede fijar,
+  **opcionalmente**, su **almacén** (solo de su sucursal), su **serie de facturación**
+  (`SALE_INVOICE`), su **formato de impresión** (**Rollo**, **Carta** o **Media carta**) y su
+  configuración de **impresión y cajón** (transporte **Navegador/PDF** o **Agente local**,
+  impresora, impresora del cajón, URL del agente, ancho del rollo 58/80, copias, cajón y apertura
+  en cada cobro). Si no los define, rige la precedencia de siempre: **almacén** del usuario o el
+  seleccionado en el POS, **serie** del motor de numeración, **formato** rollo y transporte
+  **Navegador/PDF** sin cajón. La **sucursal** del documento es siempre la del terminal, y la
+  **venta menor** (Art. 16) conserva su numeración `POS-` sin usar la serie del terminal (§2).
 - **Reporte de caja:** en **Sesiones POS**, totales del rango por cajero, método de pago y
   producto, con resumen de movimientos por tipo (**5 tipos**, incluido **Reembolso de abono**) y
   exportación CSV/PDF (solo supervisores). Filtros **Desde/Hasta**, **Sucursal**, **Terminal**,
@@ -163,17 +173,25 @@ cobros y libros que el resto del sistema.
   reserva** y **ventas menores**, y el backend las rechaza con 400. **Anular** revierte el asiento
   (incluida la propina); la **NC** **no** revierte la propina. Sin permiso nuevo: la registra y
   edita el cajero con `pos:create` antes de completar la venta. Detalle en §5.12.
-- **Impresión:** el comprobante («ticket») es el **PDF** de la factura/FRV en el **formato del
-  terminal** (**Rollo** o **Carta**) o, si el terminal no define formato, **rollo**; el PDF
-  **carta** sigue disponible. El **Corte X** y el **Cierre Z** usan el **mismo formato del
-  terminal** (o rollo por defecto). Se imprime desde el navegador.
+- **Impresión y cajón (2.4):** cada terminal elige **cómo** imprime el rollo: **`BROWSER`**
+  (por defecto; **PDF** al driver del sistema/navegador, sirve para cualquier impresora USB,
+  Bluetooth o de red y para **Zebra por su driver**) o **`AGENT`** (agente local en la PC de
+  caja que recibe **bytes ESC/POS en crudo** de rollo **58** u **80** mm y abre el **cajón**).
+  El **formato** del ticket, del Corte X y del Cierre Z (también de la cotización y del pedido
+  del POS) es el del terminal: **Rollo**, **Carta** o **Media carta** (sin formato, **rollo**);
+  **carta** y **media carta** salen **siempre por PDF/navegador**, aunque el transporte sea
+  `AGENT`, porque el agente solo imprime rollo ESC/POS. Con cajón habilitado, el cajón se abre
+  **en cada cobro** si la terminal lo configura, y **siempre** con el botón manual **«Abrir
+  cajón»**; cada apertura se audita (`POS_DRAWER_OPEN`). Si el agente falla o no está, el POS
+  **no bloquea** la venta: abre el **PDF equivalente** y avisa (§5.13). El **ZPL** no está
+  implementado: una Zebra que solo hable ZPL se imprime por `BROWSER` (driver/driver PDF).
 
 **Rutas del menú:** `Ventas → Punto de venta`:
 
 | Opción | URL | Para qué |
 |---|---|---|
 | **POS** | `/pos` | Vender y cobrar; abrir caja, Corte X, consultar facturas/pedidos. |
-| **Terminales POS** | `/pos-terminals` | Alta y edición de terminales (código, nombre, sucursal, estado, **almacén**, **serie de facturación** y **formato de impresión**). |
+| **Terminales POS** | `/pos-terminals` | Alta y edición de terminales (código, nombre, sucursal, estado, **almacén**, **serie de facturación**, **formato de impresión** e **impresión y cajón**: transporte, impresora, agente, ancho del rollo, copias y cajón). |
 | **Sesiones POS** (pantalla **Sesiones de Caja**) | `/pos-sessions` | Abrir/cerrar caja, ver detalle, Corte X/Cierre Z, movimientos de caja, ventas menores y pestaña **Reporte de caja** (supervisores). |
 
 > **Cómo abrir el detalle de una sesión.** En **Sesiones POS**, haga clic en la fila de la sesión
@@ -212,7 +230,7 @@ Antes de abrir caja y vender, verifique:
 | Requisito | Qué debe existir | Dónde se configura |
 |---|---|---|
 | **Rol** | `CAJERO` para operar (incluye `accounts:view`, necesario para elegir la **cuenta de contrapartida** de los movimientos de caja, y `partners:view`, que usa el **panel de cupo**); `POS_SUPERVISOR` (o un administrador) para autorizar anulaciones, notas de crédito (incluida la **NC parcial** de **Devolver / Acreditar**), **Retiros/Entregas de turno**, **anulación de movimientos**, **excepciones de crédito (fiado) con motivo** (`pos:supervisor` + `credit:override`), **descuentos manuales sobre el tope** (`pos:supervisor` + `discounts:authorize`) y **precios manuales** (`pos:supervisor` + `sales:price-override`), y para ver el **arqueo ciego** y el **Reporte de caja**. **Toda excepción exige un autorizador supervisor** (`pos:supervisor` + el permiso específico; admin `*:*` pasa); un vendedor con solo el permiso específico no autoriza (403). | Administración → Acceso → Roles y ficha del usuario (cap. 05). |
-| **Terminal asignada** | Una terminal POS activa de la sucursal, asignada al usuario; el POS solo muestra las terminales asignadas (los administradores ven todas las activas, pero para abrir caja deben estar asignados). La terminal puede tener **almacén**, **serie de facturación** y **formato de impresión** configurados (opcionales, §2). | Datos Maestros → Usuarios → **TERMINALES POS ASIGNADAS**; y Ventas → Punto de venta → Terminales POS. |
+| **Terminal asignada** | Una terminal POS activa de la sucursal, asignada al usuario; el POS solo muestra las terminales asignadas (los administradores ven todas las activas, pero para abrir caja deben estar asignados). La terminal puede tener **almacén**, **serie de facturación**, **formato de impresión** e **impresión y cajón** configurados (opcionales, §2 y §5.13). | Datos Maestros → Usuarios → **TERMINALES POS ASIGNADAS**; y Ventas → Punto de venta → Terminales POS. |
 | **Sucursal y almacén** | El usuario debe tener **sucursal** y **almacén por defecto**. El almacén del POS es el **del terminal** si está configurado; si no, el **almacén por defecto del usuario** (o el que se seleccione). En ambos casos debe pertenecer a la **sucursal del terminal**. | Ficha del usuario; Ventas → Punto de venta → Terminales POS; Datos Maestros → Sucursales/Almacenes. |
 | **Caja abierta** | Una **sesión** abierta en la terminal (saldo inicial en efectivo). También es **obligatoria para «Devolver abono» con destino Efectivo** (sin caja abierta, el reembolso solo se puede hacer por **Transferencia**, que no afecta el arqueo), para **aparcar una venta en espera** (como para vender; retomar y descartar no la exigen en el backend) y para **guardar un pedido o una cotización** y **convertir una cotización en pedido** (como para vender). | POS (botón **Abrir caja**) o Sesiones POS. |
 | **Tasa del día** | Si la empresa tiene moneda secundaria (por ejemplo USD), la **tasa de cambio del día** debe estar cargada. Sin ella el sistema bloquea la operación. La **venta en espera** no la exige al aparcar, retomar ni descartar (no valora nada); al completar la venta retomada sí se exige, como en cualquier venta. El **pedido y la cotización del POS** sí la exigen al **guardarse** y al **convertirse** (sus `POST` están bajo el guard de tasa del día, igual que el alta de pedidos y cotizaciones en Ventas); **listar, imprimir y ver** no la exigen. | Tesorería → Tipos de Cambio (cap. 10). |
@@ -223,6 +241,7 @@ Antes de abrir caja y vender, verifique:
 | **Venta en espera (opcional)** | Ajuste **Vencimiento de ventas en espera (minutos)** (`posParkedSaleTtlMinutes`, `5..10080`; **1440 por defecto** = 24 h) y una terminal asignada. El TTL es por empresa; los cambios aplican a las ventas nuevas. | Administración → Configuración → Parametrización, sección **POS — Ventas en espera** (§5.8); `GET /pos/config.parkedSaleTtlMinutes`. |
 | **Pedido y cotización (opcional)** | Un **cliente seleccionado** (socio de tipo cliente y **activo**) y una **sesión de caja abierta** en la terminal, igual que para vender. La **nota** es opcional (máx. **120** caracteres) y la **validez** de la cotización es opcional (`YYYY-MM-DD`, no anterior a la fecha de la cotización) e **informativa**. **No hay un ajuste nuevo** en 2.2. | POS, modos **«Pedido»** y **«Cotización»** (§5.11). |
 | **Propina en el cobro (opcional)** | **Caja abierta** en la terminal, como para vender. **No hay un ajuste nuevo ni un interruptor por empresa** en 2.3: la propina está **siempre disponible** en el checkout del POS. El **monto** es editable (≥ 0, hasta **2 decimales**) y la **forma de pago** es **Efectivo** (por defecto), **Tarjeta**, **Transferencia** o **QR** (obligatoria solo si la propina es > 0). No se admite en **ventas a crédito**, **facturas de reserva** ni **ventas menores** (§5.12). | POS, **Finalizar Venta** → bloque **Propina** (§5.12). |
+| **Impresión y cajón (opcional)** | Para el **rollo ESC/POS** y el **cajón** (2.4): **Node.js ≥ 18** en la PC de caja, el **agente local** `pos-print-agent/` corriendo (por defecto `http://127.0.0.1:17890`), la impresora **instalada en el sistema** con su nombre exacto y el **origen del navegador** permitido en el agente. La terminal se configura con **transporte**, impresora, impresora del cajón, URL del agente, ancho del rollo (58/80), copias (1..3), **cajón** y **apertura en cada cobro**; **sin hardware**, use `--dry-run` (modo emulador) y **«Probar impresión»**. Sin esta configuración, la impresión sigue siendo **PDF/driver** (carta, media carta o rollo) y no hay cajón. **No hay permiso ni ajuste nuevo de empresa**: se configura en la terminal. | Ventas → Punto de venta → **Terminales POS** → sección **Impresión y cajón** (§2 y §5.13); [guía del agente de impresión](../guides/guia-agente-impresion-pos.md). |
 | **Contabilidad (si está activa)** | Plan de cuentas con la cuenta de **Caja** mapeada (**`INCOMING_PAYMENT / CASH`**, la misma que usa el efectivo cobrado en el POS y que el modal de movimiento muestra como **Cuenta de Caja**), la cuenta de **Banco** (**`INCOMING_PAYMENT / BANK`**, para tarjeta, transferencia y **QR**), la cuenta de **CxC** del socio y cuentas de contrapartida válidas. Sin el mapeo de Caja o Banco, el cobro o el movimiento se rechaza. El POS **no tiene plan de cuentas propio**: la Caja es **una sola por empresa** (no por terminal/caja física). | **Configuración → Mapeos contables** / Plan de cuentas; [guía de parametrización de cuentas](../guides/guia-parametrizacion-cuentas.md) §3. |
 | **Arqueo ciego (opcional)** | Interruptor **Arqueo ciego** apagado por defecto; si se activa, el cajero no ve el esperado hasta cerrar. | Administración → Configuración → Parametrización, sección **POS — Arqueo ciego** (§9). |
 | **QR (opcional)** | Ajuste **Permitir pago QR** activado (por defecto); si se desactiva, el POS no ofrece **QR** y el backend rechaza el pago. La **referencia** (N° de operación) es obligatoria en el checkout. | Administración → Configuración → Parametrización, sección **POS — Pago QR** (§5.8). |
@@ -251,6 +270,10 @@ Antes de abrir caja y vender, verifique:
 | **Listar y ver «Pedidos y cotizaciones»** del POS de la terminal activa | `pos:view` (`GET /pos/sales-docs`; solo documentos originados en el POS de esa terminal) |
 | **Convertir a pedido / a venta** una cotización o cargar un pedido POS | `pos:create` + **caja abierta**. El listado, el PDF y la conversión **cotización → pedido** van por `/pos` (sin exigir permisos de Ventas). La **carga del pedido al carrito** usa `GET /sales-orders/:id`, que exige `sales-orders:view` (el `CAJERO` ya lo trae); un rol armado solo con `pos:*` no podrá cargar el pedido |
 | **Imprimir** un pedido o una cotización del POS (PDF) | `pos:view` (`GET /pos/sales-docs/:type/:id/pdf`); sin exigir `sales-orders:view` / `sales-quotations:view` |
+| **Imprimir ticket, Corte X, Cierre Z y probar impresión** (ESC/POS por el agente o PDF por el navegador, con fallback) | `pos:create` + terminal accesible (`POST /pos/print-jobs`). En modo `AGENT`, el POS manda además los bytes al agente local. El **formato** lo decide la terminal. **No hay permiso nuevo** |
+| **Abrir el cajón** (automático en el cobro y botón manual **«Abrir cajón»**) | `pos:create` + terminal accesible + **sesión `OPEN`** del usuario en la terminal (`POST /pos/drawer/open`); luego el POS manda el pulso al agente. Con cajón deshabilitado el botón no se muestra y la API responde 400. **No hay permiso nuevo** |
+| **Configurar impresión y cajón de la terminal** (transporte, impresora, impresora del cajón, URL del agente, ancho del rollo, copias, cajón, apertura en cada cobro) | `pos`: `create`/`edit` en **Terminales POS** (los mismos permisos de la terminal; **no hay permiso nuevo**). La tarea es de administración; el `CAJERO` no debe configurarla |
+| Ver la **auditoría de aperturas de cajón** (`POS_DRAWER_OPEN`) | `audit-logs` en **Administración → Acceso → Logs de auditoría**; es la traza de las aperturas ordenadas (automáticas y manuales) |
 | **Pago parcial y crédito (fiado)** | `pos:create` + `partners:view` (para el **panel de cupo**; el `CAJERO` ya lo trae). Dentro del cupo, o con política `off`/`warn`, no requiere supervisor; con política `block` y exceso de cupo exige la **excepción** (fila siguiente). El crédito no se ofrece al consumidor final ni a un cliente inactivo/bloqueado |
 | **Autorizar excepción de crédito (fiado)** | `pos:create` + un **autorizador supervisor**: **`pos:supervisor`** **y** **`credit:override`** (o admin `*:*`), más **Motivo de la excepción** obligatorio. Un vendedor con solo `credit:override` (sin `pos:supervisor`) recibe **403** y debe pedir credenciales de supervisor. El `CAJERO` **no** tiene `credit:override` y no puede autorizar con sus credenciales. Queda `AuditLog` **`CREDIT_OVERRIDE`** |
 | **Alta rápida de cliente («+ Nuevo cliente»)** | `pos:create` (endpoint `POST /pos/customers`). El `CAJERO` **no** necesita ni recibe `partners:create`; el POS no edita el maestro. Solo captura nombre/razón social, NIT/documento, teléfono y email (§5.1) |
@@ -266,7 +289,7 @@ Antes de abrir caja y vender, verifique:
 | **Devolución física de una FRV** | **No se hace desde el POS**: se registra en **Ventas → Devoluciones** (`sales-returns`, fuera del POS) |
 | **Devolver abono** (reembolso de un abono/saldo a favor) | `incoming-payments:create` (el rol `CAJERO` ya lo trae: `incoming-payments` ver/crear). Con destino **Efectivo** exige **caja abierta** y que el usuario esté **asignado a la terminal** de la sesión; con destino **Transferencia** no crea movimiento de caja |
 | Configurar plazo de anulación y días de la NC | `settings` (escritura): Parametrización, sección **Anulación y notas de crédito** |
-| Terminales POS (administrar, incluidos **Almacén**, **Serie de facturación** y **Formato de impresión**) | `pos`: `view` para ver la lista/ficha, `create` para crear, `edit` para editar y `delete` para eliminar/inactivar. `CAJERO` trae `view/create/edit` (para operar la caja); la tarea de configurar el terminal es de administración y no un permiso nuevo |
+| Terminales POS (administrar, incluidos **Almacén**, **Serie de facturación**, **Formato de impresión** y la sección **Impresión y cajón**) | `pos`: `view` para ver la lista/ficha, `create` para crear, `edit` para editar y `delete` para eliminar/inactivar. `CAJERO` trae `view/create/edit` (para operar la caja); la tarea de configurar el terminal es de administración y no un permiso nuevo |
 | Ventas menores (configurar) | `settings` (escritura) |
 | Registrar movimiento de caja (Ingreso/Egreso) | `pos:create` + `accounts:view` (para elegir la cuenta de contrapartida). El **Reembolso de abono** (`REFUND`) **no** se registra desde este formulario: lo crea **Devolver abono** |
 | Retiro / Entrega de turno y anulación de un movimiento | `pos:create` + credenciales de un supervisor con `pos:supervisor`. Un **Reembolso de abono** (`REFUND`) **no se anula** desde caja: el saldo a favor ya se devolvió al cliente |
@@ -309,9 +332,28 @@ El terminal es el **puesto de caja** (físico o lógico). Su ficha tiene:
 | **Sucursal** | Sucursal a la que pertenece el terminal. **Obligatoria**; los documentos POS nacen en esta sucursal. |
 | **Almacén** | **Opcional.** Selector con **«Sin almacén (usar el del usuario)»** y los **almacenes activos de la sucursal del terminal**. Si se deja vacío, el POS usa el **almacén del usuario** o el seleccionado en la pantalla. Ayuda: «Solo almacenes activos de la sucursal del terminal.» |
 | **Serie de facturación** | **Opcional.** Selector con **«Serie automática (motor)»** y las series `SALE_INVOICE` **activas** de la sucursal del terminal o **globales**. Si se deja vacía, la venta usa la serie que resuelve el motor de numeración. Ayuda: «Series SALE_INVOICE activas de la sucursal del terminal o globales.». La **venta menor** (Art. 16) conserva su numeración `POS-` y no usa esta serie. |
-| **Formato de impresión** | **Opcional.** **Por defecto (rollo)**, **Rollo** o **Carta** (en la API, `ROLLO`, `CARTA` o `null`). Define el formato del **ticket de venta** y del **Corte X / Cierre Z**. Ayuda: «Formato del ticket de venta y de Corte X / Cierre Z; por defecto, rollo.». Si queda en «Por defecto (rollo)», el formato es **rollo**. |
+| **Formato de impresión** | **Opcional.** **Por defecto (rollo)**, **Rollo**, **Carta** o **Media carta** (en la API, `ROLLO`, `CARTA`, `MEDIA_CARTA` o `null`). Define el formato del **ticket de venta**, del **Corte X / Cierre Z** y de la **cotización y el pedido** del POS. Ayuda: «Formato del ticket de venta, de Corte X / Cierre Z y de los documentos POS (pedido / cotización).». Si queda en «Por defecto (rollo)», el formato es **rollo**. |
 | **Estado** | **Activo** o **Inactivo**. Un terminal inactivo no se ofrece para operar. |
 | **Usuarios asignados** | Usuarios que pueden abrir caja y vender en el terminal. Se gestionan en la ficha del usuario (**TERMINALES POS ASIGNADAS**); al crear un terminal, el creador queda asignado automáticamente para que el puesto nazca usable. |
+
+**Sección «Impresión y cajón» (Incremento 2.4 de Fase 2).** Campos nuevos de la ficha del
+terminal (todos opcionales; los valores por defecto reproducen el comportamiento anterior):
+
+| Campo | Qué es |
+|---|---|
+| **Transporte de impresión** | **Navegador / PDF (driver del sistema)** (por defecto; `BROWSER`) o **Agente local (ESC/POS)** (`AGENT`). Decide quién imprime el rollo: el navegador (PDF al driver) o el agente local (bytes ESC/POS de rollo 58/80 y cajón). Carta y media carta van siempre por PDF/navegador. |
+| **Impresora (nombre en el sistema)** | **Opcional.** Nombre exacto de la impresora en el sistema operativo (el que lista `GET /printers` del agente). Vacío = **impresora predeterminada**. Máximo 100 caracteres. |
+| **Impresora del cajón (opcional)** | **Opcional.** Impresora a la que se manda el pulso del cajón. Vacío = **la misma** que la impresora del ticket (o la predeterminada). Máximo 100 caracteres. |
+| **URL del agente local** | **Opcional.** URL `http(s)` del agente (por ejemplo `http://127.0.0.1:17890`). Vacío = `null` y el backend usa **`http://127.0.0.1:17890`**. Máximo 200 caracteres. |
+| **Ancho del rollo** | **Opcional.** **80 mm** (por defecto) o **58 mm**. Aplica **solo** al rollo **ESC/POS** del agente (58 mm = 32 columnas; 80 mm = 48). El **PDF rollo** sigue en 80 mm. |
+| **Copias** | **Opcional.** Entero **1..3**; por defecto **1**. Copias que el POS pide al agente para el rollo ESC/POS. |
+| **La terminal tiene cajón** | Activa el **cajón** (`drawerEnabled`, desactivado por defecto): muestra **«Abrir cajón»** en el POS y permite la apertura automática en cada cobro. |
+| **Abrir el cajón en cada cobro** | `drawerOnEverySale`, **activado** por defecto; se deshabilita si **La terminal tiene cajón** está apagado. Con cajón habilitado, abre el cajón automáticamente al completar cada venta; el botón manual sigue disponible siempre. |
+
+El formulario incluye además el botón **«Probar impresión»** (visible **solo en edición**, no en
+alta ni en vista de solo lectura): manda una prueba con la configuración **guardada** del
+terminal; si el transporte es `AGENT` y el formato es rollo usa el agente, y si falla abre el PDF
+de prueba con el aviso de fallback (§5.13).
 
 **Precedencia (regla).** La configuración del terminal es **opcional** y convive con la de la
 Fase 0; el orden es siempre el mismo:
@@ -324,9 +366,16 @@ Fase 0; el orden es siempre el mismo:
 3. **Serie de facturación:** la **del terminal** si está definida; si no, la que resuelve el
    **motor de series**. La **venta menor** (Art. 16: consumidor final por debajo del umbral)
    **conserva su numeración `POS-`** y **no** usa la serie del terminal.
-4. **Formato de impresión:** el **del terminal** si está definido; si no, **rollo**. Aplica al
-   **ticket de venta** y al **Corte X / Cierre Z** (el backend usa el formato del terminal si no
-   se le pasa uno; el POS se lo pasa).
+4. **Formato de impresión:** el **del terminal** si está definido (**Rollo**, **Carta** o
+   **Media carta**); si no, **rollo**. Aplica al **ticket de venta**, al **Corte X / Cierre Z** y
+   a la **cotización y el pedido** del POS (el backend usa el formato del terminal si no se le
+   pasa uno; el POS se lo pasa). **Carta** y **media carta** salen siempre por **PDF/navegador**.
+5. **Impresión y cajón:** el **transporte** del terminal (`BROWSER` si no se configura) decide
+   si el rollo sale por el **agente**, con la **impresora**, **ancho del rollo** y **copias** de
+   la terminal; el **cajón** solo existe si la terminal tiene `drawerEnabled`, y se abre en cada
+   cobro si además tiene `drawerOnEverySale`. La **URL del agente** es la de la terminal o
+   `http://127.0.0.1:17890`. Sin configuración, el comportamiento es el de la Fase 1: PDF/driver,
+   formato rollo y sin cajón.
 
 **Validaciones.** La configuración se valida en el servidor al guardar el terminal y otra vez al
 vender:
@@ -350,35 +399,64 @@ vender:
   terminal: elige otro o «Sin almacén (usar el del usuario)».» / «La serie guardada ya no está
   activa o no es de la sucursal del terminal: elige otra o «Serie automática (motor)».». Elija un
   valor vigente (o el valor por defecto) antes de guardar.
+- **Impresión y cajón (2.4):** el servidor valida y responde **400** con su literal si:
+  - el transporte no es `BROWSER` ni `AGENT` → **«El transporte de impresión debe ser "BROWSER" o
+    "AGENT".»**;
+  - el formato no es `ROLLO`, `CARTA` ni `MEDIA_CARTA` → **«El formato de impresión debe ser
+    "ROLLO", "CARTA" o "MEDIA_CARTA".»**;
+  - el ancho no es 58 ni 80 → **«El ancho de papel debe ser 58 u 80 mm.»**;
+  - las copias no son un entero 1..3 → **«Las copias deben ser un entero entre 1 y 3.»**;
+  - la impresora (o la del cajón) supera 100 caracteres → **«El nombre de la impresora no puede
+    superar los 100 caracteres.»**;
+  - la URL del agente no es `http(s)` válida → **«La URL del agente de impresión debe ser http(s)
+    válida.»**; si supera 200 caracteres → **«La URL del agente de impresión no puede superar los
+    200 caracteres.»**.
+  El formulario puede mostrar además la validación en el campo; los **400** del backend se
+  muestran con su mensaje tal cual. Dejar **URL del agente** vacía la limpia (`null` ⇒ valor
+  efectivo `http://127.0.0.1:17890`); **impresora** y **impresora del cajón** vacías las limpian
+  (predeterminada / la misma).
 
-> **La impresión sigue siendo PDF desde el navegador:** el terminal elige el **formato** (rollo o
-> carta) del PDF, no una impresora física; no hay impresora configurada en el terminal ni
-> impresión **ESC/POS** en la Fase 1 (Fase 2). El **almacén** configurado es el que usa el POS
-> para el stock/kardex de la venta; **no** cambia la sucursal del documento ni la contabilidad
-> (§5 y cap. 05).
+> **La terminal ya puede imprimir por ESC/POS (2.4), pero el PDF sigue siendo el transporte
+> base.** Con **transporte `BROWSER`** (por defecto) el terminal elige el **formato** (rollo,
+> carta o media carta) del PDF y no hay impresora física configurada; con **transporte `AGENT`**
+> el rollo (58/80) se manda por el **agente local**; el **cajón** (si está habilitado) se abre
+> **siempre** por el agente, aunque el transporte sea `BROWSER`. El agente
+> **no** imprime carta/media carta ni habla ZPL: esos casos van por **PDF/driver** (`BROWSER` o
+> fallback). El **almacén** configurado es el que usa el POS para el stock/kardex de la venta;
+> **no** cambia la sucursal del documento ni la contabilidad (§5 y cap. 05). La configuración de
+> impresión y cajón **no** cambia importes, IVA, stock ni arqueo.
 
 **Crear un terminal**
 
 1. Pulse **+ Nuevo terminal**.
 2. Complete **Código**, **Nombre** y **Sucursal**.
-3. En la sección **Configuración de venta y impresión**, si corresponde, configure **Almacén**
+3. En la sección **Configuración de venta e impresión**, si corresponde, configure **Almacén**
    (de esa sucursal; o **Sin almacén (usar el del usuario)**), **Serie de facturación** (serie
    `SALE_INVOICE` activa; o **Serie automática (motor)**) y **Formato de impresión** (**Por
-   defecto (rollo)**, **Rollo** o **Carta**). Son opcionales; el formulario muestra un **banner**
-   con la regla de precedencia y la ayuda de cada campo.
-4. Guarde (**Crear terminal**). El creador queda asignado al terminal.
-5. Para habilitar a otros cajeros, abra su ficha en **Datos Maestros → Usuarios** y marque el
+   defecto (rollo)**, **Rollo**, **Carta** o **Media carta**). Son opcionales; el formulario
+   muestra un **banner** con la regla de precedencia y la ayuda de cada campo.
+4. En la sección **Impresión y cajón**, si va a usar impresora térmica ESC/POS o cajón, configure
+   **Transporte de impresión** (**Agente local (ESC/POS)**), **Impresora (nombre en el sistema)**,
+   **Impresora del cajón (opcional)**, **URL del agente local**, **Ancho del rollo** (**80 mm** o
+   **58 mm**), **Copias** (1..3), **La terminal tiene cajón** y **Abrir el cajón en cada cobro**.
+   Son opcionales (por defecto, **Navegador / PDF (driver del sistema)**, 80 mm, 1 copia y sin
+   cajón). Guarde y, ya en edición, use **«Probar impresión»** (§5.13 y la
+   [guía del agente de impresión](../guides/guia-agente-impresion-pos.md)).
+5. Guarde (**Crear terminal**). El creador queda asignado al terminal.
+6. Para habilitar a otros cajeros, abra su ficha en **Datos Maestros → Usuarios** y marque el
    terminal en **TERMINALES POS ASIGNADAS** (y, si corresponde, **Terminal POS por defecto**).
-6. Si el terminal es para un turno, abra caja con ese terminal (ver §3).
+7. Si el terminal es para un turno, abra caja con ese terminal (ver §3).
 
 **Editar, desactivar o eliminar**
 
 - Desde la lista, **Ver** abre la ficha en modo lectura; **Editar** habilita los cambios.
-- Puede cambiar **Nombre**, **Sucursal**, **Estado**, **Almacén**, **Serie de facturación** y
-  **Formato de impresión**. Dejar un campo vacío (en la API, `null`) lo **limpia** y vuelve a la
-  precedencia anterior. Si cambia la **Sucursal**, el almacén y la serie configurados deben
-  pertenecer a la nueva sucursal; si no, el sistema rechaza el cambio con un error que nombra el
-  campo y la sucursal.
+- Puede cambiar **Nombre**, **Sucursal**, **Estado**, **Almacén**, **Serie de facturación**,
+  **Formato de impresión** y toda la sección **Impresión y cajón** (transporte, impresora,
+  impresora del cajón, URL del agente, ancho del rollo, copias, cajón y apertura en cada cobro).
+  Dejar un campo vacío (en la API, `null`) lo **limpia** y vuelve a la precedencia anterior. Si
+  cambia la **Sucursal**, el almacén y la serie configurados deben pertenecer a la nueva sucursal;
+  si no, el sistema rechaza el cambio con un error que nombra el campo y la sucursal. En edición
+  está disponible **«Probar impresión»** con la configuración guardada del terminal.
 - **Usuarios asignados:** la edición del terminal puede seguir enviando `userIds` (reemplaza las
   asignaciones); la forma habitual de asignar cajeros es la ficha del usuario (§1.2).
 - **Eliminar**: si el terminal tiene sesiones, el sistema lo **inactiva** en lugar de borrarlo
@@ -388,9 +466,11 @@ vender:
 
 **La lista muestra la configuración efectiva:** columnas **Código**, **Nombre**, **Sucursal**,
 **Almacén** (nombre, o **«Del usuario»** si el terminal no lo fija), **Serie** (código/nombre, o
-**«Automática»** si no la fija), **Formato** (**«Rollo»** o **«Carta»**, con **«Rollo (por
-defecto)»** cuando el terminal no fija formato), **Estado** y acciones. Así se ve de un vistazo
-con qué almacén, serie y formato opera cada caja.
+**«Automática»** si no la fija), **Formato** (**«Rollo»**, **«Carta»** o **«Media carta»**, con
+**«Rollo (por defecto)»** cuando el terminal no fija formato), **Transporte** (**«Navegador /
+PDF»** o **«Agente local»**), **Estado** y acciones. Así se ve de un vistazo con qué almacén,
+serie, formato y transporte opera cada caja; la sección **Impresión y cajón** se edita en la
+ficha.
 
 **Errores típicos del terminal**
 
@@ -409,6 +489,10 @@ con qué almacén, serie y formato opera cada caja.
 | «El terminal debe tener una sucursal para configurar un almacén.» / «El terminal no tiene sucursal: la serie "<código>" pertenece a la sucursal <sucursal>; asigne una sucursal al terminal o use una serie global.» | El terminal no tiene sucursal (dato legado) y se intentó configurar almacén o una serie de sucursal. | Asigne una **Sucursal** al terminal o use una serie global; guarde y repita la configuración. |
 | Al editar un terminal cuyo **almacén** guardado quedó inactivo o cambió de sucursal: «El almacén guardado ya no está activo o no es de la sucursal del terminal: elige otro o «Sin almacén (usar el del usuario)».» | El almacén configurado ya no es válido para la sucursal del terminal (se inactivó o cambió de sucursal); el formulario **bloquea el guardado**. | Elija un almacén activo de la sucursal o **Sin almacén (usar el del usuario)** y guarde. |
 | Al editar un terminal cuya **serie** guardada quedó inactiva o cambió de sucursal: «La serie guardada ya no está activa o no es de la sucursal del terminal: elige otra o «Serie automática (motor)».» | La serie configurada ya no es válida para la sucursal del terminal; el formulario **bloquea el guardado**. | Elija una serie `SALE_INVOICE` activa (global o de la sucursal) o **Serie automática (motor)** y guarde. |
+| Al guardar la terminal: «El transporte de impresión debe ser "BROWSER" o "AGENT".» / «El formato de impresión debe ser "ROLLO", "CARTA" o "MEDIA_CARTA".» / «El ancho de papel debe ser 58 u 80 mm.» / «Las copias deben ser un entero entre 1 y 3.» / «El nombre de la impresora no puede superar los 100 caracteres.» / «La URL del agente de impresión debe ser http(s) válida.» / «La URL del agente de impresión no puede superar los 200 caracteres.» | Un dato de **Impresión y cajón** es inválido (transporte, formato, ancho, copias, largo del nombre o URL del agente). | Corrija el campo que nombra el mensaje; el **400** del backend se muestra tal cual. La **URL** vacía se guarda como `null` (efectivo `http://127.0.0.1:17890`); impresora vacía = predeterminada. |
+| 400 de validación de la API de impresión/cajón: «El terminal (terminalId) debe ser un entero positivo.» / «El tipo de trabajo de impresión debe ser "ticket", "corte-x", "cierre-z" o "test".» / «El formato de impresión debe ser "rollo", "carta" o "media-carta".» / «La factura (invoiceId) debe ser un entero positivo.» / «La sesión (sessionId) debe ser un entero positivo.» / «El origen de la apertura de cajón debe ser "manual" o "sale".» | La petición por API trae un tipo o valor fuera de forma (kind, format, terminalId, invoiceId, sessionId o source). | Use el flujo del POS; si prueba por API, envíe los tipos y valores admitidos. El backend responde **400** `VALIDATION_ERROR` con el literal del campo |
+| **«Probar impresión»** responde «No se pudo imprimir en la impresora: se abrió el PDF para imprimir.» | El agente no está corriendo, la URL/puerto no coincide, el origen no está permitido o la impresora falló; el formulario abrió el **PDF de prueba** (fallback) | Verifique el agente (`/health`, `/printers`), `printAgentUrl`, el origen CORS y el nombre de la impresora; el detalle está en la [guía del agente](../guides/guia-agente-impresion-pos.md) §12 |
+| No se ve el botón **«Probar impresión»** | Solo se muestra en **edición** de la terminal | Abra **Editar** en la terminal; guarde la configuración y pulse **«Probar impresión»** |
 
 ---
 
@@ -778,7 +862,9 @@ la terminal siguiendo la precedencia de §2:
   menor** (Art. 16) conserva su numeración **`POS-`** y no consume la serie del terminal.
 - **Formato de impresión:** el **ticket** (tras completar la venta y en **Ver/Imprimir** de
   Facturas/Reserva) y los PDF de **Corte X / Cierre Z** (incluida la reimpresión) salen en el
-  formato del terminal (**Rollo** o **Carta**) o, si no tiene formato configurado, en **rollo**.
+  formato del terminal (**Rollo**, **Carta** o **Media carta**) o, si no tiene formato
+  configurado, en **rollo**; con **transporte `AGENT`** y rollo, el ticket/X/Z se imprimen por el
+  **agente local** (§5.13).
 
 El POS recalcula el almacén de la terminal al cambiar de terminal. Si ve un almacén distinto al de
 su ficha, es el configurado en la terminal; si no corresponde, pida que lo corrijan en
@@ -1484,16 +1570,19 @@ y antes de **POS — Cuentas contables**)
 > no permite crear ni editar cupos (el alta rápida de cliente solo crea el mínimo, §5.1). El
 > **arqueo ciego** y las **ventas menores** tienen sus propias secciones (§9 y §11).
 >
-> **Lo que NO se configura en Ajustes POS:** el **almacén**, la **serie de facturación** y el
-> **formato de impresión** del terminal no son ajustes del tenant: se configuran por terminal en
-> **Ventas → Punto de venta → Terminales POS** (§2). Las **cuentas contables** del POS tampoco se
+> **Lo que NO se configura en Ajustes POS:** el **almacén**, la **serie de facturación**, el
+> **formato de impresión** (Rollo/Carta/Media carta) y la **impresión y cajón** del terminal no son
+> ajustes del tenant: se configuran por terminal en **Ventas → Punto de venta → Terminales POS**
+> (§2, §5.13). Las **cuentas contables** del POS tampoco se
 > editan aquí: se configuran en **Configuración → Mapeos contables** y en los maestros
 > (socio/artículo); la sección **POS — Cuentas contables** solo informa y enlaza. El **Centro de
 > ayuda** de la aplicación
 > incluye los temas del POS (introducción, terminales, caja/reporte, **«Venta en espera»**
-> (`pos-parked-sales`), **«Pedidos y cotizaciones desde el POS»** (`pos-sales-docs`) y **«Roles y
-> permisos del POS (quién puede qué)»**); la ayuda de la pantalla de terminales resume la
-> precedencia y las validaciones, y la del reporte los filtros y su límite (sin drill-down).
+> (`pos-parked-sales`), **«Pedidos y cotizaciones desde el POS»** (`pos-sales-docs`), **«Propina
+> en el cobro»** (`pos-tips`), **«Impresión y cajón»** (`pos-printing`) y **«Roles y permisos del
+> POS (quién puede qué)»**); la ayuda de la pantalla de terminales resume la precedencia, las
+> validaciones y la sección **Impresión y cajón**, y la del reporte los filtros y su límite (sin
+> drill-down).
 >
 > **Pedido y cotización desde el POS (2.2):** **no agregan ajustes nuevos**. Usan el mismo **tope de
 > descuento manual** (`posLineDiscountMaxPct`) y las mismas **autorizaciones de excepción** que la
@@ -1520,24 +1609,38 @@ y antes de **POS — Cuentas contables**)
    de la venta sigue visible arriba) y el saldo queda en CxC para cobrarlo en **Cobros** (§5.6).
    El modal **¡Venta Exitosa!** no cambia por la propina: muestra el código y el **total de la
    venta** (sin propina).
-6. Pulse **Imprimir ticket** para abrir el **PDF** de la factura/FRV en el **formato del
-   terminal** (**Rollo** o **Carta**; si el terminal no define formato, **rollo**); o **Nueva
-   Venta** para limpiar el carrito y empezar otro cliente.
+   **Cajón automático:** si la terminal tiene **cajón** habilitado (`drawerEnabled`) y **abrir el
+   cajón en cada cobro** (`drawerOnEverySale`), el POS abre el cajón en este paso con
+   `POST /pos/drawer/open` (`source: 'sale'`, con el `invoiceId`) y el pulso al agente. **No
+   bloquea la venta ni el diálogo de éxito**: si falla, se conserva el éxito y se muestra
+   **«No se pudo abrir el cajón: <motivo>»** (§5.13). Se abre **en cada cobro** según la
+   configuración (no solo en efectivo). Si no hay cajón o no está configurado, no pasa nada.
+6. Pulse **Imprimir ticket** para imprimir el ticket de la factura/FRV en el **formato del
+   terminal** (**Rollo**, **Carta** o **Media carta**; si no define formato, **rollo**); o
+   **Nueva Venta** para limpiar el carrito y empezar otro cliente.
 
-- El ticket es el **PDF de la factura o FRV** y se abre en una pestaña del navegador; se imprime
-  desde allí. El formato lo decide el **terminal** (`Formato de impresión`): **Rollo** o
-  **Carta**; sin formato configurado, **rollo** (§2). Si el navegador bloquea la ventana, permita
-  ventanas emergentes para el dominio del ERP.
+- **Cómo se imprime el ticket:** el POS pide `POST /pos/print-jobs` con `kind: 'ticket'`, el
+  `invoiceId` y el `terminalId`. En **transporte `AGENT`** y formato **rollo**, el backend devuelve
+  **bytes ESC/POS** y el POS los manda al agente local (con `printerName`, `dataBase64` y
+  `copies`); el éxito muestra **«Ticket enviado a la impresora»**. En **transporte `BROWSER`** (o
+  con formato **carta** o **media carta**, que siempre van por PDF) el POS abre el **PDF** en una
+  pestaña del navegador; si el navegador bloquea la ventana, permita ventanas emergentes para el
+  dominio del ERP.
+- **Fallback:** si el agente no está o falla, o el backend responde error, el POS **no bloquea**:
+  reconsulta en modo navegador (`forceBrowser: true`) y **abre el PDF equivalente** con el aviso
+  **«No se pudo imprimir en la impresora: se abrió el PDF para imprimir.»**. La venta ya quedó
+  registrada; el ticket se puede reimprimir después desde la factura.
 - El PDF **carta** de la factura/FRV sigue disponible desde la factura y desde **Ventas →
-  Documentos**; el ticket del POS usa el formato del terminal.
+  Documentos**; el ticket del POS usa el **formato del terminal** (o **rollo** por defecto).
 - Si una línea lleva **precio manual autorizado**, el ticket/PDF muestra su **precio unitario
   autorizado**; el **descuento de línea** (manual o automático) se ve en el detalle. La traza de
   quién autorizó, el precio original, el motivo y el tope queda en `AuditLog`; la factura no tiene
   columnas nuevas para esa traza (§5.3).
-- Si la venta llevó **propina**, el **ticket/PDF** (carta y rollo) muestra **«Propina:»** y
-  **«Total a pagar:»** (`total + propina`) **aparte** del total fiscal: el **total de la factura**
-  sigue siendo el de la venta, sin propina, y la propina no integra la base de IVA. Con propina
-  **0**, el PDF no cambia (§5.12).
+- Si la venta llevó **propina**, el **ticket/PDF** (carta, media carta y rollo) muestra
+  **«Propina:»** y **«Total a pagar:»** (`total + propina`) **aparte** del total fiscal: el
+  **total de la factura** sigue siendo el de la venta, sin propina, y la propina no integra la
+  base de IVA. Con propina **0**, el PDF no cambia (§5.12). El ticket ESC/POS del agente tiene el
+  mismo contenido en ASCII (acentos transliterados).
 - El modal **Devolver / Acreditar** (post-venta) muestra **Propina** (con su forma de pago) y
   **Total a pagar** cuando la factura tiene propina; sin propina se ve como hasta ahora (§5.12).
 - Si la venta falla, el POS muestra un **popup «No se pudo completar la venta»** con el mensaje
@@ -2056,13 +2159,16 @@ seleccionada, avisa «Seleccione una terminal para ver los pedidos y las cotizac
 - **«Imprimir»** en la fila pide `GET /pos/sales-docs/:type/:id/pdf?terminalId=<id>` y abre el PDF
   en una pestaña nueva (misma pauta que **Imprimir ticket**). Reutiliza el **mismo generador de
   PDF** que Ventas (`pedido-<código>.pdf` / `cotizacion-<código>.pdf`, `Content-Disposition:
-  inline`); acepta `?format=rollo` (por defecto **carta**), como el PDF de Ventas; exige `pos:view`
+  inline`); acepta `?format=rollo|carta|media-carta` (por defecto **carta**), como el PDF de
+  Ventas; exige `pos:view`
   y **no** `sales-orders:view`/`sales-quotations:view`. Solo aplica a documentos **originados en
   el POS de la terminal activa**; para otro documento, 404.
 - Si falla la generación: toast **«No se pudo generar el PDF del documento»**. Si no hay terminal
   seleccionada: «Seleccione una terminal antes de imprimir el documento.».
-- La impresión es **PDF desde el navegador** (no hay ESC/POS ni impresora física en esta fase): el
-  PDF usa el membrete/formatos de Ventas.
+- La impresión de **pedidos y cotizaciones** sigue siendo **PDF desde el navegador** (no pasa por
+  el agente ESC/POS): el PDF usa el membrete/formatos de Ventas y el **formato del terminal**
+  (`?format=rollo|carta|media-carta`). Con el 2.4 el **ticket, el Corte X y el Cierre Z** pueden
+  salir por el **agente local** ESC/POS (§5.13); los documentos de pedido/cotización no.
 
 **Vencimiento de la cotización**
 
@@ -2165,7 +2271,9 @@ seleccionada, avisa «Seleccione una terminal para ver los pedidos y las cotizac
 - **Lista acotada:** solo documentos **originados en el POS** de la **terminal activa** y
   **recientes** (20 por defecto, máx. 50); sin filtros, sin búsqueda ni polling en 2.2.
 - **Sin edición del carrito desde la lista:** para cambiar líneas, cargue el pedido al carrito.
-- **Sin impresión ESC/POS:** PDF (formato de Ventas) desde el navegador.
+- **Sin impresión ESC/POS de pedidos/cotizaciones:** se imprimen por **PDF** (formato del
+  terminal) desde el navegador; el **ticket, Corte X y Cierre Z** sí pueden ir por el **agente
+  local** desde el **2.4** (§5.13).
 - **Sin cambios de RBAC de Ventas:** la matriz y las pantallas de Ventas no cambian.
 - **Tasa del día:** guardar un pedido/cotización y convertir exigen la **tasa del día** (sus
   `POST` están bajo el guard de tasa, igual que el alta de Ventas); **listar, imprimir y ver** no.
@@ -2387,6 +2495,249 @@ Ventas 11,30** (la tarjeta comparte el mapeo de Banco con la transferencia y el 
 
 ---
 
+### 5.13 Impresión y cajón (Incremento 2.4 de Fase 2)
+
+**Qué es.** El POS puede imprimir el **ticket**, el **Corte X**, el **Cierre Z** y una **prueba
+de impresión** de dos maneras elegidas **por terminal**; el **cajón**, si la terminal lo tiene
+habilitado, se abre **siempre por el agente local** (aunque se imprima por PDF):
+
+| Transporte (`printTransport`) | Qué hace | Cuándo usarlo |
+|---|---|---|
+| **`BROWSER`** (**Navegador / PDF**, por defecto) | Genera el **PDF** y lo abre en el navegador; se imprime desde allí al **driver del sistema** (USB, Bluetooth o red) | Cualquier impresora; **carta** y **media carta**; **Zebra por su driver** (si solo habla ZPL); cuando no se usa impresora térmica ESC/POS |
+| **`AGENT`** (**Agente local (ESC/POS)**) | El backend arma **bytes ESC/POS en crudo** (rollo **58** u **80** mm) y el POS los manda al **agente local** (`pos-print-agent/`), que imprime y abre el **cajón** | Impresora térmica **compatible ESC/POS** de rollo 58/80 mm, con o sin cajón |
+
+El **agente local** es un proceso Node sin dependencias que corre en la PC de caja
+(`http://127.0.0.1:17890` por defecto) y habla **ESC/POS**; su instalación, opciones, orígenes
+CORS, modo emulador (`--dry-run`), verificación y límites están en la
+[guía del agente de impresión](../guides/guia-agente-impresion-pos.md).
+
+| Hace | No hace |
+|---|---|
+| Imprime el ticket, el Corte X, el Cierre Z y la prueba por **ESC/POS de rollo** (agente) o por **PDF** (navegador) | Cambiar **importes**, IVA, total, propina, stock/kardex, arqueo ni asientos: el contenido es el mismo del PDF (un solo generador de datos); imprimir no crea asiento |
+| Abre el **cajón** por el agente cuando la terminal lo tiene habilitado (en cada cobro y con el botón manual) | Abrir el cajón si la terminal no tiene cajón, o sin sesión abierta, o en una terminal con `drawerOnEverySale = false` si es automático |
+| **Audita** cada apertura ordenada (`POS_DRAWER_OPEN`) con su `source`, `invoiceId`, sesión, terminal y motivo | Auditar el éxito **físico** del pulso (lo reporta el agente al navegador); no hay un segundo registro por el pulso |
+| Cae al **PDF** equivalente y avisa si el agente falla o no está; **no bloquea** la venta ni el diálogo de éxito | Imprimir **ZPL** (Zebra nativa), imprimir **carta/media carta** por ESC/POS, ni reintentar/encolar trabajos |
+| Imprime el ticket con el **botón** existente (no automático al cobrar); el **cajón** sí es automático según la configuración | Auto-imprimir el ticket al completar la venta |
+
+**Regla de transporte y modo.** El backend decide el **modo** en `POST /pos/print-jobs`
+(`pos:create` + terminal accesible):
+
+| Situación | Modo | Resultado |
+|---|---|---|
+| Terminal `BROWSER` (o sin configurar) | `browser` | PDF del documento/prueba (en el formato del terminal) |
+| Terminal `AGENT` + formato efectivo **rollo** + `kind` `ticket`, `corte-x`, `cierre-z` o `test` | `agent` | `bytesBase64` ESC/POS (rollo 58/80) y el POS llama al agente |
+| Terminal `AGENT` + formato **carta** o **media carta** | `browser` | PDF (el agente solo imprime rollo ESC/POS) |
+| `forceBrowser: true` (fallback o forzado) | `browser` | PDF del documento/prueba |
+| El agente falla o no está en modo `agent` | **fallback** | El POS reconsulta con `forceBrowser: true`, abre el PDF y avisa |
+
+**Dónde está (UI).**
+
+- **Configuración de la terminal:** `Ventas → Punto de venta → Terminales POS` → editar →
+secciones **Configuración de venta e impresión** (formato de impresión) y **Impresión y cajón**
+  (transporte, impresora, impresora del cajón, URL del agente, ancho del rollo, copias, cajón y
+  apertura en cada cobro) — campos en §2. El botón **«Probar impresión»** está en edición.
+- **POS:** botón **«Abrir cajón»** en la cabecera/barra, visible si la terminal activa tiene
+  **La terminal tiene cajón**; deshabilitado con el tooltip **«Abre la caja para abrir el cajón»**
+  si no hay sesión abierta.
+- **Ticket:** **Imprimir ticket** en **¡Venta Exitosa!** y **Ver/Imprimir** en la factura/reserva
+  (§5.9, §7.1).
+- **Corte X / Cierre Z:** **Corte X** y **Imprimir cierre (Z)** / **Reimprimir cierre (Z)**
+  (§8.2, §8.3, §8.5).
+- **Ayuda:** tema **«Impresión y cajón»** (`pos-printing`) del Centro de ayuda.
+
+**Configuración por terminal (resumen).** Los campos y valores están en §2:
+`printTransport` (**Navegador / PDF** por defecto, o **Agente local (ESC/POS)**),
+`printerName` (vacío = predeterminada), `drawerPrinterName` (vacío = la misma),
+`printAgentUrl` (por defecto `http://127.0.0.1:17890`), `paperWidth` (**80 mm** por defecto o
+**58 mm**; solo ESC/POS), `printCopies` (**1..3**; por defecto 1), `drawerEnabled` (desactivado
+por defecto) y `drawerOnEverySale` (activado por defecto; deshabilitado si no hay cajón). El
+**formato de impresión** (`printFormat`) admite **Rollo**, **Carta** y **Media carta** (sin
+formato, **rollo**).
+
+**«Probar impresión».** En edición del terminal, el botón **«Probar impresión»** manda
+`POST /pos/print-jobs` con `{ kind: 'test', terminalId }` usando la configuración **guardada** de
+la terminal. Si el modo es `agent`, el POS manda la prueba al agente y, si falla, reintenta con
+`forceBrowser: true` y abre el **PDF de prueba**; los avisos son **«Prueba de impresión enviada»**
+o **«No se pudo imprimir en la impresora: se abrió el PDF para imprimir.»** (si el backend falla y
+tampoco se puede el PDF forzado: **«No se pudo probar la impresión: <motivo>»**). La prueba dice
+**«PRUEBA DE IMPRESIÓN»** (en ESC/POS, `PRUEBA DE IMPRESION`) e incluye terminal/código,
+fecha/hora del tenant, formato, ancho, copias y línea de corte. El botón está en la pantalla de
+edición de la terminal (`pos:edit`; crear exige `pos:create`; **no** aparece en alta ni en vista
+de solo lectura); el endpoint `print-jobs` exige `pos:create` + terminal accesible y **no exige
+la tasa del día**.
+
+**`POST /pos/print-jobs` (`pos:create`, terminal accesible; no exige la tasa del día).** Cuerpo:
+`{ terminalId, kind: 'ticket'|'corte-x'|'cierre-z'|'test', invoiceId?, sessionId?, format?, forceBrowser? }`.
+
+- `format` omitido ⇒ el `printFormat` de la terminal (`null` ⇒ `rollo`). `forceBrowser: true` ⇒
+  siempre `browser`.
+- **`ticket`:** exige `invoiceId` (**400** `La factura (invoiceId) es obligatoria para imprimir un
+  ticket.` si falta); la factura debe ser del tenant y originada en una sesión de esa terminal (si
+  no, **404** `La factura no es una factura del POS de esta terminal.`). Incluye las **facturas
+  de reserva (FRV) originadas en el POS** de la terminal (`SaleInvoice.isReserve = 'Y'`). Lleva
+  los mismos datos que el ticket/PDF (empresa, líneas, totales, propina, pagos, etc.).
+- **`corte-x`:** exige `sessionId` (**400** `La sesión (sessionId) es obligatoria para imprimir el
+  Corte X.` si falta) y una sesión **`OPEN`** de esa terminal; si la sesión no está abierta,
+  **409** `El Corte X requiere una sesión abierta.`; título **Corte X**. **`cierre-z`:** exige
+  `sessionId` (**400** `La sesión (sessionId) es obligatoria para imprimir el Cierre Z.` si falta)
+  y una sesión **`CLOSED`**; si no, **409** `El cierre Z requiere una sesión cerrada.`; título
+  **Cierre Z**. Sesión ajena o de otra terminal → **404** `La sesión no es una sesión del POS de
+  esta terminal.`. Los datos son los del reporte de sesión PDF (`getSessionReport`).
+- **`test`:** sin documento; ticket de prueba.
+- **Respuesta:** `{ mode: 'agent'|'browser', kind, format, paperWidth: 58|80, copies, printerName,
+  agentUrl, mime, filename, bytesBase64?, pdfBase64? }`. `agentUrl` es `printAgentUrl` de la
+  terminal o **`http://127.0.0.1:17890`**. En modo `agent`: `bytesBase64` (ESC/POS),
+  `mime: 'application/octet-stream'` y `filename` `ticket-<código>.escpos` /
+  `corte-x-<idSesión>.escpos` / `cierre-z-<idSesión>.escpos` / `prueba-<código terminal>.escpos`.
+  En modo `browser`: `pdfBase64` y `filename` `ticket-<código>.pdf` / `corte-x-<idSesión>.pdf` /
+  `cierre-z-<idSesión>.pdf` / `prueba-<código terminal>.pdf`.
+
+**Formatos y PDF.** `PosPrintFormat` suma **`MEDIA_CARTA`** (`ROLLO | CARTA | MEDIA_CARTA`); el
+formato aplica al ticket, al Corte X, al Cierre Z, a la cotización y al pedido. El PDF
+`PdfFormat` suma **`media-carta`** (media carta = **396×612 pt**; `rollo` sigue **80 mm**;
+`carta` = **Letter**). `paperWidth` **58**/**80** aplica **solo** al rollo **ESC/POS**; el PDF
+rollo sigue en 80 mm. `GET /pos/sales-docs/:type/:id/pdf`, `GET /pos-sessions/:id/report/pdf`,
+`GET /sale-invoices/:id/pdf`, `GET /sale-reserve-invoices/:id/pdf`, `GET /sales-orders/:id/pdf` y
+`GET /sales-quotations/:id/pdf` aceptan `format=rollo|carta|media-carta`: los PDF de documentos
+(facturas, reservas, pedidos, cotizaciones y documentos POS) usan **carta** por defecto;
+`GET /pos-sessions/:id/report/pdf` usa el **formato de la terminal** (o **rollo** si no tiene) y
+lo respeta si se le pasa `format`; un `format` inválido en ese endpoint responde **400**
+`Formato de reporte inválido: "<valor>". Use "rollo", "carta" o "media-carta".`. La **cotización
+y el pedido** del POS imprimen por navegador con el formato de la terminal
+(`GET /pos/sales-docs/...`).
+
+**ESC/POS (solo rollo, por el agente).** Inicialización `1B 40`; texto **ASCII** (acentos, `ñ` y
+`—` se transliteran; el PDF conserva acentos); negrita `1B 45 01/00`; alineación `1B 61 00/01/02`;
+**58 mm = 32 columnas**, **80 mm = 48**; salto de línea `\n`; avance `1B 64 03`; **corte**
+`1D 56 42 00` (o `1D 56 41 00`); **cajón** `1B 70 00 19 FA` (5 bytes). El **ticket** lleva
+empresa (nombre, NIT, dirección/teléfono si hay), «TICKET / FACTURA POS», `Nro`, fecha/hora del
+tenant, moneda, cliente, líneas (cantidad × nombre, importe; `Descuento` si aplica), `Subtotal`,
+`Descuento` (si hay), `IVA` (si hay), `TOTAL`, `Propina` y `Total a pagar` solo si
+`tipAmount > 0`, medios de pago (`Pagos` o «Sin cobros registrados») y `¡Gracias!` (en ESC/POS,
+`!Gracias!` tras transliterar); si la moneda del documento no es la base, agrega `Total en <base>`.
+El
+**Corte X** y el **Cierre Z** llevan empresa, título (`CORTE X` / `CIERRE Z`),
+terminal/cajero/sesión y fechas, apertura, ventas (`totalSales`), efectivo imputado, propinas
+(`tipsTotal`/`cashTips` si > 0), desglose por método, movimientos por tipo y neto,
+esperado/contado/diferencia y, en el Z, `Cierre` y —si aplica— quién cerró (`Cerró`). **Copias:**
+el backend devuelve
+`copies` (1..3 desde la terminal) y el POS las pasa al agente (`POST <agentUrl>/print` con
+`{ printerName, dataBase64, copies }`).
+
+**Ticket, Corte X y Cierre Z en el POS.**
+
+- **Ticket** (`kind: 'ticket'`; botón **Imprimir ticket** y **Ver/Imprimir** de la factura):
+  modo `agent` → el POS manda `bytesBase64` al agente y muestra **«Ticket enviado a la
+  impresora»**; modo `browser` → abre el PDF en una pestaña (como antes); si el agente falla,
+  **fallback** a PDF con el aviso de fallback.
+- **Corte X** (`kind: 'corte-x'`; cabecera del POS o fila de la sesión abierta): mismo flujo; en
+  modo `agent`, éxito **«Corte X enviado a la impresora»**; si falla, PDF + aviso. Si el Corte X
+  no se puede generar, **«No se pudo generar el Corte X»**.
+- **Cierre Z** (`kind: 'cierre-z'`; detalle de la sesión cerrada, primera impresión o
+  reimpresión): mismo flujo; en modo `agent`, éxito **«Cierre Z enviado a la impresora»**; si
+  falla, PDF + aviso. Si el Z no se puede generar, **«No se pudo generar el cierre Z»**. La
+  **reimpresión** conserva el sello (**REIMPRESIÓN N° … — fecha/hora — usuario**) y el contador
+  (§8.5); el formato no cambia importes ni sello.
+- **Fallback (todos):** si el agente no está o falla, o el backend responde error, el POS **no
+  bloquea** la operación: reconsulta `forceBrowser: true` y **abre el PDF equivalente** con el
+  aviso **«No se pudo imprimir en la impresora: se abrió el PDF para imprimir.»**. Si la ventana
+  está bloqueada, permita ventanas emergentes.
+
+**Cajón: automático y manual.**
+
+- **El cajón se abre siempre por el agente local** (el navegador no puede enviar el pulso): aunque
+  el **transporte de impresión** sea **`BROWSER`** (PDF/driver), si la terminal tiene
+  `drawerEnabled` el POS llama al agente para el pulso; `printAgentUrl` es la URL que se usa.
+- **Con cajón:** la terminal tiene **La terminal tiene cajón** (`drawerEnabled`). **Abrir el
+  cajón en cada cobro** (`drawerOnEverySale`, activado por defecto) hace que, tras `POST /pos`
+  exitoso, el POS llame a `POST /pos/drawer/open` con `{ terminalId, source: 'sale', invoiceId }`
+  y luego al agente. **No bloquea** la venta ni el diálogo de éxito; si falla, se conserva el
+  éxito y se muestra **«No se pudo abrir el cajón: <motivo>»** (`<motivo>` es el mensaje del
+  backend —terminal sin cajón, caja cerrada, apertura automática desactivada, factura ajena— o del
+  agente —no conecta, no responde en 8 s, error HTTP—). Se abre **en cada cobro** según
+  la configuración, no solo en efectivo.
+- **Manual:** botón **«Abrir cajón»** (visible con `drawerEnabled`; deshabilitado con tooltip
+  **«Abre la caja para abrir el cajón»** si no hay sesión abierta); llama a
+  `POST /pos/drawer/open` con `{ terminalId, source: 'manual' }` y luego al agente. Avisos:
+  **«Cajón abierto»** o **«No se pudo abrir el cajón: <motivo>»**; no bloquea nada.
+- **Sin cajón:** el botón no se muestra y el backend rechaza la apertura. La impresora del
+  cajón es `drawerPrinterName` o, si está vacía, `printerName` (o la predeterminada).
+
+**`POST /pos/drawer/open` (`pos:create`, terminal accesible; no exige la tasa del día).** Cuerpo:
+`{ terminalId, source?: 'manual'|'sale', invoiceId?: number }` (`source` por defecto `manual`; en
+`manual` el `invoiceId` se ignora).
+
+| Situación | Respuesta |
+|---|---|
+| `drawerEnabled = false` | **400** `La terminal no tiene cajón configurado.` |
+| Sin sesión **`OPEN`** del usuario en la terminal | **409** `Abre la caja para abrir el cajón.` |
+| `source = 'sale'` y `drawerOnEverySale = false` | **400** `La terminal no abre el cajón automáticamente en cada cobro.` |
+| `source = 'sale'` sin `invoiceId`, o factura que no es del POS de la terminal en la sesión abierta | **404** `La factura no es una factura del POS de esta terminal.` |
+
+Respuesta: `{ ok: true, source, sessionId, invoiceId: number|null, printerName,
+drawerPrinterName, agentUrl, pulseMs: 50 }`. El POS manda al agente `POST /drawer` con
+`{ printerName: drawerPrinterName ?? printerName }` (sin `pulseMs`: el agente usa el pulso
+estándar `1B 70 00 19 FA`, 50 ms de encendido y 500 ms de apagado; el agente admite
+`pulseMs` 20..200 por API).
+
+**Auditoría de aperturas (`POS_DRAWER_OPEN`).** Cada apertura **ordenada por el backend** queda
+en `AuditLog`: `entityType: 'POS_DRAWER_OPEN'`, acción **`CREATE`**, `entityId: invoiceId ?? 0`,
+con `changes.after: { terminalId, terminalCode, sessionId, source, invoiceId, printerName,
+drawerPrinterName }` (y `changes.kind: 'document-change'`, `changes.before: null`,
+`changes.fields` con esos campos) y motivo **`Apertura de cajón por cobro`** (`source = 'sale'`) o
+**`Apertura manual de cajón`** (`source = 'manual'`) en **`changes.reason`**. Se audita la
+**intención** (la apertura ordenada); el **éxito físico** del pulso lo reporta el agente al
+navegador y **no se audita aparte**. Si el agente falla después de auditar, la intención queda
+registrada y el POS avisa del error. La auditoría **no es un asiento contable**: no mueve
+importes, arqueo ni stock.
+
+**Permisos.** **No hay permiso ni rol nuevos.** `POST /pos/print-jobs` y `POST /pos/drawer/open`
+usan **`pos:create`** + terminal accesible (como el resto del POS); **configurar** la terminal
+(incluida la sección **Impresión y cajón**) sigue en **Terminales POS** con `pos:create`/
+`pos:edit` (la tarea es de administración, no una concesión nueva al cajero); **«Probar
+impresión»** se usa desde el formulario de la terminal; la **auditoría** `POS_DRAWER_OPEN` se
+consulta en **Administración → Acceso → Logs de auditoría** (`audit-logs`). Ver §12 y
+[cap. 05](05-usuarios-roles-permisos.md).
+
+**Ejemplo.** Terminal **Caja 1** con `printTransport = AGENT`, `printerName = "POS-80"`,
+`printFormat = ROLLO`, `paperWidth = 80`, `printCopies = 1`, `drawerEnabled = true`,
+`drawerOnEverySale = true`, `printAgentUrl = "http://127.0.0.1:17890"`:
+
+- Al cobrar una venta, `POST /pos` la registra; el POS llama a `POST /pos/drawer/open`
+  (`source: 'sale'`, `invoiceId`) y el backend responde `ok: true` con `pulseMs: 50` y audita
+  `POS_DRAWER_OPEN`; el POS manda el pulso al agente y abre el cajón (**«Cajón abierto»** o
+  aviso de error; la venta sigue exitosa).
+- Al pulsar **Imprimir ticket**, `POST /pos/print-jobs` devuelve `mode: 'agent'`,
+  `filename: "ticket-<código>.escpos"`, `bytesBase64` y `copies: 1`; el POS lo manda al agente y
+  muestra **«Ticket enviado a la impresora»**.
+- Si se apaga el agente, **Imprimir ticket** reconsulta con `forceBrowser: true`, abre el PDF y
+  muestra **«No se pudo imprimir en la impresora: se abrió el PDF para imprimir.»**; la venta no
+  se bloquea.
+- Con `printFormat = MEDIA_CARTA`, el ticket/X/Z salen por **PDF media carta** (`browser`) aunque
+  el transporte sea `AGENT`; con `printFormat = CARTA`, por **PDF carta**.
+
+**Límites declarados de 2.4.**
+
+- **Zebra/ZPL:** el agente habla **ESC/POS**; una Zebra que solo hable **ZPL** se imprime por
+  `BROWSER` (driver del sistema, PDF rollo). **No se implementa ZPL** en 2.4.
+- **Cajón:** requiere una impresora **compatible ESC/POS** (o la opción del driver); si el cajón
+  está conectado a una Zebra ZPL, el pulso ESC/POS no lo abrirá: validar con hardware real.
+- **Sin hardware en el repositorio:** no hay impresora ni cajón; el agente se prueba con
+  **`--dry-run`** (escribe `.bin`) y **el spool real no se probó sin hardware** (ver la
+  [guía del agente](../guides/guia-agente-impresion-pos.md)).
+- **Sin carta/media carta por ESC/POS** y **sin auto-impresión del ticket** al cobrar (el cajón
+  sí es automático según configuración). **Sin ZPL**, sin cola/reintentos, sin impresión
+  parcial, sin enrutamiento a varios agentes; la auditoría registra la intención de apertura, no
+  el éxito físico del pulso.
+- **Sin cambios de importes, IVA, stock, arqueo ni asientos** por imprimir o abrir el cajón:
+  ticket/X/Z son los mismos datos del PDF; el cajón es un periférico. Sin permiso, rol, ajuste
+  de empresa, migración de documentos ni dato fiscal nuevo (la migración de 2.4 es **aditiva**:
+  campos nuevos de `PosTerminal` y `MEDIA_CARTA` en el formato; sin tocar documentos históricos).
+- **Sin cambio en `POST /pos`:** la venta no espera a la impresora ni al cajón; si el agente
+  falla, la venta ya quedó registrada.
+
+---
+
 ## 6. Pedidos
 
 La pestaña **Pedidos** del POS permite facturar pedidos de venta existentes sin salir del
@@ -2448,11 +2799,18 @@ supervisor)»). Una factura **anulada** solo muestra **Ver/Imprimir**.
 
 ### 7.1 Ver / Imprimir
 
-- Haga clic en la factura/reserva (o en **Ver/Imprimir**): se abre el **PDF** del documento en el
-  **formato del terminal** (**Rollo** o **Carta**; si el terminal no define formato, **rollo**).
-  **No** carga el carrito ni modifica la venta en curso.
+- Haga clic en la factura/reserva (o en **Ver/Imprimir**): el POS pide `POST /pos/print-jobs`
+  (`kind: 'ticket'`) con el **formato del terminal** (**Rollo**, **Carta** o **Media carta**; si
+  no define formato, **rollo**). Con **transporte `AGENT`** y rollo, la factura sale por la
+  **impresora térmica** (**«Ticket enviado a la impresora»**); con **`BROWSER`** o formato
+  carta/media carta se abre el **PDF** en una pestaña. Si el backend rechaza el ticket (por
+  ejemplo, un documento que no nació en el POS de esa terminal) o el agente falla, el POS **no
+  bloquea**: abre el **PDF del documento** y avisa con **«No se pudo imprimir en la impresora: se
+  abrió el PDF para imprimir.»**; si tampoco se puede generar el PDF, **«No se pudo generar el
+  PDF del documento»**. **No** carga el carrito ni modifica la venta en curso (§5.13).
 - El PDF es el mismo documento que verá en **Ventas → Documentos**; el formato **carta** está
-  disponible desde el detalle de la factura.
+  disponible desde el detalle de la factura. La **cotización** y el **pedido** del POS se
+  imprimen por navegador (`GET /pos/sales-docs/:type/:id/pdf?format=...`, §5.13).
 
 ### 7.2 Repetir venta
 
@@ -2775,21 +3133,30 @@ Crédito** de lo devuelto y una **venta nueva** de lo reemplazado—.
 > vivo** de una abierta se ve en el **Corte X**, en el modal de cierre y en el detalle (si está
 > abierto), salvo con **arqueo ciego** para un cajero (§9).
 
-> **Formato de los PDF (X y Z).** El **Corte X** y el **Cierre Z** salen en el **formato de
-> impresión del terminal** (**Rollo** o **Carta**); si el terminal no tiene formato configurado,
-> **rollo**. El backend (`GET /pos-sessions/:id/report/pdf`) usa el formato del terminal cuando la
-> petición no le pasa uno (`CARTA` → carta; `ROLLO` o sin formato → rollo); si la petición le pasa
-> `format=rollo|carta`, se respeta (otro valor → 400, como hasta ahora). El POS le pasa el formato
-> del terminal. El formato **no** cambia importes, arqueo ni fórmulas: es solo la presentación
-> del PDF. El **ticket de venta** sigue la misma regla (§5.9).
+> **Formato e impresión del Corte X y del Cierre Z (Incremento 2.4).** Salen en el **formato de
+> impresión del terminal** (**Rollo**, **Carta** o **Media carta**); si el terminal no tiene
+> formato configurado, **rollo**. `GET /pos-sessions/:id/report/pdf` y
+> `POST /pos/print-jobs` usan el formato del terminal cuando la petición no les pasa uno
+> (`CARTA` → carta; `MEDIA_CARTA` → media-carta; `ROLLO` o sin formato → rollo); si la petición
+> pasa `format=rollo|carta|media-carta`, se respeta (otro valor → **400**). El POS le pasa el
+> formato del terminal. Con **transporte `AGENT`** y formato **rollo**, el X/Z se imprimen por el
+> **agente local** (**«Corte X enviado a la impresora»** / **«Cierre Z enviado a la impresora»**);
+> con **carta** o **media carta** salen siempre por **PDF**; si el agente falla, se abre el **PDF
+> equivalente** y se avisa **«No se pudo imprimir en la impresora: se abrió el PDF para
+> imprimir.»** (fallback; la caja **no** se bloquea). El formato y el transporte **no** cambian
+> importes, arqueo ni fórmulas: es solo la presentación. El **ticket de venta** sigue la misma
+> regla (§5.9, §5.13).
 
 ### 8.2 Cómo obtener un Corte X
 
 1. Con la caja abierta, pulse **Corte X** en la cabecera del POS o en la fila de la sesión
    abierta en **Sesiones POS**; también está en el detalle de la sesión abierta (que se abre
    haciendo clic en su fila).
-2. Se abre el **PDF** del corte en el **formato del terminal** (**Rollo** o **Carta**; sin
-   formato configurado, **rollo**). El corte **no** cierra la caja ni bloquea el turno.
+2. El corte se imprime en el **formato del terminal** (**Rollo**, **Carta** o **Media carta**;
+   sin formato configurado, **rollo**): con **agente local** y rollo va a la impresora térmica
+   (**«Corte X enviado a la impresora»**); si no, se abre el **PDF**; si el agente falla, se abre
+   el PDF con el aviso de fallback. El corte **no** cierra la caja ni bloquea el turno. Si no se
+   puede generar, **«No se pudo generar el Corte X»**.
 3. El PDF muestra las ventas del turno, el efectivo esperado, los **movimientos de caja** (con
    totales por tipo —ingresos, egresos, retiros, entregas y **reembolsos**— y su neto; la fila
    del movimiento sale como **«Reembolso de abono»** si lo hubo), el desglose por método y, en la
@@ -2834,9 +3201,12 @@ Crédito** de lo devuelto y una **venta nueva** de lo reemplazado—.
    propina en efectivo y el **Monto** del desglose por método ya la incluye. El **PDF del Z**
    muestra **Propinas:** y **Propinas en efectivo:** y la columna **Propinas** en el desglose
    (§5.12, §8.4). La **pantalla** del detalle no tiene una fila «Propinas» aparte.
-7. Pulse **Imprimir cierre (Z)** para obtener el PDF del cierre, en el **formato del terminal**
-   (**Rollo** o **Carta**; sin formato configurado, **rollo**). El Z muestra el contado y la
-   diferencia que en el X aparecían como «—», además de los movimientos y, si hubo propina,
+7. Pulse **Imprimir cierre (Z)** (o **Reimprimir cierre (Z)**) para imprimir el cierre en el
+   **formato del terminal** (**Rollo**, **Carta** o **Media carta**; sin formato configurado,
+   **rollo**): con **agente local** y rollo va a la impresora térmica (**«Cierre Z enviado a la
+   impresora»**); si no, se abre el **PDF**; si el agente falla, se abre el PDF con el aviso de
+   fallback. Si no se puede generar, **«No se pudo generar el cierre Z»**. El Z muestra el contado
+   y la diferencia que en el X aparecían como «—», además de los movimientos y, si hubo propina,
    **Propinas:** y **Propinas en efectivo:**. La primera impresión no lleva sello; las
    siguientes, sí (§8.5).
 
@@ -2931,9 +3301,12 @@ Crédito** de lo devuelto y una **venta nueva** de lo reemplazado—.
 
 ### 8.5 Reimpresión del Cierre Z y sello
 
-- **Formato:** tanto el Corte X como el Cierre Z (y su reimpresión) se generan en el **formato
-  de impresión del terminal** (**Rollo** o **Carta**; sin formato configurado, **rollo**). El
-  formato no altera los importes ni el sello.
+- **Formato:** el Corte X, el Cierre Z y la reimpresión de este se generan en el **formato
+  de impresión del terminal** (**Rollo**, **Carta** o **Media carta**; sin formato configurado,
+  **rollo**). Con **agente local** y rollo se imprimen por el agente; con **carta** o **media
+  carta** salen por **PDF**; si el agente falla, se abre el PDF con el aviso de fallback. El
+  formato y el transporte no alteran los importes ni el sello; la reimpresión conserva su sello
+  (**REIMPRESIÓN N° … — fecha/hora — usuario**) y el contador de impresiones.
 - **Corte X:** se puede volver a generar mientras la sesión siga abierta; **no** lleva sello ni
   mueve el contador de impresiones del Z.
 - **Cierre Z:** se imprime desde el detalle de la sesión cerrada. La **primera impresión** usa el
@@ -2941,6 +3314,9 @@ Crédito** de lo devuelto y una **venta nueva** de lo reemplazado—.
   (Z)** y llevan el **sello de reimpresión** en el PDF:
   **«REIMPRESIÓN N° 1 — dd/MM/yyyy HH:mm — usuario»** en la 2.ª impresión, **N° 2** en la 3.ª, y
   así sucesivamente. El sello lo dibuja el PDF del backend; la pantalla no lo simula.
+  La **impresión ordenada** cuenta una vez en `reprintCount`; el **fallback** `forceBrowser: true`
+  de esa misma impresión **no vuelve a contar** ni a auditar: reutiliza el contador y reproduce el
+  sello ya incrementado.
 - **Contador en el detalle:** una vez impreso el Z, el detalle de la sesión cerrada muestra
   **Impresiones: N** (1 tras la primera impresión, 2 tras la segunda…); si N > 1 agrega
   **Reimpresiones: N − 1**, y si ya hubo más de una impresión muestra también la fecha/hora y el
@@ -3344,8 +3720,8 @@ día. Es opcional y se configura por empresa.
 
 | Rol | Qué puede hacer | Qué NO puede hacer |
 |---|---|---|
-| **`CAJERO`** (nuevo en Fase 0; ampliado en 1.1, 1.3-a y 1.3-b; **sin cambios de permisos en 1.4, los habilitadores previos a Fase 2, el 2.1, el 2.2 ni el 2.3 de Fase 2**) | Operar el POS: vender, abrir/cerrar caja, consultar y cargar pedidos, ver/imprimir facturas y tickets, Corte X/Cierre Z, ver sus sesiones; **devolver el abono del cliente** (`incoming-payments:create`; en efectivo con caja abierta crea el `REFUND`; por transferencia no afecta el arqueo); **registrar movimientos de caja** (Ingreso/Egreso directo; Retiro/Entrega de turno con autorización de supervisor) y **elegir la cuenta de contrapartida** (`accounts:view`), **no** la cuenta de Caja (la pone el mapeo `INCOMING_PAYMENT / CASH`); **cobrar con pago parcial** y **QR** (referencia obligatoria; sin integración bancaria); **vender a crédito (fiado)** consultando el **panel de cupo** (`partners:view`) y, con política `block` y exceso, pedir la **autorización de excepción** a un supervisor; **crear el cliente mínimo** con **«+ Nuevo cliente»** (`pos:create`; sin `partners:create` y sin editar el maestro); **capturar descuento manual de línea dentro del tope** (`posLineDiscountMaxPct`; el automático no cuenta) y, si lo supera, pedir la **autorización de excepción** a un supervisor; abrir **Devolver / Acreditar** (NC parcial, con o sin **«Reingresar al stock»**) y **Anular**, que requieren autorización de un supervisor; **aparcar, retomar y descartar sus ventas en espera** en la terminal actual (`pos:create`; listar/ver con `pos:view`; descartar no es anulación fiscal y no requiere `pos:cancel`); **guardar pedidos y cotizaciones** desde el mostrador (modos **«Pedido»** / **«Cotización»**, con caja abierta y cliente obligatorio) y **listarlos, imprimirlos y convertirlos** en **«Pedidos y cotizaciones»** (`pos:create` para guardar/convertir; `pos:view` para listar/imprimir; **sin permiso nuevo y sin ganar permisos de Ventas**: no recibe `sales-quotations:*` y las pantallas de Ventas conservan su matriz); **registrar y editar la propina del checkout** (`pos:create`; **sin permiso nuevo**, §5.12) antes de completar la venta. Opera con la **configuración del terminal** (almacén, serie, formato) que administración haya definido; no la edita como parte de su operación. | No puede autorizar anulaciones, notas de crédito (incluida la **NC parcial**), **Retiros/Entregas de turno** ni **anulación de movimientos**; **no** autoriza **excepciones de crédito**, **descuentos manuales sobre el tope** ni **precios manuales** (no tiene `credit:override`, `discounts:authorize` ni `sales:price-override`, y tampoco `pos:supervisor`); no ve el arqueo ciego, ni el **Reporte de caja** (los filtros nuevos del reporte no agregan permisos), ni las **ventas en espera de otros cajeros** (solo las suyas de la terminal actual). Tampoco anula un **Reembolso de abono** (`REFUND`): no tiene botón y la API lo rechaza. El rol no concede `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel`, `sales-credit-notes:create`, `credit:override`, `discounts:authorize`, `sales:price-override` ni `partners:create`. Tampoco administra la configuración del POS. |
-| **`POS_SUPERVISOR`** (existente; sin cambios en 1.1, 1.2-a, 1.2-b, **1.4**, los habilitadores previos a Fase 2, el **2.1**, el **2.2** ni el **2.3 de Fase 2**; **suma `credit:override` en 1.3-a** y **`discounts:authorize` + `sales:price-override` en 1.3-b**) | Autorizar operaciones sensibles del POS con **sus propias credenciales**: **anular facturas**, **notas de crédito** (incluida la **NC parcial** desde el POS, acción **Devolver / Acreditar**, con o sin reingreso de stock), devoluciones sin documento de origen (anclas manual/garantía), **Retiro y Entrega de turno** y **anulación de movimientos de caja** (salvo un `REFUND`, que no se anula); **autorizar excepciones de crédito (fiado)** con **motivo obligatorio** (`pos:supervisor` + **`credit:override`**); **autorizar descuentos manuales sobre el tope** con **motivo opcional** (`pos:supervisor` + **`discounts:authorize`**) y **precios manuales** con **motivo obligatorio** (`pos:supervisor` + **`sales:price-override`**); **ver el arqueo ciego** (esperado/desglose) y el **Reporte de caja** con todos sus filtros (permiso `pos:supervisor`); **ver, retomar y descartar las ventas en espera de otros cajeros de la misma terminal** (permiso `pos:supervisor`, toggle «Ver de otros cajeros»; ámbito terminal actual). Esas **mismas autorizaciones** de descuento y precio valen al **guardar un pedido o una cotización** desde el POS y al **convertir a venta** (la excepción se revalida al convertir). **Toda excepción exige un autorizador supervisor** (`pos:supervisor` + el permiso específico; el admin `*:*` pasa); el `POS_SUPERVISOR` reúne ambos y es el autorizador que la operación espera. En **2.3** no cambia nada: la propina la registra el cajero con `pos:create`, y **Anular** (que revierte la propina) y **Devolver / Acreditar** (que no la revierte) siguen con las credenciales y permisos de siempre (§5.12). | No sustituye al administrador para la configuración del POS ni del terminal; para operar el POS completo (abrir/cerrar caja) necesita además `CAJERO` o el permiso `pos:edit`. Tampoco anula un **Reembolso de abono** (`REFUND`) desde caja. En tenants existentes, la **migración de datos de 1.4** le backfillea `credit:override`, `discounts:authorize` y `sales:price-override` si faltaban; en un tenant sin migrar, re-siembre o use un admin `*:*` (ver nota siguiente). |
+| **`CAJERO`** (nuevo en Fase 0; ampliado en 1.1, 1.3-a y 1.3-b; **sin cambios de permisos en 1.4, los habilitadores previos a Fase 2, el 2.1, el 2.2, el 2.3 ni el 2.4 de Fase 2**) | Operar el POS: vender, abrir/cerrar caja, consultar y cargar pedidos, ver/imprimir facturas y tickets (por agente local ESC/POS o PDF), Corte X/Cierre Z, abrir el cajón (automático en cada cobro o manual), ver sus sesiones; **devolver el abono del cliente** (`incoming-payments:create`; en efectivo con caja abierta crea el `REFUND`; por transferencia no afecta el arqueo); **registrar movimientos de caja** (Ingreso/Egreso directo; Retiro/Entrega de turno con autorización de supervisor) y **elegir la cuenta de contrapartida** (`accounts:view`), **no** la cuenta de Caja (la pone el mapeo `INCOMING_PAYMENT / CASH`); **cobrar con pago parcial** y **QR** (referencia obligatoria; sin integración bancaria); **vender a crédito (fiado)** consultando el **panel de cupo** (`partners:view`) y, con política `block` y exceso, pedir la **autorización de excepción** a un supervisor; **crear el cliente mínimo** con **«+ Nuevo cliente»** (`pos:create`; sin `partners:create` y sin editar el maestro); **capturar descuento manual de línea dentro del tope** (`posLineDiscountMaxPct`; el automático no cuenta) y, si lo supera, pedir la **autorización de excepción** a un supervisor; abrir **Devolver / Acreditar** (NC parcial, con o sin **«Reingresar al stock»**) y **Anular**, que requieren autorización de un supervisor; **aparcar, retomar y descartar sus ventas en espera** en la terminal actual (`pos:create`; listar/ver con `pos:view`; descartar no es anulación fiscal y no requiere `pos:cancel`); **guardar pedidos y cotizaciones** desde el mostrador (modos **«Pedido»** / **«Cotización»**, con caja abierta y cliente obligatorio) y **listarlos, imprimirlos y convertirlos** en **«Pedidos y cotizaciones»** (`pos:create` para guardar/convertir; `pos:view` para listar/imprimir; **sin permiso nuevo y sin ganar permisos de Ventas**: no recibe `sales-quotations:*` y las pantallas de Ventas conservan su matriz); **registrar y editar la propina del checkout** (`pos:create`; **sin permiso nuevo**, §5.12) antes de completar la venta. Opera con la **configuración del terminal** (almacén, serie, formato) que administración haya definido; no la edita como parte de su operación. | No puede autorizar anulaciones, notas de crédito (incluida la **NC parcial**), **Retiros/Entregas de turno** ni **anulación de movimientos**; **no** autoriza **excepciones de crédito**, **descuentos manuales sobre el tope** ni **precios manuales** (no tiene `credit:override`, `discounts:authorize` ni `sales:price-override`, y tampoco `pos:supervisor`); no ve el arqueo ciego, ni el **Reporte de caja** (los filtros nuevos del reporte no agregan permisos), ni las **ventas en espera de otros cajeros** (solo las suyas de la terminal actual). Tampoco anula un **Reembolso de abono** (`REFUND`): no tiene botón y la API lo rechaza. El rol no concede `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel`, `sales-credit-notes:create`, `credit:override`, `discounts:authorize`, `sales:price-override` ni `partners:create`. Tampoco administra la configuración del POS. |
+| **`POS_SUPERVISOR`** (existente; sin cambios en 1.1, 1.2-a, 1.2-b, **1.4**, los habilitadores previos a Fase 2, el **2.1**, el **2.2**, el **2.3** ni el **2.4 de Fase 2**; **suma `credit:override` en 1.3-a** y **`discounts:authorize` + `sales:price-override` en 1.3-b**) | Autorizar operaciones sensibles del POS con **sus propias credenciales**: **anular facturas**, **notas de crédito** (incluida la **NC parcial** desde el POS, acción **Devolver / Acreditar**, con o sin reingreso de stock), devoluciones sin documento de origen (anclas manual/garantía), **Retiro y Entrega de turno** y **anulación de movimientos de caja** (salvo un `REFUND`, que no se anula); **autorizar excepciones de crédito (fiado)** con **motivo obligatorio** (`pos:supervisor` + **`credit:override`**); **autorizar descuentos manuales sobre el tope** con **motivo opcional** (`pos:supervisor` + **`discounts:authorize`**) y **precios manuales** con **motivo obligatorio** (`pos:supervisor` + **`sales:price-override`**); **ver el arqueo ciego** (esperado/desglose) y el **Reporte de caja** con todos sus filtros (permiso `pos:supervisor`); **ver, retomar y descartar las ventas en espera de otros cajeros de la misma terminal** (permiso `pos:supervisor`, toggle «Ver de otros cajeros»; ámbito terminal actual). Esas **mismas autorizaciones** de descuento y precio valen al **guardar un pedido o una cotización** desde el POS y al **convertir a venta** (la excepción se revalida al convertir). **Toda excepción exige un autorizador supervisor** (`pos:supervisor` + el permiso específico; el admin `*:*` pasa); el `POS_SUPERVISOR` reúne ambos y es el autorizador que la operación espera. En **2.3** no cambia nada: la propina la registra el cajero con `pos:create`, y **Anular** (que revierte la propina) y **Devolver / Acreditar** (que no la revierte) siguen con las credenciales y permisos de siempre (§5.12). | No sustituye al administrador para la configuración del POS ni del terminal; para operar el POS completo (abrir/cerrar caja) necesita además `CAJERO` o el permiso `pos:edit`. Tampoco anula un **Reembolso de abono** (`REFUND`) desde caja. En tenants existentes, la **migración de datos de 1.4** le backfillea `credit:override`, `discounts:authorize` y `sales:price-override` si faltaban; en un tenant sin migrar, re-siembre o use un admin `*:*` (ver nota siguiente). |
 | **`ADMIN`** | Todo el sistema (`*:*`), incluida la configuración, la autorización y **`credit:override`**, **`discounts:authorize`** y **`sales:price-override`** (puede autorizar excepciones de crédito y precios manuales con motivo, y descuentos sobre el tope con motivo opcional). El comodín `*:*` **pasa la regla de supervisor** en todas las excepciones. | — |
 
 **Guía «quién puede qué» (operación → quién → cómo)**
@@ -3354,7 +3730,8 @@ día. Es opcional y se configura por empresa.
 |---|---|---|
 | Vender, cobrar (efectivo, tarjeta, transferencia, QR, abono, pago parcial), crear cliente mínimo, descuento manual dentro del tope | **Cajero** (`CAJERO`) o quien opere el POS | `pos:create` (+ `partners:view` para el cupo, `incoming-payments:create` para abonar/Devolver abono) |
 | **Registrar o editar la propina** en el checkout (monto, % rápidos y forma de pago) | **Cajero** (`CAJERO`) o quien opere el POS | `pos:create`; **sin permiso nuevo** (§5.12). Se deshabilita en ventas a crédito, facturas de reserva y ventas menores; el backend lo revalida (400). Anular y NC, como hoy |
-| Abrir y cerrar caja, Corte X, Cierre Z, imprimir/reimprimir ticket | **Cajero** | `pos:create` / `pos:edit` |
+| Abrir y cerrar caja, Corte X, Cierre Z, imprimir/reimprimir ticket (por **agente ESC/POS** o **PDF**) y **«Probar impresión»** | **Cajero** (`CAJERO`) o quien opere el POS; **«Probar impresión»** desde el formulario de la terminal | `pos:create` / `pos:edit`; la impresión usa `pos:create` + terminal accesible (`POST /pos/print-jobs`); si el agente falla, **fallback al PDF** y aviso. **Sin permiso nuevo** |
+| **Abrir el cajón** (automático en cada cobro, según la terminal, y botón manual **«Abrir cajón»**) | **Cajero** (`CAJERO`) o quien opere el POS | `pos:create` + terminal accesible + **sesión abierta** (`POST /pos/drawer/open`); el POS manda el pulso al agente (`drawerPrinterName ?? printerName`). Cada apertura ordenada se audita como **`POS_DRAWER_OPEN`**. **Sin permiso nuevo** |
 | Registrar **Ingreso** u **Egreso** de caja | **Cajero** | `pos:create` + `accounts:view` (la **Caja** la pone el mapeo `INCOMING_PAYMENT / CASH`; el cajero elige la **contrapartida**) |
 | **Anular** una factura dentro del plazo | **Supervisor** (o admin) | Credenciales de un usuario con `pos:supervisor` + `sale-invoices:cancel` |
 | **Devolver / Acreditar** (NC parcial) y **Devolver abono** | Supervisor para la NC; cajero para el abono | NC: `pos:supervisor` + `sales-credit-notes:create`; abono: `incoming-payments:create` (efectivo exige caja abierta) |
@@ -3369,7 +3746,8 @@ día. Es opcional y se configura por empresa.
 | Convertir una **cotización** del POS en **pedido** o cargar un pedido POS al carrito | **Cajero** (`CAJERO`) o quien opere el POS | `pos:create` + **caja abierta**; **cotización → pedido** por el motor de Ventas (`to-order`, todo-o-nada); **pedido → venta** carga el pedido al carrito y cobra por el camino único `POST /pos` |
 | Configurar el **vencimiento de ventas en espera** (TTL) | Administrador o rol con `settings` en escritura | Ajustes → POS, sección **POS — Ventas en espera**: `posParkedSaleTtlMinutes` (default 1440; rango 5–10080) |
 | Ver el **arqueo ciego** y el **Reporte de caja** con sus filtros | **Supervisor** o admin | `pos:supervisor` (el `CAJERO` recibe 403) |
-| Configurar el **terminal** (almacén, serie de facturación, formato) | Administración del POS | Pantalla **Terminales POS**: crear exige `pos:create` y editar `pos:edit` (los mismos permisos del POS; **no hay un permiso nuevo**). El seed de `CAJERO` trae `pos:create/edit` para operar la caja, así que la separación «quién configura el terminal» es **de proceso/UI**, no de un permiso nuevo: no asigne esa tarea al cajero |
+| Configurar el **terminal** (almacén, serie de facturación, formato e **impresión y cajón**: transporte, impresora, impresora del cajón, URL del agente, ancho del rollo, copias, cajón, apertura en cada cobro) | Administración del POS | Pantalla **Terminales POS**: crear exige `pos:create` y editar `pos:edit` (los mismos permisos del POS; **no hay un permiso nuevo**). El seed de `CAJERO` trae `pos:create/edit` para operar la caja, así que la separación «quién configura el terminal» es **de proceso/UI**, no de un permiso nuevo: no asigne esa tarea al cajero |
+| Ver la **auditoría de aperturas de cajón** (`POS_DRAWER_OPEN`) | Supervisor o administrador con acceso a auditoría | `audit-logs` en **Administración → Acceso → Logs de auditoría**; traza de la apertura **ordenada** (automática `sale` y manual `manual`), no un asiento |
 | Configurar **Ajustes POS** (arqueo ciego, ventas menores, QR, crédito, tope de descuento, vencimiento de ventas en espera) | Administrador o rol con `settings` en escritura | Parametrización (`settings:edit`) |
 | Configurar las **cuentas contables** que usa el POS (Caja, Banco/QR, CxC, ingresos, IVA, devoluciones) | Administrador / contador | **Configuración → Mapeos contables** (`/account-mappings`) y maestros (socio/artículo); **no** se configura en Ajustes POS ni en la terminal y el POS no tiene plan de cuentas propio |
 
@@ -3502,6 +3880,21 @@ día. Es opcional y se configura por empresa.
 > `sales:price-override`, `partners:create` ni `settings` en escritura. Detalle operativo en
 > §5.12.
 >
+> **Novedades de roles del Incremento 2.4 de Fase 2 (impresión y cajón).** **Los permisos no
+> cambian**: no hay permiso ni rol nuevos en el catálogo, el seed, el backfill ni la matriz;
+> `CAJERO`, `POS_SUPERVISOR` y el admin conservan `pos:create`/`pos:view`. **Imprimir** (ticket,
+> Corte X, Cierre Z, prueba) usa **`pos:create`** + terminal accesible (`POST /pos/print-jobs`), y
+> **abrir el cajón** (automático en cada cobro o botón manual **«Abrir cajón»**) usa **`pos:create`**
+> + terminal accesible + **sesión abierta** (`POST /pos/drawer/open`). **Configurar** la
+> impresión/cajón de la terminal (transporte, impresora, impresora del cajón, URL del agente,
+> ancho del rollo, copias, cajón y apertura en cada cobro) sigue en **Terminales POS** con
+> `pos:create`/`pos:edit` y es tarea de administración; **«Probar impresión»** se usa desde el
+> formulario de la terminal. Cada apertura **ordenada** de cajón queda en `AuditLog`
+> **`POS_DRAWER_OPEN`**, que se consulta con **`audit-logs`**; es trazabilidad, no un asiento.
+> `CAJERO` sigue sin `pos:supervisor`, `credit:override`, `discounts:authorize`,
+> `sales:price-override`, `partners:create` ni `settings` en escritura. Detalle operativo en
+> §5.13.
+>
 > **Backfill y catálogo (1.4) — cómo verificar.** La migración de datos del 1.4 es **aditiva e
 > idempotente**: en cada tenant agrega a `POS_SUPERVISOR` (solo roles de sistema) las tres
 > autorizaciones si faltan, y a `CAJERO` `accounts:view`/`partners:view` si faltan; **no** toca
@@ -3539,13 +3932,18 @@ día. Es opcional y se configura por empresa.
    tres aparecen en el catálogo y la migración 1.4 las backfillea en los `POS_SUPERVISOR`
    existentes; verifique que estén marcadas. **No** las asigne al `CAJERO` ni al rol base `USER`
    (elevaría al cajero). Si falta alguna, re-siembre el tenant o use un administrador `*:*`.
-6. **Terminal (1.4):** configure **Almacén**, **Serie de facturación** y **Formato de impresión**
-   en **Ventas → Punto de venta → Terminales POS**. Si no los configura, el terminal conserva el
-   comportamiento de la Fase 0 (almacén del usuario, serie del motor y formato rollo); la
-   configuración es opcional.
+6. **Terminal (1.4 y 2.4):** configure **Almacén**, **Serie de facturación** y **Formato de
+   impresión** (**Rollo**, **Carta** o **Media carta**) en **Ventas → Punto de venta →
+   Terminales POS**; si usa impresora térmica **ESC/POS** o **cajón**, configure también la
+   sección **Impresión y cajón** (transporte, impresora, impresora del cajón, URL del agente,
+   ancho del rollo, copias, cajón y apertura en cada cobro) y use **«Probar impresión»** en
+   edición. Si no los configura, el terminal conserva el comportamiento de la Fase 0 (almacén del
+   usuario, serie del motor, formato rollo y transporte **Navegador/PDF** sin cajón); la
+   configuración es opcional. Detalle en §2, §5.13 y la
+   [guía del agente de impresión](../guides/guia-agente-impresion-pos.md).
 
 > **Límite declarado del RBAC actual (Fase 0, incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b, 1.4,
-> habilitadores previos a Fase 2 y 2.1, 2.2 y 2.3 de Fase 2; la unión no se toca).**
+> habilitadores previos a Fase 2 y 2.1, 2.2, 2.3 y 2.4 de Fase 2; la unión no se toca).**
 > Los permisos efectivos son la **unión** del rol base legacy (`User.role`: `ADMIN` o `USER`) y
 > los roles de acceso. El default de `USER` conserva permisos como `sale-invoices:cancel`,
 > `sales-credit-notes:create`, `pos:delete` e `incoming-payments:create`; asignar `CAJERO` **no
@@ -3577,7 +3975,10 @@ día. Es opcional y se configura por empresa.
 > edita el **cajero** en el checkout con `pos:create`; **anular** (que revierte la propina) y la
 > **NC** (que no la revierte) siguen con las reglas de hoy (`pos:supervisor` +
 > `sale-invoices:cancel` / `sales-credit-notes:create`), y el reporte/arqueo ciego mantienen
-> `pos:supervisor`. Ver capítulo 05.
+> `pos:supervisor`. La **impresión y el cajón** (2.4) tampoco agregan permiso: imprimir usa
+> `pos:create` + terminal accesible y abrir el cajón exige además sesión abierta; configurar la
+> terminal sigue siendo `pos:create`/`pos:edit` en **Terminales POS** (tarea de administración) y
+> la auditoría `POS_DRAWER_OPEN` se lee con `audit-logs`. Ver capítulo 05.
 
 **Cómo autoriza un supervisor**
 
@@ -3714,6 +4115,27 @@ día. Es opcional y se configura por empresa.
 | «No tiene permiso para cancelar facturas» al anular | El supervisor que autoriza no tiene `sale-invoices:cancel`. | Llame a un supervisor con ese permiso (o administrador). |
 | «El documento … tiene N cobro(s) aplicado(s)… Anule primero el cobro…» / «…tiene N entrega(s) viva(s)… Devuelva la entrega…» / «…ya tiene … acreditados por nota de crédito… Anule primero esa nota de crédito…» al anular | La factura tiene un **efecto vivo** que impide anularla: cobros que no se revirtieron, una entrega viva o una NC ya emitida. | Siga el paso que indica el mensaje. En el POS la anulación revierte primero los cobros aplicados; si el bloqueo es una entrega, devuélvala en **Ventas → Devoluciones** y reintente; si es una NC, anúlela en **Ventas → Notas de Crédito**. |
 | El PDF/ticket no abre | El navegador bloquea ventanas emergentes. | Permita ventanas emergentes para el dominio del ERP y repita **Imprimir ticket** / **Corte X** / **Imprimir cierre (Z)** / **Reimprimir cierre (Z)**. |
+| **«No se pudo imprimir en la impresora: se abrió el PDF para imprimir.»** | El agente local no está, no responde o la impresora falló; el POS abrió el **PDF equivalente** (fallback). En el ticket, el `POST /pos/print-jobs` también pudo fallar y el POS cayó al PDF de la factura. La venta no se bloqueó | Imprima el PDF; revise el agente (`/health`, `/printers`), la **URL del agente**, el **origen CORS** y el nombre de la impresora; detalle en §5.13 y en la [guía del agente](../guides/guia-agente-impresion-pos.md) §12 |
+| **«No se pudo generar el ticket de la venta»** / **«No se pudo generar el PDF del documento»** | Falló la impresión y tampoco se pudo generar el PDF de respaldo | Reintente; revise la conexión/sesión y que la factura exista; el carrito/venta no se altera |
+| **«Ticket enviado a la impresora»** y el ticket no contiene acentos | Es el comportamiento del rollo **ESC/POS** (ASCII; acentos transliterados) | Use **Navegador/PDF** si necesita acentos; el contenido es el mismo (§5.13) |
+| No se ve el botón **«Probar impresión»** / no aparece la sección **Impresión y cajón** | El botón solo se muestra en **edición** de la terminal (no en alta ni en vista de solo lectura); la sección **Impresión y cajón** está en la ficha del terminal | Abra **Editar** en **Terminales POS**; configure, guarde y pulse **«Probar impresión»** (§2, §5.13) |
+| Al guardar la terminal: «El transporte de impresión debe ser "BROWSER" o "AGENT".» / «El formato de impresión debe ser "ROLLO", "CARTA" o "MEDIA_CARTA".» / «El ancho de papel debe ser 58 u 80 mm.» / «Las copias deben ser un entero entre 1 y 3.» / «El nombre de la impresora no puede superar los 100 caracteres.» / «La URL del agente de impresión debe ser http(s) válida.» / «La URL del agente de impresión no puede superar los 200 caracteres.» | Un dato de la sección **Impresión y cajón** es inválido (transporte, formato, ancho, copias, largo del nombre o URL) | Corrija el campo que nombra el mensaje; el **400** del backend se muestra tal cual. URL vacía ⇒ `null` (efectivo `http://127.0.0.1:17890`); impresora vacía ⇒ predeterminada |
+| El formato **Media carta** no sale por el agente / sale por PDF | Es el comportamiento esperado: **carta** y **media carta** van **siempre por PDF/navegador**; el agente solo imprime **rollo** ESC/POS | Use **Navegador/PDF** para media carta; para rollo ESC/POS use formato **Rollo** y transporte **Agente local (ESC/POS)** |
+| No aparece el botón **«Abrir cajón»** | La terminal activa no tiene **La terminal tiene cajón** (`drawerEnabled`) | Habilite el cajón en **Terminales POS** (§2, §5.13) |
+| **«Abrir cajón»** deshabilitado con «Abre la caja para abrir el cajón» | No hay sesión abierta en la terminal | Abra caja (§3); el cajón automático y el manual exigen sesión abierta |
+| **«No se pudo abrir el cajón: <motivo>»** | El agente o la impresora del cajón fallaron, o el cajón no está conectado; la venta quedó exitosa (si fue automático) | Revise la impresora (`drawerPrinterName`), el agente y el hardware; la apertura ordenada pudo quedar auditada (`POS_DRAWER_OPEN`); use **«Abrir cajón»** o el cajón manual si aplica (§5.13) |
+| **400** `La terminal no tiene cajón configurado.` | Se pidió abrir el cajón en una terminal sin cajón | Habilite **La terminal tiene cajón** en la terminal |
+| **409** `Abre la caja para abrir el cajón.` | No hay sesión **OPEN** del usuario en la terminal | Abra caja (§3); el cajón se abre con caja abierta |
+| **400** `La terminal no abre el cajón automáticamente en cada cobro.` | Se pidió `source: 'sale'` con `drawerOnEverySale = false` | Active **Abrir el cajón en cada cobro** o use **«Abrir cajón»** manual |
+| **404** `La factura no es una factura del POS de esta terminal.` (cajón o ticket) | La factura no es del POS de esa terminal o no pertenece a la sesión abierta | Use la factura de la venta de esa terminal/sesión (las **reservas POS** sí se imprimen como ticket; una factura ajena o no POS cae al PDF cuando aplica) |
+| **404** `La sesión no es una sesión del POS de esta terminal.` | El Corte X/Z se pidió para una sesión de otra terminal/empresa | Imprima desde la terminal/sesión correcta |
+| **409** `El cierre Z requiere una sesión cerrada.` | Se pidió `cierre-z` para una sesión aún abierta | Cierre la caja (§8.3) y recién entonces imprima el Z |
+| **409** `El Corte X requiere una sesión abierta.` | Se pidió `corte-x` para una sesión cerrada (ajuste de 2.4: el Corte X solo aplica a la caja abierta; de una cerrada se imprime el Cierre Z) | Abra caja y saque el Corte X; para la sesión cerrada use **Imprimir/Reimprimir cierre (Z)** |
+| **400** `La factura (invoiceId) es obligatoria para imprimir un ticket.` / `La sesión (sessionId) es obligatoria para imprimir el Corte X.` / `La sesión (sessionId) es obligatoria para imprimir el Cierre Z.` | Faltó el identificador que exige el trabajo de impresión | Use el flujo del POS (manda `invoiceId`/`sessionId`); si prueba por API, envíelo |
+| **«No se pudo generar el Corte X»** / **«No se pudo generar el cierre Z»** | El backend y el PDF de respaldo fallaron | Reintente; si persiste, revise la sesión, la conexión y el log del servidor |
+| No se puede imprimir el ticket/X/Z por **agente** y sale por **PDF** | La terminal está en **`BROWSER`**, el formato es **carta/media carta**, o el agente falló (fallback) | Es el comportamiento esperado: carta/media carta siempre van por PDF; para rollo ESC/POS, configure **Agente local (ESC/POS)** y verifique el agente |
+| El cajón no se abre con una **Zebra ZPL** | La Zebra ZPL no interpreta el pulso ESC/POS del cajón | Use una impresora compatible ESC/POS o la opción del driver; no hay ZPL en 2.4 (§5.13) |
+| La **auditoría** no muestra todas las aperturas de cajón | Se consulta `POS_DRAWER_OPEN` en **Administración → Acceso → Logs de auditoría** (requiere `audit-logs`); se registra la apertura **ordenada** por el backend, no el éxito físico del pulso | Busque el evento `POS_DRAWER_OPEN` con `source` `sale`/`manual`, el motivo y la factura; si el agente falló después, la intención consta y el POS avisó |
 | El botón **Corte X** no aparece | No hay caja abierta en la terminal seleccionada. | Abra caja; el Corte X solo aplica con sesión abierta. |
 | «No hay ventas menores pendientes de consolidar…» / la consolidación falla | Régimen apagado, cliente genérico sin configurar o nada pendiente. | Revise §11.1; si ya consolidó, no hay nada más que hacer. |
 | «Abrí una caja para devolver efectivo desde el POS; si no, devolvé por transferencia.» | Se eligió **Caja (efectivo)** en **Devolver abono** sin una sesión abierta en la terminal. El POS no llama al API y deja el modal abierto. | Abra caja (§3) y repita el reembolso en efectivo, o cambie el destino a **Transferencia (banco)** (no afecta el arqueo). |
@@ -3817,20 +4239,28 @@ día. Es opcional y se configura por empresa.
 9. Confirme **Cerrar caja**. El sistema recalcula y persiste el arqueo; se abre el **detalle** de
    la sesión cerrada.
 10. Pulse **Imprimir cierre (Z)** (primera impresión, sin sello) y guarde/archive el PDF del turno.
-   El Z sale en el **formato del terminal** (**Rollo** o **Carta**; sin formato configurado,
-   **rollo**). Si necesita otra copia, use **Reimprimir cierre (Z)**: la copia lleva el sello
-   **REIMPRESIÓN N° …** y queda trazada (§8.5).
-11. Verifique en el detalle: **ventas totales**, **efectivo esperado** (con movimientos,
+    El Z sale en el **formato del terminal** (**Rollo**, **Carta** o **Media carta**; sin formato
+    configurado, **rollo**): con **agente local** y rollo va a la impresora térmica (**«Cierre Z
+    enviado a la impresora»**); si no, se abre el **PDF**; si el agente falla, se abre el PDF con el
+    aviso de fallback (§5.13). Si necesita otra copia, use **Reimprimir cierre (Z)**: la copia
+    lleva el sello **REIMPRESIÓN N° …** y queda trazada (§8.5).
+11. **Impresión y cajón:** confirme que el ticket y el Z salieron por el transporte configurado o,
+    si falló, que quedó el **PDF equivalente** y el aviso (la caja **no** se bloquea). Si la
+    terminal tiene cajón, revise en **Administración → Acceso → Logs de auditoría** las aperturas
+    **`POS_DRAWER_OPEN`** del turno (**«Apertura de cajón por cobro»** automáticas y **«Apertura
+    manual de cajón»** manuales, con su factura y terminal): es **trazabilidad**, no un movimiento
+    de caja; **abrir el cajón no cambia el arqueo ni el esperado** (§5.13, cap. 10 §5.6).
+12. Verifique en el detalle: **ventas totales**, **efectivo esperado** (con movimientos,
     incluidos los **reembolsos de abono**), **contado**, **diferencia**, **movimientos de caja**
     y **desglose por método** (efectivo, tarjeta, transferencia y **QR**; el crédito y el abono no
     aparecen como método). Si hubo propina, revise en el **PDF del Z** **Propinas:** y
     **Propinas en efectivo:** y que el esperado incluya la propina en efectivo (en pantalla, el
     esperado y el **Monto** del desglose ya la incluyen; no hay una fila «Propinas» aparte).
     Revise **Impresiones**/**Reimpresiones** y la **última reimpresión**.
-12. Compruebe que la sesión figura como **Cerrada** en el listado y que no queda ninguna sesión
+13. Compruebe que la sesión figura como **Cerrada** en el listado y que no queda ninguna sesión
     abierta en la terminal. Para el siguiente turno, abra una **nueva** sesión con su saldo
     inicial.
-13. Si hay diferencia o alguna operación fuera de lo normal, entréguela al supervisor con el PDF
+14. Si hay diferencia o alguna operación fuera de lo normal, entréguela al supervisor con el PDF
     del Z y la observación escrita. Si alguien reimprimió el Z, el sello y la traza indican quién
     y cuándo.
 
@@ -3840,12 +4270,12 @@ día. Es opcional y se configura por empresa.
 
 Con el **Incremento 1.4** queda **cerrada la Fase 1** del POS genérico estándar y la **Fase 2 está
 en curso**: los **Incrementos 2.1 «Venta en espera»** (§5.10), **2.2 «Pedido y cotización desde
-el POS»** (§5.11) y **2.3 «Propina en el cobro»** (§5.12) ya están implementados. Para evitar
-expectativas equivocadas, esto **no** está disponible en la versión actual (Fase 0, incrementos
-1.1 «caja completa», 1.2-a «post-venta financiera», 1.2-b «post-venta física y reembolsos»,
-1.3-a «cobro con pago parcial, crédito/fiado y QR», 1.3-b «cliente y descuentos», 1.4
-«terminal, roles y reportes», 2.1 «venta en espera», 2.2 «pedido y cotización desde el POS» y 2.3
-«propina en el cobro»):
+el POS»** (§5.11), **2.3 «Propina en el cobro»** (§5.12) y **2.4 «Impresión y cajón»** (§5.13) ya
+están implementados. Para evitar expectativas equivocadas, esto **no** está disponible en la
+versión actual (Fase 0, incrementos 1.1 «caja completa», 1.2-a «post-venta financiera», 1.2-b
+«post-venta física y reembolsos», 1.3-a «cobro con pago parcial, crédito/fiado y QR», 1.3-b
+«cliente y descuentos», 1.4 «terminal, roles y reportes», 2.1 «venta en espera», 2.2 «pedido y
+cotización desde el POS», 2.3 «propina en el cobro» y 2.4 «impresión y cajón»):
 
 | Capacidad | Estado / alternativa |
 |---|---|
@@ -3870,10 +4300,12 @@ expectativas equivocadas, esto **no** está disponible en la versión actual (Fa
 | **Drill-down y reimpresión desde el Reporte de caja** | No: el reporte no abre la sesión ni reimprime su Corte X/Cierre Z; para el detalle o la reimpresión, abra la sesión en **Sesiones POS** |
 | **Plan de cuentas propio del POS, o cuentas por terminal / caja física** | No: el POS usa el **plan de cuentas de la empresa** y los mapeos/maestros de siempre. La **Caja** es **una sola por empresa** (mapeo `INCOMING_PAYMENT / CASH`); la **terminal** no define cuentas (solo almacén, serie y formato). Ver §4.2 y la [guía de parametrización de cuentas](../guides/guia-parametrizacion-cuentas.md) §3 |
 | **Autoautorización de excepciones sin supervisor** (crédito, descuento sobre el tope o precio manual) | No: toda excepción exige un **autorizador supervisor** (`pos:supervisor` + el permiso específico; admin `*:*` pasa). Un vendedor con solo el permiso específico (p. ej. `USER` con `discounts:authorize` en la matriz legacy) recibe **403** y debe pedir credenciales de supervisor (§12) |
-| **Migración destructiva** | No: en 1.3-a/1.3-b no hubo migración; en 1.4 las migraciones son **aditivas** (columnas opcionales de configuración del terminal y backfill de permisos de roles de sistema), sin tocar documentos históricos ni roles ajenos; en 2.3 la migración `pos_tips` es **aditiva** (`SaleInvoice.tipAmount` con default 0 y `tipPaymentMethod` nullable), sin backfill de cuentas ni cambios en documentos históricos |
+| **Migración destructiva** | No: en 1.3-a/1.3-b no hubo migración; en 1.4 las migraciones son **aditivas** (columnas opcionales de configuración del terminal y backfill de permisos de roles de sistema), sin tocar documentos históricos ni roles ajenos; en 2.3 la migración `pos_tips` es **aditiva** (`SaleInvoice.tipAmount` con default 0 y `tipPaymentMethod` nullable), sin backfill de cuentas ni cambios en documentos históricos; en 2.4 la migración `pos_printing_drawer` es **aditiva** (campos opcionales de impresión/cajón en `PosTerminal` y `MEDIA_CARTA` en `PosPrintFormat`), sin tocar documentos históricos ni cuentas |
 | **E2E UI nuevo** en 1.3-a, 1.3-b y 1.4 | No: la cobertura de UI de estos incrementos es Karma; no se agrega un E2E de interfaz nuevo en estos lotes |
-| **E2E UI de Fase 2 completo** | No: en 2.1 se agrega un spec Playwright nuevo (`e2e/pos-parked-sales-ui.spec.ts`), en 2.2 otro (`e2e/pos-sales-docs-ui.spec.ts`) y en 2.3 otro (`e2e/pos-tips-ui.spec.ts`); no ejecutados en los lotes, los corre el root, y se corren los dirigidos; los gates completos (backend `test:e2e`, `e2e:functional` y `e2e:mobile`) al cierre de Fase 2. **Capturas no regeneradas** |
-| **Impresora física / ESC/POS + cajón** | Fase 2: la impresión es **PDF** desde el navegador, con formato **Rollo** o **Carta** por terminal |
+| **E2E UI de Fase 2 completo** | No: en 2.1 se agrega un spec Playwright nuevo (`e2e/pos-parked-sales-ui.spec.ts`), en 2.2 otro (`e2e/pos-sales-docs-ui.spec.ts`), en 2.3 otro (`e2e/pos-tips-ui.spec.ts`) y en 2.4 otro (`e2e/pos-printing-ui.spec.ts`); no ejecutados en los lotes, los corre el root, y se corren los dirigidos; los gates completos (backend `test:e2e`, `e2e:functional` y `e2e:mobile`) al cierre de Fase 2. **Capturas no regeneradas** |
+| **Impresión ESC/POS y cajón** | **Implementados en el Incremento 2.4 de Fase 2** (§5.13): dos transportes por terminal (**`BROWSER`** PDF/driver por defecto y **`AGENT`** ESC/POS de rollo 58/80 por el agente local), formatos **Rollo / Carta / Media carta**, **«Probar impresión»**, **cajón** automático en cada cobro o manual con auditoría **`POS_DRAWER_OPEN`**, y **fallback al PDF** si el agente falla. **Sin ZPL** (Zebra por driver/PDF) y **sin hardware en el repo** (pruebas con `--dry-run`; el spool real no se probó sin hardware). Límites en §5.13 |
+| **ZPL (Zebra nativa) y cajón colgado de una Zebra ZPL** | **No en 2.4**: el agente habla **ESC/POS**; una Zebra que solo hable ZPL se imprime por **`BROWSER`** (driver/PDF rollo) y el pulso ESC/POS no abre un cajón conectado a una Zebra ZPL (validar con hardware real) |
+| **Auto-impresión del ticket al cobrar, cola de impresión, reintentos y enrutamiento a varios agentes** | **No en 2.4**: el ticket se imprime con el botón (el **cajón** sí es automático según la terminal); si el agente/impresora falla, se abre el **PDF** y se avisa (no hay cola persistente ni reintento); un `printAgentUrl` por terminal |
 | **Offline** | Fase 2 |
 | **Venta en espera** | **Implementada en el Incremento 2.1 de Fase 2** (§5.10): aparcar, retomar y descartar carritos con TTL configurable (`posParkedSaleTtlMinutes`); **sin factura, stock, caja, numeración ni asiento** hasta completar la venta. Límites en §5.10 |
 | **Reserva de stock al aparcar, retomar parcial, edición de una venta en espera, purga automática y vínculo factura↔venta en espera** | **No en 2.1** (límites declarados): aparcar **no reserva stock**; retomar es todo-o-nada y **consume** la venta en espera (si un artículo no está disponible: 409 y la venta **sigue ACTIVE**; se descarta y se rearma, o se vende el resto con una venta nueva y se descarta la original); no se edita como venta en espera (se retoma y modifica en el carrito); las vencidas/descartadas/retomadas quedan como historia; la factura no referencia la venta en espera |
@@ -3892,7 +4324,7 @@ expectativas equivocadas, esto **no** está disponible en la versión actual (Fa
 | **Reembolso de la propina por una vía propia** | **No**: se revierte con la **anulación** de la factura; la **NC** no la revierte. No hay documento ni movimiento de caja específico de propina |
 | **Cobro o anticipo en el pedido o la cotización del POS** | **No en 2.2** (límite declarado): el pedido y la cotización no registran pagos ni consumen abono; el cobro (total o parcial, con crédito o abono) es al **convertir a venta** en el POS |
 | **Edición del pedido o la cotización desde el POS, conversión parcial desde el POS y vencimiento bloqueante** | **No en 2.2** (límites declarados): el pedido se edita en **Ventas** (o se ajusta en el carrito al convertirlo); `to-order` convierte **todas** las líneas en **un** pedido; la **validez** de la cotización es **informativa** (no bloquea; el motor re-precio) |
-| **Lista del POS con filtros/búsqueda/polling, edición del carrito desde la lista o impresión ESC/POS** | **No en 2.2** (límites declarados): la lista es de la **terminal activa** y de los documentos POS recientes (20 por defecto, máx. 50), sin filtros ni polling; la impresión es **PDF** (formato de Ventas) |
+| **Lista del POS con filtros/búsqueda/polling, edición del carrito desde la lista o impresión ESC/POS de pedidos/cotizaciones** | **No en 2.2** (límites declarados): la lista es de la **terminal activa** y de los documentos POS recientes (20 por defecto, máx. 50), sin filtros ni polling; la impresión de **pedidos y cotizaciones** es **PDF** (formato del terminal). El **2.4** agrega ESC/POS para **ticket, Corte X y Cierre Z** (§5.13), no para pedidos/cotizaciones |
 | **Cambios de RBAC de Ventas o permisos nuevos por 2.2** | **No**: `pos:create`/`pos:view` cubren guardar, listar, imprimir y convertir; el cajero **no gana** permisos de Ventas (`sales-quotations:*` ni escritura de `sales-orders`) y la matriz/pantallas de Ventas no cambian. La carga del pedido al carrito usa `GET /sales-orders/:id` (`sales-orders:view`, que el `CAJERO` ya trae) |
 | **Vínculo del pedido POS con la factura** | **Sí**: la factura enlaza `orderId`/`orderItemId` y actualiza el progreso del pedido (`invoiceStatus`, `deliveredQty`/`invoicedQty`, `openQty`); no hay un segundo asiento ni doble stock |
 
@@ -3944,9 +4376,14 @@ botones **5 % / 10 % / 15 % / Sin propina**, **forma de pago de la propina**, **
 Propina / Total a pagar**), cobrada **aparte** del total de la factura, con su asiento (Dr
 Caja/Banco / Cr Ingresos), arqueo (`tipsTotal`/`cashTips`), Corte X/Z, reporte de caja
 (`tips`), CSV/PDF y ticket/PDF; **anular** revierte la propina y la **NC** no; ventas a crédito,
-reservas y ventas menores no la admiten (§5.12). El resto de la Fase 2 (ESC/POS + cajón,
-lealtad/cupones/regalos, delivery, multi-moneda, QR bancario, offline y verticales) sigue
-planificado.
+reservas y ventas menores no la admiten (§5.12). Con el **Incremento 2.4 «Impresión y cajón»** la
+terminal elige **Navegador/PDF** o **Agente local ESC/POS** (rollo 58/80 mm, con agente local en
+la PC de caja) y **formatos Rollo / Carta / Media carta**; **«Probar impresión»** valida la
+configuración; el **ticket, Corte X y Cierre Z** salen por agente o PDF con **fallback**;
+el **cajón** se abre **en cada cobro** (si la terminal lo configura) o **manualmente** con
+auditoría **`POS_DRAWER_OPEN`**; **sin ZPL** (Zebra por driver) y **sin cambio de importes,
+asientos, stock ni arqueo** (§5.13). El resto de la Fase 2 (lealtad/cupones/regalos, delivery,
+multi-moneda, QR bancario, offline y verticales) sigue planificado.
 
 > El detalle de la Fase 1 y de la Fase 2 está en
 > [`docs/plans/plan-pos-estandar.md`](../plans/plan-pos-estandar.md) y
@@ -3958,17 +4395,19 @@ planificado.
 ## 16. Para seguir
 
 - **Guía rápida del cajero:** [`docs/guides/guia-cajero-pos.md`](../guides/guia-cajero-pos.md).
+- **Guía del agente local de impresión (instalación, opciones, CORS, emulador, Zebra/ZPL y seguridad):** [`docs/guides/guia-agente-impresion-pos.md`](../guides/guia-agente-impresion-pos.md).
 - **Venta en espera (Incremento 2.1 de Fase 2):** [§5.10](#510-venta-en-espera-aparcar-retomar-y-descartar) de este capítulo y [cap. 10 §5.3](10-tesoreria.md#53-venta-en-espera-y-cierre-de-caja).
 - **Pedido y cotización desde el POS (Incremento 2.2 de Fase 2):** [§5.11](#511-pedidos-y-cotizaciones-desde-el-pos) de este capítulo, [cap. 06 §3](06-ventas.md#3-cotizaciones), [cap. 06 §4](06-ventas.md#4-pedidos-de-venta) y [cap. 10 §5.4](10-tesoreria.md#54-pedidos-y-cotizaciones-del-pos-no-mueven-la-caja).
 - **Propina en el cobro (Incremento 2.3 de Fase 2):** [§5.12](#512-propina-en-el-checkout-incremento-23-de-fase-2) de este capítulo, [cap. 10 §5.5](10-tesoreria.md#55-propina-en-la-caja-arqueo-corte-xz-y-reporte-de-caja) y [cap. 06 §7](06-ventas.md#7-facturas-de-venta).
+- **Impresión y cajón (Incremento 2.4 de Fase 2):** [§5.13](#513-impresión-y-cajón-incremento-24-de-fase-2) de este capítulo, [cap. 10 §5.6](10-tesoreria.md#56-impresión-y-cajón-corte-xz-y-auditoría-de-aperturas), [cap. 06 §13](06-ventas.md#13-pdf-e-impresión) y la [guía del agente de impresión](../guides/guia-agente-impresion-pos.md).
 - **Ventas (facturas, FRV, anulación, NC, devoluciones, cobros):** [capítulo 06](06-ventas.md).
 - **Tesorería (cobros, pagos, bancos, tasa del día):** [capítulo 10](10-tesoreria.md).
 - **Usuarios, roles y permisos:** [capítulo 05](05-usuarios-roles-permisos.md).
 - **Parametrización de cuentas (qué cuenta usa el POS y dónde se configura):** [`guia-parametrizacion-cuentas.md`](../guides/guia-parametrizacion-cuentas.md) §3.
-- **Asientos contables (movimientos de caja, Reembolso de abono, NC parcial —que reutiliza el asiento de NC—, crédito/pago parcial/QR, descuento manual/precio manual autorizado, terminal con almacén/serie/formato, habilitadores previos a Fase 2, venta en espera, pedido/cotización —sin cambio de asiento— y propina —dos líneas en el asiento de la factura—):** [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §12, §13, §14, §15, §16, §17, §18 y §2.
-- **Flujos de documentos (los movimientos de caja y el `REFUND` no son documentos comerciales; la venta en espera no es un documento: la factura nace al retomar y completar; el pedido y la cotización del POS son documentos de Ventas: la factura nace al convertir a venta por `POST /pos` con `orderId`/`orderItemId`; la propina va dentro de la factura POS, cobrada aparte y sin cambiar su total fiscal; cambio asistido = NC + venta nueva; crédito/pago parcial/QR = venta + cobros; alta rápida = socio en el maestro; descuento/precio = la misma venta; terminal = solo almacén del kardex y numeración de la serie configurada):** [`FLUJOS_DOCUMENTOS.md`](../guides/FLUJOS_DOCUMENTOS.md).
-- **Plan del POS genérico estándar (Fase 0 e incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b y 1.4; habilitadores previos a Fase 2; Fase 2 con 2.1, 2.2 y 2.3 implementados):** [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md) y [`plan-pos-fase2.md`](../plans/plan-pos-fase2.md).
-- **Centro de ayuda de la aplicación:** temas del POS `pos-intro`, `pos-checkout`, `pos-customers`, `pos-discounts`, `pos-post-sale`, `pos-parked-sales` («Venta en espera»), `pos-sales-docs` («Pedidos y cotizaciones desde el POS»), `pos-tips` («Propina en el cobro»), `pos-sessions-terminals`, `pos-cash-movements`, `pos-blind-count`, `pos-cash-report` y `pos-roles` («Roles y permisos del POS (quién puede qué)»), más el tema de Ajustes `pos-settings` («POS: cuentas contables y autorizaciones», que incluye el vencimiento de ventas en espera y la ayuda de pedido/cotización); la ayuda de terminales resume la precedencia y las validaciones, y la del reporte los filtros y su límite (sin drill-down).
+- **Asientos contables (movimientos de caja, Reembolso de abono, NC parcial —que reutiliza el asiento de NC—, crédito/pago parcial/QR, descuento manual/precio manual autorizado, terminal con almacén/serie/formato, habilitadores previos a Fase 2, venta en espera, pedido/cotización —sin cambio de asiento—, propina —dos líneas en el asiento de la factura— e impresión/cajón —sin asiento ni cambio de importes—):** [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §12, §13, §14, §15, §16, §17, §18, §19 y §2.
+- **Flujos de documentos (los movimientos de caja y el `REFUND` no son documentos comerciales; la venta en espera no es un documento: la factura nace al retomar y completar; el pedido y la cotización del POS son documentos de Ventas: la factura nace al convertir a venta por `POST /pos` con `orderId`/`orderItemId`; la propina va dentro de la factura POS, cobrada aparte y sin cambiar su total fiscal; la impresión y el cajón no son documentos ni asientos: imprimen los mismos datos y el cajón solo deja auditoría `POS_DRAWER_OPEN`; cambio asistido = NC + venta nueva; crédito/pago parcial/QR = venta + cobros; alta rápida = socio en el maestro; descuento/precio = la misma venta; terminal = solo almacén del kardex, numeración de la serie configurada y salida de impresión/cajón):** [`FLUJOS_DOCUMENTOS.md`](../guides/FLUJOS_DOCUMENTOS.md).
+- **Plan del POS genérico estándar (Fase 0 e incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b y 1.4; habilitadores previos a Fase 2; Fase 2 con 2.1, 2.2, 2.3 y 2.4 implementados):** [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md) y [`plan-pos-fase2.md`](../plans/plan-pos-fase2.md).
+- **Centro de ayuda de la aplicación:** temas del POS `pos-intro`, `pos-checkout`, `pos-customers`, `pos-discounts`, `pos-post-sale`, `pos-parked-sales` («Venta en espera»), `pos-sales-docs` («Pedidos y cotizaciones desde el POS»), `pos-tips` («Propina en el cobro»), `pos-printing` («Impresión y cajón»), `pos-sessions-terminals`, `pos-cash-movements`, `pos-blind-count`, `pos-cash-report` y `pos-roles` («Roles y permisos del POS (quién puede qué)»), más el tema de Ajustes `pos-settings` («POS: cuentas contables y autorizaciones», que incluye el vencimiento de ventas en espera y la ayuda de pedido/cotización); la ayuda de terminales resume la precedencia, las validaciones y la sección **Impresión y cajón**, y la del reporte los filtros y su límite (sin drill-down).
 
 ---
 

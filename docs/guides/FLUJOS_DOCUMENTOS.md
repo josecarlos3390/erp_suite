@@ -69,6 +69,15 @@ Regla de oro:
 > total de la factura; la propina no crea un cobro ni un documento. El ticket/PDF la muestra
 > aparte; el arqueo/Corte X/Z y el reporte de caja la publican aparte (`tipsTotal`/`cashTips`/
 > `tips`). **Anular** la revierte; la **NC no**. Ver «POS → propina en el cobro» en §2.
+>
+> **Impresión y cajón (Incremento 2.4 de Fase 2):** **no agregan un documento comercial ni un
+> hecho contable.** El ticket, el Corte X y el Cierre Z se imprimen por **PDF/navegador** o por el
+> **agente local ESC/POS** de rollo (58/80 mm) con los **mismos datos** del PDF; el **cajón** se
+> abre por el agente (automático en cada cobro según la terminal o manual) y cada apertura
+> **ordenada** se audita como `POS_DRAWER_OPEN` (`AuditLog`), que es trazabilidad y **no un
+> asiento ni un movimiento de caja**. Nada de esto cambia importes, IVA, stock, arqueo ni
+> asientos; si el agente falla, se abre el **PDF** y la venta no se bloquea. **Zebra/ZPL no** está
+> implementado (por driver/PDF). Ver «POS → impresión y cajón» en §2.
 
 ---
 
@@ -333,13 +342,17 @@ descarga el stock, **con qué serie** se numera y **en qué formato** sale el PD
   cambio de sucursal con configuración incompatible → error que nombra el campo/sucursal; la venta
   con otro almacén que el del terminal se rechaza.
 - **Límites declarados (1.4):** el reporte no tiene filtro dedicado por **método de pago** ni
-  **drill-down/reimpresión** desde el reporte; la impresión sigue siendo PDF (no ESC/POS). El
+  **drill-down/reimpresión** desde el reporte; su exportación es **PDF/CSV** (el Corte X / Cierre
+  Z de la sesión puede salir por el **agente local ESC/POS** desde 2.4, ver «POS → impresión y
+  cajón» en §2). El
   **Incremento 1.4 cierra la Fase 1**; la **Fase 2 está en curso** con los **Incrementos 2.1
   «venta en espera»** (no es un documento; ver «POS → venta en espera» en §2) y **2.2 «pedido y
-  cotización»** (documentos de Ventas; ver «POS → pedido y cotización» en §2) implementados.
+  cotización»** (documentos de Ventas; ver «POS → pedido y cotización» en §2), **2.3 «propina en
+  el cobro»** y **2.4 «impresión y cajón»** (no son documentos: ver «POS → impresión y cajón» en
+  §2) implementados.
   Siguen fuera
   los límites de 1.2-b/1.3 (FRV física desde el POS, reembolso en tarjeta, cambio asistido, etc.)
-  y lo que falta de Fase 2 (offline, ESC/POS + cajón, lealtad/cupones, multi-moneda, QR bancario,
+  y lo que falta de Fase 2 (offline, lealtad/cupones, multi-moneda, QR bancario,
   e-facturación, verticales).
 
 Ver [cap. 13 §2 — Terminales POS](../user-manual/13-pos.md#2-terminales-pos),
@@ -461,6 +474,38 @@ Ver [cap. 13 §5.12 — Propina en el checkout](../user-manual/13-pos.md#512-pro
 [cap. 10 §5.5 — Propina en la caja](../user-manual/10-tesoreria.md#55-propina-en-la-caja-arqueo-corte-xz-y-reporte-de-caja),
 [cap. 06 §7 — Facturas de venta](../user-manual/06-ventas.md#7-facturas-de-venta) y
 [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §18.
+
+---
+
+### POS → impresión y cajón (Incremento 2.4 de Fase 2)
+
+La **impresión y el cajón** **no agregan un documento comercial ni un flujo de facturación**:
+imprimen el ticket, el Corte X, el Cierre Z y la prueba con los **mismos datos** del PDF y abren
+el cajón. La venta sigue siendo una **FVE directa** (V2) o una **FRV con entrega pendiente**
+(V1/V3) con su stock y su asiento únicos; el Corte X/Z y la prueba **no son documentos**.
+
+| Pieza | Documento / dato | Efecto |
+|---|---|---|
+| **Terminal: impresión y cajón** (`printTransport`, `printerName`, `drawerPrinterName`, `printAgentUrl`, `paperWidth`, `printCopies`, `drawerEnabled`, `drawerOnEverySale`, `printFormat`) | Configuración de `PosTerminal` | No crea documentos ni asientos; decide el **transporte** (`BROWSER` PDF/driver o `AGENT` ESC/POS de rollo 58/80), el **formato** (rollo/carta/media carta) y si hay **cajón**. `BROWSER` por defecto; sin cajón no hay apertura |
+| **Ticket** (`POST /pos/print-jobs {kind:'ticket'}`) | Mismo contenido del PDF de la factura/FRV | Sale por **ESC/POS** (agente) o **PDF** (navegador); **no** crea factura, cobro, stock, movimiento de caja ni asiento. Con propina la muestra aparte, como el PDF |
+| **Corte X / Cierre Z** (`kind:'corte-x'` / `'cierre-z'`) | Mismos datos del reporte de sesión PDF (`getSessionReport`) | Solo salida (agente o PDF); **no** cierra ni reabre la caja, no cambia arqueo ni asiento. El Corte X exige sesión `OPEN`; el Cierre Z, `CLOSED` (y cuenta una impresión por orden); la reimpresión conserva sello y contador |
+| **Prueba de impresión** (`kind:'test'`) | Ticket de prueba de la terminal | Sin documento ni efecto contable; usa la configuración guardada de la terminal |
+| **Cajón** (`POST /pos/drawer/open` → agente `/drawer`) | `AuditLog` **`POS_DRAWER_OPEN`**, `CREATE`, `entityId: invoiceId ?? 0`, `changes.after: {terminalId, terminalCode, sessionId, source, invoiceId, printerName, drawerPrinterName}` y `changes.reason` **«Apertura de cajón por cobro»** / **«Apertura manual de cajón»** | **No es un documento, ni un movimiento de caja, ni un asiento.** Se audita la apertura **ordenada**; el éxito físico del pulso lo reporta el agente al navegador y no se audita aparte. **No** cambia el arqueo ni el esperado |
+| **Fallback** (agente/impresora fallan) | PDF equivalente + aviso **«No se pudo imprimir en la impresora: se abrió el PDF para imprimir.»** | La venta ya registrada **no se bloquea**; el cajón fallido tampoco bloquea la venta (aviso **«No se pudo abrir el cajón: <motivo>»**) |
+| **Zebra/ZPL** | No implementado | Una Zebra que solo hable **ZPL** se imprime por **`BROWSER`** (driver/PDF rollo); el pulso ESC/POS no abre un cajón colgado de una Zebra ZPL |
+
+- **Sin cambios de importes, IVA, stock, arqueo ni asientos:** imprimir o abrir el cajón no altera
+  la factura, el cobro, el kardex ni la contabilidad. La configuración de la terminal es
+  **aditiva** (campos nuevos y `MEDIA_CARTA`); sin tocar documentos históricos.
+- **Sin auto-impresión del ticket** al cobrar: el ticket se imprime con el botón; el **cajón** sí
+  se abre en cada cobro si `drawerEnabled && drawerOnEverySale`.
+- **Sin hardware en el repo:** las pruebas del agente son con `--dry-run` (`.bin`); el spool real
+  no se probó sin hardware.
+
+Ver [cap. 13 §5.13 — Impresión y cajón](../user-manual/13-pos.md#513-impresión-y-cajón-incremento-24-de-fase-2),
+[cap. 10 §5.6 — Impresión y cajón](../user-manual/10-tesoreria.md#56-impresión-y-cajón-corte-xz-y-auditoría-de-aperturas),
+[guía del agente de impresión](guia-agente-impresion-pos.md) y
+[`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md).
 
 ---
 

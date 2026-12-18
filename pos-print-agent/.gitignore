@@ -1,0 +1,8 @@
+# Trabajos del emulador (--dry-run): los .bin son evidencia local, no se versionan.
+jobs/
+
+# Dependencias (el agente no tiene; se ignora por si acaso).
+node_modules/
+
+# Logs locales de arranque/evidencia.
+*.log

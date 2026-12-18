@@ -1,0 +1,17 @@
+{
+  "name": "pos-print-agent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Agente local de impresión POS (T1192): spool RAW ESC/POS por winspool/CUPS, pulso de cajón y emulador --dry-run. Node >= 18, sin dependencias.",
+  "type": "module",
+  "main": "agent.mjs",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node agent.mjs",
+    "start:dry-run": "node agent.mjs --dry-run",
+    "test": "node --test"
+  },
+  "license": "UNLICENSED"
+}
