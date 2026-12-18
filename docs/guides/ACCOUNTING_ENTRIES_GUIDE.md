@@ -112,6 +112,13 @@
 > (automático o manual) deja **`AuditLog` `POS_DRAWER_OPEN`** (trazabilidad de la apertura
 > ordenada, no un asiento ni un movimiento de caja) y no toca el arqueo ni el esperado. Sin
 > cuenta, `EntryType`, mapeo ni migración contable nueva. Ver **§19**.
+>
+> **Lealtad, cupones y regalos (Incremento 2.5 de Fase 2):** **cupón y puntos = menor ingreso y
+> menor IVA** (descuento comercial; asiento **neto** de la factura, sin cuenta ni `EntryType`
+> nuevos); **regalo = línea a precio 0 con stock/kardex al costo y COGS/gasto** con el motor
+> existente; **la acumulación no genera asiento**; **anulación y NC revierten** (la NC parcial,
+> proporcional). Sin cuentas, `EntryType`, mapeo ni migración contable nueva; la lealtad **no** es
+> caja ni cobro. Ver **§20**.
 
 ---
 
@@ -1454,12 +1461,14 @@ sin cambio de asientos.**
   sí puede salir por el **agente local ESC/POS** desde 2.4 (§19).
 - **Cierre de Fase 1:** el Incremento 1.4 cierra la Fase 1 del POS genérico estándar. La **Fase 2
   está en curso**: los **Incrementos 2.1 «Venta en espera»** (§16), **2.2 «Pedido y cotización
-  desde el POS»** (§17), **2.3 «Propina en el cobro»** (§18) y **2.4 «Impresión y cajón»** (§19)
+  desde el POS»** (§17), **2.3 «Propina en el cobro»** (§18), **2.4 «Impresión y cajón»** (§19) y
+  **2.5 «Lealtad, cupones y regalos»** (§20)
   ya están implementados: los dos primeros **no cambian los asientos del ERP**, la propina agrega
   **dos líneas al asiento de la factura** (sin cuentas, `EntryType` ni mapeos nuevos) y la
-  impresión/cajón **no genera asiento ni cambia importes**; lo que falta
-  de **Fase 2** (offline, lealtad/cupones,
-  multi-moneda, QR bancario, e-facturación, verticales) y los límites de 1.2-b/1.3 (FRV física
+  impresión/cajón **no genera asiento ni cambia importes**; la lealtad contabiliza cupón/puntos
+  como **menor ingreso e IVA** (asiento neto) y el regalo a **COGS/gasto** con stock/kardex al
+  costo, sin cuentas ni `EntryType` nuevos; lo que falta
+  de **Fase 2** (offline, multi-moneda, QR bancario, e-facturación, verticales) y los límites de 1.2-b/1.3 (FRV física
   desde POS, reembolso en tarjeta, cambio asistido, etc.) siguen fuera.
 
 > Operación y precedencia: [cap. 13 §2](../user-manual/13-pos.md#2-terminales-pos) y
@@ -1736,6 +1745,132 @@ contable nueva.
 
 ---
 
+### **20. POS — LEALTAD, CUPONES Y REGALOS (Incremento 2.5 de Fase 2)**
+
+**Momento:** al registrar la venta POS (`POST /pos`) con cupón, puntos y/o regalos; la
+**acumulación** de puntos al vender; y la **anulación** o **Nota de Crédito** de esa factura. La
+configuración del programa y el alta de cupones **no generan asiento**; la lealtad no tiene
+documento ni asiento propios: **vive dentro de la factura del POS**.
+
+**La regla en una frase:** el **cupón** y los **puntos** son **descuentos comerciales** (bajan el
+ingreso y el IVA de la venta, que se contabiliza por la **base neta descontada**); el **regalo** es
+una **línea a precio 0** que mueve **stock/kardex al costo promedio** y cuyo costo va a
+**COGS/gasto**; la **acumulación no genera asiento**; **anular o acreditar revierte** la lealtad
+igual que revierte la venta.
+
+| Pieza | ¿Genera asiento? | Efecto contable |
+|---|---|---|
+| **Descuento de cupón** (`posCouponDiscountAmount`) | ✅ **Sí**, dentro del asiento de la factura | **Menor ingreso y menor IVA**: la factura se contabiliza por la base **neta descontada** (Dr CxC por el total ya descontado / Cr Ventas + Cr IVA por el neto y el IVA de esa base). **No** hay cuenta de descuento, ni `SALES_DISCOUNT`, ni `EntryType`, ni mapeo nuevos |
+| **Descuento por puntos** (`posPointsDiscountAmount`) | ✅ **Sí**, dentro del asiento de la factura | Igual que el cupón: **menor ingreso y menor IVA** por ser un descuento comercial; el asiento es el **neto de la venta**. El canje **no es un cobro** ni un movimiento de caja |
+| **Regalo** (línea con `isGift`, `giftSource` `COUPON`/`MANUAL`, precio 0) | ✅ **Sí**, como **costo** | **Stock/kardex**: salida del almacén valorizada al **costo promedio**; **COGS/gasto**: **Dr COGS / Cr Inventario** por el costo de la línea (como cualquier línea inventariable). **No** genera ingreso (precio 0) y **no** tiene cuenta ni `EntryType` nuevos |
+| **Acumulación de puntos** (`ACCRUAL`, `EXPIRY`, `REVERSAL`) | ❌ **No** | Solo movimientos de `PosLoyaltyMovement`; no toca cuentas, IVA, CxC ni libros. El pasivo de fidelidad no se contabiliza en esta versión |
+| **Anulación** de la factura | ✅ **Sí** (reversa del asiento existente) | La anulación revierte el asiento **completo** de la factura (ingreso, IVA, CxC, stock, COGS —incluidas las líneas de regalo—) y la lealtad se revierte en sus movimientos: `REVERSAL` −`posPointsEarned`, `REVERSAL` +`posPointsRedeemed`, redención de cupón `REVERSED`. Esa reversión de lealtad **no** genera asiento |
+| **Nota de Crédito** (parcial o total) | ✅ **Sí** (asiento de NC de siempre) | La NC acredita ingreso/IVA/CxC y, en FVE directa, revierte stock/COGS según las líneas acreditadas (incluidas las de regalo). La lealtad se revierte de forma proporcional (`ratio = Σ NC / total`) en sus movimientos; el cupón solo se restaura al `ratio = 1`. Sin asiento propio de lealtad |
+
+**Cómo se arma el asiento (motor único).** La lealtad **no cambia los motores**: el reparto del
+descuento de cupón/puntos entre las líneas normales, el IVA/IT y el total los calcula
+`calcLineWithIndicator`/`pricePosSaleLine`; el asiento de la factura y el de la NC los arma el
+motor contable de siempre. La base de evaluación de cupón y puntos es la suma de `lineTotal` de
+las líneas normales con descuentos manuales/automáticos, **antes** de cupón/puntos; los regalos
+**no** reciben descuento. El descuento total `D = cupón + puntos` (`<= base − 0,01`) se reparte
+entre las líneas normales por **mayor resto al centavo** según su `lineTotal`, separando cupón y
+puntos de forma proporcional; se persiste en `SaleInvoiceItem.couponDiscountAmount` y
+`SaleInvoiceItem.pointsDiscountAmount`, el `discountTotal` de la línea queda como
+auto + manual + cupón + puntos y el `priceNet` es el neto efectivo por unidad tras la lealtad.
+**`SaleInvoice.total = base − cupón − puntos` exacto**; el `subtotal`/`tax` y el asiento salen del
+motor por línea con la **tasa, el método de cálculo** (`calculationMethod`) **y `isInclusive`** del
+indicador sobre el importe ya descontado (`grossTotal`): cubre **IVA incluido o excluido** con
+`STANDARD` y `BOLIVIA_SIN`, con **`neto + IVA = total` exacto** (tasa 0 → neto = importe, IVA 0).
+El **asiento de la factura** es:
+
+```
+Dr CxC (o Caja/Banco por los cobros)        total ya descontado
+  Cr Ventas (SALES_REVENUE)                 neto de la base descontada
+  Cr IVA Débito Fiscal (TAX_OUTPUT)         IVA de la base descontada
+[si la FVE directa mueve stock]
+  Dr COGS                                   costo promedio de las líneas (normales + regalos)
+    Cr Inventario                           costo promedio de las líneas
+```
+
+La **venta con lealtad es una FVE directa** (la lealtad no se admite en facturas de reserva ni en
+ventas menores), así que el stock/kardex y el COGS se mueven en el asiento de la factura. El
+**IT (3 %)** y la base se calculan sobre el total ya descontado, con el motor existente. La
+**propina** se cobra aparte del total de la factura (como en §18) y se calcula sobre el total ya
+descontado; no integra la base de IVA. El **descuento manual** del cajero sigue en
+`discountPct`/`discountAmt`; el `discountTotal` de la línea suma auto + manual + cupón + puntos.
+**No** se crea cuenta, `EntryType`, mapeo, `SALES_DISCOUNT` ni migración contable nueva.
+
+**Ejemplos (IVA 13 % SIN incluido, cálculo `BOLIVIA_SIN`; costo promedio del artículo normal
+Bs 40,00 y de la `TAZA` del regalo Bs 20,00).** La venta es de **1 artículo de Bs 100,00** (IVA
+13,00; neto 87,00), pagada en efectivo; el cliente está identificado y el programa tiene
+`pointsPerCurrencyUnit = 1.0000`, `FLOOR`, `pointValue = 0.0100`, `maxRedeemPercent = 50`.
+
+| Caso | Total | Neto | IVA | COGS | Asiento (resumen) |
+|---|---|---|---|---|---|
+| **Sin lealtad** | 100,00 | 87,00 | 13,00 | 40,00 | **Dr CxC 100,00** / Cr Ventas 87,00 + Cr IVA 13,00; **Dr COGS 40,00 / Cr Inventario 40,00** |
+| **Solo cupón** `BIENVENIDA10` (10 % = 10,00) | 90,00 | 78,30 | 11,70 | 40,00 | **Dr CxC 90,00** / Cr Ventas 78,30 + Cr IVA 11,70; Dr COGS 40,00 / Cr Inventario 40,00. **Sin** cuenta de descuento |
+| **Solo puntos** (500 = Bs 5,00) | 95,00 | 82,65 | 12,35 | 40,00 | **Dr CxC 95,00** / Cr Ventas 82,65 + Cr IVA 12,35; Dr COGS 40,00 / Cr Inventario 40,00 |
+| **Cupón 10 % + 500 puntos + regalo `TAZA` × 1** | 85,00 | 73,95 | 11,05 | 60,00 | **Dr CxC 85,00** / Cr Ventas 73,95 + Cr IVA 11,05; **Dr COGS 60,00 / Cr Inventario 60,00** (40,00 del artículo + 20,00 de la `TAZA` a precio 0) |
+
+- **IVA excluido (ejemplo):** artículo de **Bs 100,00 netos** con IVA 13 % **excluido** → total
+  **Bs 113,00** (neto 100,00; IVA 13,00). Con cupón 10 % (Bs 11,30) → total **Bs 101,70**; neto
+  **Bs 90,00**; IVA **Bs 11,70**; **Dr CxC 101,70 / Cr Ventas 90,00 + Cr IVA 11,70**. El recálculo
+  cubre **IVA incluido o excluido** con `STANDARD` y `BOLIVIA_SIN` (con `STANDARD` incluido o
+  excluido el IVA se extrae como `total / (1 + tasa)`; con `BOLIVIA_SIN` incluido, `total × tasa`):
+  en todos los casos `neto + IVA = total` y el **total es `base − cupón − puntos`**.
+- **Acumulación (no hay asiento):** en el último caso la base `TOTAL` es Bs 85,00 y se crea un
+  `ACCRUAL` de **85 puntos** (`posPointsEarned = 85`); con `SUBTOTAL`, 73,95 → **73 puntos**. El
+  movimiento de puntos no toca cuentas, IVA ni CxC.
+- **Cobro en efectivo:** se registra como **Incoming Payment** aparte (Dr Caja / Cr CxC por el
+  total cobrado), como cualquier venta del POS. **El cupón y el canje de puntos no son cobros**:
+  no crean `IncomingPayment`, no tocan el arqueo y no mueven el efectivo esperado.
+- **Venta a crédito:** con `accrueOnCredit = true` la venta a crédito acumula igual; el asiento es
+  el mismo (Dr CxC por el total descontado / Cr Ventas + IVA); el crédito queda como saldo en CxC
+  y no genera cobro. El canje en crédito solo se permite con `allowRedeemOnCredit = true`.
+- **Anulación:** el motor revierte el asiento completo (incluidos ingreso, IVA, stock y COGS de
+  las líneas de regalo) y la lealtad se revierte en sus movimientos: −85 puntos ganados, +500
+  restaurados y cupón liberado (`PosCouponRedemption` `REVERSED`). **Esa reversión de lealtad no
+  genera asiento.** El saldo de puntos puede quedar negativo si el cliente ya los gastó. Si la
+  factura **no tiene lealtad**, la reversión es un **no-op** (no crea movimientos ni auditoría
+  `POS_LOYALTY_REVERSAL`).
+- **NC parcial** (por ejemplo Bs 42,50 de una factura de Bs 85,00 → `ratio = 0,5`): la NC sigue el
+  asiento de NC de siempre por lo acreditado (ingreso/IVA/CxC y, con `restock`, stock/COGS de las
+  líneas acreditadas); en lealtad se revierten `floor(85 × 0,5) = 42` puntos ganados y se
+  restauran `floor(500 × 0,5) = 250` canjeados; el cupón **no** se restaura hasta `ratio = 1`.
+  **NC total:** `ratio = 1`; se revierte todo y se libera el cupón.
+
+**Lo que no cambia**
+
+- **Cuentas, `EntryType`, mapeos y migración contable:** nada nuevo; las cuentas de ingreso, IVA,
+  CxC, Caja/Banco, COGS e Inventario son las de siempre.
+- **IVA/IT y libros:** se calculan sobre la **base descontada** con el motor único; el descuento de
+  cupón/puntos no es una nota de crédito ni un documento aparte.
+- **CxC y cobros:** la CxC de la factura es el total ya descontado; los cobros (efectivo, tarjeta,
+  transferencia, QR, abono) y el crédito se registran como siempre. **Cupón y puntos no son caja.**
+- **Stock/kardex:** los regalos mueven stock como cualquier línea (a costo promedio); las líneas
+  normales siguen igual.
+- **Arqueo y Reporte de caja:** sin cambios; la lealtad no es un movimiento de caja (§5.7 del
+  cap. 10).
+- **Ventas (módulo):** una factura del POS con lealtad es una `SaleInvoice` normal con campos
+  nuevos; el resto de los documentos y sus asientos no cambian.
+
+**Límites declarados (2.5)**
+
+- **Sin pasivos de fidelidad:** los puntos no se contabilizan como pasivo ni provisión; solo
+  movimientos.
+- **Sin asiento para la acumulación, el vencimiento ni la reversión de puntos:** solo movimientos
+  de lealtad; la reversión contable es la de la factura/NC.
+- **Sin cuentas ni `EntryType` nuevos:** cupón/puntos = menor ingreso; regalo = COGS/gasto.
+- **El regalo a precio 0 no genera ingreso**; su único efecto contable es el costo (COGS) y la
+  salida de inventario.
+
+> Operación: [cap. 13 §5.14 — Lealtad, cupones y regalos](../user-manual/13-pos.md#514-lealtad-cupones-y-regalos-incremento-25-de-fase-2).
+> Parametrización y ejemplos: [guía de lealtad, cupones y regalos](guia-lealtad-cupones-pos.md).
+> Caja: [cap. 10 §5.7](../user-manual/10-tesoreria.md#57-lealtad-cupones-y-regalos-no-son-caja).
+> Flujos: [`FLUJOS_DOCUMENTOS.md`](FLUJOS_DOCUMENTOS.md).
+
+---
+
 ## ✅ Validaciones y Reglas
 
 ### **Reglas de Anulación (reversa) — T149:**
@@ -1857,6 +1992,7 @@ Cada línea de asiento DEBE incluir:
 | **POS — venta en espera** (2.1) | ❌ **No genera asiento** al aparcar, retomar ni descartar | Es un **borrador de carrito**: no crea factura, stock, caja, numeración ni asiento. La venta retomada se contabiliza recién al **completarla** con el flujo normal: **Sale Invoice** (§1) —o FRV— con las reglas de descuento, precio, crédito y QR de §13 y §14. El `AuditLog` de la venta en espera es trazabilidad; **sin vínculo** factura↔venta en espera | — (sin cuentas ni importes nuevos; la venta usa las de siempre) |
 | **POS — pedido y cotización** (2.2) | ❌ **No** al crear el pedido o la cotización; ✅ **Sí** la factura al convertir a venta | Crear el **`SalesOrder`** o la **`SalesQuotation`** no genera asiento (igual que en Ventas): no crea factura, stock físico, caja ni serie de factura. La **cotización** mantiene `stockQuoted` (regla de Ventas). La **factura** que nace al convertir a venta en el POS (`POST /pos` con `orderId`) es la **Sale Invoice** normal (§1) —FVE directa o FRV— con el **asiento único de venta**; el pedido origen solo se enlaza (`orderId`/`orderItemId`) y actualiza su progreso | CxC, Ventas, IVA; (COGS/Inventario si es FVE directa) |
 | **POS — propina en el cobro** (2.3) | ✅ **Sí**, como **dos líneas del asiento de la factura** (no hay asiento aparte) | La venta conserva su asiento normal (Dr CxC / Cr Ventas + IVA); por la propina se agrega **Dr cuenta de cobro del medio** —**Caja** (`CASH`) o **Banco** (`CARD`, `BANK_TRANSFER` o `QR`)— / **Cr Ingresos por Ventas** (`SALES_REVENUE`) por `tipAmount`, con descripción `Factura Venta <código> — Propina`. Débitos = créditos = `total + tipAmount`; **sin** CxC, IVA, ICE, IT ni COGS. **Anular** revierte todo (propina incluida); la **NC no** revierte la propina | Caja (`INCOMING_PAYMENT / CASH`), Banco (`INCOMING_PAYMENT / BANK`), Ventas (`SALES_REVENUE`) |
+| **POS — lealtad, cupones y regalos** (2.5) | ✅ **Sí** la venta (asiento neto); ❌ **No** la acumulación | **Cupón y puntos = descuento comercial**: la factura se contabiliza por la **base neta descontada** (Dr CxC por el total ya descontado / Cr Ventas + Cr IVA de esa base), **sin** cuenta de descuento, `EntryType` ni mapeo nuevos. **Regalo = línea a precio 0** que mueve **stock/kardex al costo promedio** y su costo va a **COGS/gasto** (Dr COGS / Cr Inventario), sin ingreso. **Acumulación, vencimiento y reversión de puntos**: solo movimientos (`PosLoyaltyMovement`), **sin asiento**. **Anular/NC** revierten el asiento/stock del motor (regalos incluidos); cupón y puntos se revierten en sus movimientos (NC parcial proporcional; cupón se libera con `ratio = 1`). Sin cuentas, `EntryType` ni migración contable nueva | CxC, Ventas (`SALES_REVENUE`), IVA (`TAX_OUTPUT`), COGS, Inventario (las de siempre) |
 
 \* *Delivery Order solo si no está facturado*
 
@@ -1928,6 +2064,15 @@ Cada línea de asiento DEBE incluir:
 > y el asiento **cuadra** (`total + tipAmount`). **Anular** revierte el asiento completo (propina
 > incluida); la **NC no** revierte la propina. Ver §18 y
 > [cap. 13 §5.12](../user-manual/13-pos.md#512-propina-en-el-checkout-incremento-23-de-fase-2).
+>
+> **Lealtad, cupones y regalos del POS (2.5):** no agregan un asiento, una cuenta ni un
+> `EntryType` nuevos. **Cupón y puntos** son **descuentos comerciales**: bajan ingreso e IVA y la
+> factura se contabiliza por la **base neta descontada** (asiento de venta normal, sin cuenta de
+> descuento). **Regalo** es una **línea a precio 0** que mueve **stock/kardex al costo promedio**
+> y su costo va a **COGS/gasto** con el motor existente. La **acumulación no genera asiento**;
+> **anular/NC** revierten la lealtad (la NC parcial, proporcional) y el cupón se libera con
+> `ratio = 1`. La lealtad **no es caja** ni cobro. Ver §20 y
+> [cap. 13 §5.14](../user-manual/13-pos.md#514-lealtad-cupones-y-regalos-incremento-25-de-fase-2).
 
 ---
 
@@ -1977,6 +2122,19 @@ Bien: La propina es un ingreso aparte del total fiscal: dos líneas más en el
       sin IVA, sin CxC y sin tocar paidAmount/balanceDue. Los pagos de la venta
       siguen cubriendo exactamente el total de la factura. Anular la revierte;
       la NC no. Ver §18.
+```
+
+### **❌ ERROR 7: Tratar el canje de puntos como un cobro o el regalo como ingreso**
+```
+Mal: Crear un IncomingPayment o un movimiento de caja por el canje de puntos,
+     contabilizar el cupón/puntos en una cuenta de descuento aparte, o
+     facturar el regalo a precio de venta y reconocerle ingreso.
+Bien: Cupón y puntos son descuentos comerciales: la factura se contabiliza por
+      la base neta descontada (menor ingreso y menor IVA; sin cuenta ni
+      EntryType nuevos). El regalo es una línea a precio 0: mueve stock/kardex
+      al costo promedio y su costo va a COGS/gasto (Dr COGS / Cr Inventario),
+      sin ingreso. La acumulación de puntos no genera asiento. El canje no es
+      caja; anular/NC revierten la lealtad. Ver §20.
 ```
 
 ---

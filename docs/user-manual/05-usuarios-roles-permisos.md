@@ -30,7 +30,7 @@ El listado muestra **Usuario** (nombre), **Usuario** (login), **Email**, **Rol**
    - **Sucursal por defecto** — «La sucursal a la que está asignado este usuario». **Asígnela siempre**: los documentos se crean con la sucursal del usuario y sin sucursal el sistema no puede determinarla.
    - **Almacén por defecto** — almacén que usará al crear documentos (se elige dentro de la sucursal).
    - **Empleado** (opcional) — la persona que usa la cuenta; se puede cambiar sin cambiar el usuario.
-3. En **ROLES DE ACCESO** active los roles adicionales que necesite (los roles definen qué formularios puede usar; un usuario puede tener varios). Para un **cajero**, asigne el rol `CAJERO`; para quien autoriza anulaciones, notas de crédito, devoluciones sin documento, retiros/entregas de turno, anulación de movimientos de caja, **excepciones de crédito (fiado) con motivo** (`pos:supervisor` + `credit:override`), **descuentos manuales sobre el tope** (`pos:supervisor` + `discounts:authorize`) y **precios manuales con motivo** (`pos:supervisor` + `sales:price-override`), `POS_SUPERVISOR` (cap. 13). **Toda excepción la autoriza un supervisor**: un vendedor que solo tenga el permiso específico (sin `pos:supervisor`) ya no autoriza y recibe 403.
+3. En **ROLES DE ACCESO** active los roles adicionales que necesite (los roles definen qué formularios puede usar; un usuario puede tener varios). Para un **cajero**, asigne el rol `CAJERO`; para quien autoriza anulaciones, notas de crédito, devoluciones sin documento, retiros/entregas de turno, anulación de movimientos de caja, **excepciones de crédito (fiado) con motivo** (`pos:supervisor` + `credit:override`), **descuentos manuales sobre el tope** (`pos:supervisor` + `discounts:authorize`), **precios manuales con motivo** (`pos:supervisor` + `sales:price-override`) y **regalos manuales de lealtad** (`pos:supervisor` cuando `manualGiftRequiresSupervisor` está activo; cap. 13 §5.14), `POS_SUPERVISOR` (cap. 13). **Toda excepción la autoriza un supervisor**: un vendedor que solo tenga el permiso específico (sin `pos:supervisor`) ya no autoriza y recibe 403.
 4. En **RESTRICCIÓN DE ALMACENES** marque los almacenes permitidos. Solo aplica cuando la restricción por almacén está habilitada en la configuración; **los administradores no están restringidos**.
 5. En **TERMINALES POS ASIGNADAS** marque las terminales que podrá usar y elija la **Terminal POS por defecto** (debe estar entre las asignadas). La configuración del terminal (**almacén**, **serie de facturación**, **formato de impresión** —Rollo/Carta/Media carta— y la sección **Impresión y cajón**: transporte, impresora, URL del agente, ancho del rollo, copias y cajón) no se edita aquí: se administra en **Ventas → Punto de venta → Terminales POS** (cap. 13 §2 y §5.13).
 6. En **PERMISOS DE FACTURACIÓN** active **Permite vender sin factura** y/o **Permite comprar sin factura** solo a quien corresponda; permiten desmarcar «Con factura» en cotizaciones.
@@ -418,6 +418,33 @@ Muestra la **matriz de la configuración legacy de permisos**: una pestaña por 
 > [cap. 13 §5.13](13-pos.md#513-impresión-y-cajón-incremento-24-de-fase-2) y
 > [cap. 13 §12](13-pos.md#12-roles-cajero-pos_supervisor-y-administrador).
 
+> **Lealtad, cupones y regalos en los roles y en la matriz (Incremento 2.5 de Fase 2).** **No hay
+> permiso ni rol nuevos** ni cambios de catálogo, seed, backfill ni matriz: **ver** la
+> configuración, los cupones, el saldo de puntos y el **reporte de lealtad** usa **`pos:view`**
+> (`GET /pos/loyalty/config`, `GET /pos/loyalty/coupons`,
+> `GET /pos/loyalty/partners/:partnerId/balance`, `GET /pos/loyalty/report`); **configurar** el
+> programa y **crear/editar/eliminar** cupones usa **`pos:edit`** (`PATCH /pos/loyalty/config`,
+> `POST`/`PATCH`/`DELETE /pos/loyalty/coupons`); **aplicar** cupón, canjear puntos y agregar
+> regalos (y la **vista previa**, `POST /pos/loyalty/preview`, y `POST /pos`) usa **`pos:create`**.
+> **Cupón y puntos no exigen `pos:supervisor`** ni cuentan contra el tope del descuento manual; el
+> **regalo manual** exige **`pos:supervisor`** cuando `manualGiftRequiresSupervisor = true`
+> (default): credenciales de un supervisor con `pos:supervisor` en `supervisor` o el propio cajero
+> si lo tiene; si falta, **403** `Para agregar regalos manuales se requiere autorización de
+> supervisor.`; cada venta con regalos manuales deja `AuditLog` **`POS_LOYALTY_MANUAL_GIFT`**
+> (`CREATE`, con la lista de regalos, el autorizador y si requería supervisor). La configuración
+> deja **`POS_LOYALTY_CONFIG`**, los cupones **`POS_COUPON`** (`CREATE`/`UPDATE`/`DELETE`) y las
+> reversiones por anulación/NC **`POS_LOYALTY_REVERSAL`**; todo se consulta con **`audit-logs`**.
+> **Anular** y **Devolver / Acreditar** (que ahora revierten la lealtad) siguen con
+> `pos:supervisor` + `sale-invoices:cancel` / `sales-credit-notes:create`; el **Reporte de caja**
+> y el arqueo ciego mantienen `pos:supervisor`, y el **reporte de lealtad** no es el Reporte de
+> caja. La pantalla **Lealtad y promociones** (`/pos-loyalty`) es tarea de administración: el seed
+> del `CAJERO` trae `pos:edit` para operar la caja, pero no debe usarlo para configurar la
+> lealtad. `CAJERO` sigue sin `pos:supervisor`, `credit:override`, `discounts:authorize`,
+> `sales:price-override`, `partners:create` ni `settings` en escritura. Detalle operativo en
+> [cap. 13 §5.14](13-pos.md#514-lealtad-cupones-y-regalos-incremento-25-de-fase-2), en la
+> [guía de lealtad, cupones y regalos](../guides/guia-lealtad-cupones-pos.md) y en
+> [cap. 13 §12](13-pos.md#12-roles-cajero-pos_supervisor-y-administrador).
+
 ---
 
 ## 3. Asignación de sucursal y alcance del usuario
@@ -515,3 +542,9 @@ Hay **dos niveles de acceso distintos**:
 | El cajero no puede **configurar** la impresora/cajón de la terminal | La configuración se hace en **Terminales POS** (`pos:create`/`pos:edit`); la separación de tareas es de proceso/UI, no un permiso nuevo | Configure en **Terminales POS** (sección **Impresión y cajón**); use **«Probar impresión»** en edición; no asigne esa tarea al cajero |
 | No se encuentra la **auditoría de aperturas de cajón** | Se consulta `POS_DRAWER_OPEN` en **Administración → Acceso → Logs de auditoría** con `audit-logs`; se registra la apertura **ordenada**, no el éxito físico del pulso | Busque el evento `POS_DRAWER_OPEN` (`source` `sale`/`manual`, motivo, factura); si el agente falló después, la intención consta y el POS mostró el aviso |
 | El cajero no ve el **Reporte de caja** ni la auditoría | El reporte exige `pos:supervisor`; la auditoría exige `audit-logs`. La impresión/cajón no cambia esos permisos | Use un `POS_SUPERVISOR`/admin para el reporte y la auditoría; el cajero opera impresión/cajón con `pos:create` |
+| No aparecen los controles de **lealtad** en el POS o el cajero no ve el saldo de puntos (`Puntos: N`) | El **programa de lealtad** está apagado/no configurado, o el usuario no tiene `pos:view`; no es un permiso nuevo: active el programa en **Lealtad y promociones** (`/pos-loyalty`, `pos:edit`); el cajero opera con `pos:view`/`pos:create` (cap. 13 §5.14). |
+| Un cajero **no puede configurar la lealtad** ni crear/editar cupones | La pantalla **Lealtad y promociones** exige `pos:edit`; el seed del `CAJERO` lo trae para operar la caja, pero la configuración es tarea de administración (proceso/UI, no un permiso nuevo): configure la lealtad y los cupones desde administración y no asigne esa tarea al cajero. |
+| Un cajero **no puede agregar un regalo manual** y recibe **403** `Para agregar regalos manuales se requiere autorización de supervisor.` | `manualGiftRequiresSupervisor = true` (default) y falta un supervisor con `pos:supervisor` (o el cajero no lo tiene): pida credenciales de un `POS_SUPERVISOR` o admin `*:*`; **no hay permiso nuevo** (cap. 13 §5.14). |
+| Un **cupón no se puede eliminar**: **409** `El cupón ya tiene canjes registrados; desactívelo en lugar de eliminarlo.` | El cupón tiene redenciones registradas (`PosCouponRedemption`); el backend no permite borrarlo: **desactívelo** (`active = false`) desde **Lealtad y promociones → Cupones**; conserva el historial (cap. 13 §5.14). |
+| El **reporte de lealtad** no aparece o el cajero recibe **403** | El reporte de lealtad usa `pos:view` (`GET /pos/loyalty/report`); **no** es el Reporte de caja (que sigue siendo `pos:supervisor`) ni un permiso nuevo: asigne `pos:view` (el `CAJERO` lo trae) para el Resumen de lealtad; el Reporte de caja sigue siendo de supervisor (cap. 13 §5.14). |
+| No se encuentra la **auditoría de lealtad** (`POS_LOYALTY_CONFIG`, `POS_COUPON`, `POS_LOYALTY_MANUAL_GIFT`, `POS_LOYALTY_REVERSAL`) | Se consulta con `audit-logs` en **Administración → Acceso → Logs de auditoría**: busque el evento por su tipo; la configuración, los cupones, el regalo manual y la reversión quedan trazados. |

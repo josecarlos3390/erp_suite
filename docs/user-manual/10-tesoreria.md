@@ -259,7 +259,7 @@ permite **generar ajustes** si hace falta.
 > física y reembolsos»**, **1.3-a «cobro con pago parcial, crédito/fiado y QR»**, **1.3-b «cliente
 > y descuentos»**, **1.4 «terminal, roles y reportes»** (con el que se **cierra la Fase 1**) y los
 > **Incrementos 2.1 «venta en espera»**, **2.2 «pedido y cotización desde el POS»**, **2.3
-> «propina en el cobro»** y **2.4 «impresión y cajón»**:
+> «propina en el cobro»**, **2.4 «impresión y cajón»** y **2.5 «lealtad, cupones y regalos»**:
 > **terminal con almacén, serie de facturación y formato de impresión** (opcionales, con
 > precedencia), **movimientos de caja** (incluido el **Reembolso de abono** en el
 > arqueo), **arqueo ciego**, **Corte X / Cierre Z** con movimientos y **reimpresión sellada**,
@@ -287,12 +287,16 @@ permite **generar ajustes** si hace falta.
 > ESC/POS de rollo 58/80 mm y cajón), con formatos **rollo / carta / media carta**; el ticket, el
 > Corte X y el Cierre Z salen por agente o por **PDF** (fallback si el agente falla), y el cajón
 > se abre **en cada cobro** (según configuración) o **manualmente** con auditoría
-> **`POS_DRAWER_OPEN`** (§5.6). **Imprimir y abrir el cajón no cambia importes, arqueo ni
+> **`POS_DRAWER_OPEN`** (§5.6). La **lealtad, los cupones y los regalos** (Incremento 2.5) ya
+> están **implementados**: el canje de puntos y el cupón son **descuentos**, no cobros; la
+> lealtad **no es caja** ni mueve el arqueo, el efectivo esperado ni el Reporte de caja; los
+> regalos mueven stock/kardex al costo (no son plata); **anular** o la **NC** revierten la
+> lealtad (§5.7). **Imprimir y abrir el cajón no cambia importes, arqueo ni
 > asientos.** Quedan **fuera de esta edición (Fase 2 o límites
 > declarados)**:
 > la devolución física de una **FRV** desde el POS (se registra en **Ventas → Devoluciones**), el
 > reembolso en **tarjeta**, la pantalla combinada de cambio/venta automática, y lo de **Fase 2**
-> que falta (offline, lealtad/cupones, multi-moneda, QR bancario, e-facturación, verticales).
+> que falta (offline, multi-moneda, QR bancario, e-facturación, verticales).
 > **Zebra/ZPL no** está implementado: una Zebra que solo hable ZPL se imprime por el driver/PDF.
 > Ver [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
 
@@ -589,11 +593,12 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 > **Pendiente (no disponible aún; resto de Fase 2 o límites declarados):** la devolución física de
 > una **FRV** desde el POS (se registra en **Ventas → Devoluciones**), el **reembolso en tarjeta**
 > desde el POS, la **pantalla combinada de cambio/venta automática** (el cambio es asistido) y lo
-> previsto para **Fase 2** que falta (offline, lealtad/cupones, multi-moneda, QR bancario,
+> previsto para **Fase 2** que falta (offline, multi-moneda, QR bancario,
 > e-facturación, verticales). La **impresión ESC/POS y el cajón** (2.4) ya están implementados
 > (§5.6); **Zebra/ZPL no** (por driver/PDF). Con el **Incremento 1.4** la **Fase 1** queda **cerrada**;
 > la **venta en espera** (2.1) ya está implementada y **no afecta la caja** (§5.3), y el **pedido y
-> la cotización del POS** (2.2) tampoco mueven la caja: el cobro es al convertirlos a venta (§5.4).
+> la cotización del POS** (2.2) tampoco mueven la caja: el cobro es al convertirlos a venta (§5.4);
+> la **lealtad, los cupones y los regalos** (2.5) **no son caja** (§5.7).
 > El detalle está en el [capítulo 13](13-pos.md) y en el plan.
 
 > **Límites declarados:** el reembolso **en efectivo** desde el POS exige **caja abierta** (si no,
@@ -836,6 +841,40 @@ si falla, se abre el PDF y se avisa. La trazabilidad de las aperturas es `POS_DR
 
 ---
 
+### 5.7 Lealtad, cupones y regalos: no son caja
+
+La **lealtad, los cupones y los regalos** (Incremento 2.5 de Fase 2) se aplican **dentro de la
+factura del POS**, pero **no son caja**: no abren ni cierran caja, no crean movimientos de caja,
+no cambian el **efectivo esperado** ni el **Reporte de caja**. El detalle operativo está en
+[cap. 13 §5.14](13-pos.md#514-lealtad-cupones-y-regalos-incremento-25-de-fase-2) y la
+parametrización en la [guía de lealtad, cupones y regalos](../guides/guia-lealtad-cupones-pos.md).
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿El **canje de puntos** o el **cupón** mueven la caja o el arqueo? | **No.** Son **descuentos comerciales**: bajan el total de la factura, su ingreso y su IVA. **No** crean un cobro (`IncomingPayment`), un movimiento de caja ni un asiento aparte; **no** tocan el **efectivo esperado** ni el desglose por método. El canje es un **descuento**, no un cobro |
+| ¿Los **puntos acumulados** son caja, un pasivo o un movimiento? | **No.** La acumulación es solo un movimiento de lealtad (`PosLoyaltyMovement`); **no genera asiento**, no toca caja ni CxC y no es un pasivo contabilizado en esta versión |
+| ¿El **regalo** sale del cajón o es un cobro? | **No.** Es una **línea a precio 0**: mueve **stock/kardex al costo promedio** y su costo va a **COGS/gasto**; no es un cobro ni un movimiento de caja. El regalo **no** cambia el total de la factura |
+| ¿Cambia el **Reporte de caja**? | **No.** No hay campos, columnas ni filtros nuevos de lealtad; sigue siendo de `pos:supervisor` y con las mismas fórmulas. Para la lealtad hay un **reporte propio** (`GET /pos/loyalty/report`, `pos:view`; `Lealtad y promociones → Resumen`) que cuenta **facturas no anuladas** y redenciones `ACTIVE`: no es caja ni reemplaza al Reporte de caja |
+| ¿La **lealtad** cambia el **arqueo** de la sesión? | **No.** Las **ventas totales** y el **efectivo esperado** reflejan el **total ya descontado** de la factura; el descuento de cupón/puntos no entra como cobro ni como movimiento. Los regalos no suman al esperado por ser regalo |
+| ¿**Anular** o **acreditar** revierte la lealtad? | **Sí**, en los movimientos de lealtad: la **anulación** y la **NC total** revierten **todos** los puntos ganados, restauran los canjeados y liberan el cupón; la **NC parcial** revierte/restaura solo la **parte proporcional** (`floor(puntos × ratio)`) y libera el cupón con `ratio = 1`. El arqueo vuelve a moverse por la **factura/NC** (como siempre), no por los puntos |
+| ¿Dónde se audita? | En **Administración → Acceso → Logs de auditoría** (`audit-logs`): `POS_LOYALTY_CONFIG`, `POS_COUPON`, `POS_LOYALTY_MANUAL_GIFT` y `POS_LOYALTY_REVERSAL`; la configuración se edita en **Lealtad y promociones** (`pos:edit`) |
+
+**Ejemplo.** Venta de **Bs 100,00** (IVA 13 % SIN incluido) con cupón `BIENVENIDA10` (10 % = Bs
+10,00) y **500 puntos** canjeados (Bs 5,00): el **total de la factura** queda en **Bs 85,00**
+(IVA 11,05; neto 73,95) y el cliente paga **Bs 85,00** por los medios de siempre (por ejemplo,
+efectivo). El **efectivo esperado** sube **Bs 85,00**, no Bs 100,00; los **Bs 15,00** de descuento
+**no son plata** que entre o salga del cajón y no se registran como movimiento de caja. Si el
+regalo era una `TAZA` (costo promedio Bs 20,00), su salida baja el stock y suma Bs 20,00 a
+COGS/gasto, sin afectar la caja. Si luego se **anula** la factura, el arqueo deja de contar la
+venta (como cualquier anulación) y la lealtad revierte puntos y cupón; no hay un movimiento de
+caja de puntos.
+
+> **Regla de oro:** la lealtad es un **descuento comercial** (cupón/puntos) o una **entrega a
+> costo** (regalo), no un medio de pago. Cobra el **total ya descontado** con los medios de
+> siempre y no registres puntos, cupones ni regalos como movimientos de caja.
+
+---
+
 ## 6. Errores típicos y qué hacer
 
 | Mensaje / síntoma | Causa | Qué hacer |
@@ -905,6 +944,11 @@ si falla, se abre el PDF y se avisa. La trazabilidad de las aperturas es `POS_DR
 | No se puede imprimir el ticket/X/Z por **agente** y sale por **PDF** | La terminal está en **`BROWSER`**, el formato es **carta/media carta**, o el agente falló (fallback) | Es el comportamiento esperado: carta/media carta siempre van por PDF; para rollo ESC/POS, configure **Agente local (ESC/POS)** y verifique el agente |
 | El cajón no se abre con una **Zebra ZPL** | La Zebra ZPL no interpreta el pulso ESC/POS del cajón | Use una impresora compatible ESC/POS o la opción del driver; no hay ZPL en 2.4 |
 | La **auditoría** no muestra todas las aperturas de cajón | Se consulta `POS_DRAWER_OPEN` en **Administración → Acceso → Logs de auditoría** (requiere `audit-logs`); se registra la apertura **ordenada** por el backend, no el éxito físico del pulso | Busque el evento `POS_DRAWER_OPEN` con `source` `sale`/`manual` y el motivo; si el agente falló después, la intención consta y el POS mostró el aviso |
+| El **efectivo esperado** no baja por un **canje de puntos** o un **cupón** | Es el comportamiento esperado: el cupón y el canje son **descuentos comerciales**, no cobros; la factura entra en la caja por su **total ya descontado** y los puntos/cupones no se registran como movimiento de caja | No registre la lealtad como movimiento de caja; revise el **Reporte de lealtad** (`Lealtad y promociones → Resumen`) para puntos, cupones y regalos (§5.7) |
+| El **Reporte de caja** no muestra puntos, cupones ni regalos | Es el comportamiento esperado: el reporte de caja **no cambia** por la lealtad y no tiene campos nuevos; la lealtad tiene su **reporte propio** (`GET /pos/loyalty/report`, `pos:view`) | Use **Lealtad y promociones → Resumen** para la lealtad y el **Reporte de caja** para la caja; no son el mismo reporte (§5.7, [cap. 13 §5.14](13-pos.md#514-lealtad-cupones-y-regalos-incremento-25-de-fase-2)) |
+| Un **regalo** no aparece como cobro ni en **Por método** | Es el comportamiento esperado: el regalo es una **línea a precio 0** que mueve stock/kardex al costo y su costo va a COGS/gasto; no es un cobro ni un movimiento de caja | No lo registre como pago; verifique el stock/kardex y el asiento (`ACCOUNTING_ENTRIES_GUIDE.md` §20) |
+| La **lealtad no revirtió** al anular o acreditar, o el saldo de puntos no cambia | La reversión corre en el **motor**: la **anulación** y la **NC total** revierten todo (puntos ganados, canje restaurado, cupón liberado); la **NC parcial** revierte/restaura de forma proporcional y no libera el cupón hasta `ratio = 1`; el saldo puede quedar negativo si el cliente ya gastó los puntos | Revise la factura/NC y el `AuditLog` **`POS_LOYALTY_REVERSAL`**; la lealtad no mueve la caja por sí misma (§5.7) |
+| El **canje de puntos** o el **cupón** no se pueden usar en una venta a **crédito**, **reserva** o **venta menor**, o el regalo manual pide supervisor | Son reglas del programa: la lealtad no está disponible en ventas menores ni en facturas de reserva; el canje en crédito depende de `allowRedeemOnCredit` (default `false`); el regalo manual pide supervisor si `manualGiftRequiresSupervisor` está activo | Ajuste la venta o la configuración en **Lealtad y promociones**; los literales están en [cap. 13 §5.14](13-pos.md#514-lealtad-cupones-y-regalos-incremento-25-de-fase-2) y en la [guía de lealtad](../guides/guia-lealtad-cupones-pos.md) §14 |
 
 ---
 
@@ -935,7 +979,10 @@ si falla, se abre el PDF y se avisa. La trazabilidad de las aperturas es `POS_DR
    revise la **auditoría de aperturas** `POS_DRAWER_OPEN` (automáticas `sale` y manuales
    `manual`, con su motivo y factura) en **Administración → Acceso → Logs de auditoría**; recuerde
    que se audita la apertura ordenada y que **abrir el cajón no cambia el arqueo** (cap. 13
-   §5.13 y §5.6).
+   §5.13 y §5.6). Si la empresa usa **lealtad**, recuerde que **no es caja**: el canje y el cupón
+   son descuentos, los regalos mueven stock a costo y **el arqueo y el Reporte de caja no
+   cambian** por la lealtad; revise el **Reporte de lealtad** aparte (`Lealtad y promociones →
+   Resumen`) y, si hubo anulación/NC, que la lealtad se haya revertido (§5.7).
 7. **Diferencia de cambio**: revaluación de fin de período ejecutada y revisada (si aplica).
 8. Saldos de bancos y caja contra el **Balance de comprobación** (cap. 11).
 

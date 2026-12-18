@@ -425,6 +425,32 @@ Dto. Cabecera, Pagado y Estado**. La columna **PAGADO** admite dos lecturas: un 
   igual que en cualquier documento; la autorización no cambia el asiento (deja traza en
   `AuditLog`). Detalle en [cap. 13 §5](13-pos.md#5-vender) y
   [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §14.
+- **Descuentos de lealtad (cupón y puntos) — Incremento 2.5 de Fase 2.** La factura del POS puede
+  llevar **un cupón** (monto o porcentaje) y/o un **canje de puntos**; son **descuentos
+  comerciales** que se reparten entre las **líneas normales** y se persisten en la línea
+  (`couponDiscountAmount` y `pointsDiscountAmount`), separados del descuento manual
+  (`discountPct`/`discountAmt`). **El IVA/IT, el subtotal, el total y el asiento se calculan sobre
+  la base ya descontada** con el motor único (`calcLineWithIndicator`), sea **IVA incluido o
+  excluido** y con `STANDARD`/`BOLIVIA_SIN` (`neto + IVA = total`), igual que cualquier
+  descuento de la misma factura: **no hay un cambio fiscal distinto** por ser lealtad. El total de
+  la factura baja; el **descuento de cupón/puntos no cuenta** contra el tope del descuento manual
+  del cajero ni exige `pos:supervisor`. En la factura quedan `posCouponCode`,
+  `posCouponDiscountAmount`, `posPointsRedeemed`, `posPointsDiscountAmount` y `posPointsEarned`
+  (y la redención del cupón). El `totalDiscount` de la cabecera (y el pie **Total descuentos
+  aplicados**) incluye el descuento de cupón y puntos además del automático/manual. La
+  **acumulación** de puntos al vender no cambia la factura ni el
+  asiento. Detalle en [cap. 13 §5.14](13-pos.md#514-lealtad-cupones-y-regalos-incremento-25-de-fase-2)
+  y [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §20.
+- **Regalo en la factura — Incremento 2.5 de Fase 2.** Un **regalo** (de un cupón `GIFT` o manual
+  con autorización) es una **línea de la factura a precio 0** (`isGift = true`, `giftReason`,
+  `giftSource` `COUPON`/`MANUAL`): su `price`, `priceNet`, `subtotal`, `lineSubtotal`,
+  `lineTotal`, `taxAmount` y `discountTotal` son **0**. **No** cambia el total ni el IVA de la
+  factura; **sí** mueve **stock/kardex al costo promedio** (en la factura directa) y su costo va a
+  **COGS/gasto**. La lealtad no se admite en facturas de reserva (FRV); el regalo no es un
+  descuento ni un cobro. En el **ticket/PDF** (carta, media carta y rollo) la factura con lealtad
+  muestra **`Descuento cupón:`** y **`Descuento puntos:`** (solo si son > 0), las líneas de regalo
+  (`Regalo: <artículo> — <motivo>`) y **`Puntos ganados:`** (solo si > 0); las ventas sin lealtad se imprimen
+  igual que antes.
 
 ### 7.4 Moneda, tasa y «lista» de precios
 
@@ -508,6 +534,14 @@ corresponde ANULARLA»).
   de la factura y la propina sigue en la factura, en el arqueo y en el reporte. Si corresponde
   devolver también la propina, la vía es la **anulación** de la factura (dentro del plazo), no la
   NC ([cap. 13 §5.12](13-pos.md#512-propina-en-el-checkout-incremento-23-de-fase-2)).
+- **Lealtad (puntos, cupones y regalos) — Incremento 2.5:** la **NC revierte la lealtad** de la
+  factura del POS: en una **NC total** (o en la anulación) se revierten todos los puntos ganados,
+  se restauran los canjeados y el cupón vuelve a estar disponible; en una **NC parcial** se
+  revierte/restaura de forma **proporcional** (`ratio = Σ NC no anuladas / total de la factura`;
+  `floor(puntos × ratio)`) y el cupón **no** se libera hasta `ratio = 1`. El stock/COGS de las
+  líneas de regalo lo revierte el motor de NC según las líneas acreditadas (`restock`). La
+  reversión de lealtad **no** es un asiento ni un movimiento de caja. El saldo de puntos puede
+  quedar **negativo** si el cliente ya los gastó ([cap. 13 §5.14](13-pos.md#514-lealtad-cupones-y-regalos-incremento-25-de-fase-2)).
 
 ![Lista de notas de crédito](img/06-nc-lista.png)
 
@@ -551,6 +585,12 @@ El diálogo muestra el motivo y las reglas:
   (incluidas las líneas de propina) y los cobros aplicados; la propina en efectivo deja de contar
   en el arqueo. La **NC no** la revierte (§9.1). Detalle en
   [cap. 13 §5.12](13-pos.md#512-propina-en-el-checkout-incremento-23-de-fase-2).
+- **Lealtad (puntos, cupones y regalos) — Incremento 2.5:** la anulación **revierte todos** los
+  puntos ganados (`REVERSAL` −`posPointsEarned`), **restaura todos** los canjeados (`REVERSAL`
+  +`posPointsRedeemed`) y deja el **cupón reutilizable** (redención `REVERSED`); el asiento y el
+  stock/COGS se revierten con el motor existente (incluidas las líneas de regalo). La reversión de
+  lealtad no genera asiento ni movimiento de caja; queda en `AuditLog`
+  **`POS_LOYALTY_REVERSAL`** ([cap. 13 §5.14](13-pos.md#514-lealtad-cupones-y-regalos-incremento-25-de-fase-2)).
 
 Las anulaciones quedan visibles en **Ventas → Facturas de Venta → Cancelaciones** (documento
 **ANV-1**, con la factura que anula, cliente, fecha e importe).
@@ -616,6 +656,10 @@ Cuando el saldo llega a cero, la factura pasa a **Cerrada**.
 | El PDF no abre | Bloqueador de ventanas del navegador. | Permita ventanas emergentes para el dominio del ERP y repita **Imprimir**. |
 | **«No se pudo imprimir en la impresora: se abrió el PDF para imprimir.»** | El agente local o la impresora del POS fallaron; el POS abrió el PDF equivalente y la venta no se bloqueó | Imprima el PDF; revise la impresora, el agente y la terminal; detalle en [cap. 13 §5.13](13-pos.md#513-impresión-y-cajón-incremento-24-de-fase-2) |
 | El ticket del POS no sale por la impresora térmica y sale por PDF | La terminal está en **Navegador/PDF** (`BROWSER`), el formato es **carta/media carta**, o el agente falló (fallback) | Configure **Agente local (ESC/POS)** y formato **Rollo** en la terminal (cap. 13 §2 y §5.13); carta/media carta siempre van por PDF |
+| En una factura del POS el **total** no coincide con lo que se cobró por un cupón o puntos | Es el comportamiento esperado: cupón y puntos son **descuentos comerciales**; el total y el IVA/IT se calculan sobre la **base descontada** y el cobro es por el total ya descontado | Compare el **Descuento cupón** y **Descuento puntos** de la factura/ticket con el total; el IVA se recalcula sobre la base descontada (cap. 13 §5.14) |
+| El **regalo** aparece en la factura y no se ve su precio ni su IVA | Es el comportamiento esperado: la línea de regalo va a **precio 0** (`isGift`, `giftReason`, `giftSource`), no cambia el total y **no** genera ingreso; mueve stock/kardex y su costo va a COGS/gasto | Verifique la línea con `isGift`/`giftReason`; el costo y el stock están en el asiento/kardex, no en el precio de la línea ([`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §20) |
+| La **NC** no revirtió los puntos o el cupón de una factura del POS | La reversión es proporcional en la **NC parcial** (`floor(puntos × ratio)`; el cupón se libera solo con `ratio = 1`); la **NC total** revierte todo; el saldo puede quedar negativo si el cliente ya gastó los puntos | Revise la NC y el `AuditLog` `POS_LOYALTY_REVERSAL`; si corresponde revertir todo, acredite el total o anule la factura (cap. 13 §5.14) |
+| Al **anular** una factura del POS con lealtad, los puntos del cliente no vuelven o el cupón sigue usado | La anulación debe revertir todos los puntos ganados, restaurar los canjeados y liberar el cupón; si no ocurrió, revise que la factura/NC sea del POS y el `AuditLog` `POS_LOYALTY_REVERSAL` | Verifique la factura y la reversión; el detalle está en [cap. 13 §5.14](13-pos.md#514-lealtad-cupones-y-regalos-incremento-25-de-fase-2) |
 
 ---
 
@@ -652,6 +696,14 @@ sesión y documentos (capítulos 13 y 10).
   de la factura sigue siendo el de la venta (sin propina) y la propina no integra la base de IVA.
   Con propina 0, el PDF no cambia
   ([cap. 13 §5.12](13-pos.md#512-propina-en-el-checkout-incremento-23-de-fase-2)).
+- Si la factura del POS lleva **lealtad** (cupón, puntos y/o regalos), el **ticket/PDF** (carta,
+  media carta y rollo; también la salida `pos-print` y el agente local) muestra **`Descuento
+  cupón:`**, **`Descuento puntos:`** (solo si > 0), las líneas de regalo
+  (`Regalo: <artículo> — <motivo>`) y **`Puntos ganados:`** (solo si > 0); el **total** es el ya
+  descontado y el IVA/IT se calcula sobre la base
+  descontada. En el ticket ESC/POS los acentos se transliteran a ASCII y las líneas largas se
+  parten (como el resto del ticket); el PDF conserva acentos y raya. Las ventas **sin lealtad** se imprimen **igual que antes**
+  ([cap. 13 §5.14](13-pos.md#514-lealtad-cupones-y-regalos-incremento-25-de-fase-2)).
 
 ---
 

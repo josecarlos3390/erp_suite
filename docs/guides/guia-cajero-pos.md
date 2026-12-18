@@ -7,7 +7,7 @@
 > QR»**, **1.3-b «cliente y descuentos»** y **1.4 «terminal, roles y reportes»** (que **cierra la
 > Fase 1**) del POS genérico estándar, y los **Incrementos 2.1 «venta en espera»** y **2.2
 > «pedido y cotización desde el POS»**, **2.3 «propina en el cobro»** y **2.4 «impresión y
-> cajón»** de Fase 2:
+> cajón»** y **2.5 «lealtad, cupones y regalos»** de Fase 2:
 > **movimientos de caja** (incluido el **Reembolso de abono**
 > en el arqueo), **arqueo ciego**, **Corte X / Cierre Z** con reimpresión sellada, **Reporte de
 > caja** para supervisores (con filtros de **sucursal**, **estado de sesión** y **producto**),
@@ -25,7 +25,9 @@
 > **aparte** de la venta y no se admite en ventas a crédito, reservas ni ventas menores; §4.9), y
 > **imprimir el ticket, el Corte X y el Cierre Z** y **abrir el cajón** (automático en cada cobro
 > si la terminal lo tiene configurado, o con el botón **«Abrir cajón»**; si la impresora o el
-> agente fallan, se abre el PDF y la venta no se bloquea; §4.10).
+> agente fallan, se abre el PDF y la venta no se bloquea; §4.10), y **aplicar puntos, cupones y
+> regalos** en el cobro (el cliente acumula puntos al comprar y puede canjearlos; cupón por código
+> de monto/porcentaje o de regalo; regalo manual con autorización de supervisor; §4.11):
 > El **terminal** puede traer configurados **almacén**, **serie de
 > facturación** y **formato de impresión**; para el cajero son **transparentes**: el POS usa lo
 > que administración definió (§1 y §13). **Antes de la Fase 2** se agregaron dos habilitadores: la
@@ -34,7 +36,10 @@
 > (`pos:supervisor` + el permiso específico). Lo que aún no está: devolución física de una **FRV**
 > desde el POS (se registra en **Ventas → Devoluciones**), reembolso en **tarjeta**, pantalla
 > combinada de cambio/venta automática, integración bancaria del QR y lo previsto para **Fase 2**
-> que falta (offline, lealtad/cupones, multi-moneda, QR bancario, e-facturación, verticales). La
+> que falta (offline, multi-moneda, QR bancario, e-facturación, verticales). La **lealtad,
+> cupones y regalos** ya están disponibles con el programa **activado y parametrizado** por
+> administración en **Lealtad y promociones** (si el programa está apagado, el POS se ve igual que
+> antes; §4.11). La
 > **impresora térmica ESC/POS y el cajón** ya están disponibles por el **agente local** (§4.10);
 > **Zebra/ZPL no**: una Zebra que solo hable ZPL se imprime por el driver/navegador. La **propina
 > no se reparte** entre el personal ni tiene tope, motivo,
@@ -612,6 +617,154 @@ tiene cajón, no verá el botón **«Abrir cajón»** y el cajón no se abre.
 
 ---
 
+### 4.11 Puntos, cupones y regalos en el cobro
+
+**Qué es.** Si administración **activó el programa de lealtad** en **Lealtad y promociones**
+(`/pos-loyalty`), el POS suma tres cosas al cobro:
+
+- **Puntos:** el cliente **acumula puntos** al comprar (automático, con cliente identificado) y
+  puede **canjearlos** como descuento en una venta futura.
+- **Cupones:** el cliente presenta un **código** que aplica un **descuento** (monto o porcentaje)
+  o agrega un **regalo**. **Un solo cupón por venta.**
+- **Regalos:** líneas a **precio 0** (por un **cupón de regalo** o **manuales**). El regalo **no**
+  cambia el total, pero **mueve stock** y queda en el kardex.
+
+**Si el programa está apagado** (o la empresa no lo configuró), el POS se ve **igual que antes**:
+no aparece el chip de puntos, ni el campo de cupón, ni «Canjear puntos», ni «Agregar regalo». No
+es un error ni un permiso. **Cupón y puntos no piden supervisor** (son descuentos comerciales y
+no cuentan contra el tope del descuento manual); el **regalo manual** sí puede pedir supervisor
+(§ «Regalos»).
+
+**Antes de empezar**
+
+1. **Elija al cliente.** Al seleccionar un **cliente identificado**, el POS consulta su saldo y
+   muestra un chip/aviso **`Puntos: N`**. Sin cliente identificado (o con consumidor final) no se
+   muestra el saldo y **no se puede canjear**; además, al consumidor final **no se le acumulan**
+   puntos.
+2. **Arme el carrito** como siempre (§3). La lealtad se aplica **antes** de calcular la propina y
+   de completar la venta.
+
+**Paso a paso**
+
+1. **Cupón (opcional):** en el carrito/checkout, escriba el **Código de cupón** y pulse
+   **Aplicar**; verá **`Cupón <code>: −Bs X`** o el regalo agregado. **Quitar** lo retira. El POS
+   valida el cupón con la **vista previa** (no escribe nada) y muestra el literal si no aplica
+   (código inexistente/inactivo, fuera de vigencia, compra mínima no alcanzada, cupón agotado,
+   cliente no identificado, no acumulable con puntos, etc.). **Un cupón por venta.**
+2. **Puntos (opcional):** en el checkout, use **Canjear puntos** (input/stepper con el
+   **disponible**, el **mínimo**, el **paso** y el **máximo**); verá **`−Bs X`**. El canje está
+   **separado** del descuento manual. Respete el mínimo, el paso (múltiplos) y el tope `%` de la
+   venta; si el cliente no tiene saldo suficiente, el POS lo avisa.
+3. **Regalos (opcional):** pulse **Agregar regalo** y en el modal elija **artículo**, **cantidad**
+   y escriba el **motivo** (obligatorio, 1..120 caracteres). Puede agregar **varios** regalos;
+   quite los que no correspondan desde la lista. Si la configuración exige supervisor
+   (`manualGiftRequiresSupervisor`), el modal pide **Usuario del supervisor** y **Contraseña** de
+   un usuario con `pos:supervisor` (el administrador `*:*` pasa); si usted mismo tiene
+   `pos:supervisor`, use **sus propias credenciales** (no hace falta un segundo usuario).
+4. **Revise los totales:** el resumen separa **Descuento cupón**, **Descuento puntos** y
+   **Regalos (0.00)** del **descuento manual**. El **Total** de la venta **baja** por cupón y
+   puntos; los regalos **no** cambian el total. La **propina** se calcula sobre el **total ya
+   descontado** y **Total a pagar** = total + propina.
+5. **Pulse Completar Venta.** La respuesta guarda la lealtad en la factura y el POS muestra
+   **¡Venta Exitosa!**; en el **post-venta** verá **Descuento cupón**, **Descuento puntos**,
+   **Regalos**, **Puntos ganados: N** y **Puntos canjeados: N**. El **ticket/PDF** imprime
+   **`Descuento cupón:`** y **`Descuento puntos:`** (solo si son > 0, después de `Descuento:`),
+   las líneas de regalo (`Regalo: <artículo> — <motivo>`) y **`Puntos ganados:`** (solo si > 0,
+   después de `TOTAL:`). Las ventas **sin lealtad** salen
+   **igual que antes**.
+
+> **Si cambia el carrito, revise otra vez la lealtad.** La vista previa se recalcula con la base
+> del carrito; si agrega o quita artículos, el cupón/puntos pueden dejar de aplicar (mínimo, tope,
+> saldo) y el POS lo avisa. La base de evaluación es el **carrito normal** (sin los regalos); los
+> regalos no reciben descuento ni cambian el total. Si un cupón es de **regalo (`GIFT`)**, la
+> línea del regalo aparece al aplicarlo, con el motivo **`Regalo con cupón <CODE>`**.
+> Cerrar el checkout con **Cancelar** **no** borra la lealtad aplicada: al reabrirlo sigue ahí y se
+> revalida contra la base. **Vaciar** el carrito, cambiar de cliente, convertir a pedido/cotización,
+> aparcar/retomar o pasar a reserva/venta menor sí retiran la selección.
+
+> **Cómo se calcula (ejemplo con los defaults).** Venta de **1 artículo de Bs 100,00** (IVA
+> 13 % SIN incluido: IVA 13,00; neto 87,00), cliente identificado, `pointsPerCurrencyUnit = 1`,
+> `FLOOR`, `pointValue = 0,01`, mínimo/paso 100, tope 50 %:
+>
+> - **Cupón `BIENVENIDA10` (10 %, mínimo Bs 50):** descuento **Bs 10,00** → total **Bs 90,00**
+>   (IVA 11,70; neto 78,30).
+> - **500 puntos:** descuento **Bs 5,00** (500 × 0,01) → con el cupón, total **Bs 85,00**
+>   (IVA 11,05; neto 73,95). El máximo canjeable es **5000 puntos** (50 % de Bs 100,00 = Bs 50,00).
+> - **Regalo manual `TAZA` × 1:** línea a **Bs 0,00**; el total sigue **Bs 85,00**.
+> - **Acumulación:** con `TOTAL`, la venta acumula `85 × 1 = 85` puntos; con `SUBTOTAL`, `73,95 → 73`
+>   puntos. Si el cliente tenía 800, tras canjear 500 y ganar 85 queda con **385**.
+>
+> La **lealtad no cambia el arqueo**: el canje es un **descuento**, no un cobro; los regalos
+> mueven stock y cuestan (COGS), pero no son un medio de pago.
+
+**Cuándo no se puede aplicar**
+
+| Situación | Lo que verá |
+|---|---|
+| El **programa** está apagado | El POS no muestra controles de lealtad; si llega una venta con lealtad, **400** `El programa de lealtad no está habilitado.` |
+| **Venta menor** (Art. 16) | **400** `La lealtad no está disponible en ventas menores.` |
+| **Factura de reserva** (entrega pendiente/FRV) | **400** `La lealtad no está disponible en facturas de reserva.` |
+| Módulo **Puntos**, **Cupones** o **Regalos** apagado | **400** `Los puntos no están habilitados.` / `Los cupones no están habilitados.` / `Los regalos no están habilitados.` |
+| **Canje** en venta a **crédito (fiado)** con `allowRedeemOnCredit = false` | **400** `Los puntos no se pueden canjear en ventas a crédito.` (el control de canje queda deshabilitado con el motivo) |
+| **Cupón + puntos** con `couponStackWithPoints = false` o cupón no acumulable | **400** `El cupón no es acumulable con el canje de puntos.` |
+| **Cupón por cliente** sin cliente identificado | **400** `Para usar este cupón se requiere un cliente identificado.` |
+| **Canje** sin cliente identificado | **400** `Para canjear puntos se requiere un cliente identificado.` (el control queda deshabilitado con el motivo) |
+| **Regalo manual** con `allowManualGift = false` | **400** `Los regalos manuales no están habilitados.` |
+| **Venta solo de regalos** (sin artículo con importe) | **400** `La venta debe tener al menos un artículo con importe para aplicar lealtad.` |
+| **Aparcar** una venta con cupón, puntos o regalos | El POS lo bloquea con **`Quita el cupón, los puntos y los regalos antes de aparcar la venta.`** |
+| **Pedidos y cotizaciones** del POS | **Sin lealtad**: no se captura cupón/puntos/regalo; se aplica al convertir a venta |
+
+**Si algo falla**
+
+- Si el backend rechaza la lealtad, la venta **no se registra**, el checkout queda **abierto** y el
+  carrito **intacto**; corrija o quite el cupón/puntos/regalo y reintente.
+- **Errores frecuentes de cupón:** `El cupón no existe o no está activo.`, `El cupón no está
+  vigente.` (fuera de `validFrom`..`validUntil`, que son inclusivos), `El cupón requiere una
+  compra mínima de Bs <min>.`, `El cupón ya alcanzó su límite de usos.`, `Ya usaste este cupón el
+  máximo de veces permitido.`, `El cupón no puede cubrir el total de la venta.`.
+- **Errores frecuentes de puntos:** `Debe canjear al menos <min> puntos.`, `Los puntos a canjear
+  deben ser múltiplos de <step>.`, `No hay puntos suficientes (disponibles: <n>).`, `Los puntos a
+  canjear superan el máximo permitido para esta venta (máx. <max> puntos).`, `La cantidad de puntos
+  a canjear debe ser un número entero mayor a cero.`.
+- **Errores frecuentes de regalo:** `El regalo debe indicar un artículo y una cantidad entre 1 y
+  <max>.`, `El regalo debe indicar un motivo (1 a 120 caracteres).`, `El artículo de regalo no
+  existe o no está activo.`, `El artículo de regalo del cupón no está disponible.`, y **403**
+  `Para agregar regalos manuales se requiere autorización de supervisor.`.
+- **Otros:** `El cupón no puede cubrir el total de la venta.` (el descuento dejaría el total en 0),
+  `El descuento total de la venta supera el importe de la venta.` (cupón + puntos superan la base)
+  y `La venta debe tener al menos un artículo con importe para aplicar lealtad.` (venta solo de
+  regalos). La validación del backend sigue este orden: programa → venta menor → reserva → módulos
+  → base → cupón → puntos → acumulación cupón+puntos → descuento total → regalos → supervisor.
+- Si la **vista previa** falla por red, el POS avisa; puede reintentar o quitar la lealtad. El
+  backend revalida todo al confirmar.
+
+**Anular y acreditar con lealtad**
+
+| Corrección | Qué pasa con la lealtad |
+|---|---|
+| **Anular** la factura (con supervisor, dentro del plazo; §8) | Se revierten **todos** los puntos ganados, se restauran **todos** los canjeados y el **cupón vuelve a estar disponible**; el stock/COGS/asiento los revierte el motor (incluidas las líneas de regalo). |
+| **Devolver / Acreditar** — **NC total** | Igual que la anulación: se revierten los ganados, se restauran los canjeados y se libera el cupón. |
+| **Devolver / Acreditar** — **NC parcial** | Se revierte/restaura **solo la parte proporcional** (`floor(puntos × ratio)`, con `ratio = Σ NC / total de la factura`); el cupón **no** se libera hasta que el ratio llega a 1. |
+
+> El saldo de puntos puede quedar **negativo** si el cliente ya gastó los puntos que se le
+> revierten; el sistema lo permite. Revise el `AuditLog` **`POS_LOYALTY_REVERSAL`** si necesita el
+> detalle. Los puntos y cupones **no** son caja: el arqueo y el Reporte de caja no cambian.
+
+**Venta en espera.** No se puede **aparcar** una venta con cupón, puntos o regalos: el POS lo
+bloquea con **`Quita el cupón, los puntos y los regalos antes de aparcar la venta.`**. Quite la
+lealtad (o cobre la venta) antes de **Aparcar venta**. La venta en espera **no guarda** lealtad.
+
+**Permisos.** Aplicar cupón, canjear puntos y agregar regalos usa **`pos:create`** (**sin permiso
+nuevo**); el **regalo manual** pide `pos:supervisor` solo si la configuración lo exige; **ver** el
+saldo (`Puntos: N`) y la ayuda usa `pos:view`. La **configuración** del programa y los cupones es
+de administración (`pos:edit` en **Lealtad y promociones**); usted no la edita desde el POS.
+
+> Manual completo: [cap. 13 §5.14 — Lealtad, cupones y regalos](../user-manual/13-pos.md#514-lealtad-cupones-y-regalos-incremento-25-de-fase-2).
+> Parametrización y ejemplos: [guía de lealtad, cupones y regalos](guia-lealtad-cupones-pos.md).
+> Contabilidad: [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §20.
+
+---
+
 ## 5. Cargar un pedido
 
 1. En el POS abra **Facturas** y elija **Pedidos**.
@@ -792,6 +945,9 @@ no toca la caja ni consume numeración.
 
 1. Arme el carrito con el cliente y los artículos (como en §3). Hace falta **caja abierta** en la
    terminal (si no, el sistema responde «Abre la caja para aparcar una venta.»).
+   **No se puede aparcar una venta con cupón, puntos o regalos**: la venta en espera no guarda
+   lealtad; el POS lo bloquea con **`Quita el cupón, los puntos y los regalos antes de aparcar la
+   venta.`** (§4.11). Quite la lealtad o cobre la venta.
 2. Pulse **Aparcar venta** en el carrito (junto a «Vaciar carrito» / «Finalizar Venta»). Si el
    carrito está vacío o no hay caja abierta, el botón está deshabilitado.
 3. En el modal **Aparcar venta** revise el **cliente**, los **N ítems** y el **Total estimado**;
@@ -810,7 +966,8 @@ no toca la caja ni consume numeración.
 > manuales, precio manual con su motivo, lote/serie y campos que correspondan), el **total
 > estimado** (es solo una referencia; el total real se calcula al vender), la nota, su terminal y
 > su usuario. **No guarda la autorización de supervisor** de un precio o descuento: si la línea la
-> necesita, se pide de nuevo al cobrar (§4.8).
+> necesita, se pide de nuevo al cobrar (§4.8). Tampoco guarda **lealtad** (cupón, puntos o
+> regalos): no se puede aparcar con ellos (§4.11).
 
 **El contador «En espera (N)» y la lista**
 
@@ -938,12 +1095,17 @@ En los tres casos, refresque la lista y vuelva a armar el carrito si aún lo nec
   la sesión abierta: avise al supervisor y anótelo en el cierre.
   Si la factura llevó **propina**, la anulación revierte el asiento **completo** (incluida la
   propina) y los cobros; la factura queda **CANCELADA** y la propina en efectivo deja de contar
-  en el arqueo y en el reporte (§4.9).
+  en el arqueo y en el reporte (§4.9). Si la factura tenía **lealtad**, la anulación **revierte
+  todos** los puntos ganados, **restaura todos** los canjeados y deja el **cupón disponible** de
+  nuevo; el saldo de puntos puede quedar negativo si el cliente ya los gastó (§4.11).
 - **Devolver / Acreditar (Nota de Crédito parcial):** si el cliente devuelve o reclama una compra
   y la factura está **fuera del plazo de anulación**, use **Devolver / Acreditar** con el
   supervisor. Elegir líneas y cantidades, motivo, **si la mercadería vuelve o no al stock**
   (**«Reingresar al stock»**), supervisor y saldo a favor: todo está en **§9**. La NC **no
-  revierte la propina**: si hay que devolverla, corresponde **Anular** la factura (§4.9).
+  revierte la propina**: si hay que devolverla, corresponde **Anular** la factura (§4.9). Con
+  **lealtad**, la **NC total** revierte todos los puntos ganados, restaura los canjeados y libera
+  el cupón; la **NC parcial** revierte/restaura solo la **parte proporcional** y **no** libera el
+  cupón hasta completar el total (§4.11).
 - **Cambio:** desde el POS es **asistido**: acredite lo devuelto y pulse **Iniciar cambio (nueva
   venta)**; luego cobre la venta nueva con **Abono del cliente** y la diferencia (§9). No hay
   una pantalla combinada que calcule la diferencia ni una venta automática.
@@ -982,6 +1144,13 @@ En los tres casos, refresque la lista y vuelva a armar el carrito si aún lo nec
 > **La NC no devuelve la propina.** Acredita importes, IVA y CxC de la venta, pero la propina
 > (si la hubo) **sigue** en la factura, en el arqueo y en el reporte. La propina solo se revierte
 > **anulando** la factura (§4.9, §8).
+>
+> **Lealtad en la NC.** Si la factura tenía puntos y/o cupón, la **NC total** (o la anulación)
+> revierte todos los puntos ganados, restaura los canjeados y deja el cupón reutilizable; la
+> **NC parcial** revierte y restaura de forma **proporcional** (`floor(puntos × ratio)`, con
+> `ratio = Σ NC / total de la factura`) y solo libera el cupón cuando el ratio llega a **1**. El
+> saldo de puntos puede quedar **negativo** si el cliente ya los gastó. No es un movimiento de
+> caja: el arqueo no cambia por la lealtad (§4.11).
 
 **Cómo acreditar (Devolver / Acreditar)**
 
@@ -1386,6 +1555,21 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 | La **propina en efectivo** no está en el esperado / la diferencia no cuadra por la propina | Revise que la **forma de pago de la propina** sea **Efectivo** y que la factura esté **activa** (no anulada): la propina en efectivo suma al esperado; la de tarjeta/transferencia/QR no entra al cajón. El **PDF del Corte X/Z** muestra **Propinas:** y **Propinas en efectivo:**, y la API del detalle publica `tipsTotal`/`cashTips`; en la pantalla del reporte no hay fila/columna «Propinas» aparte, pero el **Efectivo**, el **Esperado** y el **Monto** por método ya la incluyen (§4.9, §13). |
 | La **NC** no revirtió la propina | Es el comportamiento esperado: la Nota de Crédito **no** revierte la propina; si corresponde devolverla, **Anule** la factura con supervisor (dentro del plazo) (§4.9, §8, §9). |
 | La propina no aparece en **Ventas totales** del corte/reporte | Es el comportamiento esperado: **Ventas totales** no incluye la propina; se muestra aparte en **Propinas** (PDF/CSV/API) y en **Por método** (`Monto` = cobros + propina; en CSV/PDF/API, columna **Propinas**) (§4.9, §11). |
+| No aparecen los controles de **lealtad** (puntos, cupón, regalos) | El **programa de lealtad** está apagado o la empresa no lo configuró; sin programa el POS se ve igual que antes: no es un error ni un permiso; pida a administración que lo active en **Lealtad y promociones** (§4.11). |
+| «El programa de lealtad no está habilitado.» | Se intentó aplicar lealtad con el programa apagado: quite la lealtad o pida que activen el programa y recargue el POS. |
+| «La lealtad no está disponible en ventas menores.» / «La lealtad no está disponible en facturas de reserva.» | La venta es **venta menor** o **factura de reserva** (entrega pendiente/FRV): quite la lealtad o venda con factura normal/directa. |
+| «Los puntos no están habilitados.» / «Los cupones no están habilitados.» / «Los regalos no están habilitados.» | El módulo respectivo está apagado en la configuración: pida que lo activen o quite cupón/puntos/regalo. |
+| «El cupón no existe o no está activo.» / «El cupón no está vigente.» / «El cupón requiere una compra mínima de Bs <min>.» | Código mal escrito, cupón inactivo, fuera de vigencia (días calendario; `validUntil` inclusivo) o compra insuficiente: corrija el código, use un cupón vigente o suba la compra; quite el cupón si no aplica (§4.11). |
+| «El cupón ya alcanzó su límite de usos.» / «Ya usaste este cupón el máximo de veces permitido.» / «Para usar este cupón se requiere un cliente identificado.» | Cupón agotado, cliente que ya lo usó el máximo o cupón por cliente con consumidor final: use otro cupón, otro cliente o seleccione un cliente identificado. |
+| «El cupón no es acumulable con el canje de puntos.» | El cupón (o la configuración) no permite combinarlo con puntos: aplique **cupón o puntos**, no ambos. |
+| «El cupón no puede cubrir el total de la venta.» / «El descuento total de la venta supera el importe de la venta.» | El cupón (solo o con puntos) dejaría el total en 0 o negativo: baje el valor del cupón o los puntos; el total nunca queda en 0. |
+| «Para canjear puntos se requiere un cliente identificado.» / «Los puntos no se pueden canjear en ventas a crédito.» | Canje sin cliente identificado, o en venta con pago a crédito con `allowRedeemOnCredit = false`: seleccione un cliente identificado, cobre sin crédito o pida que activen **Canjear en crédito**. |
+| «Debe canjear al menos <min> puntos.» / «Los puntos a canjear deben ser múltiplos de <step>.» / «No hay puntos suficientes (disponibles: <n>).» / «Los puntos a canjear superan el máximo permitido para esta venta (máx. <max> puntos).» | El canje no cumple mínimo, paso, saldo o tope `%`: ajuste los puntos al mínimo, al múltiplo, al saldo o al máximo informado (§4.11). |
+| «Los regalos manuales no están habilitados.» / «El regalo debe indicar un artículo y una cantidad entre 1 y <max>.» / «El regalo debe indicar un motivo (1 a 120 caracteres).» / «El artículo de regalo no existe o no está activo.» / «El artículo de regalo del cupón no está disponible.» | Regalo manual no permitido o datos del regalo inválidos; artículo del regalo/cupón inactivo o no disponible: complete artículo, cantidad y motivo; use un artículo activo; quite el regalo o el cupón. |
+| **403** «Para agregar regalos manuales se requiere autorización de supervisor.» | La configuración exige supervisor para el regalo manual y no se pidió (o el cajero no tiene `pos:supervisor`): pida las credenciales de un supervisor con `pos:supervisor` (o active `manualGiftRequiresSupervisor = false` si su política lo permite). |
+| «La venta debe tener al menos un artículo con importe para aplicar lealtad.» | La venta solo tiene regalos (base 0): agregue al menos un artículo con precio; no se vende solo de regalos. |
+| «Quita el cupón, los puntos y los regalos antes de aparcar la venta.» | Se intentó **Aparcar venta** con lealtad: quite cupón, puntos y regalos (o cobre la venta) antes de aparcar (§4.11, §7). |
+| La lealtad no se revirtió al anular/acreditar o el saldo de puntos no cambia | La reversión corre en el motor: la **anulación** y la **NC total** revierten todo; la **NC parcial** revierte/restaura de forma proporcional y no libera el cupón hasta `ratio = 1`; el saldo puede quedar negativo. Revise la factura/NC y el `AuditLog` **`POS_LOYALTY_REVERSAL`**; no es un movimiento de caja (§4.11). |
 
 ---
 
@@ -1412,6 +1596,11 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
   **Restante**; si vende **a crédito**, use un cliente identificado y activo y revise el **panel
   de cupo** (con política `block`, pida la autorización del supervisor con motivo). Si cobra por
   **QR**, exija la **referencia** y recuerde que el POS no confirma la acreditación del banco.
+  Si la empresa usa **lealtad** (§4.11): al seleccionar un cliente identificado verá **`Puntos:
+  N`**; aplique **un solo cupón** y/o canjee puntos (solo si el cupón es acumulable), y si agrega
+  un **regalo manual** escriba el **motivo** y pida supervisor si el POS lo pide. El **canje es un
+  descuento, no un cobro**: la lealtad **no cambia el arqueo** ni el efectivo esperado. No
+  aparque una venta con cupón, puntos o regalos: quite la lealtad antes de **Aparcar venta**.
   Si un cliente no puede cerrar la compra, **apárquele la venta** en lugar de dejarla abierta:
   aparcar **no crea factura ni mueve stock ni caja** (§7). Si el cliente quiere **pedir** o
   **cotizar** antes de comprar, cambie el **modo** a **«Pedido»** o **«Cotización»** y guarde el
@@ -1439,22 +1628,27 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
   arqueo ni al reporte y **no se borran** al cerrar: quedan para el próximo turno de la misma
   terminal (§7). Los **pedidos y cotizaciones del POS** tampoco se suman al arqueo ni al reporte
   (no son ventas ni cobros) y no se borran al cerrar; el cobro y la factura se registran al
-  convertirlos a venta (§6).
+  convertirlos a venta (§6). La **lealtad** (puntos, cupones y regalos) tampoco cambia el arqueo:
+  el canje es un descuento y no un cobro (§4.11).
 - **Si hay algo raro:** no invente el cierre; llame al supervisor y deje la observación escrita.
 
 *Guía de Fase 0, Incrementos 1.1 «caja completa», 1.2-a «post-venta financiera», 1.2-b
 «post-venta física y reembolsos», 1.3-a «cobro con pago parcial, crédito/fiado y QR», 1.3-b
 «cliente y descuentos», 1.4 «terminal, roles y reportes» y **2.1 «venta en espera»**, **2.2
-«pedido y cotización desde el POS»**, **2.3 «propina en el cobro»** y **2.4 «impresión y
-cajón»** de Fase 2.
-Con el 1.4 la **Fase 1** queda cerrada y la **Fase 2 está en curso** (2.1, 2.2, 2.3 y 2.4 implementados). **Antes de
+«pedido y cotización desde el POS»**, **2.3 «propina en el cobro»**, **2.4 «impresión y
+cajón»** y **2.5 «lealtad, cupones y regalos»** de Fase 2.
+Con el 1.4 la **Fase 1** queda cerrada y la **Fase 2 está en curso** (2.1, 2.2, 2.3, 2.4 y 2.5 implementados). **Antes de
 la Fase 2** se agregaron dos habilitadores (no son un incremento de Fase 1): la **Cuenta de Caja**
 visible en el modal de movimiento (mapeo `INCOMING_PAYMENT / CASH`) y la **autorización de
 excepciones solo por supervisor**. Lo que aún no está: devolución física de una **FRV** desde el
 POS (se registra en Ventas → Devoluciones), reembolso en **tarjeta** desde el POS, pantalla
 combinada de cambio/venta automática, integración bancaria del QR y el resto de **Fase 2**
-(offline, lealtad/cupones, multi-moneda, QR bancario, e-facturación, verticales) siguen
+(offline, multi-moneda, QR bancario, e-facturación, verticales) siguen
 planificados y no disponibles. La **impresión ESC/POS y el cajón** ya están disponibles por
-agente local (§4.10); **Zebra/ZPL no** (por driver/navegador). Límites de la propina: no se reparte entre el personal ni
+agente local (§4.10); **Zebra/ZPL no** (por driver/navegador). La **lealtad, cupones y regalos**
+ya están disponibles con el programa **activado y parametrizado** en **Lealtad y promociones**
+(§4.11); límites de la lealtad: sin pasarela externa, sin ajuste manual de puntos, sin puntos por
+producto/campaña, sin cupones por producto/categoría y sin lealtad en pedidos, cotizaciones,
+ventas menores, reservas ni venta en espera. Límites de la propina: no se reparte entre el personal ni
 tiene tope, motivo, propina por ítem ni interruptor por empresa; la **NC no revierte la propina**
 (solo la anulación). El Reporte de caja sigue siendo solo de supervisor.*
