@@ -54,6 +54,13 @@ Regla de oro:
 > **Venta en espera (Incremento 2.1 de Fase 2):** aparcar un carrito **no es un documento** ni un
 > hecho contable (no crea factura, stock, caja, numeración ni asiento); la factura nace recién al
 > retomar y **completar** la venta con el flujo normal. Ver «POS → venta en espera» en §2.
+>
+> **Pedido y cotización desde el POS (Incremento 2.2 de Fase 2):** el POS **sí** crea documentos,
+> pero son los mismos **`SalesOrder`** y **`SalesQuotation`** de Ventas (misma numeración, sucursal
+> y reglas), con origen POS (`posSessionId`/`posTerminalId`). Guardarlos **no crea factura, stock
+> físico, caja ni asiento**; la **factura** nace recién al **convertir a venta** por el camino
+> único `POST /pos` con `orderId`, y mueve stock y asiento **una sola vez**. Ver «POS → pedido y
+> cotización» en §2.
 
 ---
 
@@ -319,8 +326,10 @@ descarga el stock, **con qué serie** se numera y **en qué formato** sale el PD
   con otro almacén que el del terminal se rechaza.
 - **Límites declarados (1.4):** el reporte no tiene filtro dedicado por **método de pago** ni
   **drill-down/reimpresión** desde el reporte; la impresión sigue siendo PDF (no ESC/POS). El
-  **Incremento 1.4 cierra la Fase 1**; la **Fase 2 está en curso** con el **Incremento 2.1 «venta
-  en espera»** implementado (no es un documento; ver «POS → venta en espera» en §2). Siguen fuera
+  **Incremento 1.4 cierra la Fase 1**; la **Fase 2 está en curso** con los **Incrementos 2.1
+  «venta en espera»** (no es un documento; ver «POS → venta en espera» en §2) y **2.2 «pedido y
+  cotización»** (documentos de Ventas; ver «POS → pedido y cotización» en §2) implementados.
+  Siguen fuera
   los límites de 1.2-b/1.3 (FRV física desde el POS, reembolso en tarjeta, cambio asistido, etc.)
   y lo que falta de Fase 2 (offline, ESC/POS + cajón, lealtad/cupones, multi-moneda, QR bancario,
   e-facturación, verticales).
@@ -362,6 +371,47 @@ guardado en la terminal, del cajero que lo aparcó. La factura nace recién al *
 Ver [cap. 13 §5.10 — Venta en espera](../user-manual/13-pos.md#510-venta-en-espera-aparcar-retomar-y-descartar),
 [cap. 10 §5](../user-manual/10-tesoreria.md#5-caja-y-pos) y
 [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §16.
+
+---
+
+### POS → pedido y cotización: guardar y convertir (Incremento 2.2 de Fase 2)
+
+El POS puede tomar en el mostrador un **pedido** o una **cotización** y convertirlos después en
+venta. **No se agrega un documento nuevo**: son los mismos **`SalesOrder`** y **`SalesQuotation`**
+de Ventas, con su numeración, sucursal y reglas. El **origen POS** queda en
+`posSessionId`/`posTerminalId` (la sesión y la terminal donde nacieron) y `createdById` = cajero;
+el POS los lista por su terminal y en **Ventas** se ven como cualquier pedido/cotización.
+
+| Pieza | Documento / dato | Efecto |
+|---|---|---|
+| **Guardar pedido** (`POST /pos/orders`) | `SalesOrder` (`SALES_ORDER`) con origen POS | Numeración y sucursal del motor; `posSessionId`/`posTerminalId`, `createdById` = cajero; almacén efectivo de la terminal/usuario; `notes` (nota del cajero) y `customerRef` opcionales. **No** crea factura, cobro, movimiento de caja, kardex, serie de factura ni asiento; el pedido **compromete existencia** (`stockCommitted`, como todo pedido de Ventas: baja el disponible mientras está abierto y se libera al entregarlo o facturarlo como venta directa y al cerrarlo o cancelarlo; en una FRV sigue comprometido hasta la entrega). Deja `AuditLog` |
+| **Guardar cotización** (`POST /pos/quotations`) | `SalesQuotation` (`SALES_QUOTATION`) con origen POS | Igual que el pedido y, además, `validUntil` (vencimiento opcional, informativo) y **`stockQuoted`** (regla de Ventas: referencial, no bloquea stock). **No** factura ni genera asiento |
+| **Lista «Pedidos y cotizaciones»** (`GET /pos/sales-docs`) | Consulta de lectura | Solo documentos **originados en el POS** (`posSessionId != null`) de la **terminal activa**; pedidos y cotizaciones mezclados por fecha; `limit` 20 por defecto (máx. 50). No muta nada |
+| **Cotización → pedido** (`POST /pos/quotations/:id/to-order`) | Un `SalesOrder` con **todas** las líneas; `quotationId` = la cotización | Reutiliza el motor de conversión de Ventas (valida precios, impuestos y las reglas del pedido); **todo-o-nada**; actualiza el estado de la cotización como Ventas y recalcula `stockQuoted`; el pedido nuevo nace con el origen POS actual. **Sin asiento** ni stock físico |
+| **Pedido → venta** (cargar el pedido al carrito y cobrar con `POST /pos` con `orderId`) | **FVE directa** (V2) o **FRV** (V1/V3), como cualquier venta POS | La factura enlaza **`orderId`** en la cabecera y **`orderItemId`** (+ `baseDocType`/`baseDocId`/`baseLineId`) en las líneas; el pedido actualiza su progreso (`invoiceStatus`, `deliveredQty`/`invoicedQty`, `openQty` y estado). Stock y asiento se mueven **una sola vez** (la factura); el pedido no genera un segundo asiento |
+| **Cotización → venta** (atajo de la lista) | `to-order` y luego carga del pedido al carrito | Se cobra como cualquier pedido; el asiento es el de la factura |
+| **Imprimir** (`GET /pos/sales-docs/:type/:id/pdf`) | PDF de **pedido** o **cotización** | Reutiliza el generador de PDF de Ventas; solo lectura; no crea asiento |
+
+- **Trazabilidad:** la factura nace por el **camino único** `POST /pos` con `orderId`; las líneas
+  llevan `orderItemId` y el mapa de documentos enlaza **pedido → factura**. La conversión
+  **cotización → pedido** enlaza por `quotationId`. La venta normal y el flujo retirado de
+  reserva-final no cambian.
+- **Stock y asiento (sin doble efecto):** guardar pedido/cotización no mueve stock físico ni crea
+  asiento; el pedido **compromete existencia** (`stockCommitted`, como todo pedido de Ventas) y la
+  cotización solo actualiza `stockQuoted` (referencial); la factura mueve el kardex y el asiento
+  una sola vez. La cotización **vencida** se puede convertir (el motor re-precio como en Ventas).
+- **Límites (2.2):** sin cobro/anticipo en el pedido ni en la cotización (el cobro es al convertir
+  a venta); sin editar el pedido desde el POS (se edita en Ventas o se ajusta en el carrito al
+  convertirlo); sin conversión parcial desde el POS; vencimiento informativo; lista acotada a la
+  terminal activa y a documentos recientes; sin impresión ESC/POS (PDF); sin cambios de RBAC de
+  Ventas.
+- **Anulación/cancelación:** siguen las reglas del documento en Ventas; la anulación del pedido o
+  de la cotización no genera asiento (no lo generó su creación).
+
+Ver [cap. 13 §5.11 — Pedidos y cotizaciones desde el POS](../user-manual/13-pos.md#511-pedidos-y-cotizaciones-desde-el-pos),
+[cap. 06 §3 — Cotizaciones](../user-manual/06-ventas.md#3-cotizaciones),
+[cap. 06 §4 — Pedidos de venta](../user-manual/06-ventas.md#4-pedidos-de-venta) y
+[`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §17.
 
 ---
 
@@ -428,6 +478,7 @@ PREQ → PCOT → PO → FCP (mueve stock ↑) → [NC] + [Devolución]
 - [x] **Post-venta física y reembolsos del POS (Incremento 1.2-b)**: la NC parcial de una **FVE directa** devuelve stock por línea solo si **«Reingresar al stock»** está marcado (`restock`, por defecto `true`); `restock=false` acredita igual sin inventario/kardex. En una **FRV** la NC no mueve stock y la devolución física sigue en **Ventas → Devoluciones**. **Devolver abono en efectivo** desde el POS con caja abierta se registra como movimiento de caja **Reembolso de abono** (`REFUND`) que **baja el esperado**, enlaza el asiento `ADVANCE_REFUND` (sin segundo asiento) y **no se anula desde caja**; por transferencia no afecta el arqueo. El **cambio** es **asistido** (NC + venta nueva con Abono del cliente y diferencia); no se implementan reembolso en tarjeta ni pantalla combinada de cambio.
 - [x] **Cobro con pago parcial, crédito (fiado) y QR del POS (Incremento 1.3-a)**: la venta puede cobrarse en parte y dejar el resto **a crédito**, que **no es un cobro** sino el saldo en **CxC** de la factura (**OPEN** con `balanceDue`); los pagos reales son **Incoming Payment** aplicados con `PaymentReconciliation` (Dr Caja/Banco / Cr CxC). El **QR** es un cobro `PaymentMethod.QR` con **referencia** obligatoria y **mapeo de Banco** (`INCOMING_PAYMENT / BANK`), **sin integración bancaria** (conciliación manual). El **cupo** se lee de `GET /credit/partners/:partnerId` (misma fórmula de `CreditService`) y la **política** `off`/`warn`/`block` es la del tenant; el exceso con `block` se autoriza con `pos:supervisor` + `credit:override` + **motivo** y queda `AuditLog` **`CREDIT_OVERRIDE`** (no cambia el asiento). El **arqueo** sigue sumando solo efectivo; el reporte de caja muestra QR en **Por método**. Sin alta rápida, tope de descuento ni precio manual (1.3-b).
 - [x] **Cliente y descuentos del POS (Incremento 1.3-b)**: **alta rápida de cliente** con `POST /pos/customers` (`pos:create`, sin `partners:create`) que crea el socio mínimo en el maestro y lo deja seleccionado; **descuento manual de línea** con tope por empresa (`posLineDiscountMaxPct`, default 0): sobre el tope exige supervisor con `pos:supervisor` + `discounts:authorize` (motivo opcional), el automático no cuenta y la autorización no cambia el asiento; **precio manual autorizado** (`priceOverride` + motivo + `sales:price-override`, 403/400) que se usa en línea, total, IVA y asiento de venta (el kardex/COGS sigue al costo promedio), con traza en `AuditLog` (`priceOverrides`/`discountOverrides`, sin columnas nuevas) y un mismo supervisor para las tres excepciones.
+- [x] **Pedido y cotización desde el POS (Incremento 2.2, 2026-12-17)**: el POS crea **`SalesOrder`** y **`SalesQuotation`** por los motores de Ventas (misma numeración, sucursal y reglas), con origen POS (`posSessionId`/`posTerminalId`) y `createdById` = cajero; **no** generan factura, stock físico, caja ni asiento (la cotización mantiene `stockQuoted` referencial). La **cotización → pedido** reutiliza el motor de conversión de Ventas (todo-o-nada, actualiza el estado y `stockQuoted`); el **pedido → venta** carga el pedido al carrito y factura por el camino único `POST /pos` con `orderId`/`orderItemId`, con el asiento único de venta. Sin cobro/anticipo en el pedido ni en la cotización; vencimiento informativo; lista del POS por terminal; sin permisos nuevos (`pos:create`/`pos:view`) ni cambios de RBAC de Ventas. Ver «POS → pedido y cotización» en §2 y `ACCOUNTING_ENTRIES_GUIDE.md` §17.
 - [ ] **Regla de negocio para elegir V1 vs V2 / C1 vs C2**: ¿configurable por tipo de venta (mostrador → directa, crédito/logística → con entrega) o decisión del usuario al facturar? Recomendado: decisión del usuario con defaults inteligentes.
 - [ ] **Estado de trazabilidad**: unificar el mapa visual por flujo (qué documentos quedan OPEN/PARTIAL/CLOSED en cada eslabón).
 - [ ] **Verificar cuenta de IVA en NC de venta**: el builder revierte contra "IVA — Crédito Fiscal" (decisión documentada en `sales.journal-builder`); validar si debe ser "IVA — Débito Fiscal" para el balance de la deuda tributaria.

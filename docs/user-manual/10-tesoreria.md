@@ -258,7 +258,7 @@ permite **generar ajustes** si hace falta.
 > **Incrementos 1.1 «caja completa»**, **1.2-a «post-venta financiera»**, **1.2-b «post-venta
 > física y reembolsos»**, **1.3-a «cobro con pago parcial, crédito/fiado y QR»**, **1.3-b «cliente
 > y descuentos»**, **1.4 «terminal, roles y reportes»** (con el que se **cierra la Fase 1**) y el
-> **Incremento 2.1 de Fase 2 «venta en espera»**:
+> **Incremento 2.1 de Fase 2 «venta en espera»** y el **2.2 «pedido y cotización desde el POS»**:
 > **terminal con almacén, serie de facturación y formato de impresión** (opcionales, con
 > precedencia), **movimientos de caja** (incluido el **Reembolso de abono** en el
 > arqueo), **arqueo ciego**, **Corte X / Cierre Z** con movimientos y **reimpresión sellada**,
@@ -274,7 +274,10 @@ permite **generar ajustes** si hace falta.
 > **precio manual autorizado**. La **venta en espera** (Incremento 2.1 de Fase 2) ya está
 > **implementada**: permite **aparcar**, **retomar** y **descartar** carritos **sin crear factura,
 > stock, caja ni asiento**; **no entra en el arqueo, el esperado, las ventas ni el reporte**, y
-> cerrar caja **no la borra** (§5.3). Quedan **fuera de esta edición (Fase 2 o límites
+> cerrar caja **no la borra** (§5.3). El **pedido y la cotización desde el POS** (Incremento 2.2)
+> ya están **implementados**: se guardan con caja abierta y cliente obligatorio, pero **no mueven
+> la caja** (ni cobro, ni movimiento, ni arqueo); el cobro ocurre recién al **convertir a venta**
+> (§5.4). Quedan **fuera de esta edición (Fase 2 o límites
 > declarados)**:
 > la devolución física de una **FRV** desde el POS (se registra en **Ventas → Devoluciones**), el
 > reembolso en **tarjeta**, la pantalla combinada de cambio/venta automática, y lo de **Fase 2**
@@ -496,6 +499,14 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
   reporte de caja**, y cerrar caja **no borra** las ventas en espera. TTL en Ajustes → POS
   (`posParkedSaleTtlMinutes`, 5–10080 min; default 1440); detalle en
   [cap. 13 §5.10](13-pos.md#510-venta-en-espera-aparcar-retomar-y-descartar).
+- **Pedido y cotización desde el POS (Incremento 2.2 de Fase 2):** el cajero puede **guardar un
+  pedido o una cotización** en el mostrador (con caja abierta y cliente obligatorio) y después
+  **convertirlos a venta**; el pedido y la cotización **no mueven la caja** (no hay cobro, ni
+  movimiento de caja, ni ingreso en el arqueo ni en el Reporte de caja) y no generan asiento. El
+  **cobro** (efectivo, tarjeta, transferencia, QR, abono o crédito) se registra recién al
+  **convertir a venta** en el POS, que recién entonces impacta caja, arqueo y reporte como
+  cualquier venta. Detalle en [cap. 13 §5.11](13-pos.md#511-pedidos-y-cotizaciones-desde-el-pos)
+  y §5.4.
 - **Corte X / Cierre Z:** con caja abierta, **Corte X** (en la cabecera del POS o en el detalle)
   muestra ventas, esperado en vivo, **movimientos** y desglose, con contado/diferencia **«—»**;
   es repetible y no lleva sello. Al cerrar, **Cierre Z** fija contado, esperado y diferencia e
@@ -526,8 +537,9 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 > desde el POS, la **pantalla combinada de cambio/venta automática** (el cambio es asistido) y lo
 > previsto para **Fase 2** que falta (offline, ESC/POS + cajón, lealtad/cupones, multi-moneda, QR
 > bancario, e-facturación, verticales). Con el **Incremento 1.4** la **Fase 1** queda **cerrada**;
-> la **venta en espera** (2.1) ya está implementada y **no afecta la caja** (§5.3). El detalle está
-> en el [capítulo 13](13-pos.md) y en el plan.
+> la **venta en espera** (2.1) ya está implementada y **no afecta la caja** (§5.3), y el **pedido y
+> la cotización del POS** (2.2) tampoco mueven la caja: el cobro es al convertirlos a venta (§5.4).
+> El detalle está en el [capítulo 13](13-pos.md) y en el plan.
 
 > **Límites declarados:** el reembolso **en efectivo** desde el POS exige **caja abierta** (si no,
 > solo **Transferencia**, que no afecta el arqueo); el movimiento **Reembolso de abono** (`REFUND`)
@@ -615,6 +627,30 @@ volver a abrir caja en la terminal, el cajero puede retomarlas (si no vencieron)
 cobro y la factura quedan en la sesión en que se **completan**. Las vencidas desaparecen de la
 lista y no se pueden retomar («La venta en espera expiró.»).
 
+### 5.4 Pedidos y cotizaciones del POS: no mueven la caja
+
+El **Incremento 2.2 de Fase 2** agrega el **pedido** y la **cotización** desde el POS: el cajero
+elige el modo **«Pedido»** o **«Cotización»**, arma el carrito y lo guarda en **Ventas** (con
+numeración de pedido o cotización); el detalle operativo está en
+[cap. 13 §5.11](13-pos.md#511-pedidos-y-cotizaciones-desde-el-pos). Para la caja y la tesorería la
+regla es la misma que la de la venta en espera: **guardar el pedido o la cotización no es cobrar**.
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Guardar un pedido o una cotización crea factura, cobro o movimiento de caja? | **No.** Tampoco mueve stock físico/kardex (el **pedido** compromete existencia, `stockCommitted`, como todo pedido de Ventas; la **cotización** actualiza `stockQuoted`, referencial), ni consume serie de factura, ni genera asiento |
+| ¿Exige caja abierta? | **Sí**, como vender: sin sesión abierta del cajero en la terminal, el backend responde **409** con el mensaje correspondiente (pedido o cotización) y el POS deshabilita el botón con su tooltip |
+| ¿Entra en el **arqueo** (esperado, contado, diferencia) del turno? | **No.** No hay cobro ni movimiento de caja; el arqueo y el **Reporte de caja** no cambian |
+| ¿Entra en las **ventas totales** de la sesión o del **Reporte de caja**? | **No.** Solo se registra cuando el pedido se **convierte a venta** y se cobra (`POST /pos` con `orderId`), en la sesión en que se cobra |
+| ¿Cerrar caja **borra** los pedidos o cotizaciones del POS? | **No.** Quedan en la terminal y en Ventas; no se suman al turno cerrado. El pedido/cotización no pertenece a la sesión de caja para fines de arqueo |
+| Si convierto el pedido o la cotización a **venta**, ¿se registra? | **Sí**, como cualquier venta del POS: caja/cobros, stock/kardex (FVE directa), serie, asiento, IVA, CxC si hay crédito y reporte, con las reglas de §5.2 y del cap. 13. El cobro queda en la sesión en que se **completa** la venta |
+| ¿Puedo cobrar un anticipo o parte del pedido/cotización desde el POS? | **No en este incremento**: el pedido y la cotización no registran pagos ni consumen abono; el cobro es al convertir a venta |
+| ¿Qué pasa con el **vencimiento** de la cotización? | Es **informativo**: la lista del POS muestra «Vence»/«Vencida»; no bloquea la conversión y no mueve caja ni asiento |
+| ¿Hay vínculo entre la factura y el pedido origen? | **Sí** para trazabilidad: la factura enlaza `orderId` y `orderItemId` (y el pedido actualiza su progreso); no hay un segundo cobro ni un segundo asiento |
+
+**Error típico:** creer que guardar un pedido «compromete» el efectivo o la venta del turno. No:
+el pedido y la cotización no tocan la caja ni el arqueo; el cobro y la factura nacen recién al
+**convertir a venta**, en la sesión en que se cobra.
+
 > Si su empresa no usa POS, estas pantallas pueden estar sin datos; no afectan la operatoria del
 > resto de los módulos.
 
@@ -667,6 +703,8 @@ lista y no se pueden retomar («La venta en espera expiró.»).
 | El arqueo o el reporte de caja no incluyen una venta en espera | Es el comportamiento esperado: mientras está en espera **no es una venta** (no hay factura, cobro ni movimiento de caja). | Complete la venta retomada (o cierre y reabra caja y retómela si no venció); recién al completarla se registra en caja, ventas y reporte (cap. 13 §5.10). |
 | «La venta en espera ya fue retomada.» / «La venta en espera fue descartada.» / «La venta en espera expiró.» | La venta en espera cambió de estado o venció por TTL. | Refresque la lista; la venta ya no está disponible. Si expiró, vuelva a armar el carrito. |
 | «No se puede retomar la venta en espera porque estos artículos ya no están disponibles para la venta: <códigos>.» (409) / «No se pudo cargar: <código>» | Al retomar, uno o más artículos ya no están disponibles. Con el 409 la venta en espera **sigue ACTIVE** (todo-o-nada), el POS no reemplaza su carrito (conserva el que tenía) y refresca la lista; si el carrito se cargó y una línea no se pudo resolver, la omite con «No se pudo cargar». | No hay retomar parcial: venda el resto con una venta nueva y descarte la venta en espera original, o descártela y rearme el carrito antes de cobrar. |
+| Se guardó un pedido o una cotización desde el POS y el **arqueo** o el **Reporte de caja** no lo incluyen | Es el comportamiento esperado: el pedido y la cotización **no son ventas** ni cobros; no crean movimiento de caja, ni ingreso, ni asiento. Solo la **conversión a venta** (cobro en el POS) impacta caja y reporte. | Complete la venta convirtiendo el pedido o la cotización en el POS; recién entonces se registra en la sesión en que se cobra (cap. 13 §5.11). |
+| No se puede cobrar un **anticipo** ni parte del pedido/cotización desde el POS | Límite declarado de 2.2: el pedido y la cotización no registran pagos ni consumen abono; el cobro (total o parcial, con crédito o abono) es al **convertir a venta** en el POS. | Convierta el pedido o la cotización a venta y cobre en el checkout con los medios de siempre; el crédito deja saldo en CxC como cualquier venta. |
 | «Solo un supervisor puede ver las ventas en espera de otros cajeros.» (403) / «La venta en espera pertenece a otro cajero: solo un supervisor puede operarla.» (403) | Se activó «Ver de otros cajeros» sin `pos:supervisor`, o se intentó operar la venta en espera de otro cajero sin ser supervisor. | Use un usuario `POS_SUPERVISOR` o un administrador `*:*`; el cajero ve, retoma y descarta solo las suyas de la terminal actual. |
 | Cerré caja y no encuentro las ventas en espera de otro turno | La venta en espera pertenece a su **terminal y al cajero** que la aparcó; solo la ve, retoma o descarta ese cajero o un **supervisor** de la misma terminal. | Consulte con el cajero que la aparcó o con un `POS_SUPERVISOR`; no se ve desde otra terminal. |
 

@@ -5,7 +5,8 @@
 > Cubre la **Fase 0** y los **Incrementos 1.1 «caja completa»**, **1.2-a «post-venta financiera»**,
 > **1.2-b «post-venta física y reembolsos»**, **1.3-a «cobro con pago parcial, crédito/fiado y
 > QR»**, **1.3-b «cliente y descuentos»** y **1.4 «terminal, roles y reportes»** (que **cierra la
-> Fase 1**) del POS genérico estándar, y el **Incremento 2.1 de Fase 2 «venta en espera»**:
+> Fase 1**) del POS genérico estándar, y los **Incrementos 2.1 «venta en espera»** y **2.2
+> «pedido y cotización desde el POS»** de Fase 2:
 > **movimientos de caja** (incluido el **Reembolso de abono**
 > en el arqueo), **arqueo ciego**, **Corte X / Cierre Z** con reimpresión sellada, **Reporte de
 > caja** para supervisores (con filtros de **sucursal**, **estado de sesión** y **producto**),
@@ -14,9 +15,12 @@
 > autorización de excepción, **cobro con QR** (referencia obligatoria; sin integración bancaria),
 > **alta rápida de cliente** («+ Nuevo cliente»), **descuento manual con tope** y **precio manual
 > autorizado por supervisor**, y **aparcar, retomar y descartar ventas en espera** (con vencimiento
-> configurable; sin factura, stock, caja ni asiento hasta completar la venta). El **terminal** puede traer configurados **almacén**, **serie de
+> configurable; sin factura, stock, caja ni asiento hasta completar la venta), y **tomar un pedido o
+> una cotización en el mostrador** (modos **«Vender» / «Pedido» / «Cotización»**, guardar con nota y
+> validez, lista **«Pedidos y cotizaciones»**, convertir a venta o a pedido e imprimir; **sin
+> factura, stock, caja ni asiento** hasta convertir a venta). El **terminal** puede traer configurados **almacén**, **serie de
 > facturación** y **formato de impresión**; para el cajero son **transparentes**: el POS usa lo
-> que administración definió (§1 y §12). **Antes de la Fase 2** se agregaron dos habilitadores: la
+> que administración definió (§1 y §13). **Antes de la Fase 2** se agregaron dos habilitadores: la
 > **Cuenta de Caja** visible en el modal de movimiento (mapeo `INCOMING_PAYMENT / CASH`; el POS no
 > tiene plan de cuentas propio) y la regla de que **toda excepción la autoriza un supervisor**
 > (`pos:supervisor` + el permiso específico). Lo que aún no está: devolución física de una **FRV**
@@ -24,7 +28,8 @@
 > combinada de cambio/venta automática, integración bancaria del QR y lo previsto para **Fase 2**
 > que falta (offline, ESC/POS + cajón, lealtad/cupones, multi-moneda, QR bancario,
 > e-facturación, verticales). El POS tampoco cobra el saldo de una factura con crédito ni crea
-> anticipos nuevos.
+> anticipos nuevos; el **pedido y la cotización** no admiten cobro ni anticipo en el mostrador (el
+> cobro es al convertirlos a venta), no se editan desde el POS y no hay conversión parcial.
 >
 > **Manual completo:** [capítulo 13 · POS](../user-manual/13-pos.md).
 
@@ -47,7 +52,7 @@ Compruebe estas siete cosas:
 4. **La tasa del día está cargada** (si la empresa usa dólares u otra moneda). Si falta, el POS
    avisa y ofrece ir a **Tipos de Cambio**.
 5. **No hay otra caja abierta en la misma terminal.** Si la hay, use esa sesión o pida que la
-   cierren. Recuerde que **aparcar una venta en espera también exige caja abierta** (§6).
+   cierren. Recuerde que **aparcar una venta en espera también exige caja abierta** (§7).
 6. **Si su empresa usa contabilidad:** para un movimiento de caja necesitará la **cuenta de
    contrapartida**; el modal muestra la **Cuenta de Caja (mapeo INCOMING_PAYMENT / CASH)** y, si el
    mapeo falta, avisa que el movimiento no se podrá registrar. Consulte al supervisor o al contador
@@ -70,8 +75,9 @@ Compruebe estas siete cosas:
 5. Debe quedar **Caja abierta**. Si dice que la terminal ya tiene una sesión abierta, no abra otra:
    use la que está abierta.
 
-Con la caja abierta ya puede **vender** (§3), **aparcar ventas en espera** (§6), **registrar
-movimientos de caja** (§9) y sacar un **Corte X** (§10).
+Con la caja abierta ya puede **vender** (§3), **guardar un pedido o una cotización** (§6),
+**aparcar ventas en espera** (§7), **registrar movimientos de caja** (§10) y sacar un **Corte X**
+(§11).
 
 ---
 
@@ -106,6 +112,10 @@ movimientos de caja** (§9) y sacar un **Corte X** (§10).
 > saldo pendiente en CxC y el cajón no lo recibe. El saldo se cobra después en **Tesorería →
 > Pagos Recibidos**, no desde el POS. El **QR** se registra con su referencia, pero **no** confirma
 > la acreditación del banco (conciliación manual).
+>
+> **Si el cliente no compra ahora:** no emita factura; cambie el **modo de venta** a **«Pedido»**
+> o **«Cotización»** y guarde el carrito (§6). «Vender» es el modo por defecto y el flujo de esta
+> sección.
 
 ---
 
@@ -387,9 +397,169 @@ Pasa cuando la operación necesita una autorización que usted no tiene. **A qui
 4. Si el pedido ya tiene factura, el POS lo **bloquea** y dice que ya está facturado. No insista:
    use la factura que ya existe.
 
+> **Pedidos y cotizaciones del POS.** Esta pestaña (**Facturas → Pedidos**) sigue mostrando **todos**
+> los pedidos y **«Cargar pedido»**. Los pedidos y las cotizaciones **creados desde el POS** se
+> listan, convierten e imprimen en **«Pedidos y cotizaciones»** (§6); también se pueden cargar desde
+> aquí si su rol tiene `sales-orders:view` (el `CAJERO` lo trae).
+
 ---
 
-## 6. Aparcar una venta y retomarla
+## 6. Pedido y cotización en el mostrador
+
+Si el cliente no se lleva la mercadería ahora y quiere **pedir** o **cotizar** antes de comprar,
+no haga una factura: guarde un **pedido** o una **cotización**. El POS lo crea como documento de
+**Ventas** (con su número) **sin factura, sin generar movimiento de stock y sin tocar la caja**; la
+venta se hace después al **convertirlo a venta**.
+
+**Elija el modo.** En la barra del POS, junto a «Productos»/«Facturas», está el selector de
+**modo de venta**:
+
+| Modo | Qué hace el carrito |
+|---|---|
+| **Vender** (por defecto) | El flujo de siempre: **«Cobrar»** la venta (§3 y §4) |
+| **Pedido** | El botón primario del carrito es **«Guardar pedido»** |
+| **Cotización** | El botón primario es **«Guardar cotización»** (con «Válida hasta» opcional) |
+
+**«Aparcar venta»**, **«En espera (N)»** y **«Asignar lotes/series»** solo están en modo
+**Vender**. El resto del carrito (cliente, descuentos, cambiar precio con supervisor, vaciar)
+funciona igual en los tres modos. Al convertir después un documento a venta, el POS vuelve solo a
+**Vender**.
+
+**Guardar un pedido o una cotización (paso a paso)**
+
+1. **Elija el cliente** (es obligatorio para guardar: el botón no se habilita sin cliente; el
+   tooltip dice «Selecciona un cliente para guardar el pedido» / «Selecciona un cliente para
+   guardar la cotización»). Si el cliente no existe, cree el mínimo con **«+ Nuevo cliente»**
+   (§4.5).
+2. **Arme el carrito** (artículos, cantidades, descuentos y, si autoriza un supervisor, precio
+   manual) y verifique que la **caja esté abierta** (§2) y la **tasa del día** cargada (como para
+   vender): guardar un pedido o una cotización exige caja abierta, como vender. Sin caja el botón
+   está deshabilitado con el tooltip «Abre la caja para guardar un pedido» / «Abre la caja para
+   guardar una cotización».
+3. Elija el modo **Pedido** o **Cotización** y pulse **«Guardar pedido»** / **«Guardar
+   cotización»** en el carrito.
+4. En el modal **«Guardar pedido»** / **«Guardar cotización»** revise **Cliente**, **Artículos**
+   («N ítems») y **Total estimado**, escriba la **Nota (opcional)** (hasta 120 caracteres; por
+   ejemplo «cliente retira el viernes») y, solo en cotización, la **Válida hasta (opcional)**
+   (fecha; no puede ser anterior a hoy). El modal avisa:
+   - Pedido: «No se crea factura ni se mueve stock ni caja; el pedido queda en Ventas para
+     convertirlo a venta.»
+   - Cotización: «No se crea factura ni se mueve stock ni caja; la cotización queda en Ventas para
+     convertirla a pedido o venta.»
+5. **Si el carrito necesita supervisor** (precio manual o descuento manual por encima del tope),
+   el modal muestra **«Autorización de excepción»**: pida al supervisor su **Usuario del
+   supervisor** y **Contraseña** (y el **Motivo del descuento (opcional)** si es un descuento sobre
+   el tope) y pulse **«Autorizar excepción (supervisor)»**. Es la misma regla que el cobro: el
+   autorizador debe ser supervisor (`pos:supervisor` + `discounts:authorize` o
+   `sales:price-override`). La autorización **no se guarda** en el documento: se pide de nuevo al
+   convertir a venta.
+6. Pulse **«Guardar pedido»** / **«Guardar cotización»**. Verá el aviso **«Pedido <código>
+   guardado»** / **«Cotización <código> guardada»**: el carrito se vacía (el cliente se conserva),
+   se limpian pagos, precio manual, descuentos y excepciones, y el documento queda en **Ventas**
+   con su número. Si el sistema rechaza (por ejemplo sin caja, cliente inactivo o un error de
+   supervisor), el error se muestra **dentro del modal** y el carrito **no se pierde**.
+
+> **Qué NO se crea al guardar:** no hay factura, ni cobro, ni movimiento de caja, ni asiento, ni
+> consumo de serie de factura, ni salida de stock (kardex). La **cotización** solo actualiza el
+> *stock cotizado* (`stockQuoted`, informativo; no aparta mercadería); el **pedido** sí
+> **compromete existencia** mientras está abierto, como cualquier pedido de Ventas (el disponible
+> baja y se libera al entregarlo o facturarlo como venta directa y al cerrarlo o cancelarlo; en
+> una factura con entrega pendiente sigue comprometido hasta la entrega). La caja, el arqueo y el
+> Reporte de caja no cambian; el cobro ocurre recién al **convertir a venta**.
+
+**Ver la lista: «Pedidos y cotizaciones»**
+
+- Pulse **«Pedidos y cotizaciones»** en la barra del POS (necesita `pos:view`). La lista muestra los
+  documentos **originados en el POS** de la **terminal activa**, los más recientes primero (hasta
+  20), con el aviso «Solo terminal actual · últimos 20 documentos».
+- Cada fila muestra **tipo** (Pedido / Cotización), **código**, **fecha**, **cliente**, **total**,
+  **estado**, el vencimiento de la cotización (**«Vence: dd/mm/yyyy»** o **«Vencida»**) y, en los
+  pedidos, **«Facturado»** o **«Facturado parcial»**.
+- Si no hay documentos: «No hay pedidos ni cotizaciones del POS en esta terminal.». Si la carga
+  falla: aviso y **«Reintentar»**.
+- La pestaña **Facturas → Pedidos** sigue igual: muestra **todos** los pedidos y **«Cargar
+  pedido»**; los documentos que nacieron en el POS se gestionan en **«Pedidos y cotizaciones»**.
+
+**Convertir a venta**
+
+1. En **«Pedidos y cotizaciones»**, pulse **«Convertir a venta»** en el pedido o la cotización.
+   Está **deshabilitado con su motivo** si el pedido **ya está facturado** («El pedido ya está
+   facturado») o **no se puede facturar** («El pedido no se puede facturar»: cancelado o cerrado),
+   o si la cotización **está anulada**, **está cerrada** o **ya fue convertida en pedido**.
+   Una cotización **vencida sí se puede convertir**: el sistema vuelve a calcular el precio como
+   en Ventas.
+2. Si su carrito tiene artículos, el POS pregunta **«¿Reemplazar el carrito?»**; confirme con
+   **«Sí, convertir a venta»** (cotización) o **«Sí, cargar pedido»** (pedido).
+3. **Pedido:** el POS lo carga al carrito con lo **pendiente** (como en §5) y enlaza el pedido para
+   que la factura quede asociada. **Cotización:** primero la convierte en **pedido** (con todas sus
+   líneas) y luego carga ese pedido al carrito. Verá **«Pedido cargado — completa la venta para
+   facturarlo»** o **«Cotización convertida en pedido <código> — completa la venta para
+   facturarla»**.
+4. El POS cambia a **Vender**, abre el carrito y queda listo para cobrar. Complete la venta como
+   cualquier otra (§3 y §4): el **cobro** (efectivo, tarjeta, transferencia, QR, abono o crédito) y
+   la **factura** recién aquí se registran; el stock y el asiento se mueven **una sola vez**.
+
+**Convertir a pedido (solo cotización)**
+
+- Pulse **«Convertir a pedido»** en la fila de la cotización. El sistema crea **un pedido con todas
+  las líneas** (no hay conversión parcial), avisa **«Cotización convertida en pedido <código>»** y
+  refresca la lista: la fila del **pedido** aparece y la cotización queda **Cerrada** (ya no se
+  vuelve a convertir). El pedido se puede convertir a venta cuando el cliente decida. Si después
+  ese pedido se **cancela** en Ventas, la cotización se **reabre** y se puede volver a convertir.
+- Si la cotización está vencida, el pedido toma el precio recalculado como en Ventas. La
+  conversión valida stock, impuestos y precios; si algo falla, se muestra el mensaje y no se crea
+  nada.
+
+**Imprimir**
+
+Pulse **«Imprimir»** en la fila del pedido o la cotización: se abre el **PDF** del documento en
+una pestaña nueva (mismo formato que Ventas; no es un ticket ESC/POS). Solo aplica a documentos
+originados en el POS de la terminal activa. Si falla: **«No se pudo generar el PDF del
+documento»**.
+
+**Vencimiento de la cotización**
+
+- La **Válida hasta** es **opcional e informativa**: la lista muestra **«Vence: dd/mm/yyyy»** o
+  **«Vencida»**.
+- **No bloquea** la conversión: una cotización vencida se puede convertir en pedido o en venta, y
+  el precio se recalcula con el motor de Ventas.
+
+**Qué NO hace el pedido ni la cotización**
+
+- **No crea factura, ni cobro, ni movimiento de caja, ni asiento**, ni mueve stock/kardex, ni
+  consume serie de factura. La **cotización** solo actualiza `stockQuoted` (referencial; no aparta
+  stock). El **pedido**, en cambio, como todo pedido de Ventas, **compromete existencia**: el
+  disponible baja mientras está abierto y se libera al entregarlo o facturarlo como venta directa
+  y al cerrarlo o cancelarlo (en una factura con entrega pendiente sigue comprometido hasta la
+  entrega); no se crea ningún movimiento de inventario hasta la factura directa o la entrega.
+- **No entra** en el arqueo, el esperado, las ventas del día ni el Reporte de caja; **cerrar caja
+  no los borra**.
+- **No se cobra un anticipo** ni parte del pedido/cotización: el cobro es al convertir a venta.
+- **No se edita** el pedido ni la cotización desde el POS: el pedido se edita en **Ventas** (por
+  quien tenga permisos de Ventas) o se ajusta en el carrito al convertirlo a venta; la cotización
+  no se edita desde el POS.
+
+**Errores comunes**
+
+| Lo que ve | Qué hacer |
+|---|---|
+| No aparece **Guardar pedido / Guardar cotización** o está deshabilitado | Carrito vacío, sin caja abierta, sin cliente seleccionado o una operación en curso; si su rol no tiene `pos:create`, el sistema rechaza el guardado con 403. Pase el mouse para leer el tooltip; abra caja (§2) y seleccione un cliente. |
+| «Abre la caja para guardar un pedido.» / «Abre la caja para guardar una cotización.» | No hay caja abierta en la terminal: abra caja (§2) antes de guardar. |
+| «Selecciona un cliente para guardar el pedido.» / «…la cotización.» | Falta seleccionar un cliente activo (no vale dejarlo vacío). Elija uno o cree el mínimo con «+ Nuevo cliente» (§4.5). |
+| «La validez de la cotización no puede ser anterior a la fecha de la cotización.» | La **Válida hasta** es anterior a hoy: corríjala o déjela vacía. |
+| «La nota no puede superar 120 caracteres.» | Acorte la **Nota (opcional)**. |
+| «La excepción requiere credenciales de supervisor.» | El carrito tiene precio manual o descuento sobre el tope: pida al supervisor que autorice en el modal (§4.8). |
+| «La cotización está anulada» / «La cotización está cerrada» / «La cotización ya fue convertida en pedido» (botón deshabilitado) | La cotización ya no se puede convertir; si necesita otro pedido, cree uno nuevo desde el POS o en Ventas. |
+| «El pedido ya está facturado» / «El pedido no se puede facturar» (botón deshabilitado) | El pedido ya tiene factura o está cancelado/cerrado; use la factura existente o no lo cargue. |
+| «El pedido <código> ya está facturado (…). No se puede facturar dos veces.» | El pedido ya tiene factura activa: no lo cargue de nuevo; use la factura que existe. |
+| No veo el pedido o la cotización en **Ventas** | Su usuario no tiene los permisos del módulo de Ventas (el cajero no gana permisos de Ventas por 2.2); use **«Pedidos y cotizaciones»** del POS. El documento sí está en Ventas para quien tenga el permiso del módulo. |
+| No aparecen **Pedidos y cotizaciones** ni los modos | Falta `pos:view`/`pos:create` o la terminal no está asignada; pida el rol o la asignación. |
+| «No se pudieron cargar los pedidos y las cotizaciones.» | Revise la conexión/terminal y pulse **Reintentar**. |
+| «No se pudo guardar el pedido.» / «No se pudo guardar la cotización.» / «No se pudo convertir la cotización en pedido.» / «No se pudo convertir el documento en venta.» / «No se pudo generar el PDF del documento» | Error de red o inesperado sin mensaje del backend: reintente; si persiste, avise al supervisor. Al guardar, el modal queda abierto y el carrito se conserva. |
+
+---
+
+## 7. Aparcar una venta y retomarla
 
 Si el cliente de adelante todavía está decidiendo o se olvidó de algo, no pierda el carrito:
 **apárquelo** y atienda al siguiente. Aparcar **no es vender**: no crea factura, no mueve stock,
@@ -524,7 +694,7 @@ En los tres casos, refresque la lista y vuelva a armar el carrito si aún lo nec
 
 ---
 
-## 7. Ver, reimprimir, anular y acreditar
+## 8. Ver, reimprimir, anular y acreditar
 
 - **Ver o imprimir una factura:** en **Facturas** (o **Reservas**), haga clic en el documento. Se
   abre el **PDF** en el **formato de su terminal** (**Rollo** o **Carta**; sin formato configurado,
@@ -536,16 +706,16 @@ En los tres casos, refresque la lista y vuelva a armar el carrito si aún lo nec
   **Contraseña** y el **motivo**, y confirma con **Autorizar**. El motivo es obligatorio para una
   factura emitida aunque el campo diga «Motivo (opcional)». Corresponde cuando la factura está
   **dentro del plazo de anulación** (por defecto, hasta el día 9 del mes siguiente; el modal
-  muestra la fecha límite). Fuera del plazo no se anula: corresponde **Nota de Crédito** (§8). En
+  muestra la fecha límite). Fuera del plazo no se anula: corresponde **Nota de Crédito** (§9). En
   el POS la anulación revierte primero los cobros aplicados a la factura. Si la venta se cobró en
   una **sesión ya cerrada**, el efectivo que devuelva al cliente no entra solo en el esperado de
   la sesión abierta: avise al supervisor y anótelo en el cierre.
 - **Devolver / Acreditar (Nota de Crédito parcial):** si el cliente devuelve o reclama una compra
   y la factura está **fuera del plazo de anulación**, use **Devolver / Acreditar** con el
   supervisor. Elegir líneas y cantidades, motivo, **si la mercadería vuelve o no al stock**
-  (**«Reingresar al stock»**), supervisor y saldo a favor: todo está en **§8**.
+  (**«Reingresar al stock»**), supervisor y saldo a favor: todo está en **§9**.
 - **Cambio:** desde el POS es **asistido**: acredite lo devuelto y pulse **Iniciar cambio (nueva
-  venta)**; luego cobre la venta nueva con **Abono del cliente** y la diferencia (§8). No hay
+  venta)**; luego cobre la venta nueva con **Abono del cliente** y la diferencia (§9). No hay
   una pantalla combinada que calcule la diferencia ni una venta automática.
 - **Devolución física de una FRV:** se registra en **Ventas → Devoluciones** (no desde el POS).
   El POS acredita lo financiero de la FRV, pero no crea la devolución física.
@@ -554,11 +724,11 @@ En los tres casos, refresque la lista y vuelva a armar el carrito si aún lo nec
 > `POS_SUPERVISOR` (o un administrador). No comparta contraseñas.
 >
 > **Sello de reimpresión:** la reimpresión de una factura es abrir de nuevo su PDF, sin sello. El
-> sello de reimpresión existe para el **Cierre Z** (§12).
+> sello de reimpresión existe para el **Cierre Z** (§13).
 
 ---
 
-## 8. Si el cliente devuelve o reclama una compra
+## 9. Si el cliente devuelve o reclama una compra
 
 **Primero mire el plazo.** En **Facturas** (o **Reserva**), sobre la factura del cliente, pulse
 **Devolver / Acreditar**. El modal muestra la **fecha límite** y la vía que corresponde:
@@ -586,7 +756,7 @@ En los tres casos, refresque la lista y vuelva a armar el carrito si aún lo nec
 2. Revise el **banner de plazo** y el **aviso de stock**:
    - Si dice **Corrección por anulación** («Dentro del plazo de anulación (hasta …): la corrección
      es anular la factura. Usá el botón Anular.»), no se puede acreditar: pulse **Cerrar** y use
-     **Anular** en la fila (§7).
+     **Anular** en la fila (§8).
    - Si dice **Corrección por Nota de Crédito** («Fuera del plazo de anulación: corresponde Nota de
      Crédito (hasta …).»), continúe.
    - En una **FVE directa**, el aviso de stock dice: «La Nota de Crédito devuelve al inventario
@@ -662,7 +832,7 @@ El cambio no tiene una pantalla que calcule la diferencia ni una venta automáti
 documentos** —la Nota de Crédito de lo devuelto y una venta nueva de lo reemplazado—.
 
 1. Acredite lo devuelto con **Devolver / Acreditar** (con el stock selectivo que corresponda).
-   Si la factura está **dentro del plazo de anulación**, anule (§7) y haga después una venta
+   Si la factura está **dentro del plazo de anulación**, anule (§8) y haga después una venta
    nueva normal.
 2. En el resultado de la NC, si hay **saldo a favor**, pulse **«Iniciar cambio (nueva venta)»**.
    El modal se cierra, queda seleccionado el **cliente de la factura**, el POS pasa a **Productos**
@@ -717,7 +887,7 @@ documentos** —la Nota de Crédito de lo devuelto y una venta nueva de lo reemp
 
 ---
 
-## 9. Movimiento de caja
+## 10. Movimiento de caja
 
 Sirve para **entrar o sacar efectivo del cajón** cuando no es una venta: fondo adicional para
 vuelto, un gasto pagado en efectivo, retiro a banco/caja fuerte o entrega del turno al siguiente
@@ -731,7 +901,7 @@ fila de la sesión para abrir su detalle).
 | **Egreso** | Sale efectivo para un gasto menudeo (flete, compra urgente, caja menor). | No |
 | **Retiro** | Se saca efectivo para depositarlo en banco o resguardarlo (no es un gasto). | **Sí** |
 | **Entrega de turno** | Se entrega el efectivo al cajero del turno siguiente. | **Sí** |
-| **Reembolso de abono** (`REFUND`) | Sale efectivo para devolver al cliente un **abono/saldo a favor**. **No se elige en este formulario**: lo crea **Devolver abono** con destino **Caja (efectivo)** y caja abierta (§8). | No se registra a mano; **no se anula desde caja** |
+| **Reembolso de abono** (`REFUND`) | Sale efectivo para devolver al cliente un **abono/saldo a favor**. **No se elige en este formulario**: lo crea **Devolver abono** con destino **Caja (efectivo)** y caja abierta (§9). | No se registra a mano; **no se anula desde caja** |
 
 > **El formulario solo ofrece Ingreso, Egreso, Retiro y Entrega de turno.** El **Reembolso de
 > abono** aparece en la lista de la sesión, en el Corte X, en el Cierre Z y en el Reporte de caja,
@@ -773,7 +943,7 @@ si hace falta, registre uno nuevo correcto.
 
 ---
 
-## 10. Corte X (sin cerrar la caja)
+## 11. Corte X (sin cerrar la caja)
 
 - Sirve para **ver el estado del turno** en cualquier momento. **No cierra la caja.**
 - Con la caja abierta, pulse **Corte X** en la cabecera del POS o en la fila de la sesión abierta
@@ -792,7 +962,7 @@ si hace falta, registre uno nuevo correcto.
 
 ---
 
-## 11. Arqueo ciego (si está activo)
+## 12. Arqueo ciego (si está activo)
 
 Es una opción que activa el administrador en **Administración → Configuración → Parametrización**
 (la pantalla de Ajustes), sección **POS — Arqueo ciego**. Sirve para que usted cuente el efectivo
@@ -818,20 +988,20 @@ Es una opción que activa el administrador en **Administración → Configuraci�
 1. Cuente el efectivo del cajón (billetes y monedas) y anote el total.
 2. Abra **Cerrar caja**, escriba el **Efectivo contado** y confirme.
 3. Al cerrar, el sistema calcula el esperado y la diferencia; el **detalle de la sesión cerrada**
-   y el **Cierre Z** los publican. Imprima el Z (§12).
+   y el **Cierre Z** los publican. Imprima el Z (§13).
 
 **Importante:** el arqueo ciego es un control de **sesgo** (evita que el conteo se ajuste al
 esperado); **no** es una garantía contra alguien que estime el número. Cuente con cuidado.
 
 ---
 
-## 12. Cerrar la caja (Cierre Z)
+## 13. Cerrar la caja (Cierre Z)
 
 1. **Cuente el efectivo** del cajón (billetes y monedas) y anote el total. Con **arqueo ciego**,
    cuente **sin** consultar el esperado.
 2. **Movimientos de caja:** verifique que estén todos registrados (ingresos, egresos, retiros,
    entregas de turno y **reembolsos de abono**). Si un movimiento normal está mal, pida al
-   supervisor **anularlo antes de cerrar** (§9). Un **Reembolso de abono** (`REFUND`) **no se
+   supervisor **anularlo antes de cerrar** (§10). Un **Reembolso de abono** (`REFUND`) **no se
    anula desde caja**: si falta o sobra, avise al supervisor antes de cerrar.
 3. Si usa **ventas menores**, vaya a **Sesiones POS** y abra **Cerrar caja**: en **Ventas menores
    del día**, pulse **Consolidar** si quedan pendientes.
@@ -869,7 +1039,7 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 
 ---
 
-## 13. Si algo falla
+## 14. Si algo falla
 
 | Lo que ve | Qué hacer |
 |---|---|
@@ -886,10 +1056,19 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 | «No se pudo recuperar la cuenta de CASH del documento INCOMING_PAYMENT…» | Falta el mapeo contable de Caja (`INCOMING_PAYMENT / CASH`); el movimiento no se registró. Avise al administrador/contador para que configure el mapeo. |
 | «Se requiere autorización de supervisor…» al registrar un Retiro/Entrega o anular un movimiento | Llame al supervisor para que escriba **su** usuario y contraseña en el modal; usted no puede autorizar con las suyas. |
 | No aparece la pestaña **Reporte de caja** / 403 «No tienes permiso para supervisor en pos» | El reporte es solo para supervisores (`pos:supervisor`). Use un usuario `POS_SUPERVISOR` o un administrador. |
-| No veo el esperado ni el desglose en mi caja abierta | **Arqueo ciego** activo: es el comportamiento esperado. Cuente y cierre; el Z publica el resultado. El supervisor sí ve el arqueo (§11). |
+| No veo el esperado ni el desglose en mi caja abierta | **Arqueo ciego** activo: es el comportamiento esperado. Cuente y cierre; el Z publica el resultado. El supervisor sí ve el arqueo (§12). |
 | No aparece el botón **Movimiento de caja** | No hay caja abierta en la terminal (o su rol no tiene `pos:create`). Abra caja (§2) o revise el rol. |
 | «Abre la caja para aparcar una venta.» | No hay caja abierta en la terminal al pulsar **Aparcar venta**. Abra caja (§2); retomar y descartar no la exigen. |
 | No aparece **Aparcar venta** o está deshabilitado | Carrito vacío, sin caja abierta, una operación en curso o su rol no tiene `pos:create`. |
+| No aparece **Guardar pedido / Guardar cotización** o está deshabilitado | Carrito vacío, sin caja abierta, sin cliente seleccionado, una operación en curso o su rol no tiene `pos:create`. Lea el tooltip del botón; abra caja (§2) y seleccione un cliente (§6). |
+| «Abre la caja para guardar un pedido.» / «Abre la caja para guardar una cotización.» | No hay caja abierta en la terminal al guardar un pedido o una cotización. Abra caja (§2) y vuelva a guardar (§6). |
+| «La validez de la cotización no puede ser anterior a la fecha de la cotización.» | La **Válida hasta** es anterior a la fecha de la cotización. Corríjala o déjela vacía (§6). |
+| «La cotización está anulada» / «La cotización está cerrada» / «La cotización ya fue convertida en pedido» (botón deshabilitado) | La cotización no se puede convertir; si necesita otro pedido, créelo desde el POS o en Ventas (§6). |
+| «El pedido ya está facturado» / «El pedido no se puede facturar» (botón deshabilitado) | El pedido ya tiene factura (`FULL`/`PARTIAL`) o está cancelado/cerrado; use la factura existente o no lo cargue (§6). |
+| No aparecen **«Pedidos y cotizaciones»** ni los modos **Pedido / Cotización** | Falta `pos:view`/`pos:create` o la terminal no está asignada. Pida el rol o la asignación (cap. 05). |
+| No veo en **Ventas** el pedido o la cotización que guardé en el POS | Su usuario de cajero no tiene permisos de Ventas (es el comportamiento esperado): use **«Pedidos y cotizaciones»** en el POS. El documento sí está en Ventas para quien tenga el permiso del módulo (§6). |
+| «No hay pedidos ni cotizaciones del POS en esta terminal.» / «No se pudieron cargar los pedidos y las cotizaciones.» | No hay documentos del POS en la terminal (estado vacío) o falló la carga de la lista: pulse **Reintentar**; si persiste, revise la conexión/terminal (§6). |
+| «No se pudo guardar el pedido.» / «No se pudo guardar la cotización.» / «No se pudo convertir la cotización en pedido.» / «No se pudo convertir el documento en venta.» / «No se pudo generar el PDF del documento» | Fallo de red o error inesperado sin mensaje del backend: reintente; al guardar, el modal queda abierto y el carrito se conserva (§6). |
 | «La venta en espera expiró.» | Venció por TTL (Ajustes → POS → **Vencimiento de ventas en espera**): desaparece de la lista y no se puede retomar; vuelva a armar el carrito. |
 | «La venta en espera ya fue retomada.» / «La venta en espera fue descartada.» / «La venta en espera ya fue descartada.» | Otro usuario (o usted en otra pestaña) la retomó o descartó; refresque **«En espera (N)»** y vuelva a armar el carrito si la necesita. |
 | Al retomar: «No se puede retomar la venta en espera porque estos artículos ya no están disponibles para la venta: …» (409) | Uno o más artículos ya no están disponibles y la venta en espera **sigue en la lista** (el retomar es todo-o-nada): el POS muestra el mensaje, conserva su carrito y refresca la lista. No hay retomar parcial: venda el resto con una venta nueva y descarte la original, o descártela y rearme el carrito. Si el carrito se cargó y una línea no se pudo resolver, la omite con «No se pudo cargar: <código>». |
@@ -898,7 +1077,7 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 | «Solo un supervisor puede ver las ventas en espera de otros cajeros.» | **«Ver de otros cajeros»** requiere `pos:supervisor`; pida a un supervisor de la **misma terminal** (o use su usuario). |
 | «La venta en espera pertenece a otro cajero: solo un supervisor puede operarla.» | No es suya: solo su cajero o un supervisor de la misma terminal puede retomarla o descartarla. |
 | «La venta en espera no existe.» / no veo una venta en espera de otro turno | La venta pertenece a **una terminal y a un cajero**; no se ve desde otra terminal. Pida al cajero que la aparcó o a un supervisor de la misma terminal. |
-| Una venta en espera no aparece en el arqueo ni en el Reporte de caja | Es el comportamiento esperado: mientras está en espera **no es una venta** (sin factura ni cobro). Complete la venta retomada y recién entonces se registra; cerrar caja no la borra (§6). |
+| Una venta en espera no aparece en el arqueo ni en el Reporte de caja | Es el comportamiento esperado: mientras está en espera **no es una venta** (sin factura ni cobro). Complete la venta retomada y recién entonces se registra; cerrar caja no la borra (§7). |
 | «No hay ventas en espera en esta terminal.» | No es un error: no hay ventas en espera suyas (o de otros, si el toggle está activo) en la terminal. |
 | «Tipo de cambio del día requerido» | Cargue la tasa en **Tesorería → Tipos de Cambio** y vuelva a intentar. |
 | «La venta POS requiere un almacén» / «El almacén no pertenece a la sucursal» | Pida que corrijan el **almacén** de su ficha o el de la **terminal**. Si la terminal tiene almacén configurado, el POS usa ese; si no, el de su ficha. El almacén debe ser de la sucursal de la terminal. |
@@ -933,9 +1112,9 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 | «El usuario no tiene permisos de supervisor de caja» / credenciales inválidas | Llame a un supervisor activo con rol `POS_SUPERVISOR` o a un administrador. |
 | 403 «No tienes permiso para … en pos» al abrir la factura o acreditar | Su rol no tiene el permiso del POS (`pos:view`/`pos:create`) o falta la autorización de supervisor. Pida al administrador el rol/permiso (cap. 05). |
 | «La factura ya está anulada» | No se puede volver a anular; revise la factura. |
-| No aparece la acción **Devolver / Acreditar** | La factura está **anulada** (las anuladas solo muestran **Ver/Imprimir**) o no es una factura/reserva. Revise el estado en **Ventas → Facturas**; vea §8. |
-| Al acreditar: banner **Corrección por anulación** con «Dentro del plazo de anulación (hasta …): la corrección es anular la factura. Usá el botón Anular.» | La factura está **dentro del plazo** de anulación: corresponde anular, no acreditar. Cierre el modal, pulse **Anular** y llame al supervisor (§7); vea §8. |
-| No aparece **Devolver abono** | El cliente seleccionado no tiene abonos con saldo, o su rol no lo permite. Seleccione al cliente de la factura; el saldo a favor de una NC parcial se ve como abono del cliente (§8). |
+| No aparece la acción **Devolver / Acreditar** | La factura está **anulada** (las anuladas solo muestran **Ver/Imprimir**) o no es una factura/reserva. Revise el estado en **Ventas → Facturas**; vea §9. |
+| Al acreditar: banner **Corrección por anulación** con «Dentro del plazo de anulación (hasta …): la corrección es anular la factura. Usá el botón Anular.» | La factura está **dentro del plazo** de anulación: corresponde anular, no acreditar. Cierre el modal, pulse **Anular** y llame al supervisor (§8); vea §9. |
+| No aparece **Devolver abono** | El cliente seleccionado no tiene abonos con saldo, o su rol no lo permite. Seleccione al cliente de la factura; el saldo a favor de una NC parcial se ve como abono del cliente (§9). |
 | «Abrí una caja para devolver efectivo desde el POS; si no, devolvé por transferencia.» (eligió **Caja (efectivo)** sin caja abierta; el modal sigue abierto) | Abra caja (§2) o cambie el destino a **Transferencia (banco)**. |
 | «No se puede imputar un reembolso a una sesión cerrada» (la caja se cerró antes de confirmar el reembolso en efectivo) | Use una caja **abierta** o reembolse por **Transferencia (banco)**; recargue el POS. |
 | «El reembolso por transferencia no afecta la caja de la sesión POS» (se intentó imputar una transferencia a la sesión POS por API) | El POS no envía la sesión para transferencia; reembolse con destino **Transferencia (banco)**. |
@@ -948,7 +1127,7 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 
 ---
 
-## 14. Recordatorio del turno
+## 15. Recordatorio del turno
 
 - **Antes:** terminal asignada, almacén de la sucursal (el de la terminal si lo tiene
   configurado; si no, el de su ficha), tasa del día, caja abierta; si usa contabilidad, sepa qué
@@ -969,7 +1148,10 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
   de cupo** (con política `block`, pida la autorización del supervisor con motivo). Si cobra por
   **QR**, exija la **referencia** y recuerde que el POS no confirma la acreditación del banco.
   Si un cliente no puede cerrar la compra, **apárquele la venta** en lugar de dejarla abierta:
-  aparcar **no crea factura ni mueve stock ni caja** (§6). Registre los **movimientos de caja** en
+  aparcar **no crea factura ni mueve stock ni caja** (§7). Si el cliente quiere **pedir** o
+  **cotizar** antes de comprar, cambie el **modo** a **«Pedido»** o **«Cotización»** y guarde el
+  carrito (§6): tampoco crea factura, stock, caja ni asiento, y el cobro es al convertirlo a
+  venta. Registre los **movimientos de caja** en
   cuanto ocurran; un
   Retiro o una Entrega de turno exige supervisor. Si un movimiento se registra mal, **no se
   edita**: pida al supervisor **anularlo** y, si hace falta, registre uno nuevo. Un **Reembolso
@@ -982,13 +1164,16 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
   saldo en CxC y que las de **QR** están en el desglose por método, no en el cajón. Si necesita
   una copia, use **Reimprimir cierre (Z)** (con sello). Las **ventas en espera** no se suman al
   arqueo ni al reporte y **no se borran** al cerrar: quedan para el próximo turno de la misma
-  terminal (§6).
+  terminal (§7). Los **pedidos y cotizaciones del POS** tampoco se suman al arqueo ni al reporte
+  (no son ventas ni cobros) y no se borran al cerrar; el cobro y la factura se registran al
+  convertirlos a venta (§6).
 - **Si hay algo raro:** no invente el cierre; llame al supervisor y deje la observación escrita.
 
 *Guía de Fase 0, Incrementos 1.1 «caja completa», 1.2-a «post-venta financiera», 1.2-b
 «post-venta física y reembolsos», 1.3-a «cobro con pago parcial, crédito/fiado y QR», 1.3-b
-«cliente y descuentos», 1.4 «terminal, roles y reportes» y **2.1 de Fase 2 «venta en espera»**.
-Con el 1.4 la **Fase 1** queda cerrada y la **Fase 2 está en curso** (2.1 implementado). **Antes de
+«cliente y descuentos», 1.4 «terminal, roles y reportes» y **2.1 «venta en espera»** y **2.2
+«pedido y cotización desde el POS»** de Fase 2.
+Con el 1.4 la **Fase 1** queda cerrada y la **Fase 2 está en curso** (2.1 y 2.2 implementados). **Antes de
 la Fase 2** se agregaron dos habilitadores (no son un incremento de Fase 1): la **Cuenta de Caja**
 visible en el modal de movimiento (mapeo `INCOMING_PAYMENT / CASH`) y la **autorización de
 excepciones solo por supervisor**. Lo que aún no está: devolución física de una **FRV** desde el

@@ -85,6 +85,25 @@ terminales y las sesiones de caja (capítulo 13); **Ventas → Comisiones** cont
 > pasos (facturar directo, entregar sin pedido) pero no se puede facturar más cantidad que la
 > entregada/pedida, ni anular una factura ya cobrada. El sistema lo impide con mensajes concretos
 > (ver §12).
+>
+> **Pedidos y cotizaciones creados en el POS (Incremento 2.2 de Fase 2).** El POS puede crear un
+> **pedido** o una **cotización** (modos **«Pedido»** y **«Cotización»**) y esos documentos
+> aparecen en **Ventas → Documentos** como cualquier otro: son los mismos `SalesOrder` y
+> `SalesQuotation`, con su **numeración** (`SALES_ORDER` / `SALES_QUOTATION`), sucursal, líneas y
+> reglas. Guardan su **origen POS** en columnas del documento (`posSessionId`/`posTerminalId`):
+> **Ventas las devuelve en la lectura** (campos de solo lectura; **no** se pueden fijar desde el
+> alta de Ventas) y **la pantalla de Ventas no muestra una columna ni una etiqueta de origen**;
+> `createdById` = cajero. Su
+> creación **no mueve stock físico ni genera asiento** (igual que en Ventas: el **pedido**
+> compromete existencia, `stockCommitted`; la cotización mantiene `stockQuoted`). El cajero los
+> lista, imprime y convierte desde el POS sin ganar permisos de Ventas (el listado, la impresión y
+> la conversión a pedido van por `/pos`; la carga del pedido al carrito usa `GET /sales-orders/:id`,
+> que exige `sales-orders:view`, y el `CAJERO` ya lo trae); en **Ventas** siguen las reglas y
+> permisos de siempre (§1.1). La
+> conversión del POS es **cotización → pedido → factura**: la cotización a pedido reutiliza el
+> mismo motor que **Copiar a → Pedido de venta**, y la factura nace al cargar el pedido al carrito
+> y cobrarlo (camino único `POST /pos`), enlazada por `orderId`/`orderItemId`; el pedido no genera
+> un segundo asiento. Detalle en [cap. 13 §5.11](13-pos.md#511-pedidos-y-cotizaciones-desde-el-pos).
 
 ---
 
@@ -132,6 +151,21 @@ terminales y las sesiones de caja (capítulo 13); **Ventas → Comisiones** cont
 
 > **Resultado esperado.** La cotización queda **Abierta** con su número correlativo, visible en la
 > lista. No afecta stock, cuentas por cobrar ni contabilidad.
+>
+> **Cotizaciones creadas en el POS (Incremento 2.2).** Una cotización tomada en el mostrador
+> (modo **«Cotización»**) se ve en esta lista con su **numeración** (`COT-…`), cliente, fecha,
+> estado y total, igual que cualquier cotización; su **origen POS** queda en las columnas
+> `posSessionId`/`posTerminalId` (Ventas las devuelve en la lectura como campos de solo lectura;
+> no se fijan desde el alta de Ventas) y `createdById` = cajero; la pantalla no muestra una
+> columna ni una etiqueta de origen. La **válida hasta** se captura en el POS (opcional) y
+> la lista del POS la muestra como **«Vence: dd/mm/aaaa»** o **«Vencida»**; es informativa y **no
+> bloquea** la conversión (el motor re-precio como con cualquier cotización vencida). Actualiza
+> `stockQuoted` como las demás cotizaciones y su creación **no genera asiento ni factura**. El
+> cajero la convierte en pedido o en venta desde **«Pedidos y cotizaciones»** del POS (sin ganar
+> permisos de Ventas; la carga del pedido al carrito usa `sales-orders:view`, que el `CAJERO` ya
+> trae); desde aquí aplican las mismas reglas de **Copiar a**, **Cerrar** y **Cancelar** (una
+> cotización convertida o cerrada ya no se reconvierte, salvo que el pedido que la consumió se
+> cancele).
 
 ---
 
@@ -186,6 +220,25 @@ La lista de pedidos muestra dos columnas de progreso: **PROGRESO → Entrega** (
 El botón **Ver Mapa** (o el icono de ruta en la lista) abre el **mapa de trazabilidad**: muestra la
 cadena completa entre cotización, pedido, entregas y facturas. Es la forma más rápida de responder
 «¿qué pasó con este pedido?».
+
+> **Pedidos creados en el POS (Incremento 2.2).** Un pedido tomado en el mostrador (modo
+> **«Pedido»**) aparece en **Ventas → Documentos → Pedidos** con su **numeración** (`PED-…`),
+> cliente, fecha, estado y progreso **Entrega**/**Factura**, igual que cualquier pedido; su
+> **origen POS** queda en las columnas `posSessionId`/`posTerminalId` (Ventas las devuelve en la
+> lectura como campos de solo lectura; no se fijan desde el alta de Ventas) y `createdById` =
+> cajero; la pantalla no muestra una columna ni una etiqueta de origen. Su creación **no mueve stock físico ni genera
+> asiento** (como cualquier pedido; el pedido abierto **compromete** existencia, `stockCommitted`,
+> y la libera al entregarlo o facturarlo como venta directa y al cerrarlo o cancelarlo; en una
+> FRV sigue comprometida hasta la entrega). Se factura desde el POS:
+> **«Pedidos y cotizaciones» → «Convertir a venta»** carga el pedido al carrito (cantidades
+> pendientes) y el cobro emite la factura por el camino único `POST /pos`, enlazada por
+> **`orderId`/`orderItemId`**; la factura mueve stock y asiento **una sola vez** y el pedido
+> actualiza su progreso. Si no se factura desde el POS, el pedido se puede facturar o entregar
+> desde aquí con **Copiar a** (§5 y §7) según sus reglas. El pedido se edita, cierra o cancela
+> por las reglas del documento (no se cancela con entregas o facturas activas); **no se edita
+> desde el POS**. Si el pedido se **cancela**, la **cotización** de la que nació se **reabre**
+> (vuelve a **Abierta**, recupera su `stockQuoted`) y se puede volver a convertir; es la regla del
+> motor de Ventas.
 
 ---
 
@@ -300,6 +353,15 @@ La FRV registra la parte financiera y fiscal **sin mover stock**. Se usa como **
 > descarga stock). Usa los mismos motores de precio, impuesto, stock, contabilidad, cobros y
 > libros que el resto de Ventas; no es un flujo de facturación distinto. El detalle operativo,
 > pagos, ticket PDF, Corte X y Cierre Z están en el [capítulo 13](13-pos.md).
+>
+> **Factura de un pedido o una cotización creados en el POS (Incremento 2.2).** La factura del
+> POS nace al **convertir a venta**: desde **«Pedidos y cotizaciones»** se carga el pedido al
+> carrito (o, en una cotización, se pulsa **«Convertir a venta»**, que primero la convierte en
+> pedido) y el cajero completa el cobro. Usa el **camino único** `POST /pos` de cualquier venta
+> del POS, con el enlace **`orderId`/`orderItemId`**; el tipo (FVE directa o FRV) se elige en el
+> checkout. La factura es una Sale Invoice normal —mueve stock y contabiliza **una sola vez**— y el
+> pedido origen no genera un asiento propio. Alternativamente, el pedido o la cotización se pueden
+> facturar desde Ventas con **Copiar a** (§4, §5 y §8): la factura no cambia por su origen.
 >
 > **Factura del POS con saldo (venta a crédito).** Cuando una venta del POS se cobra en parte y el
 > resto queda a **crédito (fiado)**, la factura (FVE o FRV) nace **Abierta (`OPEN`)** con **saldo
@@ -523,6 +585,9 @@ Cuando el saldo llega a cero, la factura pasa a **Cerrada**.
 | El artículo con lote/serie no deja confirmar | Falta asignar lote/serie en la línea. | Abra **Asignar lotes/series** y cubra la cantidad total. |
 | La factura no aparece en el libro de IVA | `entersPurchaseBooks`/`entersSalesBooks` desactivado o documento anulado. | Revise el interruptor **Entra al libro** del documento y su estado. |
 | El total en BOB no coincide con lo esperado | Tasa del documento distinta a la del día o descuento de cabecera aplicado. | Revise **Tipo de cambio** y **DTO. CABECERA**; el pie muestra el descuento total. |
+| No veo en **Ventas** el pedido o la cotización que se guardó en el POS | El cajero no tiene permisos de Ventas (no los gana por 2.2); las pantallas de Ventas conservan su matriz. | Use **«Pedidos y cotizaciones»** del POS con `pos:view`/`pos:create` (cap. 13 §5.11); el documento sí está en Ventas para quien tenga el permiso del módulo. |
+| Una cotización creada en el POS ya no se puede convertir en pedido o venta | La cotización quedó **Cerrada** (el motor la cierra al quedar todas sus líneas pedidas), **Anulada** o ya convertida; el POS no hace conversión parcial. | Siga las reglas del documento: si necesita otro pedido, créelo en Ventas o desde el POS; una cotización cerrada no se reconvierte (salvo que el pedido que la consumió se **cancele**: la cotización se reabre y se puede volver a convertir). |
+| No se puede editar desde el POS un pedido creado en el POS | Límite declarado de 2.2: el POS no edita el pedido. | Edítelo en **Ventas → Documentos → Pedidos** (con permisos de Ventas) o ajústelo en el carrito al convertirlo a venta (cap. 13 §5.11). |
 | El PDF no abre | Bloqueador de ventanas del navegador. | Permita ventanas emergentes para el dominio del ERP y repita **Imprimir**. |
 
 ---

@@ -2,7 +2,7 @@
 
 > **Estado:** **aprobado por el usuario el 2026-12-17** («vamos con tu sugerencia»), con el orden de
 > incrementos pedido («todas las funcionalidades, con un orden para ver por cuál empezar»).
-> **Habilitadores 2.0 implementados** (T1188, 2026-12-17: mapeos contables explícitos, excepciones solo supervisor, restore drill y este plan). **Incremento 2.1 «Venta en espera» implementado** (T1189, 2026-12-17; backend `7f67ec70` (origin = deploy; `7075358a` feat, `428ea186` test, `7f67ec70` CHANGELOG 102), frontend `4f40be4e`). **Siguiente: 2.2 Pedido y cotización desde POS.**
+> **Habilitadores 2.0 implementados** (T1188, 2026-12-17: mapeos contables explícitos, excepciones solo supervisor, restore drill y este plan). **Incremento 2.1 «Venta en espera» implementado** (T1189, 2026-12-17; backend `7f67ec70` (origin = deploy; `7075358a` feat, `428ea186` test, `7f67ec70` CHANGELOG 102), frontend `4f40be4e`). **Incremento 2.2 «Pedido y cotización desde el POS» implementado** (T1190, 2026-12-17; backend `3e88ff18`, frontend `df0d0165`). **Siguiente: 2.3 Propinas.**
 >
 > **Base:** Fase 0 y Fase 1 **cerradas** el 2026-12-17 (acta en
 > [`plan-pos-estandar.md`](plan-pos-estandar.md) §8.4; ledger T1180–T1187). El alcance de Fase 2
@@ -127,6 +127,8 @@ después, sin perderlo si atiende a otro cliente.
 - **Tamaño:** S/M (2–3 días).
 
 ### 2.2 Pedido y cotización desde el POS
+
+> **Estado: implementado (2026-12-17; T1190).** Backend `3e88ff18` (origin = deploy; `72c5a649` feat, `f32b5a6e` test, `3e88ff18` CHANGELOG 103; migración `20261217210000_pos_sales_docs_origin`, 123→124; unit 395/5.075; E2E nuevo `pos-sales-docs` 27/27 + regresión dirigida 24 suites/289; `erp_uat2` con backup y datos manuales intactos), frontend `df0d0165` (Karma 4.693; bundle 2.124,7/2.135; E2E UI `pos-sales-docs-ui` 3 escenarios), docs 8 `.md` (+999/−83), Playwright dirigido `[PLAYWRIGHT]`, on-premise `[ONPREM]`. **Decisiones cerradas**: **sin cobro/anticipo** en pedido/cotización (el cobro es al convertir a venta); **`validUntil` opcional e informativo** (no bloquea; el motor re-precio si venció); **sin edición** del pedido desde el POS; **permisos `pos:create`/`pos:view`** sin permiso nuevo ni cambios de RBAC/seed/matriz; lista **terminal-scoped** y solo documentos originados en POS; cotización→pedido **todo-o-nada** con el motor de Ventas (la cotización queda **`CLOSED`** y se recalcula `stockQuoted`); pedido→venta con `viewOrderInPos`/`loadOrder` + `POST /pos` con `orderId` (camino único; bloqueo de doble facturación); precios/descuentos/impuestos y autorizaciones con el **mismo motor y reglas 1.3-b** (`pos:supervisor` + `discounts:authorize`/`sales:price-override`; literales idénticos a la venta); crear pedido/cotización no factura, no mueve stock físico/kardex, no crea asiento, no cobra caja ni consume serie de factura; `invoiced:true` (flag de impuestos, default Ventas) y `invoiceStatus` como progreso; `POST /pos` con `orderId` recalcula `stockCommitted` al cerrar el pedido (libera el comprometido, también para pedidos previos facturados por POS); tasa del día en los 3 POST de documentos (solo la venta en espera está exenta); Ventas expone `posSessionId`/`posTerminalId` en lectura. **Límites**: sin cobro/anticipo, sin edición del pedido desde el POS, sin conversión parcial, vencimiento informativo, lista terminal-scoped (últimos 20, máx. 50) solo de origen POS, sin ESC/POS (PDF), sin cambios de RBAC de Ventas (cargar pedido exige `sales-orders:view`, que el CAJERO tiene), el pedido no valida stock y la factura sí lo revalida, `stockQuoted` según Ventas, la autorización no se guarda, «Aparcar/En espera» solo en modo Vender, y gates completos (E2E backend completa, `e2e:functional`, `e2e:mobile`) al cierre de Fase 2. Evidencia en el ledger T1190.
 
 **Objetivo.** Tomar en el mostrador un **pedido** o una **cotización** y convertirlo después a
 factura/entrega, reutilizando los documentos de Ventas (sin tocar el flujo retirado de factura
@@ -417,8 +419,8 @@ acta; ningún pendiente de Fase 2 sin declarar.
 
 ---
 
-*Plan propuesto el 2026-12-17. Orden recomendado: 2.0 (en curso) → **2.1 Venta en espera** →
-2.2 Pedido/cotización → 2.3 Propinas → 2.4 ESC/POS+cajón (gate hardware; puede adelantarse) →
+*Plan propuesto el 2026-12-17. Orden recomendado: 2.0 (implementado) → **2.1 Venta en espera** (implementado) →
+2.2 Pedido/cotización (implementado) → 2.3 Propinas → 2.4 ESC/POS+cajón (gate hardware; puede adelantarse) →
 2.5 Lealtad/cupones/regalos → 2.6 Delivery → 2.7 Multi-moneda → 2.8 QR bancario → 2.9 Offline →
 2.10 Verticales. Cada incremento actualiza este plan y el ledger al abrirse y cerrarse. Fase 1
-cerrada en [`plan-pos-estandar.md`](plan-pos-estandar.md) §8.4. **2.0 (T1188) y 2.1 (T1189) implementados el 2026-12-17**; siguiente 2.2.*
+cerrada en [`plan-pos-estandar.md`](plan-pos-estandar.md) §8.4. **2.0 (T1188), 2.1 (T1189) y 2.2 (T1190) implementados el 2026-12-17**; siguiente 2.3.*

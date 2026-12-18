@@ -4,8 +4,8 @@
 > ERP en su **Fase 0**, los **Incrementos 1.1 «caja completa»**, **1.2-a «post-venta financiera
 > (NC parcial desde el POS)»**, **1.2-b «post-venta física y reembolsos»**, **1.3-a «cobro con
 > pago parcial, crédito/fiado y QR»**, **1.3-b «cliente y descuentos»** y **1.4 «terminal, roles
-> y reportes»** (con el que se **cierra la Fase 1**), y el **Incremento 2.1 de Fase 2 «Venta en
-> espera»** (con el que **arranca la Fase 2**):
+> y reportes»** (con el que se **cierra la Fase 1**), y los **Incrementos 2.1 «Venta en espera»**
+> (con el que **arranca la Fase 2**) y **2.2 «Pedido y cotización desde el POS»**:
 > terminales **con almacén, serie de facturación y formato de impresión** (opcionales, con
 > precedencia), apertura y cierre de caja, **movimientos de caja** (incluido el **Reembolso de
 > abono** en el arqueo), venta, **factura directa** y **factura con entrega pendiente**, **pago
@@ -15,13 +15,17 @@
 > por plazo**, **NC parcial** (líneas y cantidades, motivo, supervisor y saldo a favor),
 > **reingreso selectivo al stock** («Reingresar al stock» por línea), **cambio asistido**,
 > **venta en espera** (aparcar, retomar y descartar el carrito, con vencimiento configurable y
-> **sin factura, stock, caja ni asiento** hasta completar la venta), **Corte X** y **Cierre Z**
+> **sin factura, stock, caja ni asiento** hasta completar la venta), **pedido y cotización desde
+> el POS** (modos **«Vender» / «Pedido» / «Cotización»**, guardar con nota y validez, lista
+> **«Pedidos y cotizaciones»**, convertir a pedido y a venta e imprimir; **sin factura, stock,
+> caja ni asiento** hasta facturar), **Corte X** y **Cierre Z**
 > con reimpresión sellada, **arqueo ciego**, **reporte de caja** con filtros de **sucursal,
 > terminal, cajero, estado de sesión y producto**, ventas menores y los roles del cajero y del
 > supervisor.
 >
 > **Alcance de esta edición.** La **Fase 1** quedó **cerrada** con el **Incremento 1.4** y la
-> **Fase 2 está en curso**: el **Incremento 2.1 «Venta en espera»** ya está implementado (§5.10).
+> **Fase 2 está en curso**: los **Incrementos 2.1 «Venta en espera»** (§5.10) y **2.2 «Pedido y
+> cotización desde el POS»** (§5.11) ya están implementados.
 > Quedan **fuera de la versión actual (resto de Fase 2 o límites declarados)**: la devolución
 > física de una **FRV** desde el POS (se registra en **Ventas → Devoluciones**), el reembolso en
 > **tarjeta** desde el POS, la pantalla combinada de cambio con cálculo de diferencia y venta
@@ -35,12 +39,13 @@
 > [`docs/plans/plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
 >
 > **Capturas.** Las capturas de este capítulo no se regeneraron en los lotes de Fase 0,
-> incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b y 1.4 ni en el Incremento 2.1. Las capturas de
+> incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b y 1.4 ni en los Incrementos 2.1 y 2.2. Las capturas de
 > capítulos anteriores (por ejemplo la de sesiones en el capítulo 10) pueden mostrar la interfaz
 > previa —etiquetas «Normal»/«Reserva», la tabla de sesiones sin las columnas **Esperado** y
 > **Diferencia** o sin los movimientos y la reimpresión, el formulario de terminal sin **Almacén**,
 > **Serie de facturación** y **Formato de impresión**, o el POS sin **«Aparcar venta»** ni
-> **«En espera (N)»**—. Los textos, botones y columnas descritos aquí son los vigentes; cuando no
+> **«En espera (N)»**, sin los modos **«Vender» / «Pedido» / «Cotización»** ni **«Pedidos y
+> cotizaciones»**—. Los textos, botones y columnas descritos aquí son los vigentes; cuando no
 > hay una captura actual se indica.
 
 ---
@@ -124,6 +129,16 @@ cobros y libros que el resto del sistema.
   al **cajero** que la aparcó; un supervisor puede ver, retomar y descartar las de otros cajeros
   de la **misma terminal** («Ver de otros cajeros»). Tiene **vencimiento configurable**
   (`posParkedSaleTtlMinutes`). Detalle en §5.10.
+- **Pedido y cotización desde el POS (2.2):** el cajero elige el **modo** en la barra del POS
+  (**«Vender»** / **«Pedido»** / **«Cotización»**) y guarda el carrito como **pedido** o
+  **cotización** de Ventas (con **nota** opcional y, en la cotización, **«Válida hasta»**
+  opcional). Crear el pedido o la cotización **no crea factura, ni mueve stock/kardex, ni cobra
+  caja, ni consume serie de factura, ni genera asiento** (la cotización sí actualiza
+  `stockQuoted`, regla de Ventas). La lista **«Pedidos y cotizaciones»** muestra los documentos
+  originados en el POS de la **terminal activa** y permite **«Convertir a venta»**,
+  **«Convertir a pedido»** (cotización) e **«Imprimir»** (PDF). La venta nace recién al
+  **convertir a venta** por el camino único `POST /pos`; el pedido o la cotización queda en
+  **Ventas** con su numeración. Detalle en §5.11.
 - **Impresión:** el comprobante («ticket») es el **PDF** de la factura/FRV en el **formato del
   terminal** (**Rollo** o **Carta**) o, si el terminal no define formato, **rollo**; el PDF
   **carta** sigue disponible. El **Corte X** y el **Cierre Z** usan el **mismo formato del
@@ -157,6 +172,14 @@ cobros y libros que el resto del sistema.
 > ni compras: afectan el **arqueo** de la sesión y el **reporte de caja** y, con contabilidad
 > activa, generan su asiento de Caja contra la contrapartida (§4). El **Reembolso de abono**
 > (`REFUND`) se enlaza con el asiento del reembolso del abono y **no genera un segundo asiento**.
+>
+> **Pedidos y cotizaciones del POS.** Un **pedido** o una **cotización** creados desde el POS son
+> documentos de **Ventas** (mismos `SalesOrder` / `SalesQuotation`, con su numeración y sucursal)
+> y se ven en **Ventas → Documentos** como cualquier otro; su **origen POS** (sesión/terminal y
+> cajero) queda grabado en el documento. El cajero los lista, imprime y convierte desde el POS por
+> **«Pedidos y cotizaciones»** (`/pos`) sin ganar permisos de Ventas; las pantallas de Ventas
+> siguen con sus permisos. La **factura** nace al convertir a venta y mueve stock y asiento una
+> sola vez; el pedido no genera un asiento propio. Ver §5.11 y el [capítulo 06](06-ventas.md).
 
 ### 1.2 Requisitos para operar
 
@@ -167,13 +190,14 @@ Antes de abrir caja y vender, verifique:
 | **Rol** | `CAJERO` para operar (incluye `accounts:view`, necesario para elegir la **cuenta de contrapartida** de los movimientos de caja, y `partners:view`, que usa el **panel de cupo**); `POS_SUPERVISOR` (o un administrador) para autorizar anulaciones, notas de crédito (incluida la **NC parcial** de **Devolver / Acreditar**), **Retiros/Entregas de turno**, **anulación de movimientos**, **excepciones de crédito (fiado) con motivo** (`pos:supervisor` + `credit:override`), **descuentos manuales sobre el tope** (`pos:supervisor` + `discounts:authorize`) y **precios manuales** (`pos:supervisor` + `sales:price-override`), y para ver el **arqueo ciego** y el **Reporte de caja**. **Toda excepción exige un autorizador supervisor** (`pos:supervisor` + el permiso específico; admin `*:*` pasa); un vendedor con solo el permiso específico no autoriza (403). | Administración → Acceso → Roles y ficha del usuario (cap. 05). |
 | **Terminal asignada** | Una terminal POS activa de la sucursal, asignada al usuario; el POS solo muestra las terminales asignadas (los administradores ven todas las activas, pero para abrir caja deben estar asignados). La terminal puede tener **almacén**, **serie de facturación** y **formato de impresión** configurados (opcionales, §2). | Datos Maestros → Usuarios → **TERMINALES POS ASIGNADAS**; y Ventas → Punto de venta → Terminales POS. |
 | **Sucursal y almacén** | El usuario debe tener **sucursal** y **almacén por defecto**. El almacén del POS es el **del terminal** si está configurado; si no, el **almacén por defecto del usuario** (o el que se seleccione). En ambos casos debe pertenecer a la **sucursal del terminal**. | Ficha del usuario; Ventas → Punto de venta → Terminales POS; Datos Maestros → Sucursales/Almacenes. |
-| **Caja abierta** | Una **sesión** abierta en la terminal (saldo inicial en efectivo). También es **obligatoria para «Devolver abono» con destino Efectivo** (sin caja abierta, el reembolso solo se puede hacer por **Transferencia**, que no afecta el arqueo) y para **aparcar una venta en espera** (como para vender); retomar y descartar no la exigen en el backend. | POS (botón **Abrir caja**) o Sesiones POS. |
-| **Tasa del día** | Si la empresa tiene moneda secundaria (por ejemplo USD), la **tasa de cambio del día** debe estar cargada. Sin ella el sistema bloquea la operación. La **venta en espera** no la exige al aparcar, retomar ni descartar (no valora nada); al completar la venta retomada sí se exige, como en cualquier venta. | Tesorería → Tipos de Cambio (cap. 10). |
+| **Caja abierta** | Una **sesión** abierta en la terminal (saldo inicial en efectivo). También es **obligatoria para «Devolver abono» con destino Efectivo** (sin caja abierta, el reembolso solo se puede hacer por **Transferencia**, que no afecta el arqueo), para **aparcar una venta en espera** (como para vender; retomar y descartar no la exigen en el backend) y para **guardar un pedido o una cotización** y **convertir una cotización en pedido** (como para vender). | POS (botón **Abrir caja**) o Sesiones POS. |
+| **Tasa del día** | Si la empresa tiene moneda secundaria (por ejemplo USD), la **tasa de cambio del día** debe estar cargada. Sin ella el sistema bloquea la operación. La **venta en espera** no la exige al aparcar, retomar ni descartar (no valora nada); al completar la venta retomada sí se exige, como en cualquier venta. El **pedido y la cotización del POS** sí la exigen al **guardarse** y al **convertirse** (sus `POST` están bajo el guard de tasa del día, igual que el alta de pedidos y cotizaciones en Ventas); **listar, imprimir y ver** no la exigen. | Tesorería → Tipos de Cambio (cap. 10). |
 | **Series** | La serie de facturación **del terminal** si está configurada; si no, la vigente para la fecha que resuelve el sistema. Sin serie no se puede emitir la factura (la **venta menor** usa numeración de control `POS-` hasta consolidarse, ver §11). | Ventas → Punto de venta → Terminales POS; Administración → Configuración → Series de numeración (cap. 02). |
 | **Clientes y artículos** | Cliente activo (o el **consumidor final** configurado); artículos activos y vendibles; lote/serie si el artículo los maneja. Para **crédito (fiado)**: un **cliente identificado y activo** (no el consumidor final) con **límite de crédito (cupo)** en su ficha (si no tiene cupo, el POS lo advierte y no inventa un cupo). | Datos Maestros → Partners/Artículos (cap. 04); **Límite de crédito** en la ficha del socio. |
 | **Alta rápida de cliente (opcional)** | El botón **«+ Nuevo cliente»** está disponible para quien puede vender (`pos:create`); crea el socio mínimo en el maestro (nombre/razón social, NIT/documento, teléfono y email; cuentas CxC/anticipo por defecto). No requiere `partners:create` y no edita la ficha. | POS, junto al selector de cliente (barra de búsqueda, pestaña Productos) (§5.1). |
 | **Ventas menores (opcional)** | Si su empresa usa el régimen del Art. 16: consolidación activada, umbral y **cliente genérico**. | Administración → Configuración → Parametrización (ver §11). |
 | **Venta en espera (opcional)** | Ajuste **Vencimiento de ventas en espera (minutos)** (`posParkedSaleTtlMinutes`, `5..10080`; **1440 por defecto** = 24 h) y una terminal asignada. El TTL es por empresa; los cambios aplican a las ventas nuevas. | Administración → Configuración → Parametrización, sección **POS — Ventas en espera** (§5.8); `GET /pos/config.parkedSaleTtlMinutes`. |
+| **Pedido y cotización (opcional)** | Un **cliente seleccionado** (socio de tipo cliente y **activo**) y una **sesión de caja abierta** en la terminal, igual que para vender. La **nota** es opcional (máx. **120** caracteres) y la **validez** de la cotización es opcional (`YYYY-MM-DD`, no anterior a la fecha de la cotización) e **informativa**. **No hay un ajuste nuevo** en 2.2. | POS, modos **«Pedido»** y **«Cotización»** (§5.11). |
 | **Contabilidad (si está activa)** | Plan de cuentas con la cuenta de **Caja** mapeada (**`INCOMING_PAYMENT / CASH`**, la misma que usa el efectivo cobrado en el POS y que el modal de movimiento muestra como **Cuenta de Caja**), la cuenta de **Banco** (**`INCOMING_PAYMENT / BANK`**, para tarjeta, transferencia y **QR**), la cuenta de **CxC** del socio y cuentas de contrapartida válidas. Sin el mapeo de Caja o Banco, el cobro o el movimiento se rechaza. El POS **no tiene plan de cuentas propio**: la Caja es **una sola por empresa** (no por terminal/caja física). | **Configuración → Mapeos contables** / Plan de cuentas; [guía de parametrización de cuentas](../guides/guia-parametrizacion-cuentas.md) §3. |
 | **Arqueo ciego (opcional)** | Interruptor **Arqueo ciego** apagado por defecto; si se activa, el cajero no ve el esperado hasta cerrar. | Administración → Configuración → Parametrización, sección **POS — Arqueo ciego** (§9). |
 | **QR (opcional)** | Ajuste **Permitir pago QR** activado (por defecto); si se desactiva, el POS no ofrece **QR** y el backend rechaza el pago. La **referencia** (N° de operación) es obligatoria en el checkout. | Administración → Configuración → Parametrización, sección **POS — Pago QR** (§5.8). |
@@ -198,6 +222,10 @@ Antes de abrir caja y vender, verifique:
 | **Aparcar, retomar y descartar una venta en espera** (propias, en la terminal actual) | `pos:create` (listar/ver: `pos:view`). El `CAJERO`, el `POS_SUPERVISOR` y el admin lo tienen. Aparcar exige **caja abierta** en la terminal; retomar y descartar **no** la exigen en el backend. Descartar **no es anulación fiscal** y no requiere `pos:cancel`; **no hay permiso nuevo** (§5.10, §12) |
 | **Ver, retomar o descartar ventas en espera de otros cajeros** | Solo un **supervisor de la terminal**: `pos:supervisor` (o admin `*:*`) + `pos:create` para retomar/descartar; toggle **«Ver de otros cajeros»** (ámbito terminal actual). Sin `pos:supervisor`: 403 `Solo un supervisor puede ver las ventas en espera de otros cajeros.`; si es de otro cajero: 403 `La venta en espera pertenece a otro cajero: solo un supervisor puede operarla.` |
 | Configurar **Vencimiento de ventas en espera (minutos)** | `settings` (escritura): `posParkedSaleTtlMinutes` (`5..10080`; default `1440`) |
+| **Guardar un pedido** (modo «Pedido») y **guardar una cotización** (modo «Cotización») | `pos:create` + **caja abierta** del cajero en la terminal + **cliente seleccionado**. La **autorización de excepción** (descuento manual sobre el tope o precio manual) exige el mismo **autorizador supervisor** que la venta: `pos:supervisor` + `discounts:authorize` / `sales:price-override` (o admin `*:*`); si falta, 403 con los literales de la venta (§5.3, §5.11). **No hay permiso nuevo** |
+| **Listar y ver «Pedidos y cotizaciones»** del POS de la terminal activa | `pos:view` (`GET /pos/sales-docs`; solo documentos originados en el POS de esa terminal) |
+| **Convertir a pedido / a venta** una cotización o cargar un pedido POS | `pos:create` + **caja abierta**. El listado, el PDF y la conversión **cotización → pedido** van por `/pos` (sin exigir permisos de Ventas). La **carga del pedido al carrito** usa `GET /sales-orders/:id`, que exige `sales-orders:view` (el `CAJERO` ya lo trae); un rol armado solo con `pos:*` no podrá cargar el pedido |
+| **Imprimir** un pedido o una cotización del POS (PDF) | `pos:view` (`GET /pos/sales-docs/:type/:id/pdf`); sin exigir `sales-orders:view` / `sales-quotations:view` |
 | **Pago parcial y crédito (fiado)** | `pos:create` + `partners:view` (para el **panel de cupo**; el `CAJERO` ya lo trae). Dentro del cupo, o con política `off`/`warn`, no requiere supervisor; con política `block` y exceso de cupo exige la **excepción** (fila siguiente). El crédito no se ofrece al consumidor final ni a un cliente inactivo/bloqueado |
 | **Autorizar excepción de crédito (fiado)** | `pos:create` + un **autorizador supervisor**: **`pos:supervisor`** **y** **`credit:override`** (o admin `*:*`), más **Motivo de la excepción** obligatorio. Un vendedor con solo `credit:override` (sin `pos:supervisor`) recibe **403** y debe pedir credenciales de supervisor. El `CAJERO` **no** tiene `credit:override` y no puede autorizar con sus credenciales. Queda `AuditLog` **`CREDIT_OVERRIDE`** |
 | **Alta rápida de cliente («+ Nuevo cliente»)** | `pos:create` (endpoint `POST /pos/customers`). El `CAJERO` **no** necesita ni recibe `partners:create`; el POS no edita el maestro. Solo captura nombre/razón social, NIT/documento, teléfono y email (§5.1) |
@@ -1425,8 +1453,14 @@ y antes de **POS — Cuentas contables**)
 > (socio/artículo); la sección **POS — Cuentas contables** solo informa y enlaza. El **Centro de
 > ayuda** de la aplicación
 > incluye los temas del POS (introducción, terminales, caja/reporte, **«Venta en espera»**
-> (`pos-parked-sales`) y **«Roles y permisos del POS (quién puede qué)»**); la ayuda de la pantalla de terminales resume la precedencia y las
-> validaciones, y la del reporte los filtros y su límite (sin drill-down).
+> (`pos-parked-sales`), **«Pedidos y cotizaciones desde el POS»** (`pos-sales-docs`) y **«Roles y
+> permisos del POS (quién puede qué)»**); la ayuda de la pantalla de terminales resume la
+> precedencia y las validaciones, y la del reporte los filtros y su límite (sin drill-down).
+>
+> **Pedido y cotización desde el POS (2.2):** **no agregan ajustes nuevos**. Usan el mismo **tope de
+> descuento manual** (`posLineDiscountMaxPct`) y las mismas **autorizaciones de excepción** que la
+> venta; la **validez** de la cotización se captura por documento (**«Válida hasta»**, §5.11) y es
+> informativa, no un ajuste del tenant.
 
 ### 5.9 Completar la venta e imprimir
 
@@ -1724,16 +1758,397 @@ carrito que tuviera** y **refresca la lista y el contador**:
 
 ---
 
+### 5.11 Pedidos y cotizaciones desde el POS
+
+**Qué es.** El POS puede tomar en el mostrador un **pedido** o una **cotización** y convertirlos
+después en venta. En la barra del POS se elige el **modo de venta** —**«Vender»** (lo de siempre),
+**«Pedido»** o **«Cotización»**— y el carrito se guarda como documento de **Ventas** (un
+`SalesOrder` o un `SalesQuotation` con su numeración y sucursal). Crear el pedido o la cotización
+**no es vender**: no crea factura, ni mueve stock/kardex, ni cobra o mueve caja, ni consume serie
+de factura, ni genera asiento (la cotización sí actualiza `stockQuoted`, regla de Ventas). La venta
+nace recién al **convertir a venta** por el camino único `POST /pos`.
+
+| Hace | No hace |
+|---|---|
+| Guarda el carrito como **pedido** o **cotización** (cliente, líneas, precios, descuentos y precio manual del carrito, nota y, en la cotización, validez) | Crear factura, cobro, movimiento de caja, stock/kardex, serie de factura ni asiento |
+| Crea un **documento de Ventas** con su numeración (`SALES_ORDER` / `SALES_QUOTATION`) y **origen POS** | Crear kardex o mover stock físico: el **pedido** compromete existencia (`stockCommitted`, como cualquier pedido de Ventas) y la **cotización** solo actualiza `stockQuoted` (referencial, no bloquea stock) |
+| Lo muestra en **«Pedidos y cotizaciones»** de la terminal y en **Ventas → Documentos** | Guardar la autorización de supervisor de precio/descuento (se pide de nuevo al convertir a venta) |
+| Permite **«Convertir a venta»** (cargar el pedido al carrito), **«Convertir a pedido»** (cotización) e **«Imprimir»** | Editar el pedido o la cotización desde el POS, cobrar un anticipo o hacer conversión parcial |
+| La **cotización** vence de forma **informativa** (`validUntil`) | Bloquear la conversión por vencimiento (el motor re-precio) |
+
+**Dónde está (UI).**
+
+- **Barra del POS:** selector segmentado **«Vender»** / **«Pedido»** / **«Cotización»**
+  (`aria-pressed`; grupo «Modo de venta»; por defecto **Vender**) con el icono de ayuda **«Modo
+  Pedido y Cotización»** (tema `pos-sales-docs`). **«En espera (N)»**, **«Aparcar venta»** y
+  **«Asignar lotes/series»** se muestran **solo en modo Vender** (el pedido y la cotización no
+  llevan lote/serie); el resto del carrito (Vaciar, descuento, cambiar precio con supervisor)
+  sigue igual. El modo no cambia si hay una operación en curso.
+- **Botón «Pedidos y cotizaciones»** en la barra del POS (visible con `pos:view`; tooltip «Pedidos
+  y cotizaciones guardados desde el POS de la terminal activa»): abre el modal **«Pedidos y
+  cotizaciones»**.
+- **Carrito (`pos-cart-drawer`):** el botón primario cambia según el modo: **«Cobrar <total>»**
+  (Vender), **«Guardar pedido»** (Pedido) o **«Guardar cotización»** (Cotización). Con el carrito
+  **vacío** no se muestra la barra de acciones (se ve «El carrito está vacío» / «Toca un producto
+  para agregarlo», como en Vender); con artículos, el botón de guardar está **deshabilitado** si
+  hay una operación en curso, no hay **caja abierta** o no hay **cliente**; el tooltip explica por
+  qué: «Abre la caja para guardar un pedido» / «Abre la caja para guardar una cotización» o
+  «Selecciona un cliente para guardar el pedido» / «Selecciona un cliente para guardar la
+  cotización». Habilitado, explica qué hace: «Guardar el carrito como pedido (no crea factura ni
+  mueve stock ni caja)» / «Guardar el carrito como cotización (no crea factura ni mueve stock ni
+  caja)».
+- **Modales:** **«Guardar pedido»** / **«Guardar cotización»** y **«Pedidos y cotizaciones»**.
+
+**Modos de venta**
+
+- **«Vender»:** el flujo de siempre (cobro, «Cobrar», «Aparcar venta», «En espera (N)»; §5).
+- **«Pedido»:** el carrito se guarda como pedido de venta; el botón primario es **«Guardar
+  pedido»**.
+- **«Cotización»:** el carrito se guarda como cotización; el botón primario es **«Guardar
+  cotización»** y el modal suma **«Válida hasta (opcional)»**.
+- Al salir de **Vender** se limpian los **pagos** y la **excepción de crédito** (un pedido o una
+  cotización no lleva pagos). Al **convertir a venta**, el modo vuelve a **«Vender»**.
+
+**Guardar un pedido o una cotización**
+
+1. Elija el **cliente** en el POS (§5.1). Para guardar es **obligatorio** un cliente seleccionado
+   (socio de tipo cliente y **activo**): si no hay ninguno, el botón de guardar está deshabilitado
+   con el tooltip «Selecciona un cliente para guardar el pedido» / «…la cotización» y, si se
+   intenta por otra vía, el POS avisa «Selecciona un cliente para guardar el pedido.» / «…la
+   cotización.». El **consumidor final** configurado cuenta como cliente seleccionado si el POS lo
+   tiene seleccionado.
+2. Arme el carrito (artículos, cantidades, descuentos y precio manual; §5.2, §5.3). Se exige
+   **caja abierta** en la terminal, como para vender: sin ella el backend responde **409**
+   `Abre la caja para guardar un pedido.` / `Abre la caja para guardar una cotización.` y el POS
+   avisa «Abre la caja para guardar un pedido» / «Abre la caja para guardar una cotización». Si no
+   hay terminal seleccionada, avisa «Seleccione una terminal antes de guardar un pedido» /
+   «Seleccione una terminal antes de guardar una cotización».
+3. Pulse **«Guardar pedido»** o **«Guardar cotización»**. Se abre el modal **«Guardar pedido»** /
+   **«Guardar cotización»** con el resumen: **Cliente** (o «Consumidor final»), **Artículos**
+   («N ítems»; «1 ítem» en singular), **Total estimado** (`Bs <total>`, el total actual del
+   carrito; el definitivo lo recalcula el backend), el aviso de alcance y el aviso de que la
+   autorización de supervisor no se guarda:
+   - Pedido: **«No se crea factura ni se mueve stock ni caja; el pedido queda en Ventas para
+     convertirlo a venta.»**
+   - Cotización: **«No se crea factura ni se mueve stock ni caja; la cotización queda en Ventas
+     para convertirla a pedido o venta.»**
+   - Aviso común: **«La autorización de supervisor de precio o descuento no se guarda: al convertir
+     la venta se pedirá de nuevo si corresponde.»**
+4. Escriba la **Nota (opcional)** (hasta **120** caracteres, con contador «n/120»; si se pasa, «La
+   nota no puede superar 120 caracteres.») y, en una **cotización**, la **Válida hasta
+   (opcional)** (`date`, mínimo el **hoy del tenant**, con botón para limpiarla; si es anterior a
+   la fecha de la cotización, «La validez de la cotización no puede ser anterior a la fecha de la
+   cotización.», el mismo literal del backend).
+5. Si el carrito tiene una **excepción** que exige supervisor —descuento manual sobre el tope
+   (`posLineDiscountMaxPct`), o **precio manual** de un usuario que no puede autorizarlo por sí
+   mismo—, el modal muestra el bloque **Autorización de excepción** con las **mismas reglas que la
+   venta**: la autoriza un **supervisor** con `pos:supervisor` + `discounts:authorize` o
+   `sales:price-override` (el admin `*:*` pasa); un vendedor con solo el permiso específico no
+   autoriza. Un usuario con `pos:supervisor` + `sales:price-override` (o admin `*:*`) autoriza su
+   propio precio manual sin pedir credenciales; el descuento sobre el tope pide siempre credenciales
+   de supervisor. Complete **Usuario del supervisor** y **Contraseña** (y el **Motivo del descuento
+   (opcional)** si hay descuento sobre el tope) y pulse **«Autorizar excepción (supervisor)»**; se
+   muestra «Excepción autorizada por <usuario>.». El bloque recuerda la regla («Toda excepción la
+   autoriza un supervisor») y, con descuento sobre el tope, muestra el aviso «Hay descuentos
+   manuales por encima del tope configurado (<tope>%): requieren autorización de un supervisor con
+   pos:supervisor + discounts:authorize.»; si el precio manual quedó sin supervisor, «El precio
+   manual requiere autorización de supervisor: ingresa de nuevo las credenciales del supervisor
+   que lo autorizó. Debe tener pos:supervisor + sales:price-override.». Si falta la autorización,
+   el POS no envía y avisa «La excepción requiere credenciales de supervisor.»; los 403/400 de
+   supervisor son los mismos de la venta (§5.3). La autorización **no se guarda** en el documento:
+   se revalida al convertir a venta.
+6. Pulse **«Guardar pedido»** / **«Guardar cotización»** en el pie (o **«Cancelar»**). Mientras se
+   envía, el botón muestra «Guardando pedido...» / «Guardando cotización...» y se bloquea el doble
+   clic; si el backend rechaza (400/403/409), el error se muestra **dentro del modal**, que **no se
+   cierra**, y el carrito se conserva (si es un 401/403 de supervisor, se invalida la autorización
+   local para volver a autorizarla).
+7. Al guardar: el modal se cierra, el **carrito se vacía** (el **cliente seleccionado se
+   conserva**), se limpian pagos, precio manual, descuentos autorizados, excepciones, campos
+   personalizados, pedido origen y tipo de factura; el POS avisa con un **toast** **«Pedido
+   <código> guardado»** / **«Cotización <código> guardada»** y refresca la lista de documentos si
+   está abierta (y la pestaña **Facturas → Pedidos** si está visible). El **modo se conserva** para
+   guardar otro documento seguido. La venta **no** se crea: el documento queda en **Ventas** (misma
+   numeración y sucursal) y en **«Pedidos y cotizaciones»**.
+
+**Qué guarda y qué valida el backend**
+
+- **Pedido** (`POST /pos/orders`): crea un `SalesOrder` por el motor de Ventas (numeración
+  `SALES_ORDER`, sucursal y almacén del motor; `warehouseId` efectivo de la terminal/usuario), con
+  `posSessionId`/`posTerminalId` de la sesión/terminal actuales y `createdById` = cajero; `notes` =
+  nota (recortada; vacía ⇒ `null`) y `customerRef` opcional. Las líneas traen artículo, cantidad,
+  precio, descuentos, precio manual con motivo, indicador de impuesto, almacén, UoM y campos
+  personalizados. **No** crea factura, stock/kardex, caja, serie de factura ni asiento. Deja
+  `AuditLog` del motor de Ventas (`CREATE`, con la traza de excepciones de precio/descuento como en
+  la venta).
+- **Cotización** (`POST /pos/quotations`): igual que el pedido y además `validUntil` opcional
+  (`YYYY-MM-DD`; si viene, **no anterior** a la fecha de la cotización → 400 `La validez de la
+  cotización no puede ser anterior a la fecha de la cotización.`); crea un `SalesQuotation` con
+  numeración `SALES_QUOTATION`, **actualiza `stockQuoted`** (regla de Ventas) y es el **único**
+  documento que acepta `validUntil` (el pedido no). Su referencia de cliente (`customerRef`) se
+  guarda como `referenceNo`, la única referencia de cliente del modelo de cotización.
+- **Validaciones comunes:** cliente existente en el tenant, de tipo cliente y **activo**; **1 a
+  200** líneas (vacío: `El pedido debe tener al menos un artículo.` / `La cotización debe tener al
+  menos un artículo.`); artículo existente y vendible; cantidad > 0; precio ≥ 0; descuento `%`
+  0–100 y no mayor que el bruto; precio manual > 0 y con motivo; nota hasta 120; y las reglas de
+  excepción de supervisor de la venta (§5.3). Los literales exactos de error están en la tabla de
+  esta sección y en §13.
+- **Stock y pedido:** el pedido **no mueve stock físico/kardex** (no crea movimiento de
+  inventario), pero como **todo pedido de Ventas** **compromete existencia**: suma
+  `stockCommitted` y baja el **disponible** (`stockPhysical + stockOrdered − stockCommitted`)
+  mientras está abierto; se libera al **entregarlo** o al facturarlo como **venta directa**
+  (FVE), y al **cerrarlo o cancelarlo** (en una **FRV** con entrega pendiente sigue comprometido
+  hasta la entrega). Con el ajuste
+  `validateStockOnSalesOrder` desactivado (por defecto), el alta del pedido **no valida** stock
+  (regla de Ventas); con el ajuste activo, sí. La **cotización** solo actualiza `stockQuoted`
+  (referencial; no bloquea stock). La **conversión cotización → pedido** valida stock disponible,
+  impuestos y precios con el motor de Ventas; la **factura** revalida el stock y mueve el kardex
+  al convertir a venta.
+- **Auditoría:** la creación del pedido y de la cotización queda en `AuditLog` (`CREATE` del motor
+  de Ventas); tanto el **pedido** como la **cotización** POS agregan en `changes.after` la traza de
+  las excepciones de precio/descuento (`priceOverrides`/`discountOverrides`) con su `reason`
+  legible (mismo formato de 1.3-b); es **trazabilidad**, no asiento.
+
+**La lista «Pedidos y cotizaciones»**
+
+Pulse **«Pedidos y cotizaciones»** en la barra del POS (requiere `pos:view`). El modal **«Pedidos y
+cotizaciones»** muestra los documentos **originados en el POS** (`posSessionId != null`) de la
+**terminal activa**, pedidos y cotizaciones mezclados, **más recientes primero**
+(`GET /pos/sales-docs?terminalId&type=all&limit=20`; el POS pide `limit=20`, máximo del backend
+**50**). El modal aclara **«Solo terminal actual · últimos 20 documentos»**. Si no hay terminal
+seleccionada, avisa «Seleccione una terminal para ver los pedidos y las cotizaciones» y no abre.
+
+- **Carga:** «Cargando pedidos y cotizaciones...». Si falla: **«No se pudieron cargar los pedidos y
+  las cotizaciones.»** y botón **«Reintentar»**.
+- **Vacío:** **«No hay pedidos ni cotizaciones del POS en esta terminal.»**.
+- **Cada fila** muestra: **tipo** (**Pedido** / **Cotización**), **código**, **fecha**
+  (`dd/mm/aaaa`), **total** (`Bs <total>`), **cliente** (o «Consumidor final»), **estado**
+  (pedido: Abierto / Confirmado / Cancelado / Cerrado; cotización: Borrador / Enviada / Abierta /
+  Parcial / **Convertida en pedido** / Cancelada / Cerrada), el **vencimiento** de la cotización
+  (**«Vence: dd/mm/aaaa»** o la etiqueta **«Vencida»**), y en el pedido el tag **«Facturado»**
+  (`invoiceStatus=FULL`) o **«Facturado parcial»** (`PARTIAL`).
+- **Acciones por fila:** **«Convertir a venta»** (primaria), **«Convertir a pedido»** e
+  **«Imprimir»**; al pie **«Cerrar»**. **«Convertir a pedido» solo se pinta en las filas de
+  cotización** (en los pedidos no aparece) y, en una cotización no convertible, se muestra
+  **deshabilitado** con su tooltip. Una sola acción por vez por fila (doble clic bloqueado) y el
+  modal completo queda bloqueado mientras hay una acción en curso. Los tooltips de
+  las acciones habilitadas explican qué hacen: «Convertir la cotización en pedido y cargarla al
+  carrito», «Cargar el pedido al carrito para cobrarlo», «Crear un pedido con todas las líneas de
+  la cotización» e «Imprimir el PDF del documento».
+- **Quién puede convertir:** las acciones de conversión se habilitan con `pos:create`; sin él, el
+  botón queda deshabilitado con el tooltip **«No tienes permiso para convertir documentos del
+  POS»**. **«Imprimir»** sigue disponible con `pos:view`.
+- **Si la lista falla al operar** (409/403), el mensaje del backend se muestra como **banner sobre
+  la lista** y se refresca la lista; la fila se desbloquea. La lista se refresca al abrirla, al
+  guardar un documento y al operar (convertir a pedido, 409). Al cambiar de terminal, la lista se
+  cierra y se descarta lo cargado.
+- **No hay polling ni filtros** en 2.2: la lista es de la terminal activa y de los últimos 20
+  documentos.
+
+**Convertir a venta (pedido o cotización)**
+
+1. En **«Pedidos y cotizaciones»**, pulse **«Convertir a venta»** en la fila. La acción está
+   **deshabilitada con tooltip** cuando no aplica:
+   - **Pedido ya facturado** (`invoiceStatus` `FULL`/`PARTIAL`): **«El pedido ya está facturado»**.
+   - **Pedido cancelado o cerrado**: **«El pedido no se puede facturar»**.
+   - **Cotización**: **«La cotización está anulada»** (anulada), **«La cotización está cerrada»**
+     (cerrada) o **«La cotización ya fue convertida en pedido»** (`ORDERED`/`PARTIAL`). Una
+     cotización **vencida** sí se puede convertir (el motor re-precio).
+   - **Otro estado no convertible**: **«La cotización no se puede convertir en pedido»**.
+   - Sin `pos:create`: **«No tienes permiso para convertir documentos del POS»**.
+2. Si el carrito tiene artículos, el POS pide confirmación: título **«¿Reemplazar el carrito?»**,
+   mensaje «Tu carrito tiene N artículos. ¿Reemplazarlo con los de la cotización <código>?» (o
+   «…con los del pedido <código>?»; con «1 artículo» en singular), botones **«Sí, convertir a
+   venta»** (cotización) / **«Sí, cargar pedido»** (pedido) y **«Cancelar»**. Si cancela, no se
+   llama al backend y el carrito actual queda intacto.
+3. **Pedido:** el POS carga el pedido al carrito con `GET /sales-orders/:id` (cantidades
+   **pendientes**, mismo camino que **Cargar un pedido**, §6), fija el cliente del pedido, enlaza
+   **`orderId`** (la factura se enlazará al pedido), limpia pagos y excepciones previas, y deja el
+   tipo de factura en directa (el cajero puede cambiarlo en el checkout). Si el pedido ya tiene
+   factura activa, el POS lo bloquea con «El pedido <código> ya está facturado (...). No se puede
+   facturar dos veces.» y refresca la lista.
+4. **Cotización:** primero el POS llama a `POST /pos/quotations/:id/to-order` (convierte **todas**
+   las líneas en **un** pedido por el motor de Ventas; todo-o-nada) y luego carga el pedido
+   resultante al carrito como en el paso 3. Si la conversión falla (409/403), muestra el mensaje
+   del backend, refresca la lista y conserva el carrito.
+5. Al cargar: cierra la lista, el **modo vuelve a «Vender»**, cambia a **Productos**, abre el
+   **carrito** y avisa: **«Pedido cargado — completa la venta para facturarlo»** o, si vino de una
+   cotización, **«Cotización convertida en pedido <código> — completa la venta para facturarla»**.
+6. Complete el cobro como cualquier venta (§5.4, §5.5, §5.9): la **factura** nace por el **camino
+   único** `POST /pos` con el `orderId`; el asiento se registra **una sola vez** y el stock se mueve
+   **una sola vez** (en la **FVE directa** al facturar; en la **FRV**, al entregar) y el pedido
+   actualiza su progreso (facturado/entregado). La **cotización** ya quedó **Cerrada** (el motor de
+   Ventas la cierra al quedar todas sus líneas pedidas) y no se vuelve a convertir.
+
+**Convertir a pedido (solo cotización)**
+
+1. En **«Pedidos y cotizaciones»**, pulse **«Convertir a pedido»** en una cotización. Se
+   deshabilita con tooltip si no es convertible: **«La cotización está anulada»**, **«La
+   cotización está cerrada»**, **«La cotización ya fue convertida en pedido»** o **«No tienes
+   permiso para convertir documentos del POS»**.
+2. El POS llama a `POST /pos/quotations/:id/to-order` con la terminal activa y el almacén efectivo.
+   Reutiliza el **motor de conversión de Ventas** (el mismo de **Copiar a → Pedido de venta**):
+   crea **un pedido con todas las líneas**, valida stock/impuestos/precios y las reglas del pedido,
+   actualiza el estado de la cotización (queda **Cerrada** si se pidió todo) y recalcula
+   `stockQuoted` por la regla de Ventas; el pedido nace con `posSessionId`/`posTerminalId`
+   actuales, `createdById` = cajero y `quotationId` = la cotización. **Todo-o-nada**; **sin factura
+   ni asiento**.
+3. Aviso **«Cotización convertida en pedido <código>»** y la lista se refresca: la fila del
+   **pedido** aparece (mismo listado) y la cotización queda **Cerrada** (sin nueva conversión). El
+   pedido se puede convertir a venta desde esa fila. Si ese pedido se **cancela** en Ventas (sin
+   entregas ni facturas), la cotización se **reabre** a **Abierta**, recupera su `stockQuoted` y se
+   puede volver a convertir (regla del motor de Ventas).
+4. Si falla (409/403), se muestra el mensaje del backend como banner y toast, y se refresca; el
+   carrito no se toca.
+
+**Imprimir**
+
+- **«Imprimir»** en la fila pide `GET /pos/sales-docs/:type/:id/pdf?terminalId=<id>` y abre el PDF
+  en una pestaña nueva (misma pauta que **Imprimir ticket**). Reutiliza el **mismo generador de
+  PDF** que Ventas (`pedido-<código>.pdf` / `cotizacion-<código>.pdf`, `Content-Disposition:
+  inline`); acepta `?format=rollo` (por defecto **carta**), como el PDF de Ventas; exige `pos:view`
+  y **no** `sales-orders:view`/`sales-quotations:view`. Solo aplica a documentos **originados en
+  el POS de la terminal activa**; para otro documento, 404.
+- Si falla la generación: toast **«No se pudo generar el PDF del documento»**. Si no hay terminal
+  seleccionada: «Seleccione una terminal antes de imprimir el documento.».
+- La impresión es **PDF desde el navegador** (no hay ESC/POS ni impresora física en esta fase): el
+  PDF usa el membrete/formatos de Ventas.
+
+**Vencimiento de la cotización**
+
+- **«Válida hasta (opcional)»** (`validUntil`, `YYYY-MM-DD`, no anterior a la fecha de la
+  cotización): es **informativo**. La lista del POS lo muestra como **«Vence: dd/mm/aaaa»** y, si
+  ya pasó respecto del **hoy del tenant**, la etiqueta **«Vencida»**.
+- **No bloquea** la conversión ni cambia el estado: una cotización vencida se puede convertir en
+  pedido o en venta y el **motor de Ventas re-precio** como ya hace con cualquier cotización
+  vencida. No reserva stock ni genera asiento.
+
+**Caja, cierre y contabilidad**
+
+- **Guardar no toca la caja:** no crea factura, cobro ni movimiento de caja; **no entra** en el
+  arqueo (esperado, contado, diferencia), en las **ventas del día** ni en el **Reporte de caja**.
+  Cerrar caja no los borra: el pedido/cotización queda en la terminal y en Ventas.
+- **El cobro es al convertir:** recién al convertir a venta y cobrar en el POS se registra la
+  factura, el cobro, el arqueo, el reporte, el stock/kardex (FVE), la serie, el asiento, el IVA y
+  la CxC si hay crédito; el cobro queda en la **sesión en que se completa** la venta. Los `POST`
+  de **guardar** pedido/cotización y de **convertir** exigen la **tasa del día** como cualquier
+  alta de Ventas (si la empresa tiene moneda secundaria y falta la tasa, el backend responde con el
+  error de tasa del día); **listar, imprimir y ver** no la exigen.
+- **Contabilidad:** crear el pedido/cotización **no genera asiento**; la factura que nace al
+  convertir a venta sigue el **asiento único de venta** (FVE directa o FRV). El pedido enlaza
+  `orderId`/`orderItemId` y actualiza su progreso, sin un segundo asiento. La cotización mantiene
+  `stockQuoted` (referencial, regla de Ventas). La guía contable está en
+  [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §17.
+
+**Alcance y permisos**
+
+| Acción | Permiso | Alcance |
+|---|---|---|
+| **Guardar pedido / cotización** | `pos:create` + **caja abierta** + **cliente seleccionado** | Documento con origen POS en la **terminal** activa; excepciones con `pos:supervisor` + `discounts:authorize` / `sales:price-override` |
+| **Listar** «Pedidos y cotizaciones» | `pos:view` | Solo documentos originados en el POS de la **terminal activa**; últimos 20 (máx. backend 50) |
+| **Imprimir** pedido/cotización | `pos:view` | Solo documentos POS de la terminal activa; PDF de Ventas |
+| **Convertir a venta / a pedido** | `pos:create` + **caja abierta** | La carga del pedido usa `GET /sales-orders/:id` (`sales-orders:view`; el `CAJERO` lo trae); la lista, el PDF y `to-order` van por `/pos` |
+| **Excepciones** (descuento sobre el tope / precio manual) | `pos:create` + **autorizador supervisor** (`pos:supervisor` + `discounts:authorize` / `sales:price-override`, o `*:*`) | Mismas reglas que la venta; la autorización no se guarda y se revalida al convertir |
+
+- **Sin permiso nuevo:** no se agrega un permiso al catálogo, al seed, a la matriz ni al backfill;
+  `CAJERO`, `POS_SUPERVISOR` y el admin conservan `pos:create`/`pos:view`. **El cajero no gana
+  permisos de Ventas**: `sales-quotations:*` no se le concede y las pantallas de Ventas siguen con
+  su matriz; los documentos POS se gestionan en **«Pedidos y cotizaciones»** (endpoints `/pos`).
+- **Misma terminal:** la lista y las acciones trabajan sobre la **terminal activa**; para otra,
+  cambie de terminal (si el usuario no está asignado y no es admin, el backend responde 403 «No
+  tiene permiso para operar en esta terminal POS»; terminal inexistente: 404 «Terminal no
+  encontrado»).
+
+**Errores y validaciones**
+
+| Mensaje / síntoma | Causa | Qué hacer |
+|---|---|---|
+| No aparece **Guardar pedido / Guardar cotización** o está deshabilitado | Carrito vacío, sin caja abierta, sin cliente seleccionado u operación en curso; si además el usuario no tiene `pos:create`, el backend rechaza el guardado con 403 («No tienes permiso para … en pos»). | Agregue artículos, abra caja, seleccione un cliente y revise el rol; lea el tooltip del botón |
+| `Abre la caja para guardar un pedido.` / `Abre la caja para guardar una cotización.` (409; en pantalla «Abre la caja para guardar un pedido» / «…una cotización») | No hay sesión de caja **abierta** del cajero en la terminal al guardar. | Abra caja (§3) y vuelva a guardar |
+| `Abre la caja para convertir la cotización en pedido.` (409) | No hay sesión de caja abierta al convertir una cotización en pedido. | Abra caja (§3) |
+| `Selecciona un cliente para guardar el pedido.` / `Selecciona un cliente para guardar la cotización.` (en pantalla) | No hay un cliente seleccionado. | Seleccione un cliente activo (o cree el mínimo con «+ Nuevo cliente», §5.1); el consumidor final configurado cuenta si está seleccionado |
+| `El cliente (ID N) no existe en este tenant.` / `El socio (ID N) no es un cliente válido para el POS.` / `El cliente (ID N) no está activo.` (400) | El cliente del pedido/cotización no existe, no es cliente o está inactivo (por API o porque la ficha cambió mientras el POS estaba abierto). | Seleccione un cliente activo; recargue el POS si la ficha cambió |
+| `El cliente (partnerId) debe ser un entero positivo.` / `El terminal (terminalId) debe ser un entero positivo.` (400) | Forma inválida de la solicitud (por API). | Envíe el id numérico correcto; el POS no produce estos casos |
+| `La validez de la cotización no puede ser anterior a la fecha de la cotización.` (400; también en pantalla) | La **Válida hasta** es anterior a la fecha de la cotización (o tiene formato inválido). | Corrija la fecha o deje el campo vacío |
+| `La validez de la cotización debe ser un texto con la forma AAAA-MM-DD.` / `La fecha del documento debe ser un texto con la forma AAAA-MM-DD.` (400) / `La fecha "<valor>" no es un día válido; se espera el día del tenant con la forma AAAA-MM-DD.` / `… no es un día válido del calendario; se espera el día del tenant (AAAA-MM-DD).` (400) | Formato de fecha inválido (por API). | Envíe una fecha `YYYY-MM-DD` válida |
+| `La nota del pedido no puede superar los 120 caracteres.` / `La nota de la cotización no puede superar los 120 caracteres.` (400; en pantalla, antes de enviar: `La nota no puede superar 120 caracteres.`) / `La nota del pedido debe ser texto.` / `La nota de la cotización debe ser texto.` (400) | La **Nota (opcional)** (tras recortar) supera 120 caracteres o no es texto (por API). | Acorte la nota |
+| `La referencia del cliente (customerRef) no puede superar los 60 caracteres.` / `La referencia del cliente (customerRef) debe ser texto.` (400) | La referencia del cliente (opcional, por API) supera 60 caracteres o no es texto. | Acorte la referencia; el POS no captura este campo |
+| `La excepción requiere credenciales de supervisor.` (en pantalla) | El carrito tiene precio manual o descuento sobre el tope y no hay autorización de supervisor. | Autorice la excepción con un supervisor (§5.3) o baje el descuento al tope / quite el precio manual |
+| `El pedido debe tener al menos un artículo.` / `La cotización debe tener al menos un artículo.` (400) | Carrito vacío al guardar (por API). | Agregue al menos un artículo |
+| `Las líneas del pedido deben ser un arreglo.` / `Las líneas de la cotización deben ser un arreglo.` (400) | El campo `lines` no es un arreglo (por API). | Envíe un arreglo de líneas |
+| `El pedido no puede superar los 200 artículos.` / `La cotización no puede superar los 200 artículos.` (400) | El carrito supera 200 líneas. | Divida el documento en dos o quite líneas |
+| `El artículo <código> no está disponible para la venta.` / `Los artículos <c1>, <c2> no están disponibles para la venta.` (400) / `El artículo 999 no existe en este tenant.` / `Los artículos 999, 998 no existen en este tenant.` (400) | Una línea usa un artículo inexistente o no vendible. | Quite o reemplace la línea; recargue el POS si el artículo cambió de estado |
+| `La línea N: la línea debe ser un objeto.` / `La línea N: el artículo (itemId) debe ser un entero mayor a cero.` / `La línea N: la cantidad debe ser un número mayor a cero.` / `…el precio debe ser un número mayor o igual a cero.` / `…el descuento porcentual (discountPct) debe estar entre 0 y 100.` / `…el descuento por monto no puede ser negativo.` / `…el descuento (Bs …) supera el bruto de la línea (Bs …).` / `La línea N: el precio manual (priceOverride) debe ser booleano.` / `La línea N: el descuento automático (autoDiscount) debe ser booleano.` / `La línea N pide un precio manual sin motivo: el cambio de precio exige motivo.` / `La línea N pide un precio manual, pero el precio debe ser un número mayor a cero.` / `La línea N: el precio original debe ser un número mayor o igual a cero.` / `La línea N: los campos personalizados deben ser un objeto.` / `La línea N: <campo> debe ser un entero positivo.` y demás validaciones de línea (400) | Línea inválida en la solicitud (mismos literales de la venta y de la venta en espera; §5.10). | Corrija la línea en el carrito; el backend revalida al guardar |
+| `El descuento manual de la línea <n> (<pct>%) supera el tope del cajero (<cap>%): requiere autorización de supervisor (pos:supervisor + discounts:authorize).` / `La línea <n> pide un precio manual y su usuario no es supervisor (pos:supervisor + sales:price-override); requiere autorización de supervisor.` (403) / `Se requiere autorización de supervisor (usuario y contraseña) para esta operación de POS` (400) / `Credenciales del supervisor inválidas` (401) / `El usuario no tiene permisos de supervisor de caja` (403) / `El supervisor no tiene permiso para autorizar descuentos manuales sobre el tope (discounts:authorize).` / `El supervisor no tiene permiso para autorizar precios manuales (sales:price-override).` (403) | Excepción sin autorizador supervisor válido (mismas reglas y literales que la venta; §5.3). | Pida las credenciales de un `POS_SUPERVISOR` con `pos:supervisor` + `discounts:authorize` / `sales:price-override` (o admin `*:*`); la autorización no se guarda en el documento |
+| `La terminal POS tiene configurado el almacén "<código> (<nombre>)"; el pedido debe usar ese almacén.` / `…; la cotización debe usar ese almacén.` / `La línea N pide el almacén (ID X); la terminal POS tiene configurado el almacén "…" y el pedido debe usar ese almacén.` / `…y la cotización debe usar ese almacén.` (400) | Se intentó guardar con un almacén distinto al configurado en la terminal (por API o con una línea que lo sobrescribe). | Use el **almacén de la terminal** (el POS lo toma solo); si la línea trae otro, quítelo o cambie la configuración de la terminal (§2) |
+| `El pedido POS requiere un almacén (warehouseId)` / `La cotización POS requiere un almacén (warehouseId)` (400) / `El almacén (warehouseId) debe ser un entero positivo.` (400) | La terminal no tiene almacén configurado y el usuario no tiene almacén por defecto, o el `warehouseId` no es válido (por API). | Asigne **Almacén por defecto** en la ficha del usuario (de la sucursal del terminal) o configure el **Almacén** en la terminal (§2) |
+| `La sucursal (branchId) es obligatoria.` (400) | Ni la terminal ni el usuario tienen sucursal; el documento no puede nacer. | Asigne **Sucursal por defecto** al usuario o sucursal a la terminal (§2) |
+| `La cotización no es una cotización del POS de esta terminal.` (404) | Se intentó convertir una cotización que no nació en el POS de esa terminal (o es de otra terminal/empresa). | Convierta solo cotizaciones que figuren en **«Pedidos y cotizaciones»** de la terminal activa; use la pantalla de Ventas para las demás |
+| `La cotización está anulada y no se puede convertir en pedido.` / `La cotización está cerrada y no se puede convertir en pedido.` / `La cotización ya fue convertida en pedido.` / `La cotización no tiene artículos para convertir en pedido.` (409) | La cotización no es convertible: anulada, cerrada, ya convertida (`ORDERED`/`PARTIAL` o con pedidos previos) o sin líneas. En la lista el botón se deshabilita antes con el tooltip «La cotización está anulada» / «La cotización está cerrada» / «La cotización ya fue convertida en pedido». | No la convierta de nuevo; si necesita otro pedido, créelo desde el POS o en Ventas. Si el pedido que la consumió se **cancela** en Ventas, la cotización se reabre y se puede volver a convertir |
+| `La cotización está anulada` / `La cotización está cerrada` / `La cotización ya fue convertida en pedido` (tooltip de **Convertir a venta** / **Convertir a pedido**) | La cotización no es convertible: anulada, cerrada o ya convertida (`ORDERED`/`PARTIAL`). | No la convierta de nuevo; si necesita otro pedido, créelo desde el POS o en Ventas |
+| `El pedido ya está facturado` / `El pedido no se puede facturar` (tooltip de **Convertir a venta**) | El pedido tiene factura (`FULL`/`PARTIAL`) o está cancelado/cerrado. | Use la factura existente o no lo cargue |
+| `El pedido <código> ya está facturado (...). No se puede facturar dos veces.` | El pedido tiene una factura activa; el POS bloquea la carga. | Use la factura existente; no cargue el pedido de nuevo |
+| `No se puede facturar un pedido cancelado` (400, `POST /pos` con `orderId`) | Se intentó cobrar un pedido cancelado. | No lo facture; use otro pedido o una venta nueva |
+| `Stock disponible insuficiente para "<artículo>": disponible X, solicitado Y` / `Cantidad excede lo disponible` (400, conversión cotización → pedido) | La conversión reutiliza el motor de Ventas, que valida el stock disponible y las cantidades pendientes de la cotización. | Reponga stock o reduzca la cantidad; si es una cotización, ajuste sus líneas en Ventas |
+| `Stock insuficiente para "<artículo>": disponible X, solicitado Y` (400; solo si el ajuste `validateStockOnSalesOrder` está activo) | El pedido del POS valida stock al guardarse porque la empresa activó esa validación de Ventas. | Reponga stock o reduzca la cantidad; o pida revisar el ajuste `validateStockOnSalesOrder` |
+| `El documento no es un documento del POS de esta terminal.` (404) / `El tipo de documento debe ser "order" o "quotation".` (400) / `El identificador del documento debe ser un entero positivo.` (400) | Se pidió el PDF de un documento que no nació en el POS de esa terminal, con un tipo inválido o con un id inválido. | Imprima solo desde **«Pedidos y cotizaciones»** de la terminal activa; use Ventas para los demás documentos |
+| `Falta el parámetro terminalId (entero positivo) en la consulta de pedidos y cotizaciones del POS.` / `Tipo de documento inválido: use "all", "order" o "quotation".` / `El límite (limit) debe ser un entero positivo.` (400) | Parámetros inválidos de `GET /pos/sales-docs` (por API). | Use `terminalId` válido, `type` = `all`, `order` o `quotation`, y `limit` entero positivo; un `limit` mayor que **50** se acota a **50** (no da error) |
+| `No tienes permiso para convertir documentos del POS` (tooltip) | El usuario no tiene `pos:create`. | Pida el rol con `pos:create` (§12) |
+| `No hay pedidos ni cotizaciones del POS en esta terminal.` | Estado vacío (no es un error). | Guarde un pedido o una cotización desde el POS, o cambie a la terminal donde se crearon |
+| `No se pudieron cargar los pedidos y las cotizaciones.` | Falló la carga de la lista (red, sesión o terminal). | Pulse **Reintentar**; si persiste, revise la conexión/sesión |
+| `Seleccione una terminal antes de guardar un pedido.` / `Seleccione una terminal antes de guardar una cotización.` / `Seleccione una terminal antes de convertir el documento.` / `Seleccione una terminal antes de convertir la cotización.` / `Seleccione una terminal antes de imprimir el documento.` (en pantalla) | No hay una terminal seleccionada en el POS (el aviso de apertura de modal/lista va sin punto y los de acción con punto). | Seleccione la terminal activa en la barra del POS y repita la acción |
+| `No se pudo guardar el pedido.` / `No se pudo guardar la cotización.` / `No se pudo convertir la cotización en pedido.` / `No se pudo convertir el documento en venta.` / `Error al cargar el pedido` | Fallback del POS si la respuesta de error no trae mensaje del backend. | Reintente; el modal o la lista conservan el estado; si persiste, revise la conexión/sesión. Al guardar, el carrito se conserva |
+| `No se pudo generar el PDF del documento` | Falló la generación/descarga del PDF. | Reintente; si persiste, revise la conexión o pida el PDF desde Ventas (si tiene permiso) |
+| `Terminal no encontrado` (404) / `No tiene permiso para operar en esta terminal POS` (403) | La terminal no existe o es de otra empresa, o el usuario no está asignado a ella. | Asigne la terminal (**TERMINALES POS ASIGNADAS**) y verifique que exista y sea de la empresa |
+
+**Límites declarados de 2.2**
+
+- **Sin cobro ni anticipo** en el pedido ni en la cotización: el cobro (efectivo, tarjeta,
+  transferencia, QR, abono o crédito) es al **convertir a venta** en el POS.
+- **Sin edición desde el POS:** el pedido se edita en **Ventas** (documento, con permisos de
+  Ventas) o se ajusta al cargarlo al carrito para convertirlo a venta (cantidades del carrito); la
+  cotización no se edita desde el POS.
+- **Sin conversión parcial** desde el POS: `to-order` convierte **todas** las líneas en **un**
+  pedido; la carga al carrito usa las cantidades pendientes y el checkout factura lo que se cobre
+  (la factura parcial se refleja en `invoiceStatus` del pedido).
+- **Vencimiento informativo:** no bloquea ni cambia el estado; el motor re-precio al convertir.
+- **Lista acotada:** solo documentos **originados en el POS** de la **terminal activa** y
+  **recientes** (20 por defecto, máx. 50); sin filtros, sin búsqueda ni polling en 2.2.
+- **Sin edición del carrito desde la lista:** para cambiar líneas, cargue el pedido al carrito.
+- **Sin impresión ESC/POS:** PDF (formato de Ventas) desde el navegador.
+- **Sin cambios de RBAC de Ventas:** la matriz y las pantallas de Ventas no cambian.
+- **Tasa del día:** guardar un pedido/cotización y convertir exigen la **tasa del día** (sus
+  `POST` están bajo el guard de tasa, igual que el alta de Ventas); **listar, imprimir y ver** no.
+- **Traza de excepciones:** las excepciones de precio/descuento del carrito quedan en el
+  `AuditLog CREATE` del **pedido** o de la **cotización** (`priceOverrides`/`discountOverrides` y
+  `reason` legible, como en la venta); es trazabilidad, no asiento.
+- **El pedido no mueve stock físico, pero sí compromete existencia** (`stockCommitted`, como todo
+  pedido de Ventas; se libera al entregarlo o facturarlo como venta directa y al cerrarlo o
+  cancelarlo; en una FRV sigue comprometido hasta la entrega); con `validateStockOnSalesOrder`
+  activo valida stock al guardarse. La **conversión cotización →
+  pedido** valida stock, impuestos y precios; la **factura** revalida el stock y mueve el kardex
+  una sola vez; la **cotización** mantiene `stockQuoted` (referencial).
+- **Un rol armado solo con `pos:*`** (sin `sales-orders:view`) puede listar, imprimir y convertir a
+  pedido, pero **no cargar el pedido al carrito** (la carga usa `GET /sales-orders/:id`); el
+  `CAJERO` del seed ya trae `sales-orders:view`.
+- **Sin E2E UI completo de Fase 2**: se agrega el spec nuevo (`e2e/pos-sales-docs-ui.spec.ts`, no
+  ejecutado en el lote; lo corre el root) y se corren los dirigidos. **Capturas no regeneradas.**
+
+---
+
 ## 6. Pedidos
 
 La pestaña **Pedidos** del POS permite facturar pedidos de venta existentes sin salir del
-mostrador.
+mostrador. Sigue mostrando **todos** los pedidos (de Ventas y del POS) y **«Cargar pedido»**;
+los pedidos y las cotizaciones **creados desde el POS** se gestionan en **«Pedidos y
+cotizaciones»** (§5.11).
 
 > **Una venta en espera no es un pedido.** La **venta en espera** (§5.10) es un **carrito
 > guardado** de la terminal: no es un documento, no tiene numeración y no aparece en **Ventas →
 > Documentos**. Un **pedido** sí es un documento de venta; cargarlo y facturarlo es la operación de
 > esta sección. La venta en espera no se factura desde «Pedidos»: se retoma desde **«En espera
-> (N)»** (§5.10).
+> (N)»** (§5.10). Un **pedido o una cotización creados desde el POS** sí son documentos: se listan,
+> imprimen y convierten en **«Pedidos y cotizaciones»** (§5.11) y aparecen en **Ventas →
+> Documentos**; desde esta pestaña también se puede **cargar** cualquier pedido.
 
 **Cargar un pedido**
 
@@ -1754,8 +2169,12 @@ mostrador.
 - Un pedido **cancelado** no se puede facturar.
 - Si el pedido tiene líneas con lote/serie, asigne los lotes/series antes de vender.
 - El pedido no se modifica desde el POS: el POS lo consume y emite la factura.
-- En esta versión el POS **no crea** pedidos ni cotizaciones; eso se hace en **Ventas →
-  Documentos**.
+- **Crear desde el POS (Incremento 2.2):** el POS **sí** crea pedidos y cotizaciones (modos
+  **«Pedido»** / **«Cotización»**), que se listan, convierten e imprimen en **«Pedidos y
+  cotizaciones»** (§5.11). **Cargar un pedido** desde esta pestaña y **«Convertir a venta»** desde
+  la lista comparten el mismo camino (cantidades pendientes, bloqueo de pedido ya facturado,
+  enlace `orderId`): la factura nace por el camino único `POST /pos` y mueve stock y asiento una
+  sola vez.
 
 ---
 
@@ -2584,8 +3003,8 @@ día. Es opcional y se configura por empresa.
 
 | Rol | Qué puede hacer | Qué NO puede hacer |
 |---|---|---|
-| **`CAJERO`** (nuevo en Fase 0; ampliado en 1.1, 1.3-a y 1.3-b; **sin cambios de permisos en 1.4, los habilitadores previos a Fase 2 ni el 2.1 de Fase 2**) | Operar el POS: vender, abrir/cerrar caja, consultar y cargar pedidos, ver/imprimir facturas y tickets, Corte X/Cierre Z, ver sus sesiones; **devolver el abono del cliente** (`incoming-payments:create`; en efectivo con caja abierta crea el `REFUND`; por transferencia no afecta el arqueo); **registrar movimientos de caja** (Ingreso/Egreso directo; Retiro/Entrega de turno con autorización de supervisor) y **elegir la cuenta de contrapartida** (`accounts:view`), **no** la cuenta de Caja (la pone el mapeo `INCOMING_PAYMENT / CASH`); **cobrar con pago parcial** y **QR** (referencia obligatoria; sin integración bancaria); **vender a crédito (fiado)** consultando el **panel de cupo** (`partners:view`) y, con política `block` y exceso, pedir la **autorización de excepción** a un supervisor; **crear el cliente mínimo** con **«+ Nuevo cliente»** (`pos:create`; sin `partners:create` y sin editar el maestro); **capturar descuento manual de línea dentro del tope** (`posLineDiscountMaxPct`; el automático no cuenta) y, si lo supera, pedir la **autorización de excepción** a un supervisor; abrir **Devolver / Acreditar** (NC parcial, con o sin **«Reingresar al stock»**) y **Anular**, que requieren autorización de un supervisor; **aparcar, retomar y descartar sus ventas en espera** en la terminal actual (`pos:create`; listar/ver con `pos:view`; descartar no es anulación fiscal y no requiere `pos:cancel`). Opera con la **configuración del terminal** (almacén, serie, formato) que administración haya definido; no la edita como parte de su operación. | No puede autorizar anulaciones, notas de crédito (incluida la **NC parcial**), **Retiros/Entregas de turno** ni **anulación de movimientos**; **no** autoriza **excepciones de crédito**, **descuentos manuales sobre el tope** ni **precios manuales** (no tiene `credit:override`, `discounts:authorize` ni `sales:price-override`, y tampoco `pos:supervisor`); no ve el arqueo ciego, ni el **Reporte de caja** (los filtros nuevos del reporte no agregan permisos), ni las **ventas en espera de otros cajeros** (solo las suyas de la terminal actual). Tampoco anula un **Reembolso de abono** (`REFUND`): no tiene botón y la API lo rechaza. El rol no concede `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel`, `sales-credit-notes:create`, `credit:override`, `discounts:authorize`, `sales:price-override` ni `partners:create`. Tampoco administra la configuración del POS. |
-| **`POS_SUPERVISOR`** (existente; sin cambios en 1.1, 1.2-a, 1.2-b, **1.4**, los habilitadores previos a Fase 2 ni el **2.1 de Fase 2**; **suma `credit:override` en 1.3-a** y **`discounts:authorize` + `sales:price-override` en 1.3-b**) | Autorizar operaciones sensibles del POS con **sus propias credenciales**: **anular facturas**, **notas de crédito** (incluida la **NC parcial** desde el POS, acción **Devolver / Acreditar**, con o sin reingreso de stock), devoluciones sin documento de origen (anclas manual/garantía), **Retiro y Entrega de turno** y **anulación de movimientos de caja** (salvo un `REFUND`, que no se anula); **autorizar excepciones de crédito (fiado)** con **motivo obligatorio** (`pos:supervisor` + **`credit:override`**); **autorizar descuentos manuales sobre el tope** con **motivo opcional** (`pos:supervisor` + **`discounts:authorize`**) y **precios manuales** con **motivo obligatorio** (`pos:supervisor` + **`sales:price-override`**); **ver el arqueo ciego** (esperado/desglose) y el **Reporte de caja** con todos sus filtros (permiso `pos:supervisor`); **ver, retomar y descartar las ventas en espera de otros cajeros de la misma terminal** (permiso `pos:supervisor`, toggle «Ver de otros cajeros»; ámbito terminal actual). **Toda excepción exige un autorizador supervisor** (`pos:supervisor` + el permiso específico; el admin `*:*` pasa); el `POS_SUPERVISOR` reúne ambos y es el autorizador que la operación espera. | No sustituye al administrador para la configuración del POS ni del terminal; para operar el POS completo (abrir/cerrar caja) necesita además `CAJERO` o el permiso `pos:edit`. Tampoco anula un **Reembolso de abono** (`REFUND`) desde caja. En tenants existentes, la **migración de datos de 1.4** le backfillea `credit:override`, `discounts:authorize` y `sales:price-override` si faltaban; en un tenant sin migrar, re-siembre o use un admin `*:*` (ver nota siguiente). |
+| **`CAJERO`** (nuevo en Fase 0; ampliado en 1.1, 1.3-a y 1.3-b; **sin cambios de permisos en 1.4, los habilitadores previos a Fase 2, el 2.1 ni el 2.2 de Fase 2**) | Operar el POS: vender, abrir/cerrar caja, consultar y cargar pedidos, ver/imprimir facturas y tickets, Corte X/Cierre Z, ver sus sesiones; **devolver el abono del cliente** (`incoming-payments:create`; en efectivo con caja abierta crea el `REFUND`; por transferencia no afecta el arqueo); **registrar movimientos de caja** (Ingreso/Egreso directo; Retiro/Entrega de turno con autorización de supervisor) y **elegir la cuenta de contrapartida** (`accounts:view`), **no** la cuenta de Caja (la pone el mapeo `INCOMING_PAYMENT / CASH`); **cobrar con pago parcial** y **QR** (referencia obligatoria; sin integración bancaria); **vender a crédito (fiado)** consultando el **panel de cupo** (`partners:view`) y, con política `block` y exceso, pedir la **autorización de excepción** a un supervisor; **crear el cliente mínimo** con **«+ Nuevo cliente»** (`pos:create`; sin `partners:create` y sin editar el maestro); **capturar descuento manual de línea dentro del tope** (`posLineDiscountMaxPct`; el automático no cuenta) y, si lo supera, pedir la **autorización de excepción** a un supervisor; abrir **Devolver / Acreditar** (NC parcial, con o sin **«Reingresar al stock»**) y **Anular**, que requieren autorización de un supervisor; **aparcar, retomar y descartar sus ventas en espera** en la terminal actual (`pos:create`; listar/ver con `pos:view`; descartar no es anulación fiscal y no requiere `pos:cancel`); **guardar pedidos y cotizaciones** desde el mostrador (modos **«Pedido»** / **«Cotización»**, con caja abierta y cliente obligatorio) y **listarlos, imprimirlos y convertirlos** en **«Pedidos y cotizaciones»** (`pos:create` para guardar/convertir; `pos:view` para listar/imprimir; **sin permiso nuevo y sin ganar permisos de Ventas**: no recibe `sales-quotations:*` y las pantallas de Ventas conservan su matriz). Opera con la **configuración del terminal** (almacén, serie, formato) que administración haya definido; no la edita como parte de su operación. | No puede autorizar anulaciones, notas de crédito (incluida la **NC parcial**), **Retiros/Entregas de turno** ni **anulación de movimientos**; **no** autoriza **excepciones de crédito**, **descuentos manuales sobre el tope** ni **precios manuales** (no tiene `credit:override`, `discounts:authorize` ni `sales:price-override`, y tampoco `pos:supervisor`); no ve el arqueo ciego, ni el **Reporte de caja** (los filtros nuevos del reporte no agregan permisos), ni las **ventas en espera de otros cajeros** (solo las suyas de la terminal actual). Tampoco anula un **Reembolso de abono** (`REFUND`): no tiene botón y la API lo rechaza. El rol no concede `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel`, `sales-credit-notes:create`, `credit:override`, `discounts:authorize`, `sales:price-override` ni `partners:create`. Tampoco administra la configuración del POS. |
+| **`POS_SUPERVISOR`** (existente; sin cambios en 1.1, 1.2-a, 1.2-b, **1.4**, los habilitadores previos a Fase 2, el **2.1** ni el **2.2 de Fase 2**; **suma `credit:override` en 1.3-a** y **`discounts:authorize` + `sales:price-override` en 1.3-b**) | Autorizar operaciones sensibles del POS con **sus propias credenciales**: **anular facturas**, **notas de crédito** (incluida la **NC parcial** desde el POS, acción **Devolver / Acreditar**, con o sin reingreso de stock), devoluciones sin documento de origen (anclas manual/garantía), **Retiro y Entrega de turno** y **anulación de movimientos de caja** (salvo un `REFUND`, que no se anula); **autorizar excepciones de crédito (fiado)** con **motivo obligatorio** (`pos:supervisor` + **`credit:override`**); **autorizar descuentos manuales sobre el tope** con **motivo opcional** (`pos:supervisor` + **`discounts:authorize`**) y **precios manuales** con **motivo obligatorio** (`pos:supervisor` + **`sales:price-override`**); **ver el arqueo ciego** (esperado/desglose) y el **Reporte de caja** con todos sus filtros (permiso `pos:supervisor`); **ver, retomar y descartar las ventas en espera de otros cajeros de la misma terminal** (permiso `pos:supervisor`, toggle «Ver de otros cajeros»; ámbito terminal actual). Esas **mismas autorizaciones** de descuento y precio valen al **guardar un pedido o una cotización** desde el POS y al **convertir a venta** (la excepción se revalida al convertir). **Toda excepción exige un autorizador supervisor** (`pos:supervisor` + el permiso específico; el admin `*:*` pasa); el `POS_SUPERVISOR` reúne ambos y es el autorizador que la operación espera. | No sustituye al administrador para la configuración del POS ni del terminal; para operar el POS completo (abrir/cerrar caja) necesita además `CAJERO` o el permiso `pos:edit`. Tampoco anula un **Reembolso de abono** (`REFUND`) desde caja. En tenants existentes, la **migración de datos de 1.4** le backfillea `credit:override`, `discounts:authorize` y `sales:price-override` si faltaban; en un tenant sin migrar, re-siembre o use un admin `*:*` (ver nota siguiente). |
 | **`ADMIN`** | Todo el sistema (`*:*`), incluida la configuración, la autorización y **`credit:override`**, **`discounts:authorize`** y **`sales:price-override`** (puede autorizar excepciones de crédito y precios manuales con motivo, y descuentos sobre el tope con motivo opcional). El comodín `*:*` **pasa la regla de supervisor** en todas las excepciones. | — |
 
 **Guía «quién puede qué» (operación → quién → cómo)**
@@ -2603,6 +3022,9 @@ día. Es opcional y se configura por empresa.
 | **Precio manual** | **Solo Supervisor** con `pos:supervisor` + `sales:price-override` (o admin `*:*`) | `pos:supervisor` + `sales:price-override` + **motivo obligatorio**; un vendedor con solo `sales:price-override` recibe **403**; el checkout pide credenciales salvo que el usuario tenga ambos |
 | **Aparcar, retomar y descartar una venta en espera** propia | **Cajero** (`CAJERO`) o quien opere el POS | `pos:create` (listar/ver: `pos:view`); aparcar exige **caja abierta** en la terminal; descartar **no** es anulación fiscal (**no** pide `pos:cancel`); sin permiso nuevo |
 | Ver, retomar o descartar **ventas en espera de otros cajeros** (misma terminal) | **Solo Supervisor** (`POS_SUPERVISOR`) o admin `*:*` | `pos:supervisor` + `pos:create`; toggle «Ver de otros cajeros» (ámbito terminal actual); una venta en espera no se ve desde otra terminal |
+| **Guardar un pedido o una cotización** desde el POS (modos **«Pedido»** / **«Cotización»**) | **Cajero** (`CAJERO`) o quien opere el POS | `pos:create` + **caja abierta** en la terminal + **cliente seleccionado**; crear **no** factura ni mueve stock/caja ni genera asiento; las excepciones de descuento/precio exigen el **autorizador supervisor** con `pos:supervisor` + `discounts:authorize` / `sales:price-override` (mismas reglas que la venta) |
+| **Listar, imprimir y convertir** pedidos y cotizaciones **originados en el POS** (`«Pedidos y cotizaciones»`) | **Cajero** (`CAJERO`) o quien opere el POS | `pos:view` para listar e imprimir; `pos:create` para convertir a pedido/venta; **sin permisos nuevos ni de Ventas**: los endpoints `/pos` hacen el listado, la impresión y `to-order`, y la carga del pedido usa `GET /sales-orders/:id` (`sales-orders:view`, que el `CAJERO` ya trae); la terminal activa acota la lista |
+| Convertir una **cotización** del POS en **pedido** o cargar un pedido POS al carrito | **Cajero** (`CAJERO`) o quien opere el POS | `pos:create` + **caja abierta**; **cotización → pedido** por el motor de Ventas (`to-order`, todo-o-nada); **pedido → venta** carga el pedido al carrito y cobra por el camino único `POST /pos` |
 | Configurar el **vencimiento de ventas en espera** (TTL) | Administrador o rol con `settings` en escritura | Ajustes → POS, sección **POS — Ventas en espera**: `posParkedSaleTtlMinutes` (default 1440; rango 5–10080) |
 | Ver el **arqueo ciego** y el **Reporte de caja** con sus filtros | **Supervisor** o admin | `pos:supervisor` (el `CAJERO` recibe 403) |
 | Configurar el **terminal** (almacén, serie de facturación, formato) | Administración del POS | Pantalla **Terminales POS**: crear exige `pos:create` y editar `pos:edit` (los mismos permisos del POS; **no hay un permiso nuevo**). El seed de `CAJERO` trae `pos:create/edit` para operar la caja, así que la separación «quién configura el terminal» es **de proceso/UI**, no de un permiso nuevo: no asigne esa tarea al cajero |
@@ -2707,6 +3129,24 @@ día. Es opcional y se configura por empresa.
 > cajeros»); una venta en espera no se ve ni se retoma desde otra terminal. El TTL se configura
 > con `settings:edit` (`posParkedSaleTtlMinutes`). `ADMIN` (`*:*`) conserva todo.
 >
+> **Novedades de roles del Incremento 2.2 de Fase 2 (pedido y cotización desde el POS).** **Los
+> permisos no cambian**: no hay permiso nuevo en el catálogo, el seed, el backfill ni la matriz;
+> `CAJERO`, `POS_SUPERVISOR` y el admin conservan `pos:create`/`pos:view`. **Guardar** un pedido
+> (`POST /pos/orders`) o una cotización (`POST /pos/quotations`) usa **`pos:create`** (con **caja
+> abierta** y **cliente seleccionado**); **listar e imprimir** (`GET /pos/sales-docs`,
+> `GET /pos/sales-docs/:type/:id/pdf`) usa **`pos:view`**; **convertir** (`POST
+> /pos/quotations/:id/to-order` y la carga del pedido al carrito) usa **`pos:create`**. **El cajero
+> no gana permisos de Ventas**: no se le concede `sales-quotations:*` ni escritura de
+> `sales-orders`, y las pantallas de Ventas siguen con sus permisos; los documentos POS se listan,
+> imprimen y convierten por los endpoints **`/pos`**. La **carga del pedido al carrito** usa
+> `GET /sales-orders/:id`, que exige `sales-orders:view` (el `CAJERO` del seed ya lo trae; un rol
+> armado solo con `pos:*` no cargará el pedido). Las **excepciones** del carrito (descuento manual
+> sobre el tope y precio manual) siguen exigiendo el **autorizador supervisor** (`pos:supervisor` +
+> `discounts:authorize` o `sales:price-override`; el admin `*:*` pasa) y la autorización se revalida
+> al convertir a venta. `CAJERO` sigue sin `pos:supervisor`, `credit:override`,
+> `discounts:authorize`, `sales:price-override`, `partners:create` ni `settings` en escritura.
+> Detalle operativo en §5.11.
+>
 > **Backfill y catálogo (1.4) — cómo verificar.** La migración de datos del 1.4 es **aditiva e
 > idempotente**: en cada tenant agrega a `POS_SUPERVISOR` (solo roles de sistema) las tres
 > autorizaciones si faltan, y a `CAJERO` `accounts:view`/`partners:view` si faltan; **no** toca
@@ -2750,7 +3190,7 @@ día. Es opcional y se configura por empresa.
    configuración es opcional.
 
 > **Límite declarado del RBAC actual (Fase 0, incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b, 1.4,
-> habilitadores previos a Fase 2 y 2.1 de Fase 2; la unión no se toca).**
+> habilitadores previos a Fase 2 y 2.1 y 2.2 de Fase 2; la unión no se toca).**
 > Los permisos efectivos son la **unión** del rol base legacy (`User.role`: `ADMIN` o `USER`) y
 > los roles de acceso. El default de `USER` conserva permisos como `sale-invoices:cancel`,
 > `sales-credit-notes:create`, `pos:delete` e `incoming-payments:create`; asignar `CAJERO` **no
@@ -2771,7 +3211,14 @@ día. Es opcional y se configura por empresa.
 > aparte). La **venta en espera** (2.1) **no agrega permiso**: aparcar, retomar y descartar usan
 > `pos:create`, y listar/ver `pos:view`; el **supervisor de la terminal** (`pos:supervisor` o
 > `*:*`) ve, retoma y descarta las de otros cajeros de la **misma terminal** (ámbito terminal
-> actual), y **descartar no requiere `pos:cancel`** (no es anulación fiscal). Ver capítulo 05.
+> actual), y **descartar no requiere `pos:cancel`** (no es anulación fiscal). El **pedido y la
+> cotización del POS** (2.2) tampoco agregan permiso: **guardar** y **convertir** usan
+> `pos:create` (con caja abierta y cliente seleccionado) y **listar e imprimir** `pos:view`; el
+> listado, la impresión y `to-order` van por `/pos` (sin permisos de Ventas), y la **carga del
+> pedido al carrito** usa `GET /sales-orders/:id` (`sales-orders:view`, que el `CAJERO` ya trae);
+> el cajero no gana `sales-quotations:*` ni escritura de Ventas y la matriz de Ventas no cambia.
+> Las excepciones de descuento/precio del pedido/cotización siguen exigiendo `pos:supervisor` + el
+> permiso específico. Ver capítulo 05.
 
 **Cómo autoriza un supervisor**
 
@@ -2780,7 +3227,8 @@ día. Es opcional y se configura por empresa.
   una excepción de crédito** (política `block` + exceso de cupo), al **autorizar un descuento
   manual sobre el tope** (§5.3) o al **cambiar un precio (supervisor)** (§5.3; el POS pide
   credenciales de supervisor salvo que el usuario que captura pueda autorizar por sí mismo, es
-  decir `pos:supervisor` + `sales:price-override`), el
+  decir `pos:supervisor` + `sales:price-override`), o al **guardar un pedido o una cotización**
+  con esas excepciones y al **convertir a venta** (§5.11), el
   POS abre el modal/bloque de autorización y pide **usuario y contraseña** de un supervisor (no
   las del cajero). El sistema valida en el backend que el usuario esté activo y tenga el permiso requerido
   (`pos:supervisor` y, para anular/NC, los permisos del documento: `sale-invoices:cancel` o
@@ -2803,9 +3251,10 @@ día. Es opcional y se configura por empresa.
 - El documento o movimiento queda atribuido al supervisor que autorizó y al cajero que operó; el
   motivo de la anulación/retiro/entrega y de la **excepción de crédito** queda guardado (esta
   última en `AuditLog` **`CREDIT_OVERRIDE`**). El descuento sobre el tope y el precio manual quedan
-  en `AuditLog` (`discountOverrides` / `priceOverrides`, dentro del evento `CREATE` de la venta)
-  con las líneas, el `%` manual o el par precio original → autorizado, el tope, el motivo y el
-  autorizador.
+  en `AuditLog` (`discountOverrides` / `priceOverrides`, dentro del evento `CREATE` de la venta, y
+  en el del **pedido** o la **cotización** creados desde el POS) con las líneas, el `%` manual o el
+  par precio original → autorizado, el tope, el motivo y el autorizador. La autorización no se
+  guarda en el documento: se revalida al convertir a venta.
 - Si el supervisor no tiene el permiso, el sistema responde «El usuario no tiene permisos de
   supervisor de caja» o el mensaje específico de la operación (por ejemplo «El supervisor no tiene
   permiso para generar notas de crédito», «El supervisor no tiene permiso para autorizar
@@ -2942,6 +3391,14 @@ día. Es opcional y se configura por empresa.
 | «La venta en espera no existe.» (404) / «No hay ventas en espera en esta terminal.» | La venta no existe o es de otra empresa, o es el estado vacío del ámbito actual. | Refresque la lista; si esperaba la de otro cajero, active «Ver de otros cajeros» (requiere `pos:supervisor`). |
 | «No tiene permiso para operar en esta terminal POS» (403) / «Terminal no encontrado» (404) | El usuario no está asignado a la terminal o la terminal no existe/es de otra empresa. | Asigne la terminal (**TERMINALES POS ASIGNADAS**) y verifique que exista y sea de la empresa. |
 | «La venta en espera debe tener al menos un artículo.» / «La venta en espera no puede superar los 200 artículos.» / «La nota de la venta en espera no puede superar los 120 caracteres.» (400) y demás validaciones de línea/cliente/total | Solicitud inválida al aparcar (por API o desde el modal). | Corrija el carrito, la nota o el cliente; literales completos en §5.10. |
+| No aparece **«Guardar pedido» / «Guardar cotización»** o está deshabilitado | Carrito vacío, sin caja abierta, sin cliente seleccionado, operación en curso o falta `pos:create`. | Agregue artículos, abra caja (§3), seleccione un cliente y revise el rol; lea el tooltip (§5.11). |
+| «Abre la caja para guardar un pedido.» / «Abre la caja para guardar una cotización.» (409) / «Abre la caja para convertir la cotización en pedido.» (409) | No hay caja abierta en la terminal al guardar un pedido/cotización o al convertir la cotización en pedido. | Abra caja (§3); la caja no es necesaria para listar, imprimir ni convertir un pedido a venta (sí para cobrarlo). |
+| «La validez de la cotización no puede ser anterior a la fecha de la cotización.» (400) | La **Válida hasta** es anterior a la fecha de la cotización. | Corrija la fecha o déjela vacía (§5.11). |
+| «La cotización está anulada y no se puede convertir en pedido.» / «La cotización está cerrada y no se puede convertir en pedido.» / «La cotización ya fue convertida en pedido.» / «La cotización no tiene artículos para convertir en pedido.» (409) | La cotización no es convertible (anulada, cerrada, ya convertida o sin líneas). En la lista el botón se deshabilita con su tooltip. | No la convierta de nuevo; si necesita otro pedido, créelo desde el POS o en Ventas (§5.11). |
+| «La cotización no es una cotización del POS de esta terminal.» (404) / «El documento no es un documento del POS de esta terminal.» (404) | Se intentó convertir o imprimir un documento que no nació en el POS de la terminal activa. | Use solo documentos de **«Pedidos y cotizaciones»** de la terminal activa; para los demás, Ventas (§5.11). |
+| «No hay pedidos ni cotizaciones del POS en esta terminal.» / «No se pudieron cargar los pedidos y las cotizaciones.» | Estado vacío (no es error) o fallo de carga de la lista. | Guarde un documento desde el POS o cambie de terminal; si falló la carga, pulse **Reintentar** (§5.11). |
+| «No se pudo guardar el pedido.» / «No se pudo guardar la cotización.» / «No se pudo convertir la cotización en pedido.» / «No se pudo convertir el documento en venta.» / «No se pudo generar el PDF del documento» | Fallback del POS si el backend no envía mensaje, o fallo de la generación del PDF. | Reintente; al guardar, el modal queda abierto y el carrito se conserva; si persiste, revise la conexión/sesión (§5.11). |
+| «No se puede facturar un pedido cancelado» (400) / «Stock disponible insuficiente para \"<artículo>\": disponible X, solicitado Y» / «Cantidad excede lo disponible» (400) | Se intentó cobrar un pedido cancelado, o la conversión cotización → pedido no tiene stock/cantidad suficiente. | No facture un pedido cancelado; reponga stock o ajuste la cantidad (§5.11). |
 
 ---
 
@@ -2955,11 +3412,14 @@ día. Es opcional y se configura por empresa.
    `AuditLog` (líneas, `%`/tope, precio original → autorizado, motivo y autorizador): si hay una
    diferencia o un reclamo, el supervisor puede revisar quién autorizó y por qué; el descuento y el
    precio cambian el total y por tanto lo cobrado, no el arqueo por sí mismos.
-2. **Ventas en espera:** abra **«En espera (N)»** y revise las ventas en espera de la terminal.
-   Las que no se van a cobrar, **descártelas**; las que se retomarán, déjelas para cuando vuelva a
-   abrir (si no vencen). **No se suman** al arqueo, al esperado, a las ventas del turno ni al
-   reporte, y **cerrar caja no las borra**; el cierre no cambia por ellas. Si retoma y completa una
-   venta, recién entonces se registra como cualquier venta del POS (§5.10, cap. 10 §5.3).
+2. **Ventas en espera y pedidos/cotizaciones del POS:** abra **«En espera (N)»** y revise las ventas
+   en espera de la terminal. Las que no se van a cobrar, **descártelas**; las que se retomarán,
+   déjelas para cuando vuelva a abrir (si no vencen). **No se suman** al arqueo, al esperado, a las
+   ventas del turno ni al reporte, y **cerrar caja no las borra**; el cierre no cambia por ellas. Si
+   retoma y completa una venta, recién entonces se registra como cualquier venta del POS (§5.10,
+   cap. 10 §5.3). Los **pedidos y cotizaciones del POS** (§5.11) tampoco se suman al arqueo ni al
+   reporte y no se borran al cerrar; revise en **«Pedidos y cotizaciones»** los que quedaron
+   pendientes de convertir a venta (el cobro y la factura se registran al convertirlos y cobrarlos).
 3. **Movimientos de caja:** confirme que todos los **ingresos, egresos, retiros y entregas de
    turno** del turno estén registrados, con su motivo y (si corresponde) su cuenta de
    contrapartida y autorización. Revise también los **reembolsos de abono** (`REFUND`): los crea
@@ -3003,11 +3463,12 @@ día. Es opcional y se configura por empresa.
 ## 15. Lo que todavía no está (Fase 2 y límites declarados)
 
 Con el **Incremento 1.4** queda **cerrada la Fase 1** del POS genérico estándar y la **Fase 2 está
-en curso**: el **Incremento 2.1 «Venta en espera»** ya está implementado (§5.10). Para evitar
+en curso**: los **Incrementos 2.1 «Venta en espera»** (§5.10) y **2.2 «Pedido y cotización desde
+el POS»** (§5.11) ya están implementados. Para evitar
 expectativas equivocadas, esto **no** está disponible en la versión actual (Fase 0, incrementos
 1.1 «caja completa», 1.2-a «post-venta financiera», 1.2-b «post-venta física y reembolsos»,
 1.3-a «cobro con pago parcial, crédito/fiado y QR», 1.3-b «cliente y descuentos», 1.4
-«terminal, roles y reportes» y 2.1 «venta en espera»):
+«terminal, roles y reportes», 2.1 «venta en espera» y 2.2 «pedido y cotización desde el POS»):
 
 | Capacidad | Estado / alternativa |
 |---|---|
@@ -3034,7 +3495,7 @@ expectativas equivocadas, esto **no** está disponible en la versión actual (Fa
 | **Autoautorización de excepciones sin supervisor** (crédito, descuento sobre el tope o precio manual) | No: toda excepción exige un **autorizador supervisor** (`pos:supervisor` + el permiso específico; admin `*:*` pasa). Un vendedor con solo el permiso específico (p. ej. `USER` con `discounts:authorize` en la matriz legacy) recibe **403** y debe pedir credenciales de supervisor (§12) |
 | **Migración destructiva** | No: en 1.3-a/1.3-b no hubo migración; en 1.4 las migraciones son **aditivas** (columnas opcionales de configuración del terminal y backfill de permisos de roles de sistema), sin tocar documentos históricos ni roles ajenos |
 | **E2E UI nuevo** en 1.3-a, 1.3-b y 1.4 | No: la cobertura de UI de estos incrementos es Karma; no se agrega un E2E de interfaz nuevo en estos lotes |
-| **E2E UI de Fase 2 completo** | No: en 2.1 se agrega un spec Playwright nuevo (`e2e/pos-parked-sales-ui.spec.ts`; no ejecutado en el lote, lo corre el root) y se corren los dirigidos; los gates completos (backend `test:e2e`, `e2e:functional` y `e2e:mobile`) al cierre de Fase 2. **Capturas no regeneradas** |
+| **E2E UI de Fase 2 completo** | No: en 2.1 se agrega un spec Playwright nuevo (`e2e/pos-parked-sales-ui.spec.ts`) y en 2.2 otro (`e2e/pos-sales-docs-ui.spec.ts`); no ejecutados en los lotes, los corre el root, y se corren los dirigidos; los gates completos (backend `test:e2e`, `e2e:functional` y `e2e:mobile`) al cierre de Fase 2. **Capturas no regeneradas** |
 | **Impresora física / ESC/POS + cajón** | Fase 2: la impresión es **PDF** desde el navegador, con formato **Rollo** o **Carta** por terminal |
 | **Offline** | Fase 2 |
 | **Venta en espera** | **Implementada en el Incremento 2.1 de Fase 2** (§5.10): aparcar, retomar y descartar carritos con TTL configurable (`posParkedSaleTtlMinutes`); **sin factura, stock, caja, numeración ni asiento** hasta completar la venta. Límites en §5.10 |
@@ -3044,7 +3505,12 @@ expectativas equivocadas, esto **no** está disponible en la versión actual (Fa
 | **QR bancario / pasarela** | Fase 2: el QR se registra con referencia y conciliación manual |
 | **E-facturación** | Fuera de v1 |
 | **Verticales** (restaurante/mesas, talleres, delivery) | Fase 2 / fuera de v1 |
-| **Crear pedidos o cotizaciones desde el POS** | No: el POS consume pedidos y emite FVE/FRV; los pedidos y cotizaciones se crean en **Ventas → Documentos** |
+| **Pedido y cotización desde el POS** | **Implementado en el Incremento 2.2 de Fase 2** (§5.11): modos **«Vender» / «Pedido» / «Cotización»**, guardar con nota y validez, lista **«Pedidos y cotizaciones»**, convertir a pedido/venta e imprimir; **sin factura, stock, caja, numeración de factura ni asiento** hasta convertir a venta. Límites en §5.11 |
+| **Cobro o anticipo en el pedido o la cotización del POS** | **No en 2.2** (límite declarado): el pedido y la cotización no registran pagos ni consumen abono; el cobro (total o parcial, con crédito o abono) es al **convertir a venta** en el POS |
+| **Edición del pedido o la cotización desde el POS, conversión parcial desde el POS y vencimiento bloqueante** | **No en 2.2** (límites declarados): el pedido se edita en **Ventas** (o se ajusta en el carrito al convertirlo); `to-order` convierte **todas** las líneas en **un** pedido; la **validez** de la cotización es **informativa** (no bloquea; el motor re-precio) |
+| **Lista del POS con filtros/búsqueda/polling, edición del carrito desde la lista o impresión ESC/POS** | **No en 2.2** (límites declarados): la lista es de la **terminal activa** y de los documentos POS recientes (20 por defecto, máx. 50), sin filtros ni polling; la impresión es **PDF** (formato de Ventas) |
+| **Cambios de RBAC de Ventas o permisos nuevos por 2.2** | **No**: `pos:create`/`pos:view` cubren guardar, listar, imprimir y convertir; el cajero **no gana** permisos de Ventas (`sales-quotations:*` ni escritura de `sales-orders`) y la matriz/pantallas de Ventas no cambian. La carga del pedido al carrito usa `GET /sales-orders/:id` (`sales-orders:view`, que el `CAJERO` ya trae) |
+| **Vínculo del pedido POS con la factura** | **Sí**: la factura enlaza `orderId`/`orderItemId` y actualiza el progreso del pedido (`invoiceStatus`, `deliveredQty`/`invoicedQty`, `openQty`); no hay un segundo asiento ni doble stock |
 
 **Lo que sí existe hoy además de lo descrito:** el POS permite **cobrar en partes** (**pago
 parcial**), **vender a crédito (fiado)** a un cliente identificado y activo con **cupo** y
@@ -3085,8 +3551,12 @@ habilitadores. La **Fase 1** queda **cerrada**; la **Fase 2 está en curso** con
 2.1 «Venta en espera»** implementado: **aparcar, retomar y descartar** el carrito (con nota y
 vencimiento configurable, `posParkedSaleTtlMinutes`), **sin crear factura, stock, caja ni
 asiento** hasta completar la venta; la venta retomada se registra como cualquier venta del POS
-(§5.10). El resto de la Fase 2 (pedido/cotización desde el POS, propinas, ESC/POS, lealtad,
-delivery, multi-moneda, QR bancario, offline y verticales) sigue planificado.
+(§5.10). Con el **Incremento 2.2 «Pedido y cotización desde el POS»** el cajero **guarda un pedido
+o una cotización** (modos **«Pedido» / «Cotización»**, con nota y validez), los **lista, imprime y
+convierte** en **«Pedidos y cotizaciones»**, y la **factura** nace al convertir a venta por el
+camino único `POST /pos`; crear el pedido/cotización **no crea factura, stock, caja ni asiento**
+(§5.11). El resto de la Fase 2 (propinas, ESC/POS, lealtad, delivery, multi-moneda, QR bancario,
+offline y verticales) sigue planificado.
 
 > El detalle de la Fase 1 y de la Fase 2 está en
 > [`docs/plans/plan-pos-estandar.md`](../plans/plan-pos-estandar.md) y
@@ -3099,14 +3569,15 @@ delivery, multi-moneda, QR bancario, offline y verticales) sigue planificado.
 
 - **Guía rápida del cajero:** [`docs/guides/guia-cajero-pos.md`](../guides/guia-cajero-pos.md).
 - **Venta en espera (Incremento 2.1 de Fase 2):** [§5.10](#510-venta-en-espera-aparcar-retomar-y-descartar) de este capítulo y [cap. 10 §5.3](10-tesoreria.md#53-venta-en-espera-y-cierre-de-caja).
+- **Pedido y cotización desde el POS (Incremento 2.2 de Fase 2):** [§5.11](#511-pedidos-y-cotizaciones-desde-el-pos) de este capítulo, [cap. 06 §3](06-ventas.md#3-cotizaciones), [cap. 06 §4](06-ventas.md#4-pedidos-de-venta) y [cap. 10 §5.4](10-tesoreria.md#54-pedidos-y-cotizaciones-del-pos-no-mueven-la-caja).
 - **Ventas (facturas, FRV, anulación, NC, devoluciones, cobros):** [capítulo 06](06-ventas.md).
 - **Tesorería (cobros, pagos, bancos, tasa del día):** [capítulo 10](10-tesoreria.md).
 - **Usuarios, roles y permisos:** [capítulo 05](05-usuarios-roles-permisos.md).
 - **Parametrización de cuentas (qué cuenta usa el POS y dónde se configura):** [`guia-parametrizacion-cuentas.md`](../guides/guia-parametrizacion-cuentas.md) §3.
-- **Asientos contables (movimientos de caja, Reembolso de abono, NC parcial —que reutiliza el asiento de NC—, crédito/pago parcial/QR, descuento manual/precio manual autorizado, terminal con almacén/serie/formato, habilitadores previos a Fase 2 y venta en espera —sin cambio de asiento—):** [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §12, §13, §14, §15, §16 y §2.
-- **Flujos de documentos (los movimientos de caja y el `REFUND` no son documentos comerciales; la venta en espera no es un documento: la factura nace al retomar y completar; cambio asistido = NC + venta nueva; crédito/pago parcial/QR = venta + cobros; alta rápida = socio en el maestro; descuento/precio = la misma venta; terminal = solo almacén del kardex y numeración de la serie configurada):** [`FLUJOS_DOCUMENTOS.md`](../guides/FLUJOS_DOCUMENTOS.md).
-- **Plan del POS genérico estándar (Fase 0 e incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b y 1.4; habilitadores previos a Fase 2; Fase 2 con 2.1 implementado):** [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md) y [`plan-pos-fase2.md`](../plans/plan-pos-fase2.md).
-- **Centro de ayuda de la aplicación:** temas del POS `pos-intro`, `pos-checkout`, `pos-customers`, `pos-discounts`, `pos-post-sale`, `pos-parked-sales` («Venta en espera»), `pos-sessions-terminals`, `pos-cash-movements`, `pos-blind-count`, `pos-cash-report` y `pos-roles` («Roles y permisos del POS (quién puede qué)»), más el tema de Ajustes `pos-settings` («POS: cuentas contables y autorizaciones», que incluye el vencimiento de ventas en espera); la ayuda de terminales resume la precedencia y las validaciones, y la del reporte los filtros y su límite (sin drill-down).
+- **Asientos contables (movimientos de caja, Reembolso de abono, NC parcial —que reutiliza el asiento de NC—, crédito/pago parcial/QR, descuento manual/precio manual autorizado, terminal con almacén/serie/formato, habilitadores previos a Fase 2, venta en espera y pedido/cotización —sin cambio de asiento—):** [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §12, §13, §14, §15, §16, §17 y §2.
+- **Flujos de documentos (los movimientos de caja y el `REFUND` no son documentos comerciales; la venta en espera no es un documento: la factura nace al retomar y completar; el pedido y la cotización del POS son documentos de Ventas: la factura nace al convertir a venta por `POST /pos` con `orderId`/`orderItemId`; cambio asistido = NC + venta nueva; crédito/pago parcial/QR = venta + cobros; alta rápida = socio en el maestro; descuento/precio = la misma venta; terminal = solo almacén del kardex y numeración de la serie configurada):** [`FLUJOS_DOCUMENTOS.md`](../guides/FLUJOS_DOCUMENTOS.md).
+- **Plan del POS genérico estándar (Fase 0 e incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b y 1.4; habilitadores previos a Fase 2; Fase 2 con 2.1 y 2.2 implementados):** [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md) y [`plan-pos-fase2.md`](../plans/plan-pos-fase2.md).
+- **Centro de ayuda de la aplicación:** temas del POS `pos-intro`, `pos-checkout`, `pos-customers`, `pos-discounts`, `pos-post-sale`, `pos-parked-sales` («Venta en espera»), `pos-sales-docs` («Pedidos y cotizaciones desde el POS»), `pos-sessions-terminals`, `pos-cash-movements`, `pos-blind-count`, `pos-cash-report` y `pos-roles` («Roles y permisos del POS (quién puede qué)»), más el tema de Ajustes `pos-settings` («POS: cuentas contables y autorizaciones», que incluye el vencimiento de ventas en espera y la ayuda de pedido/cotización); la ayuda de terminales resume la precedencia y las validaciones, y la del reporte los filtros y su límite (sin drill-down).
 
 ---
 
