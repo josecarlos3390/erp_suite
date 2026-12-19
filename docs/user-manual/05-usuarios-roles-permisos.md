@@ -111,6 +111,12 @@ Los roles de sistema **no se pueden renombrar ni borrar**; **sí se editan sus p
 | Convertir una **cotización** del POS en **pedido** o cargar un pedido POS al carrito | **Cajero** (`CAJERO`) o quien opere el POS | `pos:create` + **caja abierta**; **cotización → pedido** por el motor de Ventas (`to-order`, todo-o-nada); **pedido → venta** carga el pedido al carrito y cobra por el camino único `POST /pos`; la lista/acceso es de la **terminal activa** |
 | Configurar el **vencimiento de ventas en espera** (`posParkedSaleTtlMinutes`, 5–10080 min; default 1440 = 24 h) | Administrador o rol con `settings` en escritura | Ajustes → POS, sección **POS — Ventas en espera** (`settings:edit`) |
 | Configurar **Ajustes POS** (arqueo ciego, ventas menores, QR, crédito, tope de descuento, vencimiento de ventas en espera) | Administrador o rol con `settings` en escritura | Parametrización (`settings:edit`) |
+| **Ver la contingencia offline** (configuración, catálogo cacheado, cola local y ventas de contingencia) | **Cajero** (`CAJERO`) o quien opere el POS; administración | `pos:view`: `GET /pos/offline/config`, `GET /pos/offline/bootstrap`, `GET /pos/offline/sales`; páginas **Contingencia offline** (`/pos-offline`) y **POS · Contingencia offline** (`/pos-contingency`). **Sin permiso nuevo** (cap. 13 §5.17) |
+| **Configurar la contingencia offline** (habilitar, cliente de contingencia, tope por venta, máximo de ventas pendientes, antigüedad máxima, tarjeta/transferencia) | Administración del POS | `pos:edit` en **Contingencia offline** (`/pos-offline`): `PATCH /pos/offline/config` (audita `POS_OFFLINE_CONFIG`); ver con `pos:view`. La separación es de proceso/UI; no hay permiso nuevo (cap. 13 §5.17) |
+| **Vender en contingencia y sincronizar la cola** | **Cajero** (`CAJERO`) o quien opere el POS | `pos:create` + terminal asignada al actor para el `terminalId` del sync (`POST /pos/offline/sync`, lotes de 1 a 50). En el POS exige **caja abierta** y **catálogo** cacheado (cap. 13 §5.17, guía del cajero §4.14) |
+| **Aceptar el precio de contingencia** (snapshot) en `PRICE_CHANGED`/`TAX_CHANGED` | **Solo Supervisor** con `pos:supervisor` + `sales:price-override` (o admin `*:*`) | `acceptSnapshotPrice: true` + `supervisor` en `POST /pos/offline/sync`; emite al precio/tasa del snapshot (`priceOverride`, motivo `Contingencia <offlineCode>`). Sin `sales:price-override` → `SUPERVISOR_FORBIDDEN`; sin credenciales → `SUPERVISOR_REQUIRED`; inválidas → `SUPERVISOR_INVALID`. Un cajero o un usuario con solo `sales:price-override` no autoriza |
+| **Reasignar a la caja abierta** una venta `SESSION_CLOSED` / **descartar** una venta en conflicto | **Solo Supervisor** con `pos:supervisor` (o admin `*:*`), y **motivo** en el descarte | Reasignar: `sessionId` destino + `reassignSession: true` + `supervisor` en `POST /pos/offline/sync`. Descartar: `POST /pos/offline/sales/discard` con motivo (1..200) y `supervisor`; la venta queda `DISCARDED` (sin factura) y se audita `POS_OFFLINE_DISCARD` |
+| Ver la **auditoría de contingencia** (`POS_OFFLINE_CONFIG`, `POS_OFFLINE_SYNC`, `POS_OFFLINE_DISCARD`) | Supervisor o administrador con acceso a auditoría | `audit-logs` en **Administración → Acceso → Logs de auditoría** |
 
 > **Regla de excepciones del POS (habilitadores previos a Fase 2): solo autoriza un supervisor.**
 > Toda excepción de la venta POS —**crédito sobre el cupo** (`credit:override`), **descuento manual
@@ -507,6 +513,41 @@ Muestra la **matriz de la configuración legacy de permisos**: una pestaña por 
 > en la [guía de cobro multi-moneda](../guides/guia-multimoneda-pos.md) y en
 > [cap. 13 §12](13-pos.md#12-roles-cajero-pos_supervisor-y-administrador).
 
+> **Contingencia offline (Incremento 2.9 de Fase 2).** **No hay permiso ni rol nuevos** ni cambios
+> de catálogo, seed, backfill ni matriz: la contingencia reutiliza los permisos del POS. **Ver** la
+> configuración, el catálogo cacheado, la cola local y las ventas de contingencia usa **`pos:view`**
+> (`GET /pos/offline/config`, `GET /pos/offline/bootstrap`, `GET /pos/offline/sales`; páginas
+> **Contingencia offline** `/pos-offline` y **POS · Contingencia offline** `/pos-contingency`);
+> **configurar** la contingencia (habilitar, cliente de contingencia —socio activo CLIENT/BOTH,
+> obligatorio para habilitar—, tope por venta `maxOfflineSaleAmount`, máximo de ventas pendientes
+> `maxPendingSales` 1..500, antigüedad máxima `maxOfflineAgeHours` 0..720, tarjeta
+> `allowCard`/transferencia `allowTransfer`) usa **`pos:edit`** (`PATCH /pos/offline/config`, con
+> `AuditLog` **`POS_OFFLINE_CONFIG`** `UPDATE`; sin cambios no audita); **vender en contingencia** y
+> **sincronizar** la cola (`POST /pos/offline/sync`, lotes de 1 a 50, con el `terminalId` asignado
+> al actor) usan **`pos:create`**; **descartar** (`POST /pos/offline/sales/discard`) usa
+> **`pos:create`** + supervisor. Las resoluciones que cambian la venta exigen **supervisor**:
+> **aceptar el snapshot** (`acceptSnapshotPrice`) pide **`pos:supervisor` +
+> `sales:price-override`**; **reasignar** (`reassignSession`) y **descartar** piden
+> **`pos:supervisor`** (o admin `*:*`). La página `/pos-offline` (configuración, catálogo y cola)
+> es de **administración** (el seed del `CAJERO` trae `pos:edit` para operar la caja, pero no debe
+> usarlo para configurar la contingencia; la separación es de proceso/UI, no de un permiso nuevo);
+> `/pos-contingency` es la operación de contingencia (cajero). El **`CAJERO`** conserva sus
+> permisos y **no gana** `pos:supervisor`, `sales:price-override`, `credit:override`,
+> `discounts:authorize`, `exchange-rates:*`, `partners:create` ni `settings` en escritura; el
+> **`POS_SUPERVISOR`** no cambia (conserva `pos:supervisor` + `sales:price-override` para aceptar
+> el snapshot y `pos:supervisor` para reasignar/descartar; el Reporte de caja y el arqueo ciego
+> siguen con `pos:supervisor`). Las auditorías **`POS_OFFLINE_CONFIG`** (configuración),
+> **`POS_OFFLINE_SYNC`** (ventas sincronizadas; `changes.after` con `offlineCode`, `clientUuid`,
+> `invoiceId`, `invoiceCode`, `total`, `soldAt`, `terminalId`, `sessionId`,
+> `acceptedSnapshotPrice`, `reassignedSession`, `authorizedById`) y **`POS_OFFLINE_DISCARD`**
+> (descarte; motivo y autorizador) se consultan con **`audit-logs`**. La **página de contingencia
+> no requiere API al montar** si ya hay estado de contingencia; el POS solo muestra el botón
+> **«Contingencia»** y el indicador de conexión con `enabled = true` y cliente configurado (con
+> `enabled = false` el POS queda igual que en 2.7). Detalle operativo en
+> [cap. 13 §5.17](13-pos.md#517-contingencia-offline-incremento-29-de-fase-2), en la
+> [guía de contingencia offline](../guides/guia-offline-pos.md) y en la
+> [guía del cajero §4.14](../guides/guia-cajero-pos.md#414-vender-sin-conexión-contingencia).
+
 ---
 
 ## 3. Asignación de sucursal y alcance del usuario
@@ -621,3 +662,12 @@ Hay **dos niveles de acceso distintos**:
 | El POS avisa `Tasa del día pendiente para USD: solo se cobra en moneda local.` o el pago en divisa responde **400** `No existe el tipo de cambio del día entre BOB y USD. Regístrelo en Configuración > Tipos de Cambio antes de realizar operaciones.` — falta la tasa del par `USD → BOB` para hoy (`TODAY`) o no hay ninguna con fecha `≤` hoy (`LATEST`); **no es un permiso** y el POS sigue operando en moneda local | Cargue la tasa en **Tesorería → Tipos de cambio** (`exchange-rates:create`) o pídala al responsable de tasas; mientras tanto cobre en **Bs** (cap. 13 §5.16, cap. 10 §5.9). |
 | No se encuentra la **auditoría** del cambio de monedas — la configuración de monedas deja **`POS_CURRENCY_CONFIG`** (`UPDATE` con `before`/`after`) y se consulta con **`audit-logs`** en **Administración → Acceso → Logs de auditoría**; los cambios de tasas están en la auditoría del módulo de tipos de cambio | Busque el evento `POS_CURRENCY_CONFIG` con `audit-logs`; asigne `audit-logs` si el usuario no lo tiene (cap. 13 §5.16). |
 | No se encuentra la **auditoría de delivery** (`POS_DELIVERY`, `POS_DELIVERY_CONFIG`) — se consulta con `audit-logs` en **Administración → Acceso → Logs de auditoría**; `POS_DELIVERY` registra el alta y cada transición (con `from`/`to`, repartidor, factura, motivo y `attempts`) y `POS_DELIVERY_CONFIG` el guardado de la configuración | Busque el evento por su tipo; la anulación de la factura prepago deja además la auditoría de la anulación (cap. 13 §5.15). |
+| No aparece el botón **«Contingencia»** ni el indicador de conexión en el POS — La contingencia está apagada (`enabled = false` o sin fila) o falta el cliente de contingencia; **no es un permiso** | Pida a administración que la active y configure en **Contingencia offline** (`/pos-offline`, `pos:edit`); con la contingencia apagada el POS queda igual que siempre (cap. 13 §5.17). |
+| Un cajero **no puede configurar la contingencia** (página **Contingencia offline**, `/pos-offline`) — La configuración exige `pos:edit` y es tarea de administración (el seed del `CAJERO` lo trae para operar la caja, pero no debe usarlo para configurar la contingencia; no es un permiso nuevo) | Configure la contingencia desde administración; el cajero opera con `pos:view`/`pos:create` (cap. 13 §5.17). |
+| Un cajero **no puede sincronizar** la cola y recibe **403** `No tiene permiso para vender en esta terminal POS.` — El `terminalId` del sync no está asignado al usuario (o no tiene `pos:create`) | Asigne la terminal en **TERMINALES POS ASIGNADAS** y un rol con `pos:create` (el `CAJERO` lo trae); el sync exige la terminal del actor (cap. 13 §5.17). |
+| Un cajero **no puede aceptar el precio de contingencia**, reasignar ni descartar — Esas acciones exigen **supervisor**: aceptar el snapshot pide `pos:supervisor` + `sales:price-override`; reasignar y descartar piden `pos:supervisor` (o admin `*:*`). `CAJERO` no autoriza | Llame a un `POS_SUPERVISOR` (que reúne `pos:supervisor` + `sales:price-override`) o a un admin `*:*`; el modal pedirá sus credenciales (cap. 13 §5.17). |
+| Un **supervisor** no puede aceptar el precio de contingencia (`SUPERVISOR_FORBIDDEN`; `El supervisor no tiene permiso para autorizar precios manuales (sales:price-override).`) — Su rol no tiene `sales:price-override`, o el usuario con ese permiso no tiene `pos:supervisor` | Verifique en **Roles** que el supervisor tenga `pos:supervisor` y `sales:price-override` (o use un admin `*:*`); un vendedor con solo `sales:price-override` no autoriza ni reasigna ni descarta (cap. 13 §5.17, cap. 05 §2). |
+| **`SUPERVISOR_REQUIRED`** (`Aceptar el precio de contingencia requiere autorización de supervisor.` / `Reasignar la sesión de caja requiere autorización de supervisor.`) o **`SUPERVISOR_INVALID`** (`Credenciales del supervisor inválidas`) al resolver un conflicto — Faltan credenciales de supervisor o son inválidas/inactivas | Escriba **Usuario del supervisor** y **Contraseña** en el modal; el error se muestra en el modal y no se cierra la venta; reintente (cap. 13 §5.17). |
+| No se puede **cerrar caja** y aparece `Hay N ventas de contingencia pendientes de sincronizar en esta terminal; sincronízalas antes de cerrar la caja.` — La terminal tiene cola local de contingencia pendiente en este navegador; el cierre se bloquea (no es un permiso) | Sincronice la cola y resuelva los conflictos (o descarte con supervisor); el cierre se habilita con la cola vacía (cap. 13 §5.17, cap. 10 §5.10). |
+| Un cajero ve ventas de contingencia en conflicto y no sabe por qué no se emiten — Los conflictos (`PRICE_CHANGED`, `TAX_CHANGED`, `STOCK_INSUFFICIENT`, `SESSION_CLOSED`, `ITEM_UNAVAILABLE`, `LIMIT_EXCEEDED`, `EXPIRED`, `TOTALS_MISMATCH`, `PAYMENT_MISMATCH`, `INVALID_SOLD_AT`, `INVALID_OFFLINE_CODE`, `OFFLINE_CODE_DUPLICATED`, `DISCARDED`) no abortan el lote y requieren resolución; `ERROR`/red dejan la venta pendiente | Revise la tabla de conflictos de la [guía de contingencia offline](../guides/guia-offline-pos.md) §9: reintentar tras reponer stock, aceptar el snapshot (supervisor + `sales:price-override`), reasignar la caja abierta (supervisor) o descartar con supervisor y motivo; el `ERROR`/red se reintenta (cap. 13 §5.17). |
+| No se encuentra la **auditoría de contingencia** (`POS_OFFLINE_CONFIG`, `POS_OFFLINE_SYNC`, `POS_OFFLINE_DISCARD`) — Se consulta con `audit-logs` en **Administración → Acceso → Logs de auditoría**: la configuración (`POS_OFFLINE_CONFIG`), cada venta sincronizada (`POS_OFFLINE_SYNC`) y cada descarte (`POS_OFFLINE_DISCARD`); `POS_OFFLINE_SYNC` guarda en `changes.after` `offlineCode`, `clientUuid`, factura, total, `acceptedSnapshotPrice`, `reassignedSession` y `authorizedById` | Busque el evento por su tipo; asigne `audit-logs` si el usuario no lo tiene (cap. 13 §5.17). |

@@ -2,7 +2,7 @@
 
 > **Estado:** **aprobado por el usuario el 2026-12-17** («vamos con tu sugerencia»), con el orden de
 > incrementos pedido («todas las funcionalidades, con un orden para ver por cuál empezar»).
-> **Habilitadores 2.0 implementados** (T1188, 2026-12-17: mapeos contables explícitos, excepciones solo supervisor, restore drill y este plan). **Incremento 2.1 «Venta en espera» implementado** (T1189, 2026-12-17; backend `7f67ec70` (origin = deploy; `7075358a` feat, `428ea186` test, `7f67ec70` CHANGELOG 102), frontend `4f40be4e`). **Incremento 2.2 «Pedido y cotización desde el POS» implementado** (T1190, 2026-12-17; backend `3e88ff18`, frontend `df0d0165`). **Incremento 2.3 «Propinas» implementado** (T1191, 2026-12-18; backend `3ee80448`, frontend `d5e580d4`). **Incremento 2.4 «Impresión y cajón» implementado** (T1192, 2026-12-18; backend `4d431254`, frontend `11a29979`). **Incremento 2.5 «Lealtad, cupones y regalos» implementado** (T1193, 2026-12-18; backend `ca740871`, frontend `d760f9b8`). **Incremento 2.6 «Delivery» implementado** (T1194, 2026-12-18; backend `41f1eed0`, frontend `2d26f472`). **Incremento 2.7 «Cobro multi-moneda y caja por moneda» implementado** (T1195, 2026-12-19; backend `67d3e4f3`, frontend `310eb542`; E2E `03dd14b5`/`2ec251e2`). **Siguiente: 2.9 Offline** (2.8 QR bancario queda pendiente de la integración con el proveedor de QR; decisión del usuario 2026-12-19).
+> **Habilitadores 2.0 implementados** (T1188, 2026-12-17: mapeos contables explícitos, excepciones solo supervisor, restore drill y este plan). **Incremento 2.1 «Venta en espera» implementado** (T1189, 2026-12-17; backend `7f67ec70` (origin = deploy; `7075358a` feat, `428ea186` test, `7f67ec70` CHANGELOG 102), frontend `4f40be4e`). **Incremento 2.2 «Pedido y cotización desde el POS» implementado** (T1190, 2026-12-17; backend `3e88ff18`, frontend `df0d0165`). **Incremento 2.3 «Propinas» implementado** (T1191, 2026-12-18; backend `3ee80448`, frontend `d5e580d4`). **Incremento 2.4 «Impresión y cajón» implementado** (T1192, 2026-12-18; backend `4d431254`, frontend `11a29979`). **Incremento 2.5 «Lealtad, cupones y regalos» implementado** (T1193, 2026-12-18; backend `ca740871`, frontend `d760f9b8`). **Incremento 2.6 «Delivery» implementado** (T1194, 2026-12-18; backend `41f1eed0`, frontend `2d26f472`). **Incremento 2.7 «Cobro multi-moneda y caja por moneda» implementado** (T1195, 2026-12-19; backend `67d3e4f3`, frontend `310eb542`; E2E `03dd14b5`/`2ec251e2`). **Incremento 2.9 «Offline / contingencia» implementado** (T1196, 2026-12-19; backend `fbecc8b7`, frontend `d2e71a41` (producto `f1b6747e`; tests `9cb8b8a1`, docs `3ff27dc7`, `chore(api)` `759629ad`, ajustes de spec `4d8fa23d` y `d2e71a41`)). **Siguiente: 2.10 Verticales** (2.8 QR bancario sigue pendiente de la integración con el proveedor de QR; 2.9 se adelantó por decisión del usuario 2026-12-19).
 >
 > **Base:** Fase 0 y Fase 1 **cerradas** el 2026-12-17 (acta en
 > [`plan-pos-estandar.md`](plan-pos-estandar.md) §8.4; ledger T1180–T1187). El alcance de Fase 2
@@ -442,6 +442,68 @@ reversas, sustituyendo el QR «registrado con referencia» de Fase 1 cuando el b
 
 ### 2.9 Offline
 
+> **Estado: implementado (2026-12-19; T1196).** **Contingencia offline acotada y segura** (decisión del usuario
+> 2026-12-19: «continuemos con tu sugerencia»; 2.8 QR sigue pendiente de proveedor y se adelanta 2.9). Backend
+> `fbecc8b7` (origin = deploy; `58163dad` feat(pos) contingencia offline, `3f79e32e` test(pos) E2E 33 casos, `9d41f8c5` docs(changelog) 109, `fbecc8b7` docs(pos) comentario de generados a 231) (migración `pos_offline` 129→130; **411/411 suites, 5.425/5.425 tests** (2.7: 409/5.384; nuevas `pos-offline.util.spec` 24 y `pos-offline.service.spec` 17); E2E nuevo `pos-offline` **33/33** (`pos-offline`) + regresión `pos-*` **18/18 suites** (17 de regresión + `pos-currency`; 3 tandas 10+4+4: 74 y 55 tests en las tandas 2–3), `pos-currency` 30/30 incluida; `pos-offline` 33/33;
+> `census:derived` 1009 ficheros / **270** nombres / **82** diana; `derived-invariants` 82/82/82/82/**78** comparan, cita rota 0 (3 declaraciones re-ancladas); `date-class` 0 hallazgos (1686 apariciones; sin cambio); `non-null` 1095; `census:bulk` 281 sitios/184 bucles, 0 movibles; `inmemory` movibles 0 (universo 100→107; cifras vigiladas 100); `src/generated` **231** (229→231; `eslint-disable` generados 231 y comentario de `audit-explicit-any` 231); `fixtures` 277/502; `explicit-any` 1; `suppressions` 35 con regla; `collection-caps` 0; `detectors` 25; `invariants:coverage` 25/25; `exit-codes` 17/17; **`audit:agents-figures` 30/30 VERDE** (`%TEMP%\fig29b.log`); `erp_uat2` 129→130 con backup y datos manuales intactos; `erp_db` intacta), frontend `d2e71a41` (producto `f1b6747e`; tests `9cb8b8a1`, docs `3ff27dc7`, `chore(api)` `759629ad`, ajustes de spec `4d8fa23d` y `d2e71a41`) (Karma
+> Karma **5.259 → 5.414 SUCCESS** (+155; coverage statements 62,36 %); bundle **2.281,9 kB** (158,6 gzip) contra techos 2.310/163 (subida +42,5 kB documentada; techo 2.265→2.310); página `/pos-offline` + vista `/pos-contingency` + motor local; spec
+> `pos-offline-ui`), docs 10 `.md`: 9 modificados **+1.548/−53** + nueva `guia-offline-pos.md` (1.462 líneas); 196/196 literales, 104/104 ejemplos; enlaces 510 (0 nuevos), tablas 0 nuevas; `13-pos.md` §5.17 (~532), cajero §4.14 (190), contabilidad §23 (191), tesorería §5.10 (108), Playwright dirigido Playwright con config real (`erp_test` restaurada, huella `c4e8c15845da`): corrida conjunta **78** (8 `pos-offline-ui` + 35 POS de 2.7 + 35 `ui-states`): **75 verdes**, 1 fallo y 2 no corridos — **solo de entorno**: `pos-printing-ui` (a) falló por el agente de impresión ausente (toast «Ticket enviado a la impresora»): re-corrida con el agente local en `--dry-run` (`:17890`, `POS24_AGENT_JOBS`) → `pos-density` + `pos-printing-ui` **5/5** (cajón `1b700019fa`, ticket ESC/POS `bytes=710`, job `.bin`, fallback PDF y media carta) → **total efectivo 78/78**; `pos-offline-ui` **8/8** (a–h, 2,2 min); `pos-currency-ui`, `pos-delivery-ui`, `pos-loyalty-ui`, `pos-tips-ui`, `pos-parked-sales-ui`, `pos-sales-docs-ui`, `pos-ui`, `ui-states` 35/35 verdes; `erp_test` restaurada en cada corrida. El spec se estabilizó en `d2e71a41` (predicados de URL sin `/api`; vuelto `Bs.`; `lineTotal` no persistido por el POS → `subtotal+taxAmount`; `PATCH /items` exige `defaultPriceListId` → precio movido con `Partner.priceListId`; secuencia `CONT-…` sembrada por caso; `POS24_AGENT_JOBS` para printing); diagnóstico y evidencia en `%TEMP%\pos-fase29-frontend\notes.md` y `%TEMP%\pos-fase29-e2e-*.log`, on-premise demo `:4300` + TLS `:8443` actualizados a **`fbecc8b7`** (producto `9d41f8c5`; `fbecc8b7` solo cambia el comentario de `scripts/audit-explicit-any.mjs`, sin runtime): imágenes demo `2026.12.14-cliente-b.8` (backup `erp-onprem-20261219-153302-pre-update.dump` SHA-256 `214e524c…7d77`; 399 s) y TLS `2026.12.14-cliente-b.9` (backup `erp-onprem-20261219-154015-pre-update.dump` SHA-256 `b7f725ca…c1ba`; 354 s); **7/7 healthy**; `/health` 200 ambos; `GET /api/pos/offline/config` 200 `enabled:false`, `isDefault:true`, partner null, `maxPendingSales:50`, `maxOfflineAgeHours:72`, `allowCard/Transfer:true`; `GET /api/pos/offline/sales` `{items:[],total:0}`; `GET /api/pos/offline/bootstrap` 400 `La contingencia offline no está habilitada en el POS.`; conteos demo `mig=130 audit=4 sess=1 inv=1 ocfg=0 osale=0`, TLS `mig=130 audit=2 sess=0 inv=2 ocfg=0 osale=0`; sin pérdida de datos. **Qué es**: una pestaña POS
+> ya abierta pasa a **Modo contingencia** (explícito, manual) cuando se cae la red/el backend; vende **artículos
+> simples del catálogo cacheado** al **cliente de contingencia** configurado, **solo contado en la moneda local**,
+> **un pago** (efectivo con vuelto / tarjeta / transferencia), **sin** lealtad/cupones/regalos, propina, delivery,
+> crédito/abono, QR, UDF, precio/descuento manual, kits/lote/serie ni cliente identificado. La venta queda en una
+> **cola local** con **comprobante de contingencia** `CONT-<terminal>-<YYYYMMDD>-<seq>` (**no es factura**); al volver
+> la conexión se **sincroniza** y el backend emite la **factura POS estándar** por el **mismo motor** (`createInvoice`;
+> serie correlativa sin huecos ni duplicados, stock/kardex, cobro/reconciliación en la sesión, asiento, auditoría)
+> mapeada en `PosOfflineSale` (`offlineCode` → factura). **Config `PosOfflineConfig`** (1/tenant; sin fila =
+> deshabilitado = POS idéntico al de 2.7): `enabled` (false), `partnerId` (obligatorio para habilitar; cliente
+> CLIENT/BOTH activo), `maxOfflineSaleAmount` (0 = sin tope; por venta), `maxPendingSales` (50; 1..500),
+> `maxOfflineAgeHours` (72; 0 = sin límite), `allowCard` (true), `allowTransfer` (true), efectivo siempre; audit
+> `POS_OFFLINE_CONFIG`. **Catálogo offline** (`GET /pos/offline/bootstrap`): artículos `canBeSold`, activos, no kit,
+> `trackingType=NONE`, indicador **IVA** resuelto, **sin descuento automático vigente**, precio/tasa resueltos con
+> `pricePosCartLine` para el cliente de contingencia (motor único), tope 500 (`truncated`), omitidos declarados.
+> **Sync** (`POST /pos/offline/sync`, lotes 1..50, `pos:create`): idempotencia por `clientUuid` (`PosOfflineSale`
+> única, creada **en la misma transacción** que la factura; reenvío → `SYNCED idempotent:true`); validación
+> aritmética declarada, tope, pago, antigüedad, ítems, stock (`validateWarehouseStock`, sin negativo), sesión de la
+> terminal (`OPEN`) y precio/tasa vigentes: si cambiaron → `PRICE_CHANGED`/`TAX_CHANGED` (se resuelve con
+> **supervisor**: `pos:supervisor` + `sales:price-override`; «Aceptar precio de contingencia» emite con
+> `priceOverride` + `priceOverrideReason='Contingencia <offlineCode>: precio del snapshot'` y `taxIndicatorId` del
+> snapshot, con traza/auditoría; o se descarta); `STOCK_INSUFFICIENT` (ajustar stock y reintentar, o descartar);
+> `SESSION_CLOSED` (reasignar a la caja abierta con supervisor, o descartar); `ITEM_UNAVAILABLE`, `LIMIT_EXCEEDED`,
+> `EXPIRED`, `TOTALS_MISMATCH`, `PAYMENT_MISMATCH`, `INVALID_SOLD_AT`, `INVALID_OFFLINE_CODE`,
+> `OFFLINE_CODE_DUPLICATED`, `DISCARDED`, `SUPERVISOR_*`, `ERROR`; los conflictos no abortan el lote; **descarte**
+> (`POST /pos/offline/sales/discard`, supervisor `pos:supervisor` + motivo, audit `POS_OFFLINE_DISCARD`, 409 si ya
+> sincronizada, idempotente, reenvío → `DISCARDED`); `GET /pos/offline/sales` paginado; auditorías
+> `POS_OFFLINE_CONFIG`/`POS_OFFLINE_SYNC`/`POS_OFFLINE_DISCARD`; **sin permisos ni roles nuevos**. **UI**:
+> `/pos-offline` «Contingencia offline» (configuración, catálogo cacheado del navegador, cola local, ventas de
+> contingencia del servidor, reglas y límites); POS: indicador En línea/Sin conexión + botón «Contingencia» **solo
+> con `enabled`** (apagada = idéntico a 2.7), guardas de entrada (terminal + caja abierta + catálogo), banner de
+> pendientes + Sincronizar, bloqueo de cambio de terminal con cola; vista **`/pos-contingency`** (catálogo
+> buscable, carrito con qty y totales con `calcLineWithIndicator`, pago efectivo/tarjeta/transferencia con
+> Recibido/Vuelto, topes por venta y de pendientes, «Cobrar en contingencia», modal comprobante con Imprimir
+> (ventana HTML; Guardar como PDF) y Cerrar, modal «Ventas pendientes» con Reintentar / Ver comprobante / Aceptar
+> precio (supervisor) / Reasignar a caja abierta (supervisor) / Descartar (supervisor + motivo), modal supervisor,
+> resultados de sync, Salir bloqueado si hay pendientes, auto-sync al volver online); `/pos-sessions`: bloquea
+> «Cerrar caja» si la terminal tiene cola local pendiente en este navegador; ayuda `pos-offline` + toques;
+> `/pos-offline` y `/pos-contingency` en rutas/smoke. **Límites declarados**: solo pestaña POS ya cargada (**sin
+> service worker/PWA**; recargar sin red no carga el POS; cola/catálogo en `localStorage` por tenant/terminal,
+> **sin cifrado en reposo**, sin datos de tarjeta); sin offline de devoluciones/NC/anulación, caja
+> (apertura/cierre/movimientos), delivery, pedidos/cotizaciones, clientes, lealtad, precios/descuentos manuales,
+> multi-moneda ni otras pantallas; sin cliente identificado, cupo/crédito ni lealtad; sin reserva de stock offline
+> (sobreventa posible → `STOCK_INSUFFICIENT` al sincronizar; no se permite stock negativo); sin pago mixto/QR; un
+> pago por venta; precios/tasas del snapshot (cambios → conflicto con supervisor); una terminal = un navegador (la
+> cola es local; si se cierra la caja desde otra pantalla queda `SESSION_CLOSED`); no se cierra caja ni se cambia de
+> terminal con pendientes; el comprobante de contingencia no es documento fiscal ni reemplaza la factura; la factura
+> oficial queda en Facturas del POS para reimprimir; la fecha de la factura es la del sync (el `soldAt` del snapshot
+> queda en `PosOfflineSale`); el `offlineCode` se genera en el navegador (secuencia local por terminal/día; si se
+> borra el navegador puede repetirse → `OFFLINE_CODE_DUPLICATED`); el catálogo offline excluye kits/lote/serie,
+> ICE/no-IVA, sin indicador y artículos con descuento automático (precio exacto); tope 500 artículos; el efectivo en
+> cajón se refleja en el esperado del servidor **solo al sincronizar**; si se cierra la caja desde otra pantalla,
+> las ventas pendientes se reasignan con supervisor o se descartan; el descarte exige servidor en línea (no se borra
+> local a ciegas); sin auto-entrada a contingencia (siempre manual). **Seed** `erp_test` recreada en 130 y limpia: 1 tenant, 3 usuarios, 14 socios, 137 ítems, 212 stocks; 0 transaccionales y `PosOffline*` 0; seed 2 pasadas idempotentes; `PosOfflineConfig`/`PosOfflineSale` en seed/cleanup. **Siguiente: 2.10
+> Verticales** (2.8 QR bancario sigue pendiente de la integración con el proveedor de QR; decisión del usuario
+> 2026-12-19); gates completos al cierre de Fase 2. Evidencia: backend `%TEMP%\pos-fase29-backend\README-EVIDENCIA.md` + `contrato-estable.md`; FE `%TEMP%\pos-fase29-frontend\notes.md` + `contrato-ui.md`; docs `%TEMP%\pos-fase29-docs\12-resumen.md`; figuras `%TEMP%\fig29b.log`; on-prem `%TEMP%\onprem-update-pos-fase29.log` y `%TEMP%\onprem-tls-update-pos-fase29.log`; Playwright `%TEMP%\pos-fase29-e2e-dirigido1.log`, `pos-fase29-e2e-printing-agent2.log`, `pos-fase29-e2e-offline*-local.log`.
+
 **Objetivo.** Permitir **vender sin conexión** en la caja y sincronizar después, sin corromper
 numeración, stock, caja ni contabilidad.
 
@@ -546,6 +608,6 @@ acta; ningún pendiente de Fase 2 sin declarar.
 
 *Plan propuesto el 2026-12-17. Orden recomendado: 2.0 (implementado) → **2.1 Venta en espera** (implementado) →
 2.2 Pedido/cotización (implementado) → 2.3 Propinas (implementado) → 2.4 Impresión y cajón (implementado) →
-2.5 Lealtad, cupones y regalos (implementado) → 2.6 Delivery (implementado) → 2.7 Multi-moneda (implementado) → 2.8 QR bancario (pendiente de proveedor) → 2.9 Offline →
+2.5 Lealtad, cupones y regalos (implementado) → 2.6 Delivery (implementado) → 2.7 Multi-moneda (implementado) → 2.8 QR bancario (pendiente de proveedor) → 2.9 Offline (implementado) →
 2.10 Verticales. Cada incremento actualiza este plan y el ledger al abrirse y cerrarse. Fase 1
-cerrada en [`plan-pos-estandar.md`](plan-pos-estandar.md) §8.4. **2.0 (T1188), 2.1 (T1189) y 2.2 (T1190) implementados el 2026-12-17, y 2.3 (T1191), 2.4 (T1192), 2.5 (T1193) y 2.6 (T1194) el 2026-12-18 y 2.7 (T1195) el 2026-12-19**; siguiente 2.9 (2.8 QR pendiente de proveedor).*
+cerrada en [`plan-pos-estandar.md`](plan-pos-estandar.md) §8.4. **2.0 (T1188), 2.1 (T1189) y 2.2 (T1190) implementados el 2026-12-17, y 2.3 (T1191), 2.4 (T1192), 2.5 (T1193) y 2.6 (T1194) el 2026-12-18 y 2.7 (T1195) el 2026-12-19 y 2.9 (T1196) el 2026-12-19**; siguiente 2.10 Verticales (2.8 QR pendiente de proveedor).*

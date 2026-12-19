@@ -24,6 +24,7 @@
 | Monedas | `currencies` | `view`, `create`, `edit` |
 | Tipos de cambio | `exchange-rates` | `view`, `create`, `edit` (y `delete` para eliminar una tasa) |
 | POS (terminales y sesiones) | `pos` | `view`, `create`, `edit`, `delete` |
+| Contingencia offline (configuración, cola local, ventas de contingencia) | `pos` | `view` (ver), `create` (vender en contingencia, sincronizar, descartar), `edit` (configurar); supervisor: `pos:supervisor` (+ `sales:price-override` para aceptar el snapshot). **Sin permisos nuevos** (§5.10) |
 
 > **Devolver abono** usa **`incoming-payments:create`** (también desde el POS). En el POS con
 > destino **Caja (efectivo)** exige **caja abierta** y crea el movimiento **Reembolso de abono**
@@ -317,8 +318,9 @@ permite **generar ajustes** si hace falta.
 > declarados)**:
 > la devolución física de una **FRV** desde el POS (se registra en **Ventas → Devoluciones**), el
 > reembolso en **tarjeta**, la pantalla combinada de cambio/venta automática, y lo de **Fase 2**
-> que falta (offline, QR bancario, e-facturación, verticales); de multi-moneda queda para **2.7-b**
-> la **facturación, CxC, revaluación y NC en moneda extranjera**.
+> que falta (**2.8 QR bancario**, e-facturación, **2.10 verticales**); la **contingencia offline
+> (2.9)** se documenta en §5.10; de multi-moneda queda para **2.7-b** la **facturación, CxC,
+> revaluación y NC en moneda extranjera**.
 > **Zebra/ZPL no** está implementado: una Zebra que solo hable ZPL se imprime por el driver/PDF.
 > Ver [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
 
@@ -615,9 +617,9 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 > **Pendiente (no disponible aún; resto de Fase 2 o límites declarados):** la devolución física de
 > una **FRV** desde el POS (se registra en **Ventas → Devoluciones**), el **reembolso en tarjeta**
 > desde el POS, la **pantalla combinada de cambio/venta automática** (el cambio es asistido) y lo
-> previsto para **Fase 2** que falta (offline, QR bancario,
-> e-facturación, verticales); de **multi-moneda** queda **2.7-b** (facturación, CxC, revaluación y
-> NC en moneda extranjera). La **impresión ESC/POS y el cajón** (2.4) ya están implementados
+> previsto para **Fase 2** que falta (**2.8 QR bancario**, e-facturación, **2.10 verticales**);
+> la **contingencia offline (2.9)** ya está implementada (§5.10); de **multi-moneda** queda
+> **2.7-b** (facturación, CxC, revaluación y NC en moneda extranjera). La **impresión ESC/POS y el cajón** (2.4) ya están implementados
 > (§5.6); **Zebra/ZPL no** (por driver/PDF). Con el **Incremento 1.4** la **Fase 1** queda **cerrada**;
 > la **venta en espera** (2.1) ya está implementada y **no afecta la caja** (§5.3), y el **pedido y
 > la cotización del POS** (2.2) tampoco mueven la caja: el cobro es al convertirlos a venta (§5.4);
@@ -1061,7 +1063,7 @@ dentro del método, local primero, `currency` y `isRefund` al final.
 - **Sin cuentas, `EntryType`, mapeos ni migración contable nuevos**; **sin cambio de tasa por
   compra/venta** (una tasa del par/día) y **sin conversión de precios/listas**.
 - **Sin QR dinámico** (2.8, pendiente de proveedor; el QR sigue con referencia y puede cobrarse en
-  divisa como no-efectivo) y **sin offline** (2.9).
+  divisa como no-efectivo). La **contingencia offline (2.9)** es otro incremento (§5.10).
 - **Tope solo para efectivo en divisa y por pago** (`maxForeignCashBase` en Bs equivalentes;
   `0` = sin tope); el no-efectivo no está sujeto. El efectivo extranjero puede deshabilitarse
   (`allowForeignCash = false`).
@@ -1069,6 +1071,114 @@ dentro del método, local primero, `currency` y `isRefund` al final.
   nuevas por `PosPayment`; sin doble conteo en sesiones abiertas al migrar.
 - **El resumen de `/pos-currency`** depende de lo que publique el backend; si no hay agregado, la
   página enlaza al **Reporte de caja** (que sí trae el desglose por moneda).
+
+---
+
+### 5.10 Contingencia offline: caja, arqueo y cierre
+
+La **contingencia offline** (Incremento 2.9 de Fase 2) permite vender desde un POS ya abierto
+cuando se cae la red o el backend, con un **catálogo cacheado**, un **cliente de contingencia**,
+**moneda local** y **un solo pago** (efectivo, tarjeta o transferencia). La venta queda en una
+**cola local** del navegador con un **comprobante de contingencia** (`CONT-…`) que **no es
+factura**; al volver la conexión se **sincroniza** y el backend emite la **factura POS estándar**
+(misma serie y numeración, stock, cobro, asiento y auditoría). Para tesorería, la regla es:
+
+> **Regla de oro:** en contingencia **no se abre ni se cierra caja** y **no se registran
+> movimientos de caja**; el efectivo físico **entra al cajón** cuando el cliente paga, pero el
+> **esperado del servidor solo sube cuando la venta se sincroniza**. La venta pertenece a la
+> **sesión abierta** cacheada al entrar en contingencia; si esa sesión se cierra antes del sync,
+> la venta queda en conflicto **`SESSION_CLOSED`** y se **reasigna** a la caja abierta con
+> supervisor o se **descarta**.
+
+El detalle operativo está en
+[cap. 13 §5.17](13-pos.md#517-contingencia-offline-incremento-29-de-fase-2) y la
+[guía del cajero §4.14](../guides/guia-cajero-pos.md#414-vender-sin-conexión-contingencia); la
+parametrización, los conflictos y los ejemplos en la
+[guía de contingencia offline](../guides/guia-offline-pos.md); la contabilidad en
+[`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §23.
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Qué es y qué no es? | Un **modo explícito y manual** del POS para vender **sin red** desde la **pestaña ya cargada**: artículos simples del catálogo cacheado, cliente de contingencia, moneda local, un pago (efectivo con vuelto, tarjeta o transferencia). **No** es offline total ni PWA: sin **service worker**, si se recarga la página sin red el POS no carga (la cola y el catálogo persisten y se sincronizan al volver). **No** hay lealtad, crédito/abono, QR, propina, delivery, descuentos, precio manual, kits, lote/serie ni divisa en contingencia |
+| ¿La venta offline es una venta del turno? | **Todavía no**: en la cola local es un **comprobante no fiscal**, sin factura ni cobro en el servidor. **No** suma a ventas totales, esperado, desglose ni reporte hasta **sincronizarse**. Al sincronizarse entra como una **venta POS normal** en la **sesión destino** |
+| ¿Cuándo sube el **esperado**? | **Solo al sincronizar**. Una venta en **efectivo** de total **100,00** (recibido 120,00; vuelto 20,00) deja **100,00** netos en el cajón desde la venta, pero el **esperado del servidor** sube **+100,00** recién cuando el sync registra la factura y su cobro. **Tarjeta** y **transferencia** no tocan el cajón; al sincronizarse suman su importe al **desglose por método** (no al esperado). Un **descarte** no cambia el esperado |
+| ¿La venta en efectivo entra completa al cajón? | El cajón recibe lo **recibido** y entrega el **vuelto**: neto = `recibido − vuelto = total`. En el servidor, el cobro es un `IncomingPayment` por el **total** (el `PosPayment` guarda `cashReceived` y el vuelto); el esperado sube el **total** y el desglose muestra **Efectivo = total** |
+| ¿Puedo **cerrar la caja** con ventas pendientes? | **No desde este navegador**: en **Sesiones POS**, al pulsar **«Cerrar caja»** (o abrir el modal) de una terminal con **cola local pendiente en este navegador**, el POS **bloquea** el cierre con **«Hay N ventas de contingencia pendientes de sincronizar en esta terminal; sincronízalas antes de cerrar la caja.»** y no abre el modal. La cola es **del navegador**: desde otro navegador no se ve |
+| ¿Y si alguien cierra la caja desde **otra pantalla u otra terminal**? | Las ventas pendientes quedan en conflicto **`SESSION_CLOSED`** al sincronizar (`La sesión de caja de la venta está cerrada; ábrela o reasígnala a la caja abierta con supervisor.`). Se **reasignan** a la **caja abierta** de la terminal con supervisor (**`pos:supervisor`**) o se **descartan** con supervisor |
+| ¿Cómo se **reasigna**? | El supervisor pulsa **«Reasignar a caja abierta (supervisor)»** en la venta en conflicto. El POS reenvía la venta con `sessionId` = la **caja abierta destino**, `reassignSession: true` y el supervisor. La factura, el stock, el cobro y el asiento se registran en la **sesión destino**; la **sesión cerrada original no se reabre** ni cambia su arqueo. La `PosOfflineSale` queda con la sesión destino y `POS_OFFLINE_SYNC` marca `reassignedSession: true`, `authorizedById` y motivo (`Reasignación de sesión de caja (<id>)`). Sin caja abierta (`openSessionId: null`) no hay destino: ábrala y reasigne, o descarte |
+| ¿Y si la venta se **descarta**? | **No hay factura, ni stock, ni cobro, ni asiento**: `PosOfflineSale` `DISCARDED` + `AuditLog` **`POS_OFFLINE_DISCARD`** (motivo y autorizador). **No** cambia el esperado de ninguna sesión. El descarte se hace **online** con supervisor (`pos:supervisor`), motivo (1..200) y credenciales; si la venta ya se sincronizó, el servidor responde **409** y no se descarta. Si el cajero ya había recibido efectivo y lo devolvió al cliente, el cajón queda como estaba: el servidor no registra ese movimiento |
+| ¿Cómo se **concilia** la diferencia? | El esperado es el del servidor: no incluye una venta que aún no se sincronizó. Si el cajón tiene más efectivo que el esperado, busque una **venta offline pendiente** y sincronícela; si la sesión original se cerró y la venta se **reasignó**, el efectivo se cuenta y se concilia en la **sesión destino**. Una diferencia real se investiga como siempre (vuelto, conteo, cobro no registrado, movimiento faltante). **Sin asiento automático por diferencia de caja** |
+| ¿Qué pasa con el **Corte X / Cierre Z** y el **Reporte de caja**? | Mismos bloques y fórmulas: las ventas sincronizadas se ven como ventas POS normales en la **sesión destino** (efectivo al esperado y al método; tarjeta/transferencia al método). El X/Z **no** tiene un bloque «contingencia»; el detalle de las ventas de contingencia (código `CONT-…`, factura, estado, autorizador) está en `/pos-offline` → **Ventas de contingencia** (`PosOfflineSale`). Una venta en cola o descartada **no** aparece en el reporte |
+| ¿**Arqueo ciego** con contingencia? | Igual: el cajero no ve esperado ni diferencia antes de cerrar; las ventas ya sincronizadas están en el arqueo. Con pendientes en este navegador, el cierre sigue **bloqueado** |
+| ¿**Stock**? | Offline **no se reserva**; al sincronizar se mueve con el mismo motor (`createInvoice` → FVE directa). Si no alcanza el stock físico → `STOCK_INSUFFICIENT` (se ajusta/ingresa stock y se reintenta, o se descarta con supervisor). No se permite stock negativo |
+| ¿**Anulación / NC** de una venta de contingencia? | Solo **online** y sobre la **factura ya sincronizada**, con los flujos de siempre (supervisor, plazo/NC) y su efecto normal en el arqueo (la anulación revierte el cobro y saca la factura; la NC reembolsa con `REFUND` local si se paga en efectivo). Una venta en cola no se anula ni acredita: se sincroniza o se descarta; una descartada no tiene factura que anular |
+| ¿Quién puede qué? | **Ver** configuración, catálogo, cola local y ventas de contingencia: **`pos:view`**; **configurar** la contingencia: **`pos:edit`**; **vender, sincronizar y descartar**: **`pos:create`** (sync con el `terminalId` asignado al actor); **aceptar el snapshot**: supervisor con **`pos:supervisor` + `sales:price-override`**; **reasignar/descartar**: supervisor con **`pos:supervisor`** (admin `*:*` pasa). **Sin permisos ni roles nuevos**; el **Reporte de caja** y el arqueo ciego siguen con `pos:supervisor`. Auditoría: `POS_OFFLINE_CONFIG`, `POS_OFFLINE_SYNC`, `POS_OFFLINE_DISCARD` con `audit-logs` |
+
+**Ejemplo completo de turno con contingencia.** Apertura **Bs 200,00**. Se cae la red y el cajero
+entra a contingencia. Vende:
+
+1. **2 ventas en efectivo de Bs 100,00** cada una (recibido 120,00; vuelto 20,00): el cajón suma
+   **100,00** netos por cada una.
+2. **1 venta con tarjeta de Bs 113,00**: no toca el cajón.
+
+Antes de sincronizar, el POS **bloquea el cierre de caja** (`Hay 3 ventas de contingencia
+pendientes de sincronizar en esta terminal; sincronízalas antes de cerrar la caja.`). Vuelve la
+red y se **sincronizan** las 3: facturas POS reales, 2 cobros en efectivo de 100,00 y 1 con
+tarjeta de 113,00 en la sesión abierta. Entonces:
+
+- **Esperado** = `200,00 + 100,00 + 100,00 =` **400,00** (la tarjeta no suma al cajón).
+- **Ventas totales** = `100,00 + 100,00 + 113,00 =` **313,00**.
+- **Desglose**: **Efectivo 200,00** (2 × 100,00), **Tarjeta 113,00**.
+- Si se cuentan **398,00** → **diferencia −2,00** (faltante); se investiga y se anota para el
+  supervisor.
+
+**Ejemplo de reasignación.** Apertura de la sesión **41**: **200,00**; venta en efectivo de
+**100,00** (recibido 120,00; vuelto 20,00). La sesión **41** se cierra desde otra pantalla antes
+del sync; se abre la **42** con **150,00**. Al sincronizar: **`SESSION_CLOSED`**
+(`details:{sessionId:41, openSessionId:42}`). El supervisor reasigna a la 42: la factura de 100,00
+y su cobro entran a la **sesión 42** → esperado **42** = `150,00 + 100,00 =` **250,00**; la
+**sesión 41** queda en 200,00 y **no** se reabre. El efectivo de esa venta ya estaba en el cajón:
+cuéntelo en la sesión 42 y anote la reasignación.
+
+**Conciliación de cierre (checklist de contingencia):**
+
+1. En `/pos-contingency` (**«Ventas pendientes»**) o `/pos-offline` (**Cola local**), la cola de la
+   terminal debe quedar **vacía**: ventas **sincronizadas** o **descartadas**.
+2. Revise cada conflicto y su resolución: `STOCK_INSUFFICIENT` (repuso stock y **reintentó**),
+   `PRICE_CHANGED`/`TAX_CHANGED` (**aceptó el snapshot** con supervisor o descartó),
+   `SESSION_CLOSED` (reasignó a la caja abierta o descartó), resto (descartado con supervisor y
+   motivo).
+3. En `/pos-offline` → **Ventas de contingencia**: toda venta **`SYNCED`** tiene su **factura**
+   (`invoiceCode`); toda **`DISCARDED`** tiene **motivo** y **autorizador**; ninguna venta quedó
+   fuera.
+4. El **esperado** de la sesión incluye las ventas sincronizadas (efectivo) y el desglose por
+   método a tarjeta/transferencia; las **descartadas** no suman. Si hubo **reasignación**, el
+   esperado está en la **sesión destino**.
+5. Revise la **diferencia** de caja y su explicación; no hay asiento automático por la diferencia.
+6. Revise la auditoría **`POS_OFFLINE_CONFIG`**, **`POS_OFFLINE_SYNC`** y **`POS_OFFLINE_DISCARD`**
+   en **Administración → Acceso → Logs de auditoría** (`audit-logs`) si necesita la traza de quién
+   autorizó una aceptación, una reasignación o un descarte.
+
+**Límites declarados (2.9).**
+
+- **Sin apertura/cierre de caja ni movimientos offline:** la contingencia no abre ni cierra caja y
+  no registra movimientos; la venta pertenece a la sesión abierta cacheada.
+- **Esperado solo al sincronizar:** una venta en la cola local no suma al esperado, ventas
+  totales, desglose ni reporte; el **efectivo físico** ya está en el cajón.
+- **Cierre bloqueado con pendientes en este navegador:** la cola no se comparte entre equipos; si
+  la caja se cierra desde otra pantalla/terminal, las ventas quedan `SESSION_CLOSED` y se
+  reasignan o descartan.
+- **Reasignación con supervisor:** la sesión cerrada original no se reabre; la factura y el cobro
+  van a la caja abierta destino.
+- **Descarte con supervisor:** no genera factura, stock, caja ni asiento; el cajón físico se
+  maneja en el mostrador (devolución del efectivo) y no se registra como movimiento.
+- **Sin asiento por diferencia de caja** (tampoco por la contingencia) y **sin asiento offline**:
+  el asiento nace al sincronizar con la factura.
+- **Sin PWA/service worker** (recargar sin red deja el POS sin cargar) y **sin cifrado en reposo**:
+  la cola y el catálogo viven en claro en `localStorage`; sin datos de tarjeta ni credenciales de
+  supervisor persistidas; la cola no se borra sola.
+- **Sin QR dinámico (2.8) ni verticales (2.10);** **2.7-b** sigue pendiente y fuera de la
+  contingencia.
 
 ---
 
@@ -1169,6 +1279,16 @@ dentro del método, local primero, `currency` y `isRefund` al final.
 | La **diferencia de caja** no aparece en la contabilidad | No hay asiento automático por diferencia de caja (tampoco en Bs); el cierre solo publica `difference` local, la diferencia por divisa y `totalDifferenceBase` | Si la empresa quiere contabilizarla, registre un **asiento manual**; el control del turno es el arqueo por moneda y su PDF (§5.9) |
 | El **Reporte de caja** no muestra las divisas | El bloque **«POR MONEDA»** (CSV/PDF) y `byCurrency` aparecen **solo si hay divisas** en el rango; sin divisa el reporte es idéntico a 2.6 | Verifique que la sesión tenga pagos/movimientos/fondos en divisa; revise `byCurrency` o el PDF (§5.9) |
 | Una **sesión anterior a 2.7** no cuadra con la nueva fórmula | Es el **fallback** declarado: ventas viejas por `IncomingPaymentLine` `CASH` de facturas activas; nuevas por `PosPayment`; una sesión que mezcla suma ambas sin doble conteo | Revise el conteo y los movimientos; no cambie la fórmula ni registre un movimiento de ajuste sin explicación (§5.9) |
+| **`Hay N ventas de contingencia pendientes de sincronizar en esta terminal; sincronízalas antes de cerrar la caja.`** al pulsar **Cerrar caja** | La terminal tiene **cola local de contingencia pendiente en este navegador**; el POS bloquea el cierre y no abre el modal | Sincronice en `/pos-contingency` o `/pos-offline` y resuelva los conflictos; el cierre se habilita con la cola vacía (§5.10) |
+| El **esperado** no incluye una venta de contingencia recién cobrada sin red | La venta offline está en la **cola local** y el **esperado del servidor solo sube al sincronizar** | Sincronice; verifique que la venta quedó `SYNCED` con su factura; luego cuente y cierre (§5.10) |
+| El cajón tiene **más efectivo** que el esperado tras una contingencia | Hay ventas offline en efectivo sin sincronizar (o una venta reasignada a otra caja) | Sincronice las pendientes; si la sesión original se cerró, reasigne a la caja abierta con supervisor y concilie el efectivo en la **sesión destino** (§5.10) |
+| Una venta de contingencia quedó en conflicto **`SESSION_CLOSED`** | La sesión abierta cacheada se cerró antes del sync (desde otra pantalla/terminal) o la sesión no es de la terminal | **Reasignar a caja abierta (supervisor)** si hay sesión `OPEN` (la factura y el cobro van a la sesión destino; la cerrada no se reabre), o **descartar** con supervisor (§5.10, cap. 13 §5.17) |
+| El **descarte** de una venta de contingencia no cambia el arqueo ni genera asiento | Es el comportamiento esperado: una venta `DISCARDED` no tiene factura, ni cobro, ni stock, ni asiento; solo `PosOfflineSale` `DISCARDED` + `POS_OFFLINE_DISCARD` | Si el cajero recibió efectivo y lo devolvió al cliente, el cajón queda como estaba; no registre un movimiento por el descarte (§5.10) |
+| La venta de contingencia **reasignada** no aparece en el arqueo de la sesión donde se vendió | La sesión original estaba cerrada; la factura y el cobro se registran en la **sesión abierta destino** | Revise el arqueo/Z de la **sesión destino** y anote la reasignación; la sesión cerrada no se reabre ni cambia (§5.10) |
+| La **diferencia de caja** o el **descarte** de contingencia no aparecen en la contabilidad | No hay asiento automático por diferencia de caja ni asiento por descarte; el asiento (y el cobro) nacen al **sincronizar** la factura | Si la empresa contabiliza la diferencia, use un asiento manual; el descarte solo deja `POS_OFFLINE_DISCARD` (§5.10, `ACCOUNTING_ENTRIES_GUIDE.md` §23) |
+| El **Reporte de caja** no muestra una venta de contingencia | Una venta en la cola local o descartada **no** es venta ni cobro; la sincronizada entra como venta POS normal en la **sesión destino** | Sincronice la venta; el detalle de las ventas de contingencia está en `/pos-offline` → **Ventas de contingencia** (`PosOfflineSale`), no en el Reporte de caja (§5.10) |
+| La **anulación / NC** de una venta de contingencia no se puede hacer sin red | Es el comportamiento esperado: anulación y NC son **solo online** y sobre la **factura ya sincronizada**; una venta en cola se sincroniza o se descarta | Sincronice primero; luego anule o acredite con los flujos y permisos de siempre (supervisor, plazo/NC) (§5.10) |
+| La **auditoría** de contingencia no aparece | Se consulta con `audit-logs` en **Administración → Acceso → Logs de auditoría**: `POS_OFFLINE_CONFIG` (configuración), `POS_OFFLINE_SYNC` (ventas sincronizadas) y `POS_OFFLINE_DISCARD` (descartes) | Busque el evento por su tipo; asigne `audit-logs` si el usuario no lo tiene (§5.10, cap. 05) |
 
 ---
 
@@ -1197,6 +1317,15 @@ dentro del método, local primero, `currency` y `isRefund` al final.
     y su equivalente en Bs (`totalDifferenceBase`): el conteo de USD no se compensa con Bs y la
     valorización es informativa (tasa del día). Revise que las **anulaciones/NC** de ventas en
     divisa hayan dejado el reembolso en **local** y la divisa en caja (§5.9).
+    Si la empresa usa **contingencia offline**, confirme que **la cola local de contingencia de
+    este navegador quedó vacía**: las ventas **sincronizadas** ya están en el **esperado** de la
+    sesión destino (efectivo al esperado; tarjeta/transferencia al desglose) y tienen su factura;
+    las **descartadas** no suman (solo `POS_OFFLINE_DISCARD`); si hubo **reasignación** con
+    supervisor, el esperado está en la **caja abierta destino** y la sesión cerrada original no se
+    reabrió. No se cierra caja con pendientes en este navegador (el POS lo bloquea). El
+    **comprobante de contingencia** `CONT-…` no es factura: la factura es la que emitió el sync.
+    Revise `/pos-offline` → **Ventas de contingencia** y la auditoría `POS_OFFLINE_SYNC`/
+    `POS_OFFLINE_DISCARD` (§5.10 y cap. 13 §5.17).
 6. **Impresión y cajón:** verifique que el ticket y el Z salieron por el transporte configurado
    (agente ESC/POS o PDF/driver) y que, si hubo fallo, quedó el PDF equivalente y el aviso; el
    formato (rollo/carta/media carta) no cambia importes ni sello. Si la empresa usa cajón,

@@ -43,7 +43,7 @@ antes**: todo se cobra en moneda local y la caja sigue con el fondo, el esperado
 | Lleva **fondo, esperado, conteo y diferencia por moneda** en la apertura, el arqueo, el cierre, el Corte X/Z y el Reporte de caja | No **revalúa la caja** en divisa ni contabiliza diferencias por variación de tasa: la valorización al arqueo es **informativa** (tasa del día) |
 | Registra **movimientos de caja en divisa** con su equivalente en Bs y su asiento en Bs | No hay **asiento en divisa** ni cuentas, `EntryType` o mapeos nuevos: el asiento se arma en Bs por el **equivalente** |
 | **Anula, acredita y reembolsa en moneda local** por el importe base; el efectivo en divisa recibido **permanece en caja** | No hay **reembolso en divisa** ni NC en divisa; no se revierte el efectivo extranjero "como si no hubiera entrado" |
-| **Delivery** y **propina** se cobran en **moneda local**; **QR** en 2.7 va por el flujo actual (referencia, sin integración bancaria) | No hay QR dinámico (2.8, pendiente de proveedor), ni offline, ni facturación/CxC/NC/revaluación en moneda extranjera (**2.7-b**) |
+| **Delivery** y **propina** se cobran en **moneda local**; **QR** en 2.7 va por el flujo actual (referencia, sin integración bancaria) | No hay QR dinámico (2.8, pendiente de proveedor), ni facturación/CxC/NC/revaluación en moneda extranjera (**2.7-b**); la contingencia offline (2.9) es otro incremento |
 
 > **Límite de alcance (2.7):** la divisa es **medio de cobro**; la **facturación en moneda
 > extranjera**, la CxC en divisa, la revaluación y las NC en divisa quedan para **2.7-b** (ver §16).
@@ -1255,7 +1255,10 @@ fórmulas, ejemplos y límites— está en [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOU
 - **Sin QR dinámico:** **2.8** (pendiente de proveedor). En 2.7 el **QR** sigue con **referencia** y
   conciliación manual; **puede cobrarse por QR en divisa** como método no-efectivo (sin cambio de
   flujo).
-- **Sin offline:** **2.9**; el POS sigue trabajando en línea.
+- **Contingencia offline (2.9):** es un incremento aparte, ya implementado; se documenta en la
+  [guía de contingencia offline](guia-offline-pos.md) y en
+  [cap. 13 §5.17](../user-manual/13-pos.md#517-contingencia-offline-incremento-29-de-fase-2). En
+  2.7 el POS sigue trabajando en línea y la contingencia no cambia la caja por moneda.
 - **Tope solo para efectivo en divisa y por pago:** el no-efectivo no tiene tope; el tope es por
   pago (no por venta) y en **Bs equivalentes**; `0` = sin tope.
 - **Valorización sin tasa:** si no hay tasa de valorización para una divisa (ni la de hoy ni una

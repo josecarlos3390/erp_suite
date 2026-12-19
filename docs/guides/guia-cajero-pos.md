@@ -7,8 +7,8 @@
 > QR»**, **1.3-b «cliente y descuentos»** y **1.4 «terminal, roles y reportes»** (que **cierra la
 > Fase 1**) del POS genérico estándar, y los **Incrementos 2.1 «venta en espera»** y **2.2
 > «pedido y cotización desde el POS»**, **2.3 «propina en el cobro»** y **2.4 «impresión y
-> cajón»**, **2.5 «lealtad, cupones y regalos»**, **2.6 «delivery»** y **2.7 «cobro en moneda
-> extranjera y caja por moneda»** de Fase 2:
+> cajón»**, **2.5 «lealtad, cupones y regalos»**, **2.6 «delivery»**, **2.7 «cobro en moneda
+> extranjera y caja por moneda»** y **2.9 «contingencia offline»** de Fase 2:
 > **movimientos de caja** (incluido el **Reembolso de abono**
 > en el arqueo), **arqueo ciego**, **Corte X / Cierre Z** con reimpresión sellada, **Reporte de
 > caja** para supervisores (con filtros de **sucursal**, **estado de sesión** y **producto**),
@@ -37,6 +37,11 @@
 > en dólares/divisa y dar vuelto** (selector de moneda, vuelto en Bs o en la divisa, pagos mixtos
 > y tope de efectivo extranjero; §4.13) y **abrir, contar y cerrar la caja por moneda**,
 > **registrar movimientos en divisa** y **devolver en Bs** (el cajón conserva la divisa; §4.13); la
+> **contingencia offline** (**vender sin conexión**: catálogo cacheado, cliente de contingencia y
+> un solo pago; **comprobante `CONT-…` que no es factura**; cola local que se **sincroniza** al
+> volver la red y emite la **factura POS real**; conflictos que se reintentan, se aceptan con
+> supervisor, se reasignan a la caja abierta o se descartan con supervisor; **sin cerrar caja con
+> pendientes**; §4.14) y la
 > **terminal con almacén, serie de facturación** y **formato de impresión**; para el cajero son
 > **transparentes**: el POS usa lo
 > que administración definió (§1 y §13). **Antes de la Fase 2** se agregaron dos habilitadores: la
@@ -45,7 +50,8 @@
 > (`pos:supervisor` + el permiso específico). Lo que aún no está: devolución física de una **FRV**
 > desde el POS (se registra en **Ventas → Devoluciones**), reembolso en **tarjeta**, pantalla
 > combinada de cambio/venta automática, integración bancaria del QR y lo previsto para **Fase 2**
-> que falta (offline, QR bancario, e-facturación, verticales); de multi-moneda queda **2.7-b**
+> que falta (**2.8 QR bancario**, pendiente de proveedor; e-facturación; **2.10 verticales**); de
+> multi-moneda queda **2.7-b**
 > (facturación, CxC, revaluación y NC en moneda extranjera). La **lealtad,
 > cupones y regalos** ya están disponibles con el programa **activado y parametrizado** por
 > administración en **Lealtad y promociones** (si el programa está apagado, el POS se ve igual que
@@ -63,7 +69,7 @@
 
 ## 1. Antes de abrir
 
-Compruebe estas nueve cosas:
+Compruebe estas diez cosas:
 
 1. **Su usuario tiene rol `CAJERO`** (o el rol que le haya asignado el administrador). El rol
    `CAJERO` incluye `accounts:view`, necesario para elegir la **cuenta de contrapartida** de un
@@ -103,8 +109,15 @@ Compruebe estas nueve cosas:
    cada fila de pago y avisa **`Tasa del día pendiente para USD: solo se cobra en moneda local.`**
    si falta la tasa de una divisa habilitada. Usted **no configura** monedas ni carga tasas: eso es
    de administración (**Monedas y tasas**, `/pos-currency`) y del **responsable de tasas**
-   (**Tesorería → Tipos de cambio**). Si va a recibir efectivo en divisa o dar vuelto en la misma
-   divisa, cargue el **fondo en divisas** al abrir la caja (§4.13).
+    (**Tesorería → Tipos de cambio**). Si va a recibir efectivo en divisa o dar vuelto en la misma
+    divisa, cargue el **fondo en divisas** al abrir la caja (§4.13).
+10. **Si su empresa usa contingencia offline**, el POS muestra el **indicador de conexión** (**«En
+    línea» / «Sin conexión»**) y el botón **«Contingencia»** (solo si administración la habilitó y
+    configuró el cliente de contingencia). Para poder vender sin red necesita: **caja abierta**,
+    **catálogo de contingencia actualizado en este navegador** (con red: `/pos-offline` →
+    **«Actualizar catálogo»**) y la **pestaña del POS abierta** (no hay app/PWA: recargar sin red
+    deja el POS sin cargar). Usted **no configura** la contingencia ni los topes: eso es de
+    administración en **Contingencia offline** (`/pos-offline`) (§4.14).
 
 ---
 
@@ -122,7 +135,9 @@ Compruebe estas nueve cosas:
 Con la caja abierta ya puede **vender** (§3), **guardar un pedido o una cotización** (§6),
 **aparcar ventas en espera** (§7), **crear y operar repartos de delivery** (§4.12), **registrar
 movimientos de caja** (§10), **cobrar en divisa y operar la caja por moneda** (§4.13) y sacar un
-**Corte X** (§11).
+**Corte X** (§11). Con la caja abierta y el catálogo actualizado también puede **entrar a
+contingencia y vender sin conexión** (§4.14): la venta offline pertenece a la **sesión abierta**
+cacheada al entrar.
 
 ---
 
@@ -1193,6 +1208,196 @@ informativa (tasa del día). Detalle completo en la
 
 ---
 
+### 4.14 Vender sin conexión (contingencia)
+
+Si la empresa **activó la contingencia offline** (lo hace administración en **Ventas → Punto de
+venta → Contingencia offline**, `/pos-offline`) y se cae la red o el backend, usted puede seguir
+vendiendo desde el **POS que ya tiene abierto**. Es un **modo explícito**: se entra con el botón
+**«Contingencia»**, se vende con el **catálogo guardado en este navegador** y **un solo pago**, y
+se entrega al cliente un **comprobante de contingencia** con un código `CONT-…`. **Ese comprobante
+no es una factura**: la factura se emite cuando vuelve la conexión y se **sincroniza** la venta.
+
+> **Regla de oro:** sin red se vende **solo** con lo que muestra el **catálogo de contingencia**,
+> al **precio del catálogo**, a un **cliente de contingencia** (no se elige otro), en **bolivianos**
+> y con **un pago**: efectivo (con vuelto), tarjeta o transferencia. No se dan descuentos, ni
+> puntos, ni cupones, ni regalos, ni crédito, ni QR, ni propina, ni delivery. Si el cliente pide
+> algo de eso, espere a que vuelva la red o consulte al supervisor.
+
+**Antes de que se caiga la red (preparación):**
+
+1. Que administración haya **habilitado la contingencia** y configurado el **cliente de
+   contingencia**, los topes y si se admiten tarjeta y transferencia.
+2. Que la **caja esté abierta** en su terminal. La venta offline pertenece a la **sesión abierta**:
+   si no hay caja abierta, el POS no deja entrar (`Abre la caja antes de pasar a contingencia.`).
+3. Que el **catálogo de contingencia esté actualizado en este navegador** (con red: abra
+   `/pos-offline` y pulse **«Actualizar catálogo»**; o entre a contingencia estando online). Si no
+   hay catálogo guardado, verá `No hay catálogo de contingencia en este navegador: conéctate una
+   vez y actualiza el catálogo.`. **No hay app/PWA**: si **recarga** la página sin red, el POS no
+   carga; la cola y el catálogo sí quedan guardados en el navegador.
+4. Que la **pestaña del POS siga abierta** y el equipo tenga batería. No use modo incógnito ni
+   borre los datos del navegador mientras haya ventas pendientes.
+
+**Entrar a contingencia:**
+
+1. En el POS (con **Caja abierta**), pulse **«Contingencia»** (solo aparece si la contingencia está
+   habilitada y hay cliente configurado; junto al indicador **«En línea»** / **«Sin conexión»**).
+2. Si el POS tiene ventas de contingencia pendientes, verá el banner **«N ventas de contingencia
+   pendientes de sincronizar»** con **«Sincronizar»**. Si está online, el POS intenta sincronizar
+   antes de entrar o avisa. Con pendientes **no se puede cambiar de terminal**
+   (`Sincroniza las ventas de contingencia pendientes antes de cambiar de terminal.`).
+3. Se abre **«POS · Contingencia offline»** (`/pos-contingency`), con la terminal, **«Caja
+   abierta»**, el indicador de conexión, **«Ventas pendientes (N)»**, **«Sincronizar»** y **«Salir
+   de contingencia»**.
+
+**Vender en contingencia (paso a paso):**
+
+1. **Busque el artículo** en **«Buscar artículo»** (por código, nombre o código de barras) y pulse
+   su tarjeta: se agrega **1 unidad** al carrito. Repita o ajuste con **+ / −** o **quitar** (la
+   papelera). También puede **«Vaciar carrito»**.
+   - Solo aparecen los artículos del **catálogo cacheado**: activos, vendibles, **simples** (sin
+     kit, sin lote/serie), con **IVA resuelto** y **sin descuento automático**. Si un artículo no
+     aparece, no se puede vender offline: no lo invente.
+2. **Revise el carrito:** **Subtotal**, **IVA** y **Total**. El precio y el IVA son los del
+   catálogo (IVA 13 % u otro indicador del artículo); **no hay descuentos**.
+3. **Elija el pago** (uno solo): **Efectivo**, **Tarjeta** o **Transferencia** (según lo permitido
+   por administración; el efectivo siempre está). La venta es siempre al **cliente de
+   contingencia**; no hay selector de cliente.
+   - **Efectivo:** escriba **«Recibido (Bs)»** (si lo deja vacío, se asume el total exacto). El POS
+     muestra **«Vuelto»** = recibido − total y **no** acepta un recibido menor que el total
+     (`El efectivo recibido debe ser un número mayor o igual que el total (Bs 100,00).`).
+   - **Tarjeta** o **Transferencia:** puede escribir la **«Referencia (opcional)»** (Nro. de
+     voucher o transferencia; máx. **100** caracteres). No hay vuelto.
+   - Si intenta un método que la configuración no permite, verá `La configuración de contingencia
+     no permite el pago con tarjeta.` / `... por transferencia.`.
+4. **Tope por venta:** si el total supera el **tope** configurado, el POS no deja cobrar y avisa
+   **`La venta supera el tope permitido para contingencia (Bs 200,00).`** (el importe es el tope).
+   **Tope de pendientes:** si la cola ya tiene el máximo de ventas pendientes, avisa **`Se alcanzó
+   el máximo de N ventas pendientes de contingencia. Sincroniza la cola antes de registrar otra
+   venta.`**. **Carrito vacío:** `Agrega al menos un artículo para cobrar en contingencia.`.
+   **Numeración agotada** (más de 9999 ventas en el día en esa terminal): `Se agotó la numeración
+   de contingencia del día.`.
+5. Pulse **«Cobrar en contingencia»**. El POS valida y guarda la venta en la **cola de este
+   navegador**, muestra **`Venta de contingencia CONT-… registrada (pendiente de sincronizar).`**,
+   limpia el carrito y abre el **comprobante**. Si el navegador no puede guardar (almacenamiento
+   lleno o bloqueado), avisa `No se pudo guardar la venta en este navegador (almacenamiento lleno o
+   bloqueado).` y **no** da la venta por cobrada.
+6. **Comprobante de contingencia** (modal **«Comprobante de contingencia»**): dice **`COMPROBANTE
+   DE CONTINGENCIA — no es factura`** y **`Documento no fiscal · pendiente de facturación`**;
+   muestra **Código de contingencia** (`CONT-…`), **Fecha**, **Terminal**, **Cajero**, **Cliente de
+   contingencia**, las líneas (**Cant. / Descripción / P. unitario / Importe**), **Subtotal**,
+   **IVA**, **Total**, **Pago** (**Efectivo** / **Tarjeta** / **Transferencia**; con efectivo,
+   **Recibido** y **Vuelto**; con tarjeta/transferencia, **Referencia** si la escribió), y las
+   leyendas **`Factura pendiente de emisión; se emitirá al sincronizar.`** y **`Este comprobante no
+   es una factura fiscal.`**. Pulse **«Imprimir»** para abrir la ventana de impresión (para guardar
+   una copia use **«Guardar como PDF»** en el diálogo de impresión) o **«Cerrar»**. Entregue el
+   comprobante al cliente y explíquele que **la factura se emite al sincronizar**.
+7. Para ver una venta pendiente o su comprobante: **«Ventas pendientes (N)»** → **«Ver
+   comprobante»** (o **«Reintentar»** / **«Sincronizar ahora»**).
+
+**Salir de contingencia.** Pulse **«Salir de contingencia»**. Si hay ventas pendientes, el POS **no
+lo deja salir** y avisa **`Sincroniza las N ventas pendientes antes de salir de contingencia.`**.
+Con la cola vacía limpia el estado y vuelve a `/pos`. Tampoco puede **cambiar de terminal** con
+cola pendiente (`Sincroniza las ventas de contingencia pendientes antes de cambiar de terminal.`).
+
+**Volver online y sincronizar:**
+
+- Al volver la conexión, el POS **sincroniza automáticamente** (también al abrir el POS o la
+  contingencia con pendientes). Si está offline, **«Sincronizar»** queda deshabilitado y verá
+  `Sin conexión: no se pueden sincronizar las ventas de contingencia.`.
+- También puede sincronizar a mano con **«Sincronizar»** (cabecera), **«Sincronizar ahora»** en
+  **«Ventas pendientes»** o en **`/pos-offline` → Cola local** (allí, **«Sincronizar todas»** si hay
+  colas de más de una terminal en este navegador).
+- El resultado se resume en un toast: **`N venta sincronizada · factura FVE-…`** (o `N ventas
+  sincronizadas · facturas …`), y, si quedan, **`M conflicto pendiente`** y **`K venta con
+  error`**. Si todo falla por la red: **`No se pudieron sincronizar N ventas. Revisa la conexión e
+  inténtalo de nuevo.`**.
+- Las ventas **sincronizadas** salen de la cola y ya tienen **factura real** (puede verla en
+  **Facturas** del POS o en `/pos-offline` → **Ventas de contingencia**). Las que quedan en
+  conflicto se ven en **«Ventas pendientes»** con su estado **`Conflicto`** y su mensaje; las que
+  fallaron por error o red quedan **`Pendiente`** para **«Reintentar»**.
+- Si el POS estaba sincronizando y se pulsa de nuevo: `Ya hay una sincronización en curso.
+  Inténtalo de nuevo en unos segundos.`. Si la venta ya no está en la cola: `La venta ya no está
+  en la cola local.`.
+
+**Conflictos: qué son y qué hacer.** Un **conflicto** es una venta que el servidor **no emitió**
+por una regla (cambió un precio, no alcanza el stock, la caja se cerró, la venta venció...). **No se
+borra ni se pierde**: queda en la cola con su código y mensaje. Según el conflicto:
+
+| Conflicto (código) | Qué significa | Qué hacer |
+|---|---|---|
+| **`PRICE_CHANGED`** | El precio o un descuento automático cambió desde que se tomó el catálogo | Llame al **supervisor**: **«Aceptar precio (supervisor)»** (con `pos:supervisor` + `sales:price-override`) emite la factura al **precio del snapshot**; o **«Descartar (supervisor)»**. Sin supervisor, no se emite a otro precio |
+| **`TAX_CHANGED`** | Cambió el indicador fiscal del artículo | Igual que `PRICE_CHANGED`: **aceptar** el snapshot con supervisor **si el indicador sigue activo**; si ya no está activo, **solo descartar** |
+| **`STOCK_INSUFFICIENT`** | Al sincronizar no alcanza el stock físico (no se permite negativo) | Ajuste/ingrese stock en Inventario y pulse **«Reintentar»**; si no se puede reponer, **«Descartar (supervisor)»** con motivo |
+| **`SESSION_CLOSED`** | La caja de la venta se cerró antes de sincronizar (desde otra pantalla/terminal) | Si hay una **caja abierta** en la terminal, **«Reasignar a caja abierta (supervisor)»** (con `pos:supervisor`): la factura y el cobro van a la caja abierta; si no hay caja abierta, ábrala y reasigne, o **descartar** con supervisor |
+| **`ITEM_UNAVAILABLE`** | El artículo ya no está disponible para vender | **Solo descartar** con supervisor; el artículo se desactivó o cambió de condición |
+| **`LIMIT_EXCEEDED`** | El total supera el tope configurado (p. ej. se bajó el tope después) | **Solo descartar** con supervisor; avise a administración si el tope no corresponde |
+| **`EXPIRED`** | La venta supera la **antigüedad máxima** configurada | **Solo descartar** con supervisor; no se puede emitir una venta tan vieja |
+| **`TOTALS_MISMATCH`** / **`PAYMENT_MISMATCH`** / **`PAYMENT_NOT_ALLOWED`** | Los totales o el pago declarados no son válidos, o el método no está permitido | **Solo descartar** con supervisor; no edite la cola. Si es un error de datos, avise al supervisor |
+| **`INVALID_SOLD_AT`** | La fecha de la venta no es válida (p. ej. reloj del equipo adelantado) | **Solo descartar** con supervisor; revise la fecha/hora del equipo |
+| **`INVALID_OFFLINE_CODE`** / **`OFFLINE_CODE_DUPLICATED`** | El código `CONT-…` no tiene formato válido o ya está usado por otra venta | **Solo descartar** con supervisor; no edite la cola; revise si dos equipos usan la misma terminal |
+| **`DISCARDED`** | La venta ya fue descartada en el servidor | Quite la venta de la cola: **no** se reintenta; no habrá factura |
+| **`ERROR`** o fallo de red | Fallo inesperado de esa venta o corte de conexión | Queda **`Pendiente`**; pulse **«Reintentar»**. Si persiste, avise al supervisor (revisará los logs) |
+| **`SUPERVISOR_REQUIRED` / `SUPERVISOR_INVALID` / `SUPERVISOR_FORBIDDEN`** | Faltan credenciales de supervisor, son inválidas o al supervisor le falta el permiso | Llame a un `POS_SUPERVISOR` (para aceptar: `pos:supervisor` + `sales:price-override`; para reasignar/descartar: `pos:supervisor`) o a un admin `*:*`. Un cajero no autoriza |
+
+**Resolver con supervisor (desde «Ventas pendientes»):**
+
+- **«Aceptar precio (supervisor)»** (solo `PRICE_CHANGED` / `TAX_CHANGED`): escriba **Usuario del
+  supervisor** y su contraseña. El POS reenvía **esa** venta y, si se acepta, se emite la factura
+  al precio/IVA del snapshot y la venta sale de la cola. El supervisor queda registrado como
+  autorizador.
+- **«Reasignar a caja abierta (supervisor)»** (solo `SESSION_CLOSED`): si el servidor detectó una
+  caja abierta en la terminal, escriba las credenciales del supervisor. La factura y el cobro se
+  registran en la **caja abierta**; la sesión cerrada original **no se reabre**. Si no hay caja
+  abierta: `No hay una caja abierta detectada para reasignar esta venta. Ábrela o reintenta la
+  sincronización.`.
+- **«Descartar (supervisor)»** (cualquier conflicto): escriba las credenciales del supervisor y el
+  **Motivo del descarte** (obligatorio; p. ej. «precio desactualizado, venta duplicada…»). La venta
+  queda **Descartada** en el servidor (`PosOfflineSale`), **sin factura**, sin mover stock ni caja
+  ni asiento, y **no se puede reintentar** (`La venta fue descartada con supervisor.`). Si la venta
+  ya se había sincronizado, el servidor responde **409** (`La venta ya fue sincronizada (factura
+  <código>); no se puede descartar.`). Si está offline, el POS avisa que hay que conectarse.
+
+**Caja, arqueo y cierre (lo que debe saber):**
+
+- **Offline no se abre ni se cierra caja** y no se registran movimientos. El **efectivo físico
+  entra al cajón** cuando cobra, pero el **esperado del servidor solo sube al sincronizar**.
+- **No se puede cerrar caja** si esta terminal tiene ventas de contingencia pendientes en este
+  navegador: al pulsar **Cerrar caja** verá **`Hay N ventas de contingencia pendientes de
+  sincronizar en esta terminal; sincronízalas antes de cerrar la caja.`** y no se abre el modal.
+  **Sincronice y resuelva los conflictos primero**.
+- Si la caja se cierra desde **otra pantalla u otra terminal** con ventas pendientes, al
+  sincronizar quedan **`SESSION_CLOSED`**: se **reasignan** a la caja abierta con supervisor (el
+  esperado sube en la **caja destino**, no en la cerrada) o se **descartan**.
+- **Ejemplo:** apertura Bs 200,00; en contingencia 2 ventas en efectivo de Bs 100,00 (recibido
+  120,00; vuelto 20,00) y 1 con tarjeta de Bs 113,00. Antes de sincronizar, el cierre está
+  bloqueado. Al sincronizar, el esperado es `200,00 + 100,00 + 100,00 =` **Bs 400,00** (la tarjeta
+  no entra al cajón) y el desglose muestra **Efectivo 200,00** y **Tarjeta 113,00**. Si cuenta
+  **Bs 398,00**, la diferencia es **−2,00**.
+- **Anulación y NC:** solo **online**, sobre la **factura ya sincronizada** (con supervisor).
+  Una venta en la cola no se anula ni acredita: se sincroniza o se descarta. Una venta descartada
+  **no** tiene factura.
+
+**Qué NO hacer:**
+
+- **No cierre la caja, no cambie de terminal y no recargue la página** con ventas pendientes.
+- **No borre los datos del navegador ni el `localStorage`**: la cola no tiene respaldo en el
+  servidor (sincronice antes de limpiar o cambiar de equipo).
+- **No use dos pestañas** del POS en contingencia en la misma terminal (pueden chocar en la
+  numeración `CONT-…` y en el estado).
+- **No edite la cola a mano** ni invente códigos `CONT-…`: el servidor valida el formato, los
+  totales, el precio, la tasa, el pago y el stock, y el descarte exige supervisor.
+- **No prometa descuentos, puntos, cupones, regalos, crédito, QR, propina ni delivery** en
+  contingencia: no existen en este modo.
+- **No entregue el comprobante `CONT-…` como si fuera la factura**: es un **comprobante de
+  contingencia (no fiscal)**; la factura se emite al sincronizar.
+
+> Manual completo: [cap. 13 §5.17 — Contingencia offline](../user-manual/13-pos.md#517-contingencia-offline-incremento-29-de-fase-2).
+> Parametrización, arquitectura, conflictos y ejemplos numéricos: [guía de contingencia offline](guia-offline-pos.md).
+> Contabilidad: [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §23.
+> Caja y arqueo: [cap. 10 §5.10](../user-manual/10-tesoreria.md#510-contingencia-offline-caja-arqueo-y-cierre).
+
+---
+
 ## 5. Cargar un pedido
 
 1. En el POS abra **Facturas** y elija **Pedidos**.
@@ -1931,6 +2136,13 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 10. Verifique que la sesión queda **Cerrada** y que no queda otra abierta en la terminal. Para el
     siguiente turno, abra una **nueva** caja con su saldo inicial.
 
+> **Con contingencia offline (2.9):** si esta terminal tiene **ventas de contingencia pendientes en
+> este navegador**, **Cerrar caja** queda **bloqueado** (`Hay N ventas de contingencia pendientes de
+> sincronizar en esta terminal; sincronízalas antes de cerrar la caja.`): sincronice y resuelva los
+> conflictos antes de cerrar. El **esperado solo sube al sincronizar**; una venta reasignada con
+> supervisor entra a la **caja abierta destino**, no a la cerrada. Antes de cerrar, confirme que la
+> cola local quedó vacía y que cada venta sincronizada tiene su factura (§4.14).
+
 > **La sesión cerrada no se reabre ni se edita.** Si hay un error, se corrige con anulación/nota de
 > crédito (con supervisor) o anulando el movimiento **antes** de cerrar, no «arreglando» el cierre.
 
@@ -2091,6 +2303,27 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 | El cierre no deja confirmar o no coincide la **diferencia total en Bs** — falta el contado de una divisa con actividad, o la **diferencia por moneda** se valoriza a la tasa del día (informativa) | Escriba el contado de cada divisa (0 si no hay); el faltante de una divisa no se compensa con Bs; revise la valorización a la tasa del día (§4.13) |
 | La **anulación** o **NC** de una venta en divisa deja el esperado en USD distinto de cero o el cliente pide que le devuelvan dólares — es el comportamiento esperado: el **efectivo en divisa permanece en caja** y el reembolso es en **Bs** por el importe base; la anulación registra el reembolso local y la NC reembolsa el abono con **Devolver abono** | Explique que el reembolso es en **bolivianos**; verifique el esperado por moneda y el valor total; nunca se reembolsa en divisa (§4.13, §8) |
 | El **Reporte de caja** no muestra las divisas o no aparece el bloque **«POR MONEDA»** — el desglose por moneda aparece **solo si hay divisas** en el rango; sin divisa el reporte es igual que siempre | Pida al supervisor que revise la tabla **Por moneda** o el PDF del reporte (§4.13) |
+| No aparece el botón **«Contingencia»** ni el indicador de conexión — La contingencia está apagada o sin cliente de contingencia configurado; **no es un permiso** | Pida a administración que la active en **Contingencia offline** (`/pos-offline`); con la contingencia apagada el POS es igual que siempre (§4.14) |
+| Al pulsar **«Contingencia»**: **`Abre la caja antes de pasar a contingencia.`** — No hay caja abierta en la terminal | Abra la caja (§2); la venta offline pertenece a la sesión abierta cacheada (§4.14) |
+| Al pulsar **«Contingencia»**: **`No hay catálogo de contingencia en este navegador: conéctate una vez y actualiza el catálogo.`** — Este navegador no tiene catálogo cacheado | Conéctese, abra `/pos-offline` y pulse **«Actualizar catálogo»**; sin red no se puede vender (§4.14) |
+| **`No hay catálogo en este navegador. Conéctate y pulsa «Actualizar catálogo».`** / **`El catálogo de contingencia tiene más de 24 horas: actualízalo cuando tengas conexión.`** / **`El catálogo supera los 500 artículos: se guardaron los primeros 500 ordenados por código.`** — No hay catálogo, está desactualizado (más de 24 h) o quedó truncado (más de 500 artículos) | Actualice el catálogo con red; el aviso de desactualizado no impide vender, pero el sync valida precio/tasa contra el presente (§4.14) |
+| **`Agrega al menos un artículo para cobrar en contingencia.`** — Se pulsó **«Cobrar en contingencia»** con el carrito vacío | Agregue artículos del catálogo (§4.14) |
+| **`La venta supera el tope permitido para contingencia (Bs 200,00).`** — El total supera el **tope por venta** configurado | Reduzca la venta (divida en varias) o pida revisar el tope en administración; no se puede cobrar por encima (§4.14) |
+| **`Se alcanzó el máximo de N ventas pendientes de contingencia. Sincroniza la cola antes de registrar otra venta.`** — La cola de la terminal ya tiene el máximo de ventas pendientes | Sincronice la cola (o descarte con supervisor) antes de registrar otra venta (§4.14) |
+| **`El efectivo recibido debe ser un número mayor o igual que el total (Bs 100,00).`** — El **Recibido (Bs)** es menor que el total o no es un número válido | Escriba un recibido igual o mayor que el total (o déjelo vacío para el total exacto) (§4.14) |
+| **`La configuración de contingencia no permite el pago con tarjeta.`** / **`... por transferencia.`** — Administración deshabilitó ese método en la configuración de contingencia | Use efectivo o el método permitido; pida habilitar el método si corresponde (§4.14) |
+| **`La referencia no puede superar los 100 caracteres.`** — La **Referencia** de tarjeta/transferencia es demasiado larga | Acorte la referencia (máx. 100) (§4.14) |
+| **`Se agotó la numeración de contingencia del día.`** — Se superaron **9999** ventas en el día en esa terminal | Espere al día siguiente o use otra terminal; no edite la secuencia (§4.14) |
+| **`Sin conexión: no se pueden sincronizar las ventas de contingencia.`** — Se intentó sincronizar sin conexión | Espere a recuperar la red; el POS sincroniza automáticamente al volver online (§4.14) |
+| **`No se pudo guardar la venta en este navegador (almacenamiento lleno o bloqueado).`** / **`No se pudo guardar el catálogo en este navegador (almacenamiento lleno o bloqueado).`** — El `localStorage` del navegador está lleno o bloqueado | No dé la venta por cobrada; libere espacio en el navegador o use un perfil de caja limpio; avise al supervisor (§4.14) |
+| **`No se pudo actualizar el catálogo de contingencia; se usa el catálogo guardado (hace …).`** — Falló la actualización del catálogo y se usó la caché | Sigue vendiendo con la caché; reintente actualizar cuando haya red (§4.14) |
+| **`No se pudo enviar la venta de contingencia. Revisa la conexión e inténtalo de nuevo.`** / **`No se pudieron sincronizar N ventas. Revisa la conexión e inténtalo de nuevo.`** — Falló el envío del lote por red/servidor; las ventas quedan pendientes | Pulse **«Reintentar»** cuando vuelva la red; no se marcan como conflicto (§4.14) |
+| **`Ya hay una sincronización en curso. Inténtalo de nuevo en unos segundos.`** / **`La venta ya no está en la cola local.`** — Ya hay un sync en curso o la venta ya salió de la cola | Espere y reintente; refresque **«Ventas pendientes»** (§4.14) |
+| **`No hay una caja abierta detectada para reasignar esta venta. Ábrela o reintenta la sincronización.`** — Se intentó reasignar una venta `SESSION_CLOSED` sin caja abierta en la terminal | Abra la caja y reasigne con supervisor, o descarte la venta (§4.14) |
+| **`La venta fue descartada con supervisor.`** al reenviar — La venta ya está descartada en el servidor | Quítela de la cola: no se reintenta y no tendrá factura (§4.14) |
+| **`Venta de contingencia CONT-… descartada con supervisor.`** — El descarte se confirmó en el servidor | La venta sale de la cola y queda **Descartada** en `/pos-offline` (sin factura ni asiento) (§4.14) |
+| **`No se pudo abrir la ventana de impresión. Habilita las ventanas emergentes e inténtalo de nuevo.`** / **`No se pudo imprimir el comprobante. Inténtalo de nuevo.`** — El navegador bloqueó la ventana o falló la impresión del comprobante | Habilite las ventanas emergentes del dominio e imprima de nuevo; la venta ya quedó en la cola (§4.14) |
+| El **esperado** no incluye una venta de contingencia o el **cierre de caja** no cuadra — La venta offline no suma al esperado hasta que se sincroniza; o se cerró la sesión original y se reasignó a otra caja | Sincronice y verifique que la venta esté `SYNCED`; si la sesión se cerró, reasigne a la caja abierta con supervisor y concilie el efectivo en la sesión destino (§4.14, §13) |
 
 > Los mensajes de **forma** (largos, decimales/tope de la propina, QR sin referencia, terminal) los
 > valida el **formulario** antes de enviar; el **backend revalida** todo y, si el dato llega inválido
@@ -2184,21 +2417,30 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
   faltante de una divisa no se compensa con Bs. La **valorización** en Bs del arqueo es
   **informativa** (tasa del día); no hay revaluación de caja ni asiento por la diferencia de caja.
   Revise el bloque **«Saldos por moneda»** (con las **Tasas aplicadas**) del Z (§4.13).
+- **Si hubo contingencia offline:** antes de cerrar, abra **«Ventas pendientes»** (en
+  `/pos-contingency`) o la **cola local** en `/pos-offline` y **sincronice**: la cola debe quedar
+  vacía. Revise cada conflicto y resuélvalo (**«Reintentar»** tras reponer stock; **«Aceptar
+  precio (supervisor)»**; **«Reasignar a caja abierta (supervisor)»**; **«Descartar
+  (supervisor)»** con motivo). El **esperado solo sube al sincronizar**; el efectivo ya está en el
+  cajón desde la venta. Una venta **descartada** no suma; una **reasignada** entra a la caja
+  abierta destino. El **comprobante `CONT-…` no es factura**: la factura es la que emite el sync
+  (visible en `/pos-offline` → **Ventas de contingencia**). No cierre caja con pendientes en este
+  navegador (el POS lo bloquea). Ver §4.14.
 - **Si hay algo raro:** no invente el cierre; llame al supervisor y deje la observación escrita.
 
 *Guía de Fase 0, Incrementos 1.1 «caja completa», 1.2-a «post-venta financiera», 1.2-b
 «post-venta física y reembolsos», 1.3-a «cobro con pago parcial, crédito/fiado y QR», 1.3-b
 «cliente y descuentos», 1.4 «terminal, roles y reportes» y **2.1 «venta en espera»**, **2.2
 «pedido y cotización desde el POS»**, **2.3 «propina en el cobro»**, **2.4 «impresión y
-cajón»**, **2.5 «lealtad, cupones y regalos»**, **2.6 «delivery»** y **2.7 «cobro en moneda
-extranjera y caja por moneda»** de Fase 2.
-Con el 1.4 la **Fase 1** queda cerrada y la **Fase 2 está en curso** (2.1, 2.2, 2.3, 2.4, 2.5, 2.6 y 2.7 implementados). **Antes de
+cajón»**, **2.5 «lealtad, cupones y regalos»**, **2.6 «delivery»**, **2.7 «cobro en moneda
+extranjera y caja por moneda»** y **2.9 «contingencia offline»** de Fase 2.
+Con el 1.4 la **Fase 1** queda cerrada y la **Fase 2 está en curso** (2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7 y 2.9 implementados). **Antes de
 la Fase 2** se agregaron dos habilitadores (no son un incremento de Fase 1): la **Cuenta de Caja**
 visible en el modal de movimiento (mapeo `INCOMING_PAYMENT / CASH`) y la **autorización de
 excepciones solo por supervisor**. Lo que aún no está: devolución física de una **FRV** desde el
 POS (se registra en Ventas → Devoluciones), reembolso en **tarjeta** desde el POS, pantalla
 combinada de cambio/venta automática, integración bancaria del QR y el resto de **Fase 2**
-(offline, QR bancario, e-facturación, verticales) siguen
+(**2.8 QR bancario**, pendiente de proveedor; e-facturación; **2.10 verticales**) siguen
 planificados y no disponibles. La **impresión ESC/POS y el cajón** ya están disponibles por
 agente local (§4.10); **Zebra/ZPL no** (por driver/navegador). La **lealtad, cupones y regalos**
 ya están disponibles con el programa **activado y parametrizado** en **Lealtad y promociones**
@@ -2220,7 +2462,14 @@ efectivo extranjero, **fondo, esperado, conteo y diferencia por moneda**, movimi
 propina, el delivery y la contabilidad siguen en moneda local**; límites: sin facturación, CxC,
 revaluación ni NC en divisa (**2.7-b**), sin crédito/abono ni reembolso en divisa, delivery y
 propina en Bs, sin revaluación de caja ni asiento por diferencia de caja, sin cuentas ni
-`EntryType` nuevos y sin QR dinámico (2.8) ni offline (2.9). Límites de
+`EntryType` nuevos y sin QR dinámico (2.8). La **contingencia offline** ya está disponible si
+administración la **activa y parametriza** en **Contingencia offline** (`/pos-offline`, §4.14):
+venta sin red desde la pestaña del POS con catálogo cacheado, cliente de contingencia y un solo
+pago; comprobante `CONT-…` **no fiscal**; cola local que se sincroniza al volver la red y emite la
+factura POS real (stock, caja, asiento y auditoría); conflictos con regla explícita
+(reintentar/aceptar snapshot con supervisor/reasignar caja/descartar con supervisor); sin cerrar
+caja con pendientes; sin PWA/service worker, sin asientos offline y sin datos de tarjeta ni
+credenciales de supervisor en el navegador. Límites de
 la propina: no se reparte entre el personal ni
 tiene tope, motivo, propina por ítem ni interruptor por empresa; la **NC no revierte la propina**
 (solo la anulación). El Reporte de caja sigue siendo solo de supervisor.*

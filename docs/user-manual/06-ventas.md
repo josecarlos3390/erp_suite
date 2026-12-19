@@ -450,6 +450,28 @@ La FRV registra la parte financiera y fiscal **sin mover stock**. Se usa como **
 > contable en [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §22 y de caja en
 > [cap. 10 §5.9](10-tesoreria.md#59-cobro-en-divisa-y-caja-por-moneda).
 
+> **Factura del POS en contingencia offline (Incremento 2.9).** Una venta cobrada **sin conexión**
+> en el modo contingencia **no es una factura todavía**: el cliente recibe un **comprobante de
+> contingencia** (`CONT-…`), que es un **documento no fiscal** (`COMPROBANTE DE CONTINGENCIA — no
+> es factura`; `Este comprobante no es una factura fiscal.`). La **factura** nace **al
+> sincronizar**: el backend emite una **FVE directa POS normal** por el **mismo motor**
+> (`createInvoice`) a nombre del **cliente de contingencia** configurado, en la **sesión destino**,
+> con la **serie y numeración correlativa de siempre** (sin huecos ni duplicados; el `CONT-…` es
+> local y no consume número), y mueve stock/kardex, registra el cobro y el asiento. La **fecha de la
+> factura** es la **del día del tenant al sincronizar** (no la del `soldAt`, que queda en
+> `PosOfflineSale` y en la auditoría); las `notes` son las notas estándar de pago (`Pago: …`). La venta queda
+> mapeada en **`PosOfflineSale`** (`offlineCode`/`clientUuid` → `invoiceId`/`invoiceCode`); un
+> **descarte** con supervisor no crea factura. **No hay lealtad, crédito/abono, QR, propina,
+> delivery, descuentos ni precio manual** en la venta offline: la factura sincronizada es una FVE
+> directa normal, con el **cliente de contingencia** (no un cliente identificado). **Anulación y
+> NC: solo online** y **después** de sincronizar, sobre la factura ya emitida (con los flujos y
+> permisos de siempre); una venta en la cola se sincroniza o se descarta; una descartada no tiene
+> factura que anular. La factura sincronizada aparece en **Ventas → Facturas de Venta** como
+> cualquier venta POS; el `CONT-…` **no** es un documento de Ventas ni entra a los libros. Detalle
+> en [cap. 13 §5.17](13-pos.md#517-contingencia-offline-incremento-29-de-fase-2), en la
+> [guía de contingencia offline](../guides/guia-offline-pos.md) y en
+> [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §23.
+
 En la cabecera encontrará **Cliente, Sucursal, Almacén, Fecha, F. Contab., Moneda, Tipo de cambio,
 Condiciones de pago, Vencimiento**, los datos de contacto/envío y el interruptor **Venta de
 exportación** (tasa cero). La factura manual sin origen muestra un aviso y exige confirmar el modo
@@ -683,6 +705,15 @@ El diálogo muestra el motivo y las reglas:
   [cap. 13 §5.16](13-pos.md#516-cobro-en-moneda-extranjera-y-caja-por-moneda-incremento-27-de-fase-2),
   [cap. 10 §5.9](10-tesoreria.md#59-cobro-en-divisa-y-caja-por-moneda) y
   [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §22.
+- **Contingencia offline (Incremento 2.9):** una venta cobrada sin red en el modo contingencia no
+  tiene factura hasta que se **sincroniza**; el **comprobante de contingencia** `CONT-…` es **no
+  fiscal** y no se anula ni acredita. La **anulación** y la **NC** son **online** y se hacen sobre
+  la **factura ya sincronizada** con los flujos de siempre (la anulación revierte factura, cobro,
+  stock/kardex, asiento y lo que corresponda; la NC reutiliza el motor de NC y su abono). Una
+  venta que sigue en la cola local se sincroniza o se descarta con supervisor; una **descartada**
+  no tiene factura que anular. Detalle en
+  [cap. 13 §5.17](13-pos.md#517-contingencia-offline-incremento-29-de-fase-2) y
+  [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §23.
 
 Las anulaciones quedan visibles en **Ventas → Facturas de Venta → Cancelaciones** (documento
 **ANV-1**, con la factura que anula, cliente, fecha e importe).
@@ -763,6 +794,11 @@ Cuando el saldo llega a cero, la factura pasa a **Cerrada**.
 | **400** `El delivery solo admite pagos en la moneda local.` | Se envió un pago en divisa en un reparto de delivery | Cobre el delivery en **Bs**; el delivery no admite divisa en 2.7 (cap. 13 §5.15 y §5.16) |
 | Al anular una factura cobrada en divisa, el **efectivo en USD** sigue en caja y el reembolso es en **Bs** | Es el comportamiento esperado: la anulación revierte la factura y el cobro base en Bs y registra el reembolso en **local** (`isRefund`); el cajón conserva la divisa y entrega Bs (valor total neto 0) | Verifique el esperado por moneda y el valor total; el reembolso en divisa no existe (cap. 13 §5.16, cap. 10 §5.9) |
 | La **NC** de una factura cobrada en divisa no devuelve dólares | Es el comportamiento esperado: la NC sigue en **moneda local** y genera un **abono**; el reembolso en efectivo es el movimiento `REFUND` local de **Devolver abono** | Reembolse el abono en **Caja (efectivo)** con caja abierta (o déjelo como saldo a favor); nunca en divisa (cap. 13 §5.16) |
+| El cliente pide la **factura** de una venta cobrada sin conexión y solo hay un `CONT-…` | El **comprobante de contingencia no es factura**; la factura se emite al **sincronizar** | Sincronice la venta (POS → **«Sincronizar»** o `/pos-offline` → **Cola local**); cuando esté `SYNCED`, imprima la factura real desde **Facturas** del POS o Ventas. El detalle está en `/pos-offline` → **Ventas de contingencia** (cap. 13 §5.17) |
+| La **factura** de una venta de contingencia sale a nombre de otro cliente o sin lealtad/crédito | Es el comportamiento esperado: la venta offline se emite al **cliente de contingencia** configurado y **no** admite lealtad, crédito/abono, QR, propina, delivery, descuentos ni precio manual | La factura es una FVE directa normal a nombre del cliente de contingencia; para vender a un cliente identificado o con lealtad/crédito, hágalo online en el POS normal (cap. 13 §5.17) |
+| No se puede **anular** ni emitir **NC** de una venta de contingencia que sigue en la cola | Anulación y NC son **solo online** y sobre la **factura ya sincronizada**; una venta en la cola se sincroniza o se descarta con supervisor, y una descartada no tiene factura | Sincronice primero; luego anule o acredite con supervisor y las reglas de plazo/NC de siempre (cap. 13 §5.17, §10) |
+| La venta de contingencia **descartada** no aparece en Ventas ni tiene factura | Un descarte con supervisor (`DISCARDED`) **no crea factura** ni asiento; solo deja `PosOfflineSale` `DISCARDED` + `POS_OFFLINE_DISCARD` | No la busque en facturas: revise `/pos-offline` → **Ventas de contingencia** (estado **Descartada**, motivo y autorizador) (cap. 13 §5.17) |
+| La **numeración** de la factura sincronizada no coincide con el `CONT-…` | El `CONT-…` es un **código local de contingencia** (secuencia diaria del navegador, máx. 9999/día); **no** consume la serie de facturas. La factura se numera al sincronizar, correlativa y sin huecos/duplicados | Use el `invoiceCode` de la factura como número legal; el `offlineCode` queda mapeado en `PosOfflineSale` y en la auditoría `POS_OFFLINE_SYNC` (cap. 13 §5.17) |
 
 ---
 
@@ -827,6 +863,13 @@ sesión y documentos (capítulos 13 y 10).
   /pos/invoices/:id/post-sale`) y `GET /sale-invoices/:id` (solo facturas POS) publican `payments[]`
   con moneda, tasa, base, recibido y vuelto
   ([cap. 13 §5.16](13-pos.md#516-cobro-en-moneda-extranjera-y-caja-por-moneda-incremento-27-de-fase-2)).
+- **Contingencia offline (Incremento 2.9):** el **comprobante de contingencia** (`CONT-…`) es un
+  HTML **no fiscal** que se imprime o guarda como PDF desde el navegador (`Imprimir` → «Guardar
+  como PDF» en el diálogo); **no lleva número de factura ni serie** y no reemplaza a la factura.
+  La **factura** (FVE directa) se emite al **sincronizar** y se imprime/consulta como cualquier
+  factura POS (ticket/PDF del terminal). Si la venta se **descarta** con supervisor, no hay
+  factura que imprimir. Detalle en
+  [cap. 13 §5.17](13-pos.md#517-contingencia-offline-incremento-29-de-fase-2).
 
 ---
 
@@ -842,6 +885,10 @@ sesión y documentos (capítulos 13 y 10).
 7. Si hubo corrección: NC/ND o devolución según corresponda; si fue error dentro del plazo, anulación.
 8. Verifique en **Informes → Reportes → Ventas** y en **Aging** que la operación quedó reflejada
    (capítulo 11).
+9. **Si la venta se cobró sin conexión (contingencia):** sincronice la cola (`/pos-contingency` o
+   `/pos-offline`), confirme que la venta quedó `SYNCED` con su **factura** (el `CONT-…` no es
+   factura), y que cualquier conflicto se resolvió o se descartó con supervisor. La factura
+   sincronizada se consulta en **Facturas de Venta** como cualquier venta POS (cap. 13 §5.17).
 
 ---
 

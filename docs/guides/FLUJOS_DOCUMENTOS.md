@@ -1,6 +1,6 @@
 # FLUJOS DE DOCUMENTOS — Ventas y Compras (mejores prácticas)
 
-> **Última actualización:** 2026-12-18.
+> **Última actualización:** 2026-12-19.
 > Guía canónica de los flujos de documentos comerciales del ERP. Define cuándo
 > usar entrega/recepción vs. factura directa, el movimiento de stock, la
 > contabilidad y los documentos de ajuste (NC/ND/devolución).
@@ -372,12 +372,13 @@ descarga el stock, **con qué serie** se numera y **en qué formato** sale el PD
   lealtad, cupones y regalos» en §2) y **2.6 «delivery»** (vive en el POS; su factura es una FVE
   directa con envío; ver «POS → delivery» en §2) y **2.7 «cobro en moneda extranjera y caja por
   moneda»** (la divisa es medio de cobro; la factura sigue en moneda local; ver «POS → pago en
-  divisa» en §2) implementados.
+  divisa» en §2) y **2.9 «offline / contingencia»** (el comprobante `CONT-…` no es factura; la
+  factura POS nace al sincronizar; ver «POS → comprobante de contingencia → sincronización →
+  factura POS» en §2) implementados.
   Siguen fuera
   los límites de 1.2-b/1.3 (FRV física desde el POS, reembolso en tarjeta, cambio asistido, etc.)
-  y lo que falta de Fase 2 (offline, QR bancario,
-  e-facturación, verticales); de multi-moneda queda **2.7-b** (facturación, CxC, revaluación y NC
-  en moneda extranjera).
+  y lo que falta de Fase 2 (**2.8 QR bancario**, e-facturación, **2.10 verticales**); de
+  multi-moneda queda **2.7-b** (facturación, CxC, revaluación y NC en moneda extranjera).
 
 Ver [cap. 13 §2 — Terminales POS](../user-manual/13-pos.md#2-terminales-pos),
 [cap. 13 §10 — Reporte de caja](../user-manual/13-pos.md#10-reporte-de-caja) y
@@ -640,13 +641,72 @@ ni un asiento en divisa.
   local; no hay `SalesOrder`/`DeliveryOrder` ni documento en divisa.
 - **Límites:** sin facturación/CxC/revaluación/NC en moneda extranjera (**2.7-b**), sin crédito ni
   abono en divisa, delivery y propina en local, sin reembolso en divisa, sin cambio de tasa por
-  compra/venta, sin conversión de precios, sin QR dinámico (2.8), sin offline (2.9); la
-  valorización al arqueo es informativa y no se contabiliza.
+  compra/venta, sin conversión de precios, sin QR dinámico (2.8); la **contingencia offline
+  (2.9)** es otro incremento (ver «POS → comprobante de contingencia → sincronización → factura
+  POS» en §2). La valorización al arqueo es informativa y no se contabiliza.
 
 Ver [cap. 13 §5.16 — Cobro en moneda extranjera y caja por moneda](../user-manual/13-pos.md#516-cobro-en-moneda-extranjera-y-caja-por-moneda-incremento-27-de-fase-2),
 [guía de cobro multi-moneda](guia-multimoneda-pos.md),
 [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §22 y
 [cap. 10 §5.9 — Cobro en divisa y caja por moneda](../user-manual/10-tesoreria.md#59-cobro-en-divisa-y-caja-por-moneda).
+
+---
+
+### POS → comprobante de contingencia → sincronización → factura POS (Incremento 2.9 de Fase 2)
+
+La **contingencia offline** **no agrega un documento comercial nuevo**: permite vender **sin red**
+desde un POS ya cargado y dejar la venta en una **cola local** del navegador con un **comprobante
+de contingencia** `CONT-…` que **no es factura**. Al volver la conexión, la venta se **sincroniza**
+y el backend emite la **factura POS estándar** (FVE directa, misma serie y numeración correlativa,
+mismo motor `createInvoice`), con su stock/kardex, cobro, asiento y auditoría. La
+**`PosOfflineSale`** mapea `offlineCode`/`clientUuid` → factura y sesión; el **descarte** con
+supervisor no crea factura. **No hay asientos offline** ni cuentas, `EntryType`, mapeos o migración
+contable nuevos.
+
+| Pieza | Documento / dato | Efecto |
+|---|---|---|
+| **Venta offline en la cola local** | Venta declarada en `localStorage` (`pos.offline.v1.<tenantId>.<terminalId>.queue`), con `offlineCode` `CONT-…`, `clientUuid`, snapshot de líneas/totales/pago, `soldAt`, sesión y cajero | **No** es factura ni documento: no crea `SaleInvoice`, no mueve stock/kardex, no registra cobro, no consume serie ni genera asiento. Solo existe en el navegador de la terminal |
+| **Comprobante de contingencia** (`CONT-…`) | HTML autocontenido **no fiscal** (`COMPROBANTE DE CONTINGENCIA — no es factura`; `Documento no fiscal · pendiente de facturación`; `Este comprobante no es una factura fiscal.`) | Constancia de la venta y del pago para el cliente; se imprime o guarda como PDF localmente. **No** es un documento de Ventas ni de la serie de facturas; **no** entra a los libros de IVA/ventas ni se asienta |
+| **Sincronización** (`POST /pos/offline/sync`, lotes 1..50) | `results[]` por venta (`SYNCED` / `CONFLICT` / `ERROR`) + `summary`; los conflictos **no abortan el lote**; reenvío **idempotente** por `clientUuid` (`SYNCED` `idempotent: true`, misma factura) | `SYNCED`: emite la factura POS y, **en la misma transacción**, crea `PosOfflineSale` `SYNCED` y audita **`POS_OFFLINE_SYNC`** (`CREATE`). `CONFLICT`: no emite; la venta queda en la cola con su código (se resuelve o se descarta). `ERROR`/red: queda `PENDING` y se reintenta |
+| **Factura** (`SaleInvoice`) | **FVE directa POS normal** (`isReserve = false`) a nombre del **cliente de contingencia**, en la **sesión destino** (`posSessionId = targetSessionId`), con `items` del snapshot (o con `priceOverride` si se aceptó) y un **pago único** | La serie y numeración **correlativas de siempre** (sin huecos ni duplicados); IVA/IT del indicador del artículo (p. ej. 13 %); stock/kardex y COGS con el motor único; aparece en **Ventas → Facturas de Venta** como cualquier venta POS. El `CONT-…` **no** consume número |
+| **Cobro único** (`IncomingPayment` + `PosPayment`) | Efectivo `{method:'cash', amount: total, cashReceived}` (vuelto = `round2(cashReceived − total)`) o tarjeta/transferencia `{method, amount: total, reference?}` | Un `IncomingPayment` por el **total** (Dr Caja en efectivo; Dr Banco en tarjeta/transferencia; Cr CxC). El efectivo suma al **esperado** de la sesión destino por el total; tarjeta/transferencia no tocan el cajón y van al desglose por método. **Sin pagos mixtos, crédito, abono, QR, propina ni delivery** |
+| **Conflicto de precio/tasa aceptado** (`PRICE_CHANGED` / `TAX_CHANGED`) | Supervisor con `pos:supervisor` + `sales:price-override`; `acceptSnapshotPrice: true`; factura con `priceOverride = true`, `priceOverrideReason = 'Contingencia <offlineCode>: precio del snapshot'` y `taxIndicatorId` declarado | La factura se emite al **precio/tasa del snapshot**; el asiento sale de esos importes (no hay asiento por la diferencia con el vigente). `POS_OFFLINE_SYNC` con `acceptedSnapshotPrice: true` y `authorizedById`; traza `priceOverrides`. Si el indicador del snapshot ya no está activo, solo se descarta |
+| **Reasignación de caja** (`SESSION_CLOSED`) | Supervisor con `pos:supervisor`; `sessionId` = caja abierta destino, `reassignSession: true`, `supervisor` | La factura, el stock, el cobro y el asiento se registran en la **sesión destino**; la **sesión cerrada original no se reabre** ni cambia su arqueo. `PosOfflineSale.sessionId` = destino; `POS_OFFLINE_SYNC` con `reassignedSession: true`, `authorizedById` y motivo (`Reasignación de sesión de caja (<id>)`) |
+| **Descarte** (`DISCARDED`) | `POST /pos/offline/sales/discard` con supervisor (`pos:supervisor`), **motivo** (1..200), `clientUuid`, `offlineCode` y `snapshot?` | Crea/actualiza `PosOfflineSale` **`DISCARDED`** (sin factura, `syncedAt: null`, `invoiceId: null`, `reason`, `authorizedById`, `payload`) + `AuditLog` **`POS_OFFLINE_DISCARD`** (`CREATE`). **No** hay factura, stock, caja ni asiento. Reenviar da `CONFLICT DISCARDED`; si ya estaba `SYNCED` → **409**. El descarte se valida y audita en el servidor (no es borrado local a ciegas) |
+| **Configuración** (`PosOfflineConfig`), catálogo, cola local, secuencia `CONT-…` | `GET/PATCH /pos/offline/config`, `GET /pos/offline/bootstrap`, `GET /pos/offline/sales`; `localStorage` por tenant/terminal | **No** generan factura, stock, caja ni asiento. La configuración deja `POS_OFFLINE_CONFIG` (`UPDATE` con `before`/`after`; sin cambios no audita). El **catálogo** (artículos simples, hasta 500) y la **cola** son estado del navegador; la secuencia `CONT-…` es local (máx. 9999/día). Las ventas de contingencia del servidor (`PosOfflineSale`) se consultan en `/pos-offline`, no son documentos de Ventas |
+| **Anulación / NC** | Solo **online** y **después** de sincronizar, sobre la **factura ya emitida** (flujos de siempre, con supervisor) | La anulación revierte factura, cobro, stock/kardex, asiento y lo que corresponda; la NC reutiliza el motor de NC y su abono. Una venta en la cola se sincroniza o se descarta; una descartada no tiene factura que anular |
+| **X/Z, ticket, reporte** | Salidas de lectura de la sesión/factura | Las ventas **sincronizadas** se ven como ventas POS normales en la **sesión destino** (efectivo al esperado y al método); el X/Z no tiene bloque «contingencia». Las ventas en cola o descartadas **no** aparecen en el reporte. El comprobante `CONT-…` no es el ticket de la factura |
+
+- **Sin cuentas ni `EntryType` nuevos:** el asiento es el de la **factura** (Dr CxC / Cr Ventas +
+  IVA, y Dr COGS / Cr Inventario si hay inventariables) y el del **cobro** `IncomingPayment` (Dr
+  Caja/Banco / Cr CxC); el descarte no genera asiento. El **comprobante de contingencia no es
+  documento fiscal**.
+- **Numeración:** el `CONT-…` (`CONT-<terminal>-<YYYYMMDD>-<seq 4>`) es un código **local y no
+  fiscal**; la numeración legal es la de la **factura**, correlativa y sin huecos/duplicados al
+  sincronizar. Un descarte no consume número.
+- **Cliente de contingencia:** todas las ventas offline se emiten a un **único cliente de
+  contingencia** por empresa (`partnerId` CLIENT/BOTH activo); no hay cliente identificado,
+  lealtad, crédito/abono, CxC, cupo ni cupones en contingencia.
+- **No confundir con Ventas ni con la venta en espera:** la contingencia **no** es un documento de
+  Ventas ni un carrito aparcado: es una **venta declarada en el navegador** que se convierte en
+  **factura POS** al sincronizarse. El `CONT-…` no reemplaza a la factura; la venta en espera no
+  tiene numeración ni factura hasta completarse.
+- **Límites:** solo **pestaña POS ya cargada** (sin PWA/service worker); catálogo cacheado de
+  artículos simples (hasta 500, `truncated`); moneda local; un solo pago; sin lealtad, crédito,
+  abono, QR, propina, delivery, descuentos ni precio manual; **stock no reservado** offline (puede
+  haber sobreventa; `STOCK_INSUFFICIENT` al sincronizar; sin stock negativo); **caja**: la venta
+  pertenece a la sesión abierta cacheada, el esperado **solo sube al sincronizar**, **no se cierra
+  caja con pendientes** (bloqueo en el POS de este navegador) y si se cierra desde otra
+  pantalla/terminal → `SESSION_CLOSED` (reasignar o descartar); **sin asientos offline**; sin
+  anulación/NC offline; cola y catálogo en claro en `localStorage` (sin cifrado en reposo, sin
+  datos de tarjeta ni credenciales de supervisor persistidas); sin QR dinámico (2.8) ni verticales
+  (2.10); **2.7-b** sigue pendiente.
+
+Ver [cap. 13 §5.17 — Contingencia offline](../user-manual/13-pos.md#517-contingencia-offline-incremento-29-de-fase-2),
+[guía de contingencia offline](guia-offline-pos.md),
+[guía del cajero §4.14](../guides/guia-cajero-pos.md#414-vender-sin-conexión-contingencia),
+[`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §23 y
+[cap. 10 §5.10 — Contingencia offline: caja, arqueo y cierre](../user-manual/10-tesoreria.md#510-contingencia-offline-caja-arqueo-y-cierre).
 
 ---
 
@@ -719,5 +779,6 @@ PREQ → PCOT → PO → FCP (mueve stock ↑) → [NC] + [Devolución]
 - [x] **Delivery del POS (Incremento 2.6, 2026-12-18)**: el reparto (`PosDelivery`) **vive en el POS** y no genera `SalesOrder`/`DeliveryOrder`; su **factura** es una **FVE directa** normal con los ítems inventariables + la **línea de servicio de envío** (`isDeliveryFee`, precio = tarifa de la zona, indicador del artículo de envío) → **envío = ingreso por servicio** con su IVA. **Prepago** = factura, stock, asiento y cobro **al crear**; **COD** = factura, stock, asiento y cobro **al entregar** (al crear solo estimación; **sin reserva de stock**; total recalculado al entregar). **COD no entregado/cancelado** = sin asiento; **prepago no entregado/cancelado** = anulación de la factura con supervisor (`pos:supervisor` + `sale-invoices:cancel`), revierte pagos/stock/asiento/lealtad y sale del arqueo. **Propina al repartidor informativa** (sin total, pagos, factura, asiento ni arqueo); **Comprobante de entrega** (PDF de entrega/firma que no reemplaza la factura) y **reporte de delivery** (por reparto, no es el Reporte de caja). Sin cuentas ni `EntryType` nuevos, sin `corte X/Z` de delivery y sin permisos nuevos. Ver «POS → delivery» en §2, `ACCOUNTING_ENTRIES_GUIDE.md` §21 y [guía de delivery](guia-delivery-pos.md).
 - [x] **Cobro en moneda extranjera y caja por moneda del POS (Incremento 2.7, 2026-12-19)**: la **divisa es medio de cobro**; la **factura sigue en moneda local** (`SaleInvoice.currency = local`, `exchangeRate = 1`) y **no** se emite en divisa (**2.7-b**). Cada pago en divisa es un **`IncomingPayment` en base Bs** por su equivalente (`baseAmount`) y el detalle (moneda, importe, tasa congelada, recibido y vuelto) vive en **`PosPayment`** (tesorería/POS, no asiento en divisa). La caja se lleva **por moneda** (`PosSessionCurrency`, `currencyBalances`, `expectedTotalBase`, `totalDifferenceBase`), con **tolerancia a sesiones abiertas al migrar** (fallback legacy de efectivo local). Los **movimientos en divisa** se asientan en Bs por `baseAmount`; la **anulación total** revierte en Bs y crea filas `isRefund` en local (la divisa permanece en caja); la **NC** reembolsa con el `REFUND` local. **Sin revaluación de caja**, **sin asiento por diferencia de caja**, sin cuentas ni `EntryType` nuevos; sin crédito/abono en divisa; delivery y propina en local; sin reembolso en divisa; X/Z, ticket, PDF y reporte con bloques por moneda solo si hay divisas (sin divisa, idénticos a 2.6). Sin permisos ni roles nuevos (`exchange-rates:create`/`edit`/`view` para el **responsable de tasas**). Ver «POS → pago en divisa» en §2, `ACCOUNTING_ENTRIES_GUIDE.md` §22 y [guía de cobro multi-moneda](guia-multimoneda-pos.md).
 - [ ] **Regla de negocio para elegir V1 vs V2 / C1 vs C2**: ¿configurable por tipo de venta (mostrador → directa, crédito/logística → con entrega) o decisión del usuario al facturar? Recomendado: decisión del usuario con defaults inteligentes.
+- [x] **Contingencia offline del POS (Incremento 2.9, 2026-12-19)**: un POS ya abierto puede vender **sin red** desde la pestaña cargada, con **catálogo cacheado** (artículos simples, hasta 500), **cliente de contingencia**, **moneda local** y **un solo pago** (efectivo con vuelto, tarjeta o transferencia). La venta queda en una **cola local** (`localStorage`, por tenant/terminal) con un **comprobante de contingencia** `CONT-…` (**no es factura ni documento de Ventas**; numeración local `CONT-<terminal>-<YYYYMMDD>-<seq4>`, máx. 9999/día) y `clientUuid` (idempotencia). Al **sincronizar** (`POST /pos/offline/sync`, lotes 1..50), el backend emite la **FVE directa POS normal** por el mismo motor (`createInvoice`) a nombre del cliente de contingencia, en la sesión destino, con su **stock/kardex, cobro `IncomingPayment`, asiento y auditoría**, y crea `PosOfflineSale` `SYNCED` + `POS_OFFLINE_SYNC` **en la misma transacción**; reenviar es idempotente (`SYNCED` `idempotent: true`). Los **conflictos** no abortan el lote y se resuelven por venta: `PRICE_CHANGED`/`TAX_CHANGED` → **aceptar el snapshot** con supervisor (`pos:supervisor` + `sales:price-override`; factura al precio/tasa declarados con `priceOverride`) o descartar; `STOCK_INSUFFICIENT` → reponer/ajustar stock y reintentar o descartar; `SESSION_CLOSED` → **reasignar a la caja abierta** con supervisor (`pos:supervisor`) o descartar; `ITEM_UNAVAILABLE`, `LIMIT_EXCEEDED`, `EXPIRED`, `TOTALS_MISMATCH`, `PAYMENT_MISMATCH`, `INVALID_SOLD_AT`, `INVALID_OFFLINE_CODE`, `OFFLINE_CODE_DUPLICATED`, `DISCARDED` → descartar con supervisor; `ERROR`/red → `PENDING` y reintento. El **descarte** (`POST /pos/offline/sales/discard`, supervisor + motivo 1..200) deja `PosOfflineSale` `DISCARDED` + `POS_OFFLINE_DISCARD` y **no** crea factura/stock/caja/asiento; si ya estaba `SYNCED` → 409. **Caja:** la venta pertenece a la sesión abierta cacheada; offline no se mueve caja; el esperado **solo sube al sincronizar**; **no se cierra caja con pendientes** (bloqueo en el POS de este navegador); si se cierra desde otra pantalla/terminal → `SESSION_CLOSED` (reasignar/descartar). **Stock:** no se reserva offline (sobreventa posible; sin stock negativo). **Sin PWA/service worker** (recargar sin red deja el POS sin cargar), **sin asientos offline**, sin cuentas/`EntryType`/mapeos nuevos, sin anulación/NC offline (solo online sobre la factura sincronizada), sin lealtad/crédito/abono/QR/propina/delivery/descuentos/precio manual ni divisa, sin cifrado en reposo (sin datos de tarjeta ni credenciales de supervisor persistidas). Sin permisos ni roles nuevos (`pos:view`/`pos:edit`/`pos:create`; supervisor `pos:supervisor` + `sales:price-override`; auditorías `POS_OFFLINE_CONFIG`/`POS_OFFLINE_SYNC`/`POS_OFFLINE_DISCARD`). Ver «POS → comprobante de contingencia → sincronización → factura POS» en §2, `ACCOUNTING_ENTRIES_GUIDE.md` §23 y [guía de contingencia offline](guia-offline-pos.md).
 - [ ] **Estado de trazabilidad**: unificar el mapa visual por flujo (qué documentos quedan OPEN/PARTIAL/CLOSED en cada eslabón).
 - [ ] **Verificar cuenta de IVA en NC de venta**: el builder revierte contra "IVA — Crédito Fiscal" (decisión documentada en `sales.journal-builder`); validar si debe ser "IVA — Débito Fiscal" para el balance de la deuda tributaria.
