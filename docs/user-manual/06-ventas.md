@@ -420,6 +420,25 @@ La FRV registra la parte financiera y fiscal **sin mover stock**. Se usa como **
 > contable en [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §21 y de caja en
 > [cap. 10 §5.8](10-tesoreria.md#58-delivery-cobro-contra-entrega-prepago-y-arqueo).
 
+> **Delivery avanzado desde el POS (Incremento 2.6-b).** La ampliación del delivery (2.6) agrega,
+> **opcionales y apagadas por defecto** en **Delivery** (`/pos-delivery`): **propina real al
+> repartidor** (`courierTipReal`: se cobra en efectivo directamente al repartidor al entregar;
+> `PENDING` → `PAID`/`VOID`; **no** integra total, pagos, factura, IVA, asiento ni arqueo),
+> **reserva de stock en repartos COD** (`reserveStockOnCod`: reserva los artículos inventariables
+> del carrito al crear, baja el `stockAvailable`; se consume al facturar o se libera al anular/no
+> entregar; no es documento ni asiento), **tarifa por distancia** (`distanceFeeEnabled`,
+> `distanceBaseKm`, `distanceFeePerKm`: `deliveryFee = zona + max(0, km − distanceBaseKm) ×
+> distanceFeePerKm`; envío gratis ⇒ 0; se recalcula al entregar con la distancia guardada) y
+> **canal externo / apps** (`externalChannelsEnabled`, `appCommissionPct`: `channel = APP`,
+> `externalApp`, `externalOrderRef` y comisión informativa; registro manual, sin integración
+> automática). La **factura del reparto** sigue siendo la **misma FVE directa POS** (ítems + línea
+> de servicio de envío) en moneda local y aparece en **Ventas → Facturas de Venta**; la propina
+> real, la reserva y la comisión **no generan asiento** y la distancia es parte del envío. Con los
+> interruptores en `false`, el delivery es el de 2.6. Detalle operativo en
+> [cap. 13 §5.19](13-pos.md#519-delivery-avanzado-incremento-26-b-de-fase-2), contable en
+> [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §25 y de tesorería en
+> [cap. 10 §5.12](10-tesoreria.md).
+
 > **Cobro del POS en moneda extranjera (Incremento 2.7).** La **factura sigue en moneda local**:
 > una venta del POS cobrada en **dólares** (u otra divisa) es una **FVE/FRV normal en Bs**, con su
 > **total, IVA/IT, CxC, lealtad y asiento en moneda local** (`SaleInvoice.currency = local`,
@@ -449,6 +468,26 @@ La FRV registra la parte financiera y fiscal **sin mover stock**. Se usa como **
 > Detalle operativo en [cap. 13 §5.16](13-pos.md#516-cobro-en-moneda-extranjera-y-caja-por-moneda-incremento-27-de-fase-2),
 > contable en [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §22 y de caja en
 > [cap. 10 §5.9](10-tesoreria.md#59-cobro-en-divisa-y-caja-por-moneda).
+
+> **Factura en moneda extranjera desde el POS (Incremento 2.7-b).** Con `foreignInvoicing = true`
+> en **Monedas y tasas**, el POS puede emitir la **factura en una divisa habilitada** (p. ej. USD),
+> con la **tasa congelada** de la política vigente: `SaleInvoice.currency = divisa`,
+> `exchangeRate = tasa`, **importes e IVA en la divisa** y **columnas base en Bs**
+> (`subtotalInBaseCurrency`, `taxInBaseCurrency`, `totalInBaseCurrency`,
+> `totalDiscountInBaseCurrency`, por `buildDocumentHeaderData`). El **asiento se arma en Bs
+> (base)** con los motores existentes (**Dr CxC / Cr Ventas + IVA** y **Dr COGS / Cr Inventario**);
+> **no** hay cuentas, `EntryType` ni mapeos nuevos. Los **pagos** son todos en la **divisa** de la
+> factura (efectivo con vuelto en USD, tarjeta, transferencia, QR y mixto en USD); con
+> `foreignInvoiceCredit = true` y cliente identificado se admite **crédito en divisa** (CxC en
+> moneda extranjera, cupo evaluado en **Bs**). La **anulación, la NC y el reembolso** son en la
+> **divisa**; la **CxC ME** se revalúa con el módulo existente **Revaluación por Diferencia de
+> Cambio** (`fiscal-years:edit`). La factura en divisa **solo** aplica a la venta en línea con
+> artículos simples (sin lealtad, propina, delivery, precio/descuento manual, reserva, kit,
+> lote/serie ni UDF); los **descuentos automáticos** del motor sí se reflejan en el precio
+> convertido. **Apagado por defecto**: sin `foreignInvoicing` la factura sigue en moneda local.
+> Detalle operativo en [cap. 13 §5.18](13-pos.md#518-facturación-en-moneda-extranjera-incremento-27-b-de-fase-2),
+> contable en [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §24 y de
+> tesorería en [cap. 10 §5.11](10-tesoreria.md).
 
 > **Factura del POS en contingencia offline (Incremento 2.9).** Una venta cobrada **sin conexión**
 > en el modo contingencia **no es una factura todavía**: el cliente recibe un **comprobante de
@@ -556,6 +595,17 @@ Dto. Cabecera, Pagado y Estado**. La columna **PAGADO** admite dos lecturas: un 
   vendedor con solo `sales:price-override` no autoriza (403). Con `priceOverride`, el precio autorizado es el precio final: el
   descuento automático del motor no se aplica encima (un descuento manual capturado sí)
   ([cap. 13 §5](13-pos.md#5-vender)).
+- **POS — factura en moneda extranjera (2.7-b):** con `foreignInvoicing = true` el POS emite la
+  factura en la **divisa** elegida en **«Factura en»** (p. ej. USD) con la **tasa congelada** de
+  la política vigente, importes e IVA en la divisa y **columnas base en Bs**. **No hay listas de
+  precios en divisa**: el precio local del motor (lista del cliente, acuerdo, grupo, oferta e
+  impuesto) se **convierte por unidad** (`precioUnitDivisa = round2(brutoLocal / cantidad /
+  tasa)`, p. ej. **28,00 Bs ÷ 6,96 = 4,02 USD**) y la línea se recalcula en la divisa; el
+  redondeo por unidad puede diferir céntimos del total en Bs. No se admite precio manual ni
+  descuento manual en esa factura; los **descuentos automáticos** sí se convierten. La factura
+  aparece en **Facturas de Venta** con su moneda, su tasa y su saldo en la divisa (CxC en moneda
+  extranjera). Detalle en [cap. 13 §5.18](13-pos.md#518-facturación-en-moneda-extranjera-incremento-27-b-de-fase-2)
+  y en la [guía de moneda extranjera](../guides/guia-multimoneda-pos.md) §21.
 
 ### 7.5 Servicio exento
 
@@ -789,7 +839,21 @@ Cuando el saldo llega a cero, la factura pasa a **Cerrada**.
 | La factura **prepago** de un reparto no se puede anular desde **Ventas → Facturas** o la anulación del reparto falló | El reparto prepago se anula **desde el reparto** (No entregado / Cancelar) con el flujo de anulación del POS y supervisor; si la anulación falla (plazo, período, etc.), el reparto **no** cambia de estado | Anule desde el reparto con supervisor (`pos:supervisor` + `sale-invoices:cancel`) y lea el mensaje del motor; si la factura está fuera del plazo, corresponde la vía normal (§10) |
 | El reparto **COD** no generó factura al crearlo | Es el comportamiento esperado: en **contra entrega** la factura (y su stock, asiento y cobro) se genera **al entregar**; al crear solo hay una **estimación** | Entregue el reparto en **«Entregar reparto»**; recién entonces nace la factura; el stock se descuenta en la entrega (no hay reserva en COD) |
 | La factura del POS cobrada en **dólares** sale en **Bs** y el total no cambia | Es el comportamiento esperado (2.7): la divisa es **medio de cobro**; la factura, el IVA/IT, la CxC y la contabilidad siguen en **moneda local** (`currency = local`, `exchangeRate = 1`) | Use la factura en Bs; el detalle del pago en divisa (moneda, tasa, vuelto) está en el post-venta, el ticket y el PDF (cap. 13 §5.16) |
-| Se pidió una **factura en moneda extranjera** o una **NC en divisa** | Límite declarado de 2.7: la **facturación, CxC, revaluación y NC en divisa** quedan para **2.7-b**; el POS solo cobra en divisa como medio de pago | Emita la factura en **moneda local** y cobre en divisa; la factura en USD no está disponible en 2.7 (cap. 13 §5.16) |
+| **400** `La distancia en km es obligatoria para calcular la tarifa por distancia.` / `La tarifa por distancia no está habilitada.` | La tarifa por distancia está encendida y falta la distancia o es inválida; o se envió distancia con la tarifa apagada | Escriba la **Distancia (km)** (`> 0`, `<= 9999`, 2 decimales) o quite la distancia; pida activar/desactivar la opción a administración (cap. 13 §5.19) |
+| **400** `El canal de apps externas no está habilitado.` / `El canal del reparto debe ser "POS" o "APP".` / `El nombre de la app externa es obligatorio para el canal APP.` / `El nombre de la app externa debe tener entre 1 y 60 caracteres.` / `La referencia del pedido externo no puede superar los 60 caracteres.` | Se pidió `channel = APP` con los canales externos apagados, un `channel` inválido, falta `externalApp` (1..60) o la referencia supera 60 | Use `channel = POS` o pida habilitar los canales externos; escriba la **App** y acorte la referencia (cap. 13 §5.19) |
+| **400** `Stock disponible insuficiente …` al crear un reparto COD con reserva | La reserva de stock COD está activa y el disponible no alcanza | Reduzca la cantidad, elija otro artículo con stock o pida revisar el inventario; la reserva **baja el `stockAvailable`** (cap. 13 §5.19) |
+| La **propina real** del reparto no aparece en la factura/arqueo o queda **Pendiente**/**Anulada** | La propina real (`courierTipReal = true`) la cobra el repartidor en efectivo al entregar; `PENDING` al crear, `PAID` al entregar, `VOID` al no entregar/cancelar; **no** integra total, pagos, factura, IVA, asiento ni arqueo | Revise el estado en el detalle y el reporte (`courierTipsPaid`/`courierTipsPending`); no la registre como cobro ni movimiento de caja (cap. 13 §5.19, cap. 10 §5.12) |
+| La **comisión de la app** no suma al total, a la factura ni al arqueo | Es **informativa** por diseño (`appCommissionPct` sobre `subtotal + tax`): no integra total, pagos, factura, asiento ni arqueo ni suma a `salesTotal` | Consúltela en el comprobante, el detalle y el reporte (`byChannel`, `commissionAmount`) (cap. 13 §5.19) |
+| El **envío** de un reparto con tarifa por distancia no coincide con la tarifa de la zona | `deliveryFee` = tarifa de la zona **+ `distanceSurcharge`** (`max(0, km − distanceBaseKm) × distanceFeePerKm`; envío gratis ⇒ 0); el re-precio del COD usa la distancia guardada | Revise la distancia, los km base y los Bs/km; si el total cambió al entregar, ajuste los pagos (cap. 13 §5.19) |
+| **400** `Los pagos deben sumar el total de la venta (Bs <total>).` al entregar un COD con distancia | Al re-preciar, el envío cambió (configuración/zona vigentes) y los pagos no suman el total nuevo | Cobre el total recalculado que muestra el modal **«Entregar reparto»** (cap. 13 §5.19) |
+| Se pidió una **factura en moneda extranjera** y el POS no ofrece **«Factura en»** | La facturación en moneda extranjera está apagada (`foreignInvoicing = false`), no hay divisas facturables o falta la tasa; **no es un permiso** | Pida a administración activar **«Habilitar facturación en moneda extranjera»** en **Monedas y tasas** (`pos:edit`) y al responsable de tasas cargar la tasa; o emita la factura en moneda local y cobre en divisa (cap. 13 §5.18) |
+| La **factura del POS en USD** no aparece en **Facturas de Venta** o su total no coincide con el esperado | La factura en divisa es una `SaleInvoice` POS normal con `currency = USD` y `exchangeRate = tasa`; los importes se muestran en USD y su base en Bs; el redondeo por unidad puede diferir céntimos del precio local | Búsquela en **Facturas de Venta** por su código; revise la moneda, la tasa congelada, los totales en USD y las columnas base (cap. 13 §5.18, guía de moneda extranjera §21) |
+| **400** `La facturación en moneda extranjera no está habilitada.` / `La moneda EUR no está habilitada para facturar en el POS.` | Se pidió factura en divisa con la facturación apagada o con una divisa no facturable | Active la facturación en divisa y marque la divisa en **Divisas facturables**, o facture en moneda local (cap. 13 §5.18) |
+| **400** `La factura en moneda extranjera no admite lealtad, propina ni delivery.` / `… no admite precio manual ni descuentos manuales.` / `… no admite factura de reserva.` / `… no admite pedidos de venta.` / `… no admite kits.` / `… no admite lote ni número de serie.` / `… no admite campos personalizados.` | El carrito de una factura en divisa lleva algo fuera del alcance v1 | Quite la lealtad/propina/delivery/precio o descuento manual o el artículo no simple, o facture en moneda local; los descuentos automáticos sí se admiten (cap. 13 §5.18) |
+| **400** `Los pagos de una factura en moneda extranjera deben ser en su moneda.` / `La factura en moneda extranjera no admite pagos con abono del cliente.` | Un pago de la factura en divisa está en Bs u otra divisa, o se agregó **Abono del cliente** | Pague todo en la divisa de la factura; quite el abono (no se admite en la factura en divisa) (cap. 13 §5.18) |
+| **400** `El crédito en moneda extranjera no está habilitado.` / `El crédito (fiado) requiere un cliente identificado; no está disponible para el consumidor final.` / `Solo se permite un pago a crédito por venta.` | Crédito en divisa con la opción apagada, sin cliente identificado o con más de una fila a crédito | Active **Permitir crédito (fiado) en moneda extranjera**, seleccione un cliente identificado o cobre al contado; deje un solo pago a crédito (cap. 13 §5.18) |
+| La **NC** o la **anulación** de una factura en USD no reembolsa en dólares | En 2.7-b la NC, la anulación y el reembolso son en la **divisa** de la factura: la anulación total crea `isRefund` en USD y la NC genera un abono en USD que se reembolsa con `REFUND` en USD | Verifique la fila `isRefund`/abono en USD y el desglose por moneda; no se reembolsa en Bs una factura en divisa (cap. 13 §5.18, cap. 10 §5.11) |
+| La **CxC en USD** de una factura POS a crédito no aparece en la revaluación | La revaluación toma las cuentas monetarias de balance con saldo en la **moneda del sistema** (USD) de asientos POSTED; las CxC en Bs no entran | Revise la pantalla **Revaluación por Diferencia de Cambio**, la fecha, la tasa y los mapeos `EXCHANGE_GAIN`/`EXCHANGE_LOSS` (`fiscal-years:edit`) (cap. 10 §5.11, [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §24) |
 | **400** `El crédito y el abono solo se aceptan en la moneda local.` en una venta cobrada en divisa | Se intentó vender a crédito (fiado) o aplicar un abono con una moneda distinta de la local | Cobre el crédito/abono en **Bs**; la venta a crédito sigue en moneda local (cap. 13 §5.16) |
 | **400** `El delivery solo admite pagos en la moneda local.` | Se envió un pago en divisa en un reparto de delivery | Cobre el delivery en **Bs**; el delivery no admite divisa en 2.7 (cap. 13 §5.15 y §5.16) |
 | Al anular una factura cobrada en divisa, el **efectivo en USD** sigue en caja y el reembolso es en **Bs** | Es el comportamiento esperado: la anulación revierte la factura y el cobro base en Bs y registra el reembolso en **local** (`isRefund`); el cajón conserva la divisa y entrega Bs (valor total neto 0) | Verifique el esperado por moneda y el valor total; el reembolso en divisa no existe (cap. 13 §5.16, cap. 10 §5.9) |
@@ -863,6 +927,12 @@ sesión y documentos (capítulos 13 y 10).
   /pos/invoices/:id/post-sale`) y `GET /sale-invoices/:id` (solo facturas POS) publican `payments[]`
   con moneda, tasa, base, recibido y vuelto
   ([cap. 13 §5.16](13-pos.md#516-cobro-en-moneda-extranjera-y-caja-por-moneda-incremento-27-de-fase-2)).
+- **Factura en moneda extranjera (Incremento 2.7-b):** el ticket ESC/POS y el PDF de la factura
+  muestran la **moneda** de la factura (`Moneda: USD`) y el **total en la divisa** (`TOTAL: 4.02`)
+  con la fila `Total en BOB:` del equivalente base (`27.98`); el post-venta y `GET
+  /sale-invoices/:id` publican la moneda, la tasa, `totalInBaseCurrency`, `balanceDue` y
+  `payments[]` en la divisa. La **NC** y el **reembolso** se muestran en la divisa. Sin factura en
+  divisa, el ticket y el PDF son idénticos a 2.9 (cap. 13 §5.18).
 - **Contingencia offline (Incremento 2.9):** el **comprobante de contingencia** (`CONT-…`) es un
   HTML **no fiscal** que se imprime o guarda como PDF desde el navegador (`Imprimir` → «Guardar
   como PDF» en el diálogo); **no lleva número de factura ni serie** y no reemplaza a la factura.
@@ -889,6 +959,12 @@ sesión y documentos (capítulos 13 y 10).
    `/pos-offline`), confirme que la venta quedó `SYNCED` con su **factura** (el `CONT-…` no es
    factura), y que cualquier conflicto se resolvió o se descartó con supervisor. La factura
    sincronizada se consulta en **Facturas de Venta** como cualquier venta POS (cap. 13 §5.17).
+10. **Si la factura del POS se emitió en moneda extranjera (2.7-b):** confirme que la factura y
+    sus pagos están en la **divisa** elegida (p. ej. USD) con su **tasa congelada**, que los
+    importes de la factura son en divisa y sus columnas base en Bs, que el **pago** se hizo solo
+    en esa divisa (vuelto en USD) y que, si quedó a **crédito**, el saldo es la **CxC ME** en USD
+    (cupo evaluado en Bs). La **anulación/NC** y el **reembolso** son en la divisa; la CxC en
+    USD se revalúa con **Revaluación por Diferencia de Cambio** (cap. 13 §5.18, cap. 10 §5.11).
 
 ---
 

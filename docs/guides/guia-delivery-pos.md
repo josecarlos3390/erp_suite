@@ -4,13 +4,19 @@
 > delivery del POS (configuración, zonas, tarifas, repartidores y artículo de envío) y para el
 > **cajero/supervisor** que quiere entender cómo se crea un reparto, cómo se despacha, cómo se
 > entrega y cobra contra entrega, y qué pasa cuando no se entrega o se cancela. Cubre el
-> **Incremento 2.6 «Delivery»** de la Fase 2 del POS genérico estándar.
+> **Incremento 2.6 «Delivery»** de la Fase 2 del POS genérico estándar y su ampliación **2.6-b
+> «Delivery avanzado»** (propina real al repartidor, reserva de stock en COD, tarifa por distancia
+> y canal externo / apps con comisión informativa).
 >
-> **Manual completo:** [capítulo 13 · POS](../user-manual/13-pos.md), sección
-> [§5.15 — Delivery](../user-manual/13-pos.md#515-delivery-incremento-26-de-fase-2).
-> **Operación del cajero:** [guía rápida del cajero](guia-cajero-pos.md) §4.12.
-> **Contabilidad:** [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §21.
-> **Caja y arqueo:** [cap. 10 §5.8](../user-manual/10-tesoreria.md#58-delivery-cobro-contra-entrega-prepago-y-arqueo).
+> **Manual completo:** [capítulo 13 · POS](../user-manual/13-pos.md), secciones
+> [§5.15 — Delivery](../user-manual/13-pos.md#515-delivery-incremento-26-de-fase-2) y §5.19 —
+> Delivery avanzado (2.6-b).
+> **Operación del cajero:** [guía rápida del cajero](guia-cajero-pos.md) §4.12 (delivery) y
+> §4.16 (delivery avanzado).
+> **Contabilidad:** [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §21 (2.6) y §25
+> (2.6-b).
+> **Caja y arqueo:** [cap. 10 §5.8](../user-manual/10-tesoreria.md#58-delivery-cobro-contra-entrega-prepago-y-arqueo)
+> y cap. 10 §5.12 (propina real, reserva de stock y arqueo).
 > **Flujos:** [`FLUJOS_DOCUMENTOS.md`](FLUJOS_DOCUMENTOS.md).
 
 ---
@@ -27,20 +33,22 @@ igual que antes**: no aparece el modo Delivery.
 | Hace | No hace |
 |---|---|
 | Se **activa y parametriza por empresa** (switch maestro, políticas de pago, requisitos de entrega, mínimo, envío gratis, artículo de servicio de envío, propina al repartidor y minutos prometidos) | No viene activo por defecto; sin configurar no hay modo Delivery, ni zonas, ni repartidores |
-| Administra **zonas de envío con tarifa** (globales o por sucursal) y **repartidores propios** (lista interna del POS) | No hay repartidores terceros, apps externas, TMS, optimización de rutas ni notificaciones WhatsApp/SMS |
-| Calcula el **envío** con la **tarifa de la zona** y el **envío gratis desde** un umbral; valida el **pedido mínimo** y exige un **artículo de servicio de envío** cuando el envío es mayor a 0 | No hay **reserva de stock** en contra entrega (el stock se revalida al entregar); no hay cupones de envío gratis ni promociones de envío |
+| Administra **zonas de envío con tarifa** (globales o por sucursal) y **repartidores propios** (lista interna del POS) | No hay repartidores terceros, TMS, optimización de rutas ni notificaciones WhatsApp/SMS. Con **2.6-b** se puede **registrar a mano** un pedido de una **app externa** (`channel = APP`) con su **comisión informativa** (§24), pero **no** hay integración automática con apps |
+| Calcula el **envío** con la **tarifa de la zona** y el **envío gratis desde** un umbral; valida el **pedido mínimo** y exige un **artículo de servicio de envío** cuando el envío es mayor a 0 | No hay cupones de envío gratis ni promociones de envío. Con **2.6-b** hay **tarifa por distancia** opcional (§23) y **reserva de stock opcional en COD** (§22); apagadas por defecto, el comportamiento es el de 2.6 |
 | Cobra **prepago** (factura, stock, asiento y cobro **al crear**) o **contra entrega** (factura, stock, asiento y cobro **al entregar**), con **pago único** repartido en medios (efectivo, tarjeta, transferencia o QR) | No admite **crédito (fiado)** ni **anticipos/abonos** en el reparto; no hay **entregas parciales** ni reintentos: un reparto = una factura |
 | Lleva una **cadena estricta de estados** (`PENDING → PREPARING → ON_THE_WAY → DELIVERED / NOT_DELIVERED`; `CANCELLED` desde `PENDING` o `PREPARING`) y audita cada paso | No se reabre un reparto `CANCELLED` ni `NOT_DELIVERED`; no se salta `PREPARING` para salir a la calle |
 | Emite un **Comprobante de entrega** (PDF) y un **reporte de delivery** por rango (totales, por repartidor y por zona) | El comprobante **no reemplaza la factura**; el reporte es **por reparto** (no por factura) y **no** es el Reporte de caja |
-| Permite **propina al repartidor informativa** (no integra total, pagos, factura, asiento ni arqueo) | No hay **propina del cajero** (2.3) en el modo Delivery; la propina al repartidor es informativa y se asume en efectivo para el repartidor |
+| Permite **propina al repartidor informativa** (no integra total, pagos, factura, asiento ni arqueo) | No hay **propina del cajero** (2.3) en el modo Delivery. Con **2.6-b** (`courierTipReal = true`) la propina es **real**: se cobra en efectivo directamente al repartidor al entregar y **sigue sin integrar** total, pagos, factura, asiento ni arqueo (§21); solo efectivo y directa |
 | La factura del reparto es una **venta POS normal** (ítems + **línea de servicio de envío**) que aparece en **Ventas** y sigue los motores de precio, impuesto, stock, contabilidad y cobros | **No genera `SalesOrder` ni `DeliveryOrder`** del ERP: el reparto vive en el POS; no hay reserva de stock ni entrega parcial |
 
-> **Límite de alcance:** reparto **propio** (sin apps de terceros ni rutas optimizadas); sin
-> notificaciones; **direcciones como texto** (no hay maestro de direcciones); solo artículos
-> **inventariables simples** (sin lote, serie, kit, servicio, UDF ni precio manual); sin lealtad
-> **canjeable** en delivery (sí acumulación automática de puntos si el programa está activo y el
-> cliente está identificado); sin propina del cajero; sin `corte X/Z` específico de delivery. El
-> detalle está en §18.
+> **Límite de alcance:** reparto **propio** (sin integración automática con apps de terceros ni
+> rutas optimizadas); sin notificaciones; **direcciones como texto** (no hay maestro de
+> direcciones); solo artículos **inventariables simples** (sin lote, serie, kit, servicio, UDF ni
+> precio manual); sin lealtad **canjeable** en delivery (sí acumulación automática de puntos si el
+> programa está activo y el cliente está identificado); sin propina del cajero; sin `corte X/Z`
+> específico de delivery. El **2.6-b** agrega, **apagados por defecto**: propina real al
+> repartidor (§21), reserva de stock en COD (§22), tarifa por distancia (§23) y canal externo /
+> apps con comisión informativa (§24). El detalle está en §18 y §25.
 
 ---
 
@@ -215,7 +223,8 @@ Con el carrito ya armado, el backend calcula en este orden:
 ```
 base   = Σ lineTotal de los ítems del carrito (SIN envío; con descuentos manuales/automáticos)
 free   = freeDeliveryOver > 0  y  base >= freeDeliveryOver
-fee    = free ? 0 : feeZona
+fee    = free ? 0 : round2(feeZona + max(0, distanceKm − distanceBaseKm) × distanceFeePerKm)
+         // el recargo por distancia solo existe con distanceFeeEnabled = true (§23)
 total  = base + fee   (con el envío facturado por su artículo; ver §5 para IVA incluido/excluido)
 ```
 
@@ -229,7 +238,9 @@ total  = base + fee   (con el envío facturado por su artículo; ver §5 para IV
 3. **Envío gratis:** si `freeDeliveryOver > 0` y `base >= freeDeliveryOver`, el envío es **gratis**
    (`freeDelivery = true`, `fee = 0`). Se evalúa **sobre la base de ítems antes del envío**: el
    envío no se suma para alcanzar el umbral.
-4. **Tarifa:** si no es gratis, `fee = feeZona`.
+4. **Tarifa:** si no es gratis, `fee = feeZona`; con **`distanceFeeEnabled = true`** (2.6-b) se
+   suma el **recargo por distancia** `max(0, distanceKm − distanceBaseKm) × distanceFeePerKm`
+   (§23) y `distanceSurcharge` guarda esa parte.
 5. **Artículo de envío:** si `fee > 0` y no hay `deliveryFeeItemId` configurado → **400** `El envío
    requiere configurar el artículo de servicio de envío.`.
 
@@ -253,6 +264,16 @@ zona **Centro** = 10,00, zona **Norte** = 15,00, artículo `ENVIO` con IVA 13 % 
   cuesta 0, pero `freeDelivery` solo se marca cuando se alcanzó el umbral de envío gratis.
 - **El pedido mínimo y el envío gratis se evalúan con la base del carrito**, no con el total ni con
   la propina.
+
+**Tarifa por distancia (Incremento 2.6-b, opcional).** Con `distanceFeeEnabled = true`, la
+**zona** sigue aportando su tarifa base (`fee`) y la **distancia** agrega un recargo por km a
+partir de `distanceBaseKm` (default **5**): `distanceSurcharge = round2(max(0, distanceKm −
+distanceBaseKm) × distanceFeePerKm)`; `deliveryFee = free ? 0 : round2(feeZona +
+distanceSurcharge)`; **envío gratis ⇒ recargo 0**. `distanceKm` es **obligatoria** (número `> 0`,
+`<= 9999`, hasta 2 decimales); `freeDeliveryOver` y el mínimo siguen sobre la base de ítems. Se
+guarda en el reparto `distanceKm`/`distanceSurcharge` y el re-precio del COD la recalcula con la
+distancia guardada y la configuración/zona vigentes. Fórmula, ejemplos numéricos y errores en
+**§23**.
 
 ---
 
@@ -448,7 +469,7 @@ Las **direcciones son texto**: no hay maestro de direcciones ni geolocalización
 cambiarla; el backend valida que sea válida y futura **al crear** (al despachar no se revalida la
 futuridad).
 
-### 7.3 Propina al repartidor (informativa)
+### 7.3 Propina al repartidor (informativa por defecto; real con `courierTipReal`)
 
 - `courierTipAmount` es un importe **`0..100000`** con hasta **2 decimales**; si no es un número
   `>= 0` → **400** `La propina al repartidor debe ser un número mayor o igual a cero.`.
@@ -462,6 +483,13 @@ futuridad).
 - **Ejemplo:** total 110,00; propina 5,00 → el cliente paga **110,00** (no 115,00); el repartidor
   recibe **5,00** en efectivo (por fuera del cobro); el reparto reporta `courierTips = 5,00` y la
   factura/asiento/arqueo siguen en **110,00**.
+- **Propina real (`courierTipReal = true`, Incremento 2.6-b):** con una propina `> 0`, al crear el
+  reparto nace **`PENDING`** (pendiente de cobro al entregar); al **Entregar** pasa a **`PAID`**
+  con `courierTipPaidAt`; al **No entregado** o **Cancelar** (si estaba `PENDING`) pasa a
+  **`VOID`**. Se cobra **en efectivo, directamente al repartidor, al entregar**, y **sigue sin
+  integrar** el total, los pagos, la factura, el IVA, el asiento ni el arqueo; `PAID` no se
+  revierte. Estado `INFO` cuando `courierTipReal = false` o la propina es `0`. Detalle, estado y
+  reporte en **§21**.
 
 ---
 
@@ -745,10 +773,22 @@ formato default **`carta`**). Devuelve un **PDF `COMPROBANTE DE ENTREGA`** (nomb
   en la factura, **Subtotal** es el **neto sin IVA** (no la base de ítems con IVA que muestra el
   modal «Datos de entrega»; §9.2): la base con IVA se obtiene con `(Subtotal + IVA) − Envío`
   cuando el envío facturado es la tarifa (`deliveryFee`);
+- **2.6-b:** con **tarifa por distancia** el comprobante muestra la meta `Distancia: 8 km` y el
+  **recargo por distancia** (`Recargo por distancia (incluido en envío): Bs 6.00` si es `> 0` y no
+  es envío gratis); con **canal APP** muestra `Canal` (`App externa`), `App externa`, `Ref.
+  pedido externo` y la **comisión informativa** (`Comisión app (informativa): Bs X` si es `> 0`);
+  con **propina real** la fila es **`Propina al repartidor (cobrada en efectivo por el
+  repartidor): Bs X`** (`PAID`), **`Propina al repartidor (a cobrar en efectivo al entregar): Bs
+  X`** (`PENDING`), **`Propina al repartidor (anulada): Bs X`** (`VOID`) o `Propina al
+  repartidor: Bs X` (`INFO`), más `Estado de la propina`. Con `channel = POS` el comprobante agrega `Canal: Mostrador` (también con los campos
+  apagados);
 - **Nota de firma** (`Recibí conforme los artículos detallados. Firma del cliente: …`), la
   aclaración `La propina al repartidor es informativa: no integra el total, la factura, el asiento
-  ni el arqueo.` (si hay propina) y `Este comprobante de entrega no reemplaza la factura <código>.`
-  (o `… de venta.` si no hay factura);
+  ni el arqueo.` (propina informativa) o `La propina real al repartidor se cobra en efectivo
+  directamente al repartidor al entregar: no integra el total, la factura, el asiento ni el
+  arqueo.` (`PENDING`/`PAID`), la nota `La comisión de la app es informativa: no integra el total,
+  la factura, el pago, el asiento ni el arqueo.` (si hay comisión) y `Este comprobante de entrega
+  no reemplaza la factura <código>.` (o `… de venta.` si no hay factura);
 - Con `saleInvoiceId`, referencia la **factura** emitida.
 
 El comprobante se genera desde el **POS** y desde la lista **Repartos** (**«Comprobante»**). **No
@@ -770,9 +810,12 @@ POS avisa **`No se pudo generar el comprobante de entrega.`**.
 
 - `from`, `to`;
 - `totals`: `deliveries`, `pending`, `preparing`, `onTheWay`, `delivered`, `notDelivered`,
-  `cancelled`, `salesTotal`, `deliveryFees`, `courierTips`;
-- `byCourier`: `[{courierId, courierName, delivered, notDelivered, salesTotal, courierTips}]`;
-- `byZone`: `[{zoneId, zoneName, deliveries, delivered, salesTotal}]`.
+  `cancelled`, `salesTotal`, `deliveryFees`, `courierTips`; con **2.6-b** agrega
+  **`courierTipsPaid`** y **`courierTipsPending`** y **`commissionAmount`**;
+- `byCourier`: `[{courierId, courierName, delivered, notDelivered, salesTotal, courierTips,
+  courierTipsPaid?, courierTipsPending?}]`;
+- `byZone`: `[{zoneId, zoneName, deliveries, delivered, salesTotal}]`;
+- `byChannel` (**2.6-b**): `[{channel, deliveries, delivered, salesTotal, commissionAmount}]`.
 
 **Fórmulas:**
 
@@ -782,6 +825,11 @@ POS avisa **`No se pudo generar el comprobante de entrega.`**.
   `DELIVERED`; `courierTips` = Σ `courierTipAmount` de los `DELIVERED`. El reporte **no** publica
   `subtotal` ni `tax`: `salesTotal` es Σ `total` (con IVA); el desglose neto/IVA está en el
   listado/detalle y en la factura (§9.2).
+- **2.6-b:** `courierTipsPaid` = Σ de la propina **real pagada** (`courierTipStatus = PAID`) y
+  `courierTipsPending` = Σ de la propina **real pendiente** (`PENDING`), por repartidor y en los
+  totales; `courierTips` se conserva como la informativa/total entregado. `commissionAmount` =
+  Σ de la **comisión informativa** (`commissionAmount` de los repartos; por canal en `byChannel`)
+  y **no** se suma a `salesTotal`. La comisión se informa por `channel` (`POS`/`APP`).
 - `byCourier` y `byZone` incluyen **todos los repartos no cancelados** del rango (`PENDING`,
   `PREPARING`, `ON_THE_WAY`, `DELIVERED` y `NOT_DELIVERED`; excluyen solo `CANCELLED`);
   `delivered`, `notDelivered`, `salesTotal` y `courierTips` de cada fila se calculan sobre esos
@@ -835,6 +883,14 @@ contabiliza igual que cualquier venta POS:
   cobros por el motor de anulación existente.
 - **No entregado o cancelado COD:** **sin asiento** (no hubo factura ni stock ni cobro).
 - **Propina al repartidor:** **informativa, sin asiento** (ni en la factura ni en el arqueo).
+- **Propina real (`courierTipReal = true`, 2.6-b):** **sin asiento** (la cobra el repartidor en
+  efectivo al entregar; no integra total, pagos, factura, IVA ni arqueo).
+- **Reserva de stock COD (`reserveStockOnCod = true`, 2.6-b):** **no es un asiento** (ni un
+  documento): es un compromiso de disponible (`PosDeliveryStockReservation`, `ACTIVE` →
+  `CONSUMED`/`RELEASED`); la factura del reparto se contabiliza igual que en 2.6, al entregar.
+- **Canal APP y comisión (`externalChannelsEnabled`, 2.6-b):** la comisión es **informativa**,
+  **sin asiento**; la factura del reparto APP es la **misma FVE directa POS** (ítems + envío) en
+  moneda local. `channel`, `externalApp`, `externalOrderRef` y `commissionAmount` son de gestión.
 - **Lealtad:** si el cliente acumula puntos por la compra, la acumulación **no** genera asiento.
 - **Almacén de la factura:** el de la **terminal** si lo tiene configurado; si no, el **almacén por
   defecto del usuario → sucursal → tenant** (mismo criterio que la venta de mostrador). El delivery
@@ -856,6 +912,15 @@ El detalle y los ejemplos numéricos están en [`ACCOUNTING_ENTRIES_GUIDE.md`](A
   vuelve al cajón se maneja según el procedimiento de la empresa.
 - **Propina al repartidor:** **fuera del arqueo** (informativa): no es un cobro ni un movimiento de
   caja.
+- **Propina real (`courierTipReal = true`, 2.6-b):** también **fuera del arqueo**: la cobra el
+  repartidor en efectivo al entregar (no entra a `payments` ni al esperado); no hay tarjeta,
+  transferencia ni liquidación centralizada.
+- **Reserva de stock COD (`reserveStockOnCod = true`, 2.6-b):** **no afecta la caja** (ni el
+  esperado, ni `payments`, ni el arqueo); es solo disponible de inventario, que se consume al
+  facturar la entrega o se libera al anular/no entregar.
+- **Canal APP / comisión (2.6-b):** la comisión es **informativa**: no es un cobro ni un
+  movimiento de caja ni entra al arqueo; el cobro del reparto es el de siempre (prepago al crear o
+  COD al entregar) por el total de la factura.
 - **Anulación prepago:** al anular la factura, la venta `CANCELLED` **sale del arqueo** (efectivo,
   desglose y ventas) y los cobros se revierten con el motor existente.
 - **Sin `corte X/Z` específico de delivery:** el arqueo sigue siendo el de la caja; el delivery
@@ -1043,23 +1108,48 @@ nombre de la zona es obligatorio y debe tener entre 1 y 60 caracteres.`).
 | Pagos: QR | `El pago QR requiere una referencia para conciliar.` |
 | POS: sin terminal | `Seleccione una terminal antes de crear un reparto` |
 | Supervisor (modal de anulación prepago) | `Ingresa usuario y contraseña del supervisor para anular la factura prepago.` |
+| 2.6-b: configuración de distancia / comisión | Los mensajes de la página para `distanceBaseKm`, `distanceFeePerKm` y `appCommissionPct` (rango y 2 decimales) y `La tarifa por distancia necesita un importe por kilómetro mayor a cero.` |
+| 2.6-b: distancia en el reparto | `La distancia en km es obligatoria para calcular la tarifa por distancia.` |
+| 2.6-b: canal APP | `El canal de apps externas no está habilitado.` |
+
+### 18.7 Delivery avanzado (2.6-b)
+
+Las validaciones del backend y los efectos de los cuatro interruptores de 2.6-b están en **§26**;
+los límites, en **§25**. Resumen de literales nuevos (400):
+
+- Configuración: `La tarifa por distancia necesita un importe por kilómetro mayor a cero.` (y los
+  de rango/decimales de `distanceBaseKm`, `distanceFeePerKm` y `appCommissionPct`).
+- Reparto con distancia: `La distancia en km es obligatoria para calcular la tarifa por distancia.`
+  · `La tarifa por distancia no está habilitada.`
+- Canal externo: `El canal de apps externas no está habilitado.` · `externalApp` obligatorio con
+  `channel = APP` (1..60) · `externalOrderRef` opcional (<= 60).
+- Reserva COD: si no hay disponible, el literal del motor de stock (`Stock disponible insuficiente
+  …`).
+- Re-precio al entregar: `Los pagos deben sumar el total de la venta (Bs <total>).` (el mismo de
+  2.6) si el envío con distancia cambió.
 
 ---
 
 ## 19. Límites declarados
 
-- **Reparto propio:** lista interna de repartidores; **sin** apps de terceros, TMS, optimización de
-  rutas ni seguimiento en vivo.
+- **Reparto propio:** lista interna de repartidores; **sin** integración automática con apps de
+  terceros, TMS, optimización de rutas ni seguimiento en vivo. Con **2.6-b** se puede **registrar
+  a mano** un reparto de una **app externa** (`channel = APP`, `externalApp`, `externalOrderRef`,
+  comisión informativa; §24), sin API/webhooks ni importación automática.
 - **Sin notificaciones** al cliente (WhatsApp/SMS/email).
 - **Direcciones como texto:** no hay maestro de direcciones, geolocalización ni validación de
   cobertura por polígono (la cobertura es la **zona** que elige el cajero).
-- **Sin reserva de stock en COD:** el stock se revalida al entregar; si no alcanza, la entrega
-  falla con el error de stock del motor y el reparto sigue `ON_THE_WAY` (corrija o marque no
-  entregado).
+- **Reserva de stock en COD: opcional (2.6-b).** Con `reserveStockOnCod = false` (default), igual
+  que 2.6: el stock se revalida al entregar. Con `true`, el COD **reserva** al crear
+  (`PosDeliveryStockReservation` `ACTIVE`), baja el `stockAvailable`, se consume al facturar o se
+  libera al anular/no entregar (§22); si el físico no alcanza al entregar, la entrega falla como
+  hoy y la reserva se restaura `ACTIVE`.
 - **Solo artículos inventariables simples:** sin lote, serie, kit, servicios (salvo la línea de
   envío), UDF ni `priceOverride`.
 - **Sin lealtad canjeable** en delivery (sí acumulación automática de puntos con el programa activo
-  y cliente identificado); **sin propina del cajero**; propina al repartidor **informativa**.
+  y cliente identificado); **sin propina del cajero**; propina al repartidor **informativa** por
+  defecto y **real** (efectivo directo al repartidor al entregar) con `courierTipReal = true`
+  (§21).
 - **No genera `SalesOrder` ni `DeliveryOrder` del ERP:** el reparto vive en el POS; la factura es la
   `SaleInvoice` estándar y aparece en Ventas.
 - **Un reparto = una factura:** sin entregas parciales ni reintentos; `NOT_DELIVERED` es terminal y
@@ -1071,6 +1161,13 @@ nombre de la zona es obligatorio y debe tener entre 1 y 60 caracteres.`).
 - **Precios estimados en COD** se recalculan al entregar; si cambian, los pagos deben ajustarse.
 - **El envío gratis se evalúa sobre la base de ítems antes del envío**; no hay cupones de envío
   gratis.
+- **Tarifa por distancia: opcional (2.6-b).** Con `distanceFeeEnabled = true`, `distanceKm` es
+  obligatoria (`> 0`, `<= 9999`, 2 decimales) y el recargo es `max(0, km − distanceBaseKm) ×
+  distanceFeePerKm`; envío gratis ⇒ 0; la distancia la escribe el cajero (sin mapa/geolocalización)
+  y se recalcula con la distancia guardada al entregar (§23).
+- **Cambio de la reserva COD y de la propina real:** la reserva es de inventario (no toca caja ni
+  asiento); la propina real es efectivo directo al repartidor (no toca caja, factura, IVA, asiento
+  ni arqueo) y `PAID` no se revierte. Con los interruptores apagados, el delivery es el de 2.6.
 - **Sin `corte X/Z` específico de delivery** y **sin cuentas ni `EntryType` nuevos**.
 
 ---
@@ -1084,3 +1181,407 @@ nombre de la zona es obligatorio y debe tener entre 1 y 60 caracteres.`).
 - Flujos: [`FLUJOS_DOCUMENTOS.md`](FLUJOS_DOCUMENTOS.md).
 - Permisos y roles: [cap. 05](../user-manual/05-usuarios-roles-permisos.md) y [cap. 13 §12](../user-manual/13-pos.md#12-roles-cajero-pos_supervisor-y-administrador).
 - Factura del reparto en Ventas: [cap. 06 §7 — Facturas de venta](../user-manual/06-ventas.md#7-facturas-de-venta).
+- **Delivery avanzado (2.6-b):** §21–§27 de esta guía (propina real, reserva de stock en COD, tarifa por distancia, canal externo / apps y comisión informativa, límites y errores); manual: cap. 13 §5.19; cajero §4.16; contabilidad §25; tesorería §5.12.
+
+---
+
+## 21. Propina real al repartidor (`courierTipReal`)
+
+Hasta 2.6 la propina al repartidor (`courierTipAmount`) era **informativa**: no integraba el total,
+los pagos, la factura, el asiento ni el arqueo y se asumía en efectivo para el repartidor. El
+**Incremento 2.6-b** agrega el interruptor **`courierTipReal`** (default `false`) para tratarla
+como **propina real**: se cobra **en efectivo, directamente al repartidor, al entregar**, y se
+**sigue sin integrar** el total, los pagos, la factura, el IVA, el asiento ni el arqueo.
+
+| `courierTipReal` | Comportamiento |
+|---|---|
+| `false` (default) | **Idéntico a 2.6**: la propina es **informativa**; no se cobra por el POS ni suma a pagos/total; `courierTipStatus = INFO`; `courierTips` del reporte sigue igual |
+| `true` | **Propina real**: si `courierTipAmount > 0`, al crear el reparto nace **`PENDING`**; al **Entregar** pasa a **`PAID`** con `courierTipPaidAt`; al **No entregado** o **Cancelar** (si estaba `PENDING`) pasa a **`VOID`**. El cliente la paga **en efectivo al repartidor al recibir**, fuera del cobro del POS |
+
+**Estados de la propina (`PosDeliveryTipStatus`).**
+
+| Estado | Significado | Cuándo |
+|---|---|---|
+| `INFO` | Informativa (modo 2.6) | `courierTipReal = false`, o con `courierTipReal = true` y `courierTipAmount = 0` |
+| `PENDING` | Real, **pendiente de cobro** al entregar | Al crear un reparto con `courierTipReal = true` y `courierTipAmount > 0` |
+| `PAID` | Real, **cobrada** en efectivo por el repartidor al entregar | Al **Entregar** con propina `> 0` y propina real (config vigente encendida, o el reparto ya nació `PENDING`/`PAID`); se sella `courierTipPaidAt` |
+| `VOID` | Real, **anulada** (no se cobró) | Al **No entregado** o **Cancelar** un reparto con propina `PENDING`, o al **Entregar** dejando la propina en 0 si venía `PENDING` |
+
+- **Al crear:** con `courierTipReal = true` y `courierTipAmount > 0` → `courierTipStatus =
+  PENDING`. Si la propina es `0` (o `courierTipReal = false`) → `INFO`.
+- **Al entregar:** si la propina es real (config vigente `courierTipReal = true`, o el reparto ya
+  nació `PENDING`/`PAID`) y `courierTipAmount > 0` → `courierTipStatus = PAID` y
+  `courierTipPaidAt = ahora` (hora del servidor). Si al entregar la propina real se deja en
+  **0** (venía `PENDING`) → **`VOID`**; un reparto `INFO` con la config real apagada sigue
+  `INFO` (no se cobra retroactivamente). Solo se marca **pagada** la propina que el repartidor
+  cobra en efectivo al entregar; **no** se registra un pago en el POS.
+- **Al no entregar o cancelar:** una propina `PENDING` pasa a **`VOID`** (no se cobró). Una propina
+  **`PAID` no se revierte** (el reparto ya se entregó; declarado).
+- **Cobro directo, sin caja:** la propina real **no** entra en `total`, `payments`, la factura, el
+  IVA, el asiento ni el arqueo; **no** se cobra en el prepago; el cliente la entrega **en efectivo
+  al repartidor** al recibir. No hay tarjeta, transferencia ni liquidación centralizada.
+- **Comprobante / PDF:** fila **`Propina al repartidor (cobrada en efectivo por el repartidor):
+  Bs X`** (`PAID`), **`Propina al repartidor (a cobrar en efectivo al entregar): Bs X`**
+  (`PENDING`), **`Propina al repartidor (anulada): Bs X`** (`VOID`) o **`Propina al repartidor:
+  Bs X`** (`INFO`); si hay propina agrega la fila `Estado de la propina` (`Pendiente de cobro` /
+  `Pagada al repartidor` / `Anulada` / `Informativa` en el comprobante) y la nota de que la
+  propina real no integra total, factura, asiento ni arqueo. El estado se ve también en el
+  detalle del reparto (`Pendiente` / `Pagada` / `Anulada`).
+- **Reporte de delivery:** en `totals` y por repartidor (`byCourier[]`) se agregan
+  **`courierTipsPaid`** (Σ de propina real `PAID` de repartos `DELIVERED`) y
+  **`courierTipsPending`** (Σ de propina `PENDING` no cancelada); `courierTips` se conserva como
+  la propina informativa/total entregado de siempre. `byChannel[]` y `totals.commissionAmount` se
+  detallan en §24.
+- **UX de la configuración y del formulario:** en **Delivery → Configuración** se enciende
+  **«Propina real al repartidor»**; en el modal **«Datos de entrega»** y **«Entregar reparto»** la
+  leyenda de la propina cambia a **«Propina real: se cobra en efectivo al repartidor al entregar;
+  no integra el total, los pagos, la factura ni el arqueo.»** (frente a «Informativa: no integra
+  el total, los pagos ni el arqueo; se entrega al repartidor.»); el detalle muestra el estado de
+  la propina (`Pendiente` / `Pagada` / `Anulada`).
+
+**Ejemplo.** Reparto COD de **110,00** (1 × `CAFE` 100,00 + envío Centro 10,00), `courierTipReal =
+true`, propina **5,00**:
+
+1. Al crear: `courierTipStatus = PENDING`, `courierTipAmount = 5,00`; el `total` es **110,00**
+   (sin la propina) y no hay pagos en el alta (COD).
+2. **Entregar:** el cajero cobra **110,00** (efectivo) al cliente y el repartidor cobra **5,00 en
+   efectivo** directamente; el reparto queda `DELIVERED` con `courierTipStatus = PAID` y
+   `courierTipPaidAt`. La factura, el asiento y el arqueo siguen en **110,00**: la propina real
+   **no** suma al esperado de caja (la cobra el repartidor, no el cajón).
+3. **Si se marca No entregado** antes de entregar: la propina `PENDING` pasa a `VOID`; el cliente
+   no debe nada por propina.
+4. En el **reporte**: `courierTips = 5,00` (informativa/total entregado), `courierTipsPaid = 5,00`
+   y `courierTipsPending = 0,00`; por repartidor, **Luis Pérez**: `courierTipsPaid = 5,00`. Si
+   hubiera otro reparto con propina real pendiente (`PENDING`), su `courierTipsPending` lo suma.
+
+---
+
+## 22. Reserva de stock en repartos COD (`reserveStockOnCod`)
+
+Hasta 2.6 el stock de un reparto **COD** no se reservaba: se revalidaba y descontaba recién al
+**entregar**. El **Incremento 2.6-b** agrega el interruptor **`reserveStockOnCod`** (default
+`false`) para **reservar el stock** de los artículos inventariables del carrito al **crear** el
+reparto COD, de forma **real y trazable**, y reflejarla en el **stock disponible**.
+
+| Situación | Reserva de stock |
+|---|---|
+| `reserveStockOnCod = false` (default) | **Idéntico a 2.6**: sin reserva; el stock se revalida y descuenta al **entregar** |
+| `reserveStockOnCod = true`, reparto **COD** al crear | Se **reserva** la cantidad del carrito por artículo y almacén (el almacén efectivo del reparto): **`ACTIVE`**; el **disponible baja** en la misma transacción |
+| `reserveStockOnCod = true`, reparto **prepago** | **Sin reserva**: la factura ya movió el stock al crear (igual que 2.6) |
+| Al **Entregar** (COD con reserva) | Se libera el compromiso y la reserva queda **`CONSUMED`**; la **factura mueve el stock físico**; si la factura falla, la reserva se restaura **`ACTIVE`** y el `stockAvailable` es coherente |
+| Al **Anular** o **No entregado** (COD con reserva) | La reserva pasa a **`RELEASED`** y el **disponible vuelve** |
+
+**Cómo se representa y se refleja.**
+
+- **Tabla `PosDeliveryStockReservation`**: `tenantId`,
+  `deliveryId`, `itemId`, `warehouseId`, `quantity`, `status` (`ACTIVE` | `CONSUMED` |
+  `RELEASED`), `createdAt`, `releasedAt`; **única por reparto + artículo + almacén** (un reparto no
+  reserva dos veces el mismo artículo en el mismo almacén).
+- **Stock disponible:** la reserva se suma a **`Stock.stockCommitted`** (`upsertStock({ deltaCommitted:
+  q })`), así que `stockAvailable = stockPhysical + stockOrdered − stockCommitted` baja y lo
+  respetan `validateWarehouseStock` (POS y delivery), el POS y `GET /items/:id/stock` (publica
+  `stockAvailable`/`stockCommitted` actuales). **`recalcCommitted` suma las reservas POS `ACTIVE`**
+  del artículo + almacén para que pedidos de venta, OC y facturas no la pisen. `RELEASED`/
+  `CONSUMED` ya no comprometen.
+- **Al crear el reparto COD:** se validan las cantidades (convertidas a UoM de inventario con
+  `resolveQty`) contra el disponible y se crea la reserva **en la misma transacción**; si el
+  disponible no alcanza → **400** con el literal del motor `Stock disponible insuficiente para
+  "<artículo>": disponible <n>, solicitado <m>` (sin `context`; la transacción revierte: no queda
+  reparto, reserva ni movimiento). La reserva **baja el `stockAvailable`** de inmediato. El
+  **almacén** es el almacén efectivo del reparto (terminal → usuario → sucursal → tenant, el mismo
+  de la factura); si no hay ninguno → **400** `La reserva de stock requiere un almacén para el
+  reparto.`.
+- **Al entregar:** primero se libera el compromiso (`deltaCommitted: −q`, estado **`CONSUMED`**,
+  `releasedAt = ahora`) y luego la factura (`createInvoice`) valida y mueve el **stock físico**
+  usando el almacén de las reservas activas; si la factura falla, la reserva se restaura a
+  **`ACTIVE`** (`releasedAt = null`, `deltaCommitted: +q`) y el error se propaga. Tras entregar:
+  `stockPhysical` baja, la reserva queda **`CONSUMED`** y `stockAvailable` es coherente.
+- **Al anular / No entregado:** la reserva se marca **`RELEASED`** (`releasedAt = ahora`,
+  `deltaCommitted: −q`) y el disponible vuelve.
+- **Si el stock físico no alcanza al entregar** (p. ej. un ajuste manual posterior): la entrega
+  falla como hoy; la reserva se restaura **`ACTIVE`**; corrija el stock y reintente, o anule/no
+  entregue.
+- **Un reparto = una factura; sin doble reserva.** No hay reserva para repartos prepago (la factura
+  ya movió el stock) ni para 2.6 con el interruptor apagado.
+
+**Ejemplo.** Artículo `CAFE` con **stock físico 5** y `stockAvailable 5`; `reserveStockOnCod =
+true`:
+
+1. **Crear un reparto COD** por **2 × `CAFE`** → reserva `ACTIVE` por **2**; `stockPhysical 5`;
+   `stockAvailable 3`.
+2. **Venta POS de 4 × `CAFE`** en la misma terminal (u otro reparto COD de 4) → **bloqueada** por
+   disponible (`Stock disponible insuficiente …`): el disponible es 3.
+3. **Entregar** el reparto → se libera el compromiso y la reserva queda `CONSUMED`; la factura descuenta
+   `stockPhysical` a **3**; `stockAvailable` queda **3** (coherente).
+4. Alternativa: **anular / no entregar** el reparto antes de entregar → reserva `RELEASED`;
+   `stockAvailable` vuelve a **5** y `stockPhysical` sigue en **5**.
+5. **Prepago** por 2 × `CAFE`: al crear se factura y se descuenta el físico (sin reserva); si se
+   anula, la reversa devuelve el stock (como en 2.6).
+
+> **Qué NO es la reserva:** no es un documento ni un asiento; no modifica el stock físico ni el
+> kardex; no toca caja. Es un compromiso de disponible (`ACTIVE`) que se consume al facturar o se
+> libera al anular/no entregar.
+
+---
+
+## 23. Tarifa por distancia (`distanceFeeEnabled`)
+
+El **Incremento 2.6-b** agrega una **tarifa por distancia** opcional, además de la tarifa de la
+zona: la zona sigue teniendo su **tarifa base** (`fee`) y la distancia agrega un **recargo por
+kilómetro** a partir de los **km incluidos** (`distanceBaseKm`).
+
+**Configuración** (`PosDeliveryConfig`): `distanceFeeEnabled` (default `false`),
+`distanceBaseKm` (default **5**; `>= 0` y `<= 9999`, hasta 2 decimales), `distanceFeePerKm`
+(default **0**; `>= 0`, hasta 2 decimales; si `distanceFeeEnabled = true` y `distanceFeePerKm = 0`
+→ **400** `La tarifa por distancia necesita un importe por kilómetro mayor a cero.`).
+
+**Fórmula:**
+
+```
+surcharge = round2( max(0, distanceKm − distanceBaseKm) × distanceFeePerKm )
+deliveryFee = freeDelivery ? 0 : round2( zone.fee + surcharge )
+distanceSurcharge = freeDelivery ? 0 : surcharge
+total = base (ítems, sin envío) + deliveryFee   // el envío se factura con su artículo, como en 2.6
+```
+
+- **`distanceKm` obligatoria** con `distanceFeeEnabled = true`: número `> 0`, `<= 9999`, hasta 2
+  decimales; si falta o es inválida → **400** `La distancia en km es obligatoria para calcular la
+  tarifa por distancia.`. Con `distanceFeeEnabled = false` no se cobra recargo; si se envía
+  `distanceKm` con valor y la tarifa está apagada → **400** `La tarifa por distancia no está
+  habilitada.`.
+- **`freeDeliveryOver` y el mínimo no cambian:** el envío gratis se evalúa sobre la **base de
+  ítems antes del envío** (como en 2.6); con envío gratis, **`deliveryFee = 0` y
+  `distanceSurcharge = 0`** (no se cobra distancia). El pedido mínimo sigue sobre la base de ítems.
+- **Se guarda** en el reparto `distanceKm` y `distanceSurcharge`; `deliveryFee` ya incluye la zona
+  más el recargo. El comprobante y el reporte **muestran la distancia y el recargo** (`Distancia:
+  8 km`; `Recargo por distancia (incluido en envío): Bs 6.00` si es `> 0` y no es envío gratis).
+- **Al entregar (COD)** se recalcula la tarifa con la **distancia guardada** y la **zona y
+  configuración vigentes** (misma regla de 2.6: «los precios estimados en COD se recalculan al
+  entregar»). Si la tarifa está **apagada** al entregar, el re-precio va **sin recargo** y
+  `distanceKm` guardado se conserva; si está encendida y el reparto no tiene distancia guardada →
+  **400** `La distancia en km es obligatoria para calcular la tarifa por distancia.`. Si el envío
+  cambió, los **pagos deben ajustarse** al total nuevo (como hoy); si no cuadran → **400** `Los
+  pagos deben sumar el total de la venta (Bs <total>).`.
+- **Zonas:** `fee` sigue siendo la tarifa base de la zona; la distancia se suma **encima**.
+
+**Ejemplo con la configuración de la guía** (`distanceFeeEnabled = true`, `distanceBaseKm = 5`,
+`distanceFeePerKm = 2,00`; zona **Centro** = 10,00; `freeDeliveryOver = 150,00`; carrito de
+**100,00** con IVA 13 % incluido, envío con el mismo IVA):
+
+| `distanceKm` | Km extra (`max(0, km − 5)`) | `distanceSurcharge` | `deliveryFee` (zona 10,00 + recargo) | Total (base 100,00 + envío) |
+|---|---|---|---|---|
+| 3,00 | 0,00 | **0,00** | **10,00** | **110,00** |
+| 5,00 | 0,00 | **0,00** | **10,00** | **110,00** |
+| 8,00 | 3,00 | **6,00** | **16,00** | **116,00** |
+| 12,50 | 7,50 | **15,00** | **25,00** | **125,00** |
+| 2 × `CAFE` (base **200,00**, envío gratis) | — | **0,00** | **0,00** | **200,00** |
+
+- **Bordes:** `distanceKm = 5,00` no genera recargo (los primeros 5 km están incluidos);
+  `5,01` genera `0,01 × 2,00 = 0,02`; `9999` es el máximo; `0` o negativo → **400**; más de 2
+  decimales → **400**.
+- **Facturación del envío:** el artículo de servicio de envío se factura por **`deliveryFee`**
+  (16,00 en el caso de 8 km); su IVA es el del artículo configurado, como en 2.6 (`subtotal`/`tax`
+  del reparto con IVA incluido: para 116,00 → `subtotal 100,92`, `tax 15,08`).
+- **Recálculo al entregar:** si al momento de entregar la configuración cambió
+  (`distanceFeePerKm` de 2,00 a 3,00) y el reparto se creó con 8 km: `surcharge = 3 × 3,00 = 9,00`;
+  `deliveryFee = 10,00 + 9,00 = 19,00`; total **119,00** (`subtotal 103,53`, `tax 15,47`). Si los
+  pagos enviados suman 116,00 → **400** `Los pagos deben sumar el total de la venta (Bs 119.00).`;
+  con pagos por 119,00 se registra la entrega y la factura sale por 119,00.
+
+**Límites:** la distancia la **escribe el cajero** (no hay mapa, geolocalización ni cálculo de
+ruta); es un número en km `> 0` y `<= 9999` con hasta 2 decimales; no optimiza rutas ni valida
+cobertura.
+
+---
+
+## 24. Canal externo / apps de delivery (`externalChannelsEnabled`)
+
+El **Incremento 2.6-b** permite registrar en el POS un reparto que **nació en una app externa**
+(p. ej. una app de delivery), **manualmente** y con su **referencia**, para llevar su **comisión
+informativa**. **No hay integración automática** con apps de terceros (pendiente de
+credenciales/proveedor, igual que el QR 2.8): el pedido de la app se **registra a mano**, con la
+referencia que muestra la app.
+
+**Configuración** (`PosDeliveryConfig`): `externalChannelsEnabled` (default `false`) y
+`appCommissionPct` (default **0**; `0..100`, hasta 2 decimales). Campos nuevos del reparto
+(`PosDelivery`): `channel` (`POS` default | `APP`), `externalApp` (texto, 1..60),
+`externalOrderRef` (opcional, <= 60), `commissionAmount` (default 0).
+
+| Campo | Regla |
+|---|---|
+| `channel` | `POS` (default) o `APP`. Con `channel = APP` la configuración debe tener `externalChannelsEnabled = true`; si no → **400** `El canal de apps externas no está habilitado.` |
+| `externalApp` | Obligatorio con `channel = APP` (texto 1..60); si falta (o viene vacío) → **400** `El nombre de la app externa es obligatorio para el canal APP.`; si excede 60 → **400** `El nombre de la app externa debe tener entre 1 y 60 caracteres.`; con `channel = POS` se ignora/queda vacío |
+| `externalOrderRef` | Opcional con `channel = APP`, hasta 60 caracteres (`La referencia del pedido externo no puede superar los 60 caracteres.`); es la referencia del pedido en la app (se muestra en detalle/comprobante/reporte) |
+| `commissionAmount` | `round2( (subtotal + tax) × appCommissionPct / 100 )` calculada **al crear** con el `appCommissionPct` vigente; con `channel = POS` o pct `0` → **0** |
+
+- **Comisión informativa:** **no** integra el `total`, los pagos, la factura, el asiento ni el
+  arqueo. Se muestra en el **comprobante** y en el **reporte** (`byChannel` y el total
+  `commissionAmount`) y en el detalle del reparto.
+- **Se conserva el snapshot:** al entregar (re-precio del COD) la comisión **no se recalcula**; se
+  queda la calculada al crear. Si se anula/no entrega, la comisión del reparto no afecta la caja ni
+  la contabilidad.
+- **Reporte de delivery:** agrega **`byChannel`** (por `channel`, con repartos, entregados, ventas,
+  comisión) y el total **`commissionAmount`**; el resto de los totales sigue como en 2.6 y la
+  comisión **no** se suma a `salesTotal`.
+- **Canal inválido:** un `channel` que no sea `POS` o `APP` → **400** `El canal del reparto debe ser "POS" o "APP".`.
+- **Reporte:** `byChannel[]` trae `{ channel, deliveries, delivered, salesTotal,
+  commissionAmount }` (todos los **no cancelados**; `salesTotal` y `commissionAmount` suman los
+  `DELIVERED`; orden `APP`, `POS`); `totals.commissionAmount` = Σ de
+  `byChannel[].commissionAmount`. Rango vacío ⇒ `byChannel []` y los nuevos totales en `0`.
+  `salesTotal` y `byCourier[].salesTotal` **no** incluyen la comisión.
+- **Sin integración automática:** no hay API de la app, webhooks, importación de pedidos ni
+  sincronización de estados; lo que ocurre en la app se registra a mano en el POS con
+  `channel = APP`, `externalApp` y `externalOrderRef`.
+- La factura del reparto APP es la **misma FVE directa POS** que la de un reparto propio (ítems +
+  línea de envío), en **moneda local**; la comisión no cambia el asiento.
+
+**Ejemplo.** `externalChannelsEnabled = true`, `appCommissionPct = 10,00`; reparto **APP** con
+`externalApp = "PedidosYa"`, `externalOrderRef = "PY-7781"`, carrito 1 × `CAFE` (100,00) + envío
+Centro (10,00) = **total 110,00** (`subtotal 95,70`, `tax 14,30`):
+
+1. `commissionAmount = round2((95,70 + 14,30) × 10 / 100) = round2(11,00) =` **11,00**.
+2. El total sigue siendo **110,00**; la factura, el asiento y el arqueo son los de **110,00**; la
+   comisión de **11,00** es **informativa**.
+3. En el reporte: `byChannel` incluye `APP` con la venta y `commissionAmount 11,00`; el total
+   `commissionAmount = 11,00`; `salesTotal` sigue en **110,00** (sin la comisión).
+4. Si `channel = APP` con `externalChannelsEnabled = false` → **400** `El canal de apps externas
+   no está habilitado.`; si falta `externalApp` → **400** `El nombre de la app externa es
+   obligatorio para el canal APP.`; si excede 60 → **400** `El nombre de la app externa debe tener
+   entre 1 y 60 caracteres.`; con `channel = POS` la comisión es **0**.
+
+---
+
+## 25. Límites declarados (2.6-b)
+
+- **Propina real: solo efectivo y directa al repartidor.** No hay propina real con tarjeta,
+  transferencia ni liquidación centralizada; **no toca caja**, factura, IVA, asiento ni arqueo. La
+  propina `PAID` **no se revierte** al anular o marcar no entregado (ya se entregó); una `PENDING`
+  pasa a `VOID`. Con `courierTipReal = false` (default) todo queda como en 2.6 (informativa).
+- **Reserva de stock COD: opcional y solo en COD.** Con `reserveStockOnCod = false` (default) no
+  hay reserva (idéntico a 2.6). Con `true`, la reserva es de los **artículos inventariables del
+  carrito** en el **almacén efectivo** del reparto; es **trazable**
+  (`PosDeliveryStockReservation`: `ACTIVE` → `CONSUMED`/`RELEASED`) y se refleja en
+  `stockAvailable`. Prepago no reserva (la factura ya movió); un reparto = una factura; sin doble
+  reserva. Si el stock físico no alcanza al entregar (ajuste posterior), la entrega falla como hoy
+  y la reserva se restaura `ACTIVE`: corrija y reintente o anule/no entregue. La reserva no es un
+  documento ni un asiento y no toca caja.
+- **Tarifa por distancia: opcional.** Con `distanceFeeEnabled = false` (default) no se cobra
+  recargo; con `true`, `distanceKm` es **obligatoria** (`> 0`, `<= 9999`, hasta 2 decimales) y el
+  recargo es `max(0, km − distanceBaseKm) × distanceFeePerKm`; **envío gratis ⇒ 0**; el mínimo y
+  `freeDeliveryOver` siguen sobre la base de ítems. La distancia la escribe el cajero (sin mapa ni
+  geolocalización). El re-precio al entregar usa la distancia guardada y la configuración/ zona
+  vigentes; si el envío cambia, los pagos deben ajustarse.
+- **Canal externo / apps: registro manual, sin integración.** Con `externalChannelsEnabled = false`
+  (default) no se admite `channel = APP` (**400**). Con `true`, `APP` exige `externalApp` (1..60);
+  `externalOrderRef` es opcional (<= 60); la **comisión** (`appCommissionPct` 0..100) es
+  **informativa** (no integra total, pagos, factura, asiento ni arqueo) y se conserva el snapshot al
+  entregar. **Sin** API de la app, webhooks, importación automática ni sincronización de estados.
+- **Sin cuentas, `EntryType`, mapeos ni migración contable nuevos.** La propina real no
+  contabiliza; la reserva no es asiento; la comisión es informativa; la factura del reparto sigue
+  siendo la FVE directa POS normal con la línea de servicio de envío.
+- **Defaults apagados:** sin fila o con los interruptores en `false`, el delivery se comporta
+  **igual que en 2.6**; los campos nuevos de la API son aditivos.
+- **Sin `SalesOrder`/`DeliveryOrder` del ERP, sin entregas parciales, sin reapertura, sin lealtad
+  canjeable, sin propina del cajero, sin `corte X/Z` de delivery y sin QR dinámico (2.8).**
+
+---
+
+## 26. Errores, validaciones y literales de 2.6-b
+
+Los literales del **backend** usan **2 decimales con punto** cuando incluyen un importe; los
+importes **en pantalla** usan coma decimal. El backend revalida todo y es autoritativo.
+
+### 26.1 Configuración
+
+| Situación | Mensaje (400) |
+|---|---|
+| `distanceFeeEnabled = true` y `distanceFeePerKm = 0` | `La tarifa por distancia necesita un importe por kilómetro mayor a cero.` |
+| `distanceBaseKm` fuera de `0..9999` o con más de 2 decimales | `La distancia base (distanceBaseKm) debe ser un número entre 0 y 9999 con hasta 2 decimales.` |
+| `distanceFeePerKm` negativo, no numérico o con más de 2 decimales | `La tarifa por kilómetro (distanceFeePerKm) debe ser un número mayor o igual a 0 con hasta 2 decimales.` |
+| `appCommissionPct` fuera de `0..100` o con más de 2 decimales | `La comisión de apps (appCommissionPct) debe ser un número entre 0 y 100 con hasta 2 decimales.` |
+| Un booleano nuevo que no es booleano (`courierTipReal`, `reserveStockOnCod`, `distanceFeeEnabled`, `externalChannelsEnabled`) | `El campo <campo> debe ser booleano.` |
+
+### 26.2 Crear el reparto
+
+| Situación | Mensaje (400 salvo indicación) |
+|---|---|
+| `distanceFeeEnabled = true` y falta `distanceKm` (o es inválida: `<= 0`, `> 9999`, más de 2 decimales) | `La distancia en km es obligatoria para calcular la tarifa por distancia.` |
+| Se envía `distanceKm` con valor y `distanceFeeEnabled = false` | `La tarifa por distancia no está habilitada.` |
+| `channel = APP` con `externalChannelsEnabled = false` | `El canal de apps externas no está habilitado.` |
+| `channel` distinto de `POS` o `APP` | `El canal del reparto debe ser "POS" o "APP".` |
+| `channel = APP` sin `externalApp` | `El nombre de la app externa es obligatorio para el canal APP.` |
+| `channel = APP` con `externalApp` de más de 60 | `El nombre de la app externa debe tener entre 1 y 60 caracteres.` |
+| `externalOrderRef` de más de 60 | `La referencia del pedido externo no puede superar los 60 caracteres.` (se valida si viene, aun con `channel = POS`) |
+| Reserva de stock COD sin almacén efectivo para el reparto | `La reserva de stock requiere un almacén para el reparto.` |
+| Reserva COD sin disponible suficiente | El literal del motor de stock: `Stock disponible insuficiente …` |
+| Resto de validaciones de 2.6 (política, zona, mínimo, envío, artículos, datos, pagos, propina) | Las de §18.1–§18.2, sin cambios |
+
+### 26.3 Entrega, no entregado y cancelación
+
+| Situación | Mensaje / efecto |
+|---|---|
+| Re-precio al entregar un COD con distancia y el envío cambia | Los pagos deben sumar el total nuevo: `Los pagos deben sumar el total de la venta (Bs <total>).` |
+| Propina real `PENDING` al marcar **No entregado** o **Cancelar** | Pasa a `VOID` (no se cobra); el reparto sigue su curso normal |
+| Propina real `PENDING` y al **Entregar** se deja la propina en 0 | Pasa a `VOID` (no se cobra); si la propina real al entregar es `> 0`, pasa a `PAID` con `courierTipPaidAt` |
+| Propina real `PAID` | No se revierte al anular/no entregar (el reparto ya se entregó) |
+| Reserva COD al **Entregar** | Se libera el compromiso y la reserva queda **`CONSUMED`**; la factura mueve el stock físico; si la factura falla, la reserva se restaura **`ACTIVE`** |
+| Reserva COD al **Anular** o **No entregado** | Se **libera** (`RELEASED`) y el disponible vuelve |
+| Reserva COD al **Entregar** con stock físico insuficiente (ajuste manual posterior) | La entrega falla con el error de stock del motor; la reserva se restaura `ACTIVE`: corrija stock y reintente, o anule/no entregue |
+
+### 26.4 Comprobante y reporte
+
+| Situación | Mensaje / efecto |
+|---|---|
+| Comprobante de un reparto con propina real | Fila `Propina al repartidor (cobrada en efectivo por el repartidor): Bs <importe>` (`PAID`), `Propina al repartidor (a cobrar en efectivo al entregar): Bs <importe>` (`PENDING`), `Propina al repartidor (anulada): Bs <importe>` (`VOID`) o `Propina al repartidor: Bs <importe>` (`INFO`); con propina, fila `Estado de la propina` (`Pendiente de cobro`/`Pagada al repartidor`/`Anulada`/`Informativa`) y nota de que la propina real no integra total, factura, asiento ni arqueo |
+| Comprobante de un reparto con distancia | Meta `Distancia: <km> km` y, si `distanceSurcharge > 0` y no es envío gratis, `Recargo por distancia (incluido en envío): Bs <importe>` |
+| Comprobante de un reparto APP | Meta `Canal` (`App externa`), `App externa`, `Ref. pedido externo`; total `Comisión app (informativa): Bs <importe>` si es `> 0` y nota de que no integra total, factura, pago, asiento ni arqueo. Con `channel = POS`, `Canal: Mostrador` (también con los campos apagados: aditivo) |
+| Reporte de delivery | `totals` agrega `courierTipsPaid`, `courierTipsPending` y `commissionAmount`; `byCourier[]` agrega `courierTipsPaid`/`courierTipsPending`; nuevo `byChannel[]` con `{ channel, deliveries, delivered, salesTotal, commissionAmount }` (no cancelados; sumas de `DELIVERED`; orden `APP`, `POS`). La comisión **no** suma a `salesTotal`; `courierTips` se conserva |
+
+**UI del reporte (pestaña «Resumen»).** Totales del rango: **«Propinas reales pagadas»**
+(`totals.courierTipsPaid`), **«Propinas reales pendientes»** (`totals.courierTipsPending`) y
+**«Comisión apps (informativa)»** (`totals.commissionAmount`), además de las métricas de 2.6.
+**Por repartidor**: columnas **«Propinas pagadas»** y **«Propinas pendientes»**. **Por canal**
+(tabla nueva, `pos-delivery-report-channels`): **«Canal»** (`App externa` / `Mostrador (POS)`),
+**«Repartos»**, **«Entregados»**, **«Ventas»** y **«Comisión apps (informativa)»**. La tabla
+**Repartos** agrega columnas `Canal`, `Distancia`, `Propina` (estado · importe) y `Comisión app`;
+el modal de repartos del POS muestra `Canal: App · <app> · Ref. <ref>`, `Distancia: X,XX km`,
+`Propina: <Pendiente|Pagada|Anulada> · Bs X,XX` y `Comisión app (informativa): Bs X,XX`.
+
+**Validaciones de pantalla** (el backend revalida; la página usa **los mismos literales 400 del
+backend**): `La distancia en km es obligatoria para calcular la tarifa por distancia.` (falta o es
+inválida), `La tarifa por distancia no está habilitada.` (distancia con la tarifa apagada),
+`El canal del reparto debe ser "POS" o "APP".`, `El canal de apps externas no está habilitado.`,
+`El nombre de la app externa es obligatorio para el canal APP.`, `El nombre de la app externa debe
+tener entre 1 y 60 caracteres.`, `La referencia del pedido externo no puede superar los 60
+caracteres.`, `La reserva de stock requiere un almacén para el reparto.` y las de configuración
+(`La distancia base (distanceBaseKm)…`, `La tarifa por kilómetro (distanceFeePerKm)…`, `La
+tarifa por distancia necesita un importe por kilómetro mayor a cero.`, `La comisión de apps
+(appCommissionPct)…`). Ayudas de la pantalla: `Obligatoria con tarifa por distancia. Base … km y
+Bs … por km extra.`, `Recargo estimado: Bs …` y `Comisión app (informativa)`.
+
+**Etiquetas visibles (FE).** En **Delivery → Configuración**: secciones **«Tarifa por
+distancia»** (switch **«Habilitar tarifa por distancia»**, campos **«Km base incluidos»** y
+**«Bs por km extra»**) y **«Canales externos / apps»** (switch **«Habilitar canales externos /
+apps»**, campo **«Comisión de apps (%)»**). En **«Datos de entrega»**: **«Distancia (km)»**,
+**«Canal del reparto»** (opciones **Mostrador (POS)** / **App externa**), **«App externa»** y
+**«Referencia del pedido (opcional)»**; el resumen muestra `Recargo por distancia` y `Comisión
+app (informativa)`. En el **detalle**: `Canal`, `App externa`, `Referencia del pedido`,
+`Distancia`, `Recargo por distancia` y `Comisión app (informativa)`.
+
+---
+
+## 27. Para seguir (2.6-b)
+
+- **Manual:** [cap. 13 §5.19 — Delivery avanzado](../user-manual/13-pos.md) y
+  [cap. 13 §5.15 — Delivery](../user-manual/13-pos.md#515-delivery-incremento-26-de-fase-2).
+- **Operación del cajero:** [guía rápida del cajero §4.16](guia-cajero-pos.md).
+- **Contabilidad:** [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §25 (propina real
+  no contabiliza; reserva no es asiento; comisión informativa).
+- **Caja y arqueo:** [cap. 10 §5.12](../user-manual/10-tesoreria.md) (propina real fuera de caja;
+  reserva no afecta caja).
+- **Ventas:** [cap. 06 §7.1](../user-manual/06-ventas.md) y [§10](../user-manual/06-ventas.md).
+- **Roles y permisos:** [cap. 05](../user-manual/05-usuarios-roles-permisos.md).
+- **Flujos:** [`FLUJOS_DOCUMENTOS.md`](FLUJOS_DOCUMENTOS.md) («POS → delivery avanzado»).
+- **Ayuda de la aplicación:** tema `pos-delivery` («Delivery») actualizado.
+
+---

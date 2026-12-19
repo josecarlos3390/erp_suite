@@ -43,7 +43,7 @@ igual que en 2.7**: no aparece el botón **«Contingencia»** ni el indicador de
 | Admite **un solo pago** por venta: **efectivo** (con **recibido** y **vuelto**), **tarjeta** o **transferencia** (referencia opcional) | No admite **pagos mixtos, crédito (fiado), abono, QR, propina ni delivery**; no hay **lealtad** ni **descuentos** manuales o automáticos |
 | Emite un **comprobante de contingencia** (`CONT-…`) que **no es factura**; la **factura** llega al **sincronizar** | No emite factura offline, no consume serie ni numeración legal al vender, no mueve stock ni caja del servidor en ese momento |
 | Guarda la venta en una **cola local** (por terminal) con **`clientUuid`**; el **reenvío** es **idempotente** (no duplica factura, stock, caja ni asiento) | No sincroniza **devoluciones, notas de crédito, anulaciones, apertura/cierre de caja, movimientos, delivery, pedidos, cotizaciones, clientes ni lealtad**: eso sigue siendo **solo online** |
-| **Solo moneda local**: el payload no lleva divisa; los importes van en la moneda local/base | No hay **2.7 en contingencia**: sin selector de moneda, sin vuelto en divisa, sin caja por moneda en la venta offline |
+| **Solo moneda local**: el payload no lleva divisa; los importes van en la moneda local/base | No hay **2.7 ni 2.7-b en contingencia**: sin selector de moneda, sin vuelto en divisa, sin caja por moneda en la venta offline y **sin factura en moneda extranjera** (la contingencia factura solo en moneda local) |
 | Al sincronizar: **factura estándar**, **stock/kardex**, **cobro en la sesión**, **asiento**, **auditoría** y salida de la cola | No reserva stock al vender offline; no permite **stock negativo**; puede haber **sobreventa** entre la venta y el sync (`STOCK_INSUFFICIENT`) |
 | Resuelve los cambios de precio/tasa con **regla explícita**: **aceptar el snapshot con supervisor** (`PRICE_CHANGED`/`TAX_CHANGED`), **reasignar caja** (`SESSION_CLOSED`) o **descartar con supervisor** | No emite en silencio a un precio o tasa distintos del snapshot sin supervisor; no descarta en el cliente a ciegas: el **descarte se valida y audita en el servidor** |
 
@@ -1281,9 +1281,11 @@ auditoría** (`POS_OFFLINE_CONFIG`, `POS_OFFLINE_SYNC`, `POS_OFFLINE_DISCARD`) y
   delivery; **hasta 500** por `code` (`truncated`).
 - **Un solo cliente de contingencia por empresa** (CLIENT/BOTH activo): sin cliente identificado,
   crédito, cupo, CxC, abono ni lealtad en contingencia.
-- **Moneda local únicamente:** sin 2.7 en contingencia; sin vuelto en divisa ni caja por moneda.
+- **Moneda local únicamente:** sin 2.7 en contingencia; sin vuelto en divisa ni caja por moneda; **tampoco se factura en moneda extranjera (2.7-b)**: la factura en divisa es **solo online** y la contingencia emite la FVE directa en moneda local.
 - **Un solo pago:** efectivo (con recibido/vuelto), tarjeta o transferencia (referencia opcional).
-  **Sin pagos mixtos, crédito, abono, QR, propina ni delivery.**
+  **Sin pagos mixtos, crédito, abono, QR, propina ni delivery**: tampoco las opciones del
+  **delivery avanzado (2.6-b)** (propina real, reserva de stock COD, tarifa por distancia, canal
+  externo / apps).
 - **Sin descuentos, precio manual, lealtad, cupones, regalos, UDF, kits, lote/serie ni cliente
   identificado** en contingencia.
 - **Caja:** offline no se abre/cierra caja ni se mueven movimientos; la venta pertenece a la sesión
@@ -1313,8 +1315,9 @@ auditoría** (`POS_OFFLINE_CONFIG`, `POS_OFFLINE_SYNC`, `POS_OFFLINE_DISCARD`) y
   navegador y no se borra sola.
 - **Sin auto-sync destructivo:** se sincroniza al volver online / abrir el POS / manual; los
   conflictos quedan visibles y no se descartan solos.
-- **Sin QR dinámico (2.8), sin e-facturación ni verticales (2.10).** La **2.7-b** sigue pendiente
-  y fuera de la contingencia.
+- **Sin QR dinámico (2.8), sin e-facturación ni verticales (2.10).** La **facturación en moneda
+  extranjera (2.7-b)** está implementada pero **fuera de la contingencia**: offline se factura solo
+  en moneda local y la factura en divisa necesita conexión.
 - **Una terminal, un navegador:** dos equipos con la misma terminal pueden chocar en la secuencia
   `CONT-…` (`OFFLINE_CODE_DUPLICATED`); la cola local no se comparte. Evite el uso simultáneo.
 

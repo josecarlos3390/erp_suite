@@ -7,8 +7,9 @@
 > QR»**, **1.3-b «cliente y descuentos»** y **1.4 «terminal, roles y reportes»** (que **cierra la
 > Fase 1**) del POS genérico estándar, y los **Incrementos 2.1 «venta en espera»** y **2.2
 > «pedido y cotización desde el POS»**, **2.3 «propina en el cobro»** y **2.4 «impresión y
-> cajón»**, **2.5 «lealtad, cupones y regalos»**, **2.6 «delivery»**, **2.7 «cobro en moneda
-> extranjera y caja por moneda»** y **2.9 «contingencia offline»** de Fase 2:
+> cajón»**, **2.5 «lealtad, cupones y regalos»**, **2.6 «delivery»** y su **2.6-b «delivery
+> avanzado»**, **2.7 «cobro en moneda extranjera y caja por moneda»** y su **2.7-b «facturación en
+> moneda extranjera»**, y **2.9 «contingencia offline»** de Fase 2:
 > **movimientos de caja** (incluido el **Reembolso de abono**
 > en el arqueo), **arqueo ciego**, **Corte X / Cierre Z** con reimpresión sellada, **Reporte de
 > caja** para supervisores (con filtros de **sucursal**, **estado de sesión** y **producto**),
@@ -50,9 +51,7 @@
 > (`pos:supervisor` + el permiso específico). Lo que aún no está: devolución física de una **FRV**
 > desde el POS (se registra en **Ventas → Devoluciones**), reembolso en **tarjeta**, pantalla
 > combinada de cambio/venta automática, integración bancaria del QR y lo previsto para **Fase 2**
-> que falta (**2.8 QR bancario**, pendiente de proveedor; e-facturación; **2.10 verticales**); de
-> multi-moneda queda **2.7-b**
-> (facturación, CxC, revaluación y NC en moneda extranjera). La **lealtad,
+> que falta (**2.8 QR bancario**, pendiente de proveedor; e-facturación; **2.10 verticales**). La **lealtad,
 > cupones y regalos** ya están disponibles con el programa **activado y parametrizado** por
 > administración en **Lealtad y promociones** (si el programa está apagado, el POS se ve igual que
 > antes; §4.11). La
@@ -69,7 +68,7 @@
 
 ## 1. Antes de abrir
 
-Compruebe estas diez cosas:
+Compruebe estas doce cosas:
 
 1. **Su usuario tiene rol `CAJERO`** (o el rol que le haya asignado el administrador). El rol
    `CAJERO` incluye `accounts:view`, necesario para elegir la **cuenta de contrapartida** de un
@@ -118,6 +117,20 @@ Compruebe estas diez cosas:
     **«Actualizar catálogo»**) y la **pestaña del POS abierta** (no hay app/PWA: recargar sin red
     deja el POS sin cargar). Usted **no configura** la contingencia ni los topes: eso es de
     administración en **Contingencia offline** (`/pos-offline`) (§4.14).
+
+11. **Si su empresa factura en moneda extranjera**, el checkout muestra **«Factura en»** (moneda
+    local por defecto o una divisa facturable). Usted **no configura** nada: activarla es de
+    administración en **Monedas y tasas → Facturación en moneda extranjera**, y la tasa la carga el
+    responsable de tasas. Si el cliente pide **factura en dólares**, elija la divisa en **«Factura
+    en»** y cobre en esa divisa (efectivo con vuelto en USD, tarjeta, transferencia, QR o crédito);
+    no se admite lealtad, propina, delivery ni descuento/precio manual en esa factura (§4.15).
+
+12. **Si su empresa usa delivery avanzado (2.6-b)**, el modal de reparto puede mostrar **«Distancia
+    (km)»** (tarifa por distancia), **«Canal del reparto»** (Mostrador (POS) / App externa),
+    **«App externa»**, **«Referencia del pedido (opcional)»** (canal externo), la **propina real** o
+    la nota de **reserva de stock** en COD. Usted no configura nada: son interruptores de
+    administración en **Delivery → Configuración**. Revise la sección **§4.16** antes de operar un
+    reparto con estas opciones.
 
 ---
 
@@ -821,6 +834,14 @@ modo Delivery. Usted **no** configura el delivery: solo lo opera. **Crear, despa
 marcar no entregado y cancelar exigen caja abierta** en la terminal (§2); **listar, ver, reportar y
 descargar el comprobante no la exigen**.
 
+> **Delivery avanzado (2.6-b, §4.16).** Si administración encendió **propina real**, **reserva de
+> stock en COD**, **tarifa por distancia** o **canal externo / apps**, el modal de reparto muestra
+> los campos nuevos (**Distancia (km)**, **Canal del reparto** / **App externa** / **Referencia del
+> pedido (opcional)**), la leyenda de la propina cambia a **«Propina real: se cobra en efectivo al
+> repartidor al entregar; no integra el total, los pagos, la factura ni el arqueo.»**, el POS
+> puede **reservar stock** al crear un COD y el envío puede llevar **recargo por distancia**. Con
+> todo apagado, el delivery es el de esta sección.
+
 **Qué pide el reparto.** Un **cliente identificado y activo** (el consumidor final no sirve), los
 **datos de entrega** (dirección, teléfono y referencia, según lo que exija la empresa), la **zona**
 (que fija la **tarifa**), el **repartidor** (si la empresa exige repartidor para despachar), la
@@ -997,6 +1018,7 @@ errores muestran el literal del backend.
 > Parametrización, ejemplos numéricos y límites: [guía de delivery](guia-delivery-pos.md).
 > Contabilidad: [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §21.
 > Caja y arqueo: [cap. 10 §5.8](../user-manual/10-tesoreria.md#58-delivery-cobro-contra-entrega-prepago-y-arqueo).
+> Delivery avanzado (2.6-b): [§4.16](#416-delivery-avanzado-propina-real-reserva-de-stock-distancia-y-apps) de esta guía y [guía de delivery](guia-delivery-pos.md) §21–§27.
 
 ---
 
@@ -1395,6 +1417,269 @@ borra ni se pierde**: queda en la cola con su código y mensaje. Según el confl
 > Parametrización, arquitectura, conflictos y ejemplos numéricos: [guía de contingencia offline](guia-offline-pos.md).
 > Contabilidad: [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §23.
 > Caja y arqueo: [cap. 10 §5.10](../user-manual/10-tesoreria.md#510-contingencia-offline-caja-arqueo-y-cierre).
+
+---
+
+### 4.15 Facturar en moneda extranjera (dólares/divisa)
+
+**Cuándo se usa.** Cuando el cliente pide **la factura en dólares** (u otra divisa habilitada) y
+administración activó la **facturación en moneda extranjera** en **Monedas y tasas**. No es lo
+mismo que **cobrar en divisa** (§4.13): en 2.7 la factura sale en **Bs** y el cliente paga en
+dólares; en 2.7-b la **factura, el IVA y la CxC salen en la divisa** y se cobran en esa divisa.
+Si la facturación en divisa está apagada, el POS funciona igual que siempre y no verá «Factura
+en».
+
+**Antes de cobrar (lo que debe estar listo, no lo configura el cajero).**
+
+1. **Programa de monedas** encendido y la divisa habilitada (p. ej. USD) con **tasa del día**
+   cargada por el responsable de tasas (si falta, la divisa aparece **deshabilitada** con
+   **«sin tasa vigente»**).
+2. **Facturación en moneda extranjera** encendida (`foreignInvoicing`) con al menos una divisa
+   facturable; **crédito en moneda extranjera** encendido solo si va a fiar en USD.
+3. **Caja abierta** en su terminal (como toda venta). Si va a dar vuelto en USD, conviene tener
+   **fondo en USD** en el cajón.
+
+**Paso a paso.**
+
+1. Arme el carrito como siempre (cliente, artículos). Con la factura en divisa solo se venden
+   **artículos simples**: sin kit, lote/serie, campos personalizados ni pedido de origen; tampoco
+   se admite **lealtad** (cupones, puntos, regalos), **propina**, **delivery**, **precio manual**
+   ni **descuento manual**. Los **descuentos automáticos** del motor (lista, grupo, oferta) sí
+   aplican.
+2. Pulse **Cobrar**. En el checkout, en **«Factura en»**, elija **la divisa** (p. ej. **USD —
+   Dólar estadounidense (tasa 6,960000)**); **«Moneda local (BOB)»** es la opción por defecto y
+   deja el flujo de siempre. Al elegir la divisa aparece la nota: «Factura en USD: sin lealtad,
+   propina, delivery ni descuentos manuales; los precios locales se convierten a la tasa.».
+3. Revise el **Resumen** en divisa: **`Subtotal`**, **`IVA`**, **`Total (USD)`**, **`Tasa de
+   cambio`** y **`Referencia en Bs`** (`Bs 27.98`, total × tasa). Ejemplo: un artículo de
+   **Bs 28,00** con IVA 13 % incluido a tasa **6,96** se
+   factura en **USD 4,02** (neto **3,50** + IVA **0,52**), con **27,98 Bs** de referencia base
+   (el redondeo por unidad puede diferir céntimos del precio local; es normal).
+4. Agregue los **pagos**, todos **en la divisa de la factura**:
+   - **Efectivo:** escriba **`Monto (USD)`** (lo aplicado) y **`Recibido (USD)`** (lo recibido); el
+     POS muestra **`Vuelto: USD 0.98`** (p. ej. total 4,02; recibe 5,00 → **vuelto 0,98 USD**).
+     **El vuelto se
+     entrega en dólares**, no en bolivianos.
+   - **Tarjeta**, **Transferencia** o **QR** (con **Referencia** obligatoria): importe en USD.
+   - **Crédito (fiado):** solo si administración habilitó el crédito en moneda extranjera y hay
+     **cliente identificado**; un solo pago a crédito; el cupo se evalúa en **Bs** (equivalente a
+     la tasa).
+   - **No hay pago en Bs ni «Abono del cliente»** en una factura en divisa. Puede mezclar medios
+     **de la misma divisa** (p. ej. efectivo USD + tarjeta USD): en una factura en divisa el pago
+     mixto en la misma moneda está **siempre permitido** (la opción de pagos mixtos de 2.7 no
+     aplica).
+5. Verifique que no falte nada: si falta, el POS dice **`Faltan USD 0,98 por cobrar o asignar a
+   crédito.`** (importe del caso); si se aplica más que el total, **`El pago (USD 5.00) excede el
+   total de la venta (USD 4.02). Registre el vuelto en cashReceived y ajuste el monto imputado a la
+   venta.`**; el backend revalida el cuadre en la divisa.
+6. Pulse **Completar Venta**. El POS registra la factura en **USD** con su tasa, el cobro en USD y
+   la caja por moneda; el éxito muestra los importes en **USD** y la referencia en Bs.
+7. Entregue el **vuelto en USD** y el **ticket/PDF** (muestra **`Moneda: USD`**, el **`TOTAL`** en
+   USD, **`Total en BOB:`** con el equivalente base y, en **Pagos**, `Efectivo: 4.02` +
+   `Vuelto: 0.98 USD`). El efectivo en USD entra al cajón; el esperado local (Bs) **no** cambia
+   por ese efectivo.
+
+**Crédito (fiado) en divisa.**
+
+- Con **cliente identificado** y **crédito en moneda extranjera** habilitado, elija **Crédito** y
+  el importe. La factura queda con **saldo en USD** (`balanceDue` en la divisa; estado `OPEN` o
+  `PARTIAL`) y **CxC en moneda extranjera**; no entra efectivo al cajón por el saldo.
+- El **cupo** del cliente está en **Bs** y se compara con el **equivalente base** del total. Si no
+  alcanza o la política bloquea, el POS pide **autorización de supervisor** (`pos:supervisor` +
+  `credit:override`) con el **motivo**, igual que en la venta local; queda auditoría
+  **`CREDIT_OVERRIDE`**.
+- El saldo en USD se cobra después como cualquier CxC (Tesorería → Pagos Recibidos); la CxC en
+  dólares se **revalúa** al cierre con **Revaluación por Diferencia de Cambio** (la ve
+  contabilidad/tesorería; el cajero no la opera).
+
+**Anular o acreditar una factura en divisa.**
+
+- Son las mismas acciones de siempre (**Anular** o **Devolver / Acreditar**), con la autorización
+  de **supervisor** que ya exigen. Para una factura en USD, los importes, la NC y el **reembolso**
+  son en **USD**.
+- **Anulación total:** se revierte la factura, el cobro, el stock y el asiento, y se registra el
+  **reembolso en USD** (efectivo → sale del cajón en USD; tarjeta/transferencia/QR → fila de
+  reembolso en su medio). **No** se reembolsa en bolivianos. Ejemplo: factura de 4,02 USD cobrada
+  con 5,00 y vuelto 0,98: al anular se devuelven **4,02 USD**; el cajón queda neto en 0.
+- **Nota de Crédito total o parcial:** se emite en **USD**; si la factura estaba cobrada, la parte
+  acreditada queda como **saldo a favor en USD** y se puede **Devolver abono** en efectivo **en
+  dólares** (baja el esperado en USD) o aplicar a una próxima venta en USD. Si la factura estaba a
+  crédito, la NC reduce la deuda en USD y no genera abono.
+- El post-venta muestra los pagos y reembolsos en **USD** (`Reembolso · Efectivo`), nunca
+  convertidos a Bs.
+
+**Caja, arqueo y cierre.**
+
+- El efectivo en divisa se cuenta y se cierra **por moneda** como en §4.13: el **esperado en USD**
+  suma lo recibido − el vuelto en USD − los reembolsos en USD + los movimientos en USD. El
+  **esperado local (Bs)** no se mueve por efectivo en USD.
+- Las **ventas totales** de la sesión suman el **equivalente en Bs** de las facturas en USD
+  (`totalInBaseCurrency`), no el total en USD.
+- Una factura a crédito en USD **no** suma efectivo en USD al cajón: el saldo queda como **CxC en
+  moneda extranjera**. Si cierra la caja con esa factura a crédito, el esperado en USD no la
+  incluye.
+- El **Corte X**, el **Cierre Z** y el **Reporte de caja** muestran la divisa en «Saldos por
+  moneda» / «Por moneda» y los totales en Bs suman el equivalente base. La valorización del efectivo
+  en USD al arqueo es **informativa** (tasa del día); no genera asiento.
+
+**Qué NO hacer.**
+
+- **No cobre en Bs una factura en USD**: los pagos deben ser en la divisa de la factura; el POS lo
+  bloquea y el backend responde `Los pagos de una factura en moneda extranjera deben ser en su
+  moneda.`.
+- **No dé vuelto en bolivianos** en una factura en USD: el vuelto es en dólares.
+- **No agregue lealtad, propina, delivery, precio manual ni descuento manual** a una factura en
+  divisa: no se admiten (el POS los oculta y el backend los rechaza).
+- **No venda kits, lote/serie, campos personalizados ni pedidos** como factura en divisa.
+- **No cambie la tasa ni la factura a mano** para «cuadrar»: la tasa queda congelada en la factura;
+  la diferencia de cambio de la CxC se resuelve por **revaluación**, no editando el documento.
+- **No reembolse en Bs** una factura en USD: el reembolso y la NC son en la divisa.
+- **No prometa factura en divisa sin conexión**: la contingencia offline (§4.14) factura solo en
+  moneda local.
+
+**Si algo falla.**
+
+| Síntoma / mensaje | Causa | Qué hacer |
+|---|---|---|
+| No aparece **«Factura en»** | Facturación en moneda extranjera apagada, sin divisas facturables o programa de monedas apagado | Pida a administración que active **Facturación en moneda extranjera** en **Monedas y tasas**; mientras tanto cobre/facture en moneda local |
+| La divisa aparece **deshabilitada** con **`sin tasa vigente`** | No hay tasa para esa divisa según la política (`TODAY`/`LATEST`) | Pida al responsable de tasas que cargue la tasa del día (o cambie la política); facture en moneda local |
+| **400** `La facturación en moneda extranjera no está habilitada.` | Se intentó facturar en divisa con la facturación apagada | Actívela en **Monedas y tasas** (`pos:edit`) o facture en moneda local |
+| **400** `La moneda EUR no está habilitada para facturar en el POS.` | La divisa no está habilitada o no está en las divisas facturables | Use una divisa facturable o pida habilitarla |
+| **400** `La factura en moneda extranjera no admite lealtad, propina ni delivery.` | El carrito lleva cupón, puntos, regalos, propina o delivery | Quítelos o facture en moneda local |
+| **400** `La factura en moneda extranjera no admite precio manual ni descuentos manuales.` | Hay precio manual o descuento manual de línea | Quite el ajuste manual o facture en moneda local (los descuentos automáticos sí valen) |
+| **400** `Los pagos de una factura en moneda extranjera deben ser en su moneda.` | Un pago está en Bs u otra divisa | Cambie la moneda del pago a la divisa de la factura |
+| **400** `El crédito en moneda extranjera no está habilitado.` | Se eligió Crédito con el crédito en divisa apagado | Cobre con efectivo/tarjeta/transferencia/QR o pida habilitar el crédito en moneda extranjera |
+| **400** `El crédito (fiado) requiere un cliente identificado; no está disponible para el consumidor final.` | Crédito sin cliente identificado | Seleccione un cliente identificado o cobre al contado |
+| **400** `El efectivo recibido (5.00) no puede ser menor que el importe aplicado (4.02).` | Recibido menor que lo aplicado | Escriba un Recibido ≥ importe o ajuste el importe aplicado |
+| **400** `Faltan USD 0,98 por cobrar o asignar a crédito.` (pantalla) / `El pago (USD 3.00) es insuficiente para el total de la venta (USD 4.02).` | La Σ de pagos no cubre el total en divisa | Complete el pago o asigne el resto a crédito (si está habilitado) |
+| **400** `El pago en efectivo en USD supera el tope permitido (Bs 100.00).` | El **importe aplicado** en efectivo USD supera el tope en Bs equivalentes (se evalúa sobre lo aplicado, no sobre lo recibido) | Aplique menos efectivo USD y complete con tarjeta/transferencia/QR, o pida revisar el tope |
+| **400** `El pago en efectivo en USD no está permitido por la configuración del POS.` | El efectivo en divisa está deshabilitado | Cobre en USD por tarjeta, transferencia o QR |
+| **400** `La factura en moneda extranjera no admite pagos con abono del cliente.` | Se agregó **Abono del cliente** | Quite el abono; en una factura en divisa no se admite |
+| **400** `La moneda local no se puede elegir como moneda de facturación en moneda extranjera.` | Se marcó la moneda local como facturable al configurar | Deje la moneda local fuera de **Divisas facturables** (es siempre la opción por defecto de «Factura en») |
+| **400** al guardar: `Para facturar en moneda extranjera se necesita al menos una divisa habilitada.` | Se encendió facturación sin divisa habilitada/facturable | Habilite una divisa en **Monedas permitidas** (o marque divisas facturables) y guarde |
+| **400** al guardar: `El crédito en moneda extranjera requiere habilitar la facturación en moneda extranjera.` | Se encendió crédito en divisa con la facturación apagada | Encienda primero **Habilitar facturación en moneda extranjera** o apague el crédito en divisa |
+| **403** al anular/acreditar | Falta la autorización de supervisor o el permiso específico | Pida credenciales de un supervisor con `pos:supervisor` y el permiso de anulación/NC |
+| El esperado en USD no coincide tras anular o acreditar | Reembolso o NC en la divisa mal contado | Revise las filas `isRefund`/reembolso en USD y el desglose por moneda de la sesión |
+| Se cobró un crédito en USD y no hay efectivo en el cajón | Es el comportamiento esperado: el saldo es **CxC ME** | Cobre el saldo por Tesorería; la CxC se revalúa por el módulo de revaluación |
+
+> Manual completo: [cap. 13 §5.18 — Facturación en moneda extranjera](../user-manual/13-pos.md).
+> Parametrización, precios convertidos, ejemplos y contabilidad: [guía de moneda extranjera](guia-multimoneda-pos.md) §19–§30.
+> Contabilidad: [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §24.
+> Caja, CxC y revaluación: [cap. 10 §5.11](../user-manual/10-tesoreria.md).
+
+---
+
+### 4.16 Delivery avanzado: propina real, reserva de stock, distancia y apps
+
+El **Incremento 2.6-b** agrega cuatro opciones al delivery, **apagadas por defecto** y configuradas
+por administración en **Delivery** (`/pos-delivery`): **propina real al repartidor**, **reserva de
+stock en repartos COD**, **tarifa por distancia** y **canal externo / apps**. Si administración no
+las enciende, el delivery funciona **igual que en §4.12**. Usted no configura nada: solo opera lo
+que el POS le muestra.
+
+**1. Propina real al repartidor (cuando administración activó «Propina real al repartidor»).**
+
+- La propina se cobra **en efectivo, directamente al repartidor, al entregar**. **No** se suma al
+  total ni a los pagos de la factura, y **no** entra a la caja: el cliente le paga la propina al
+  repartidor al recibir.
+- Al crear el reparto con propina, el POS la muestra como **Pendiente**; al **Entregar** pasa a
+  **Pagada**; si se marca **No entregado** o **Cancelar** antes de entregar, pasa a **Anulada**.
+  Una vez **Pagada**, no se revierte.
+- En el modal de propina, la leyenda dice **«Propina real: se cobra en efectivo al repartidor al
+  entregar; no integra el total, los pagos, la factura ni el arqueo.»** (si es informativa, la
+  leyenda es la de §4.12).
+- **Ejemplo:** reparto de **110,00** con propina real **5,00** → al entregar cobra **110,00** por
+  el POS (efectivo/tarjeta/QR según corresponda) y el repartidor cobra **5,00 en efectivo** al
+  cliente. En el reporte verá la propina pagada (`courierTipsPaid`) y la pendiente
+  (`courierTipsPending`), además de la informativa `courierTips`.
+
+**2. Reserva de stock en repartos COD (cuando administración activó «Reservar stock en repartos
+COD»).**
+
+- Al crear un reparto **contra entrega (COD)**, el POS **reserva** el stock de los artículos del
+  carrito: el **disponible baja** en ese momento. Ese stock ya no se puede vender en otra venta
+  ni en otro reparto mientras la reserva esté activa.
+- Si no hay disponible suficiente, el POS no deja crear el reparto y muestra el error de stock del
+  motor (`Stock disponible insuficiente …`).
+- Al **Entregar**, la reserva se consume y la factura descuenta el stock físico. Si **anula** o
+  marca **No entregado** antes de entregar, la reserva se libera y el disponible vuelve.
+- Los repartos **prepago** no reservan (la factura ya movió el stock al crear).
+- **Ejemplo:** hay **5** `CAFE` disponibles; crea un COD por **2** → disponible **3** y reserva
+  activa por 2; una venta de 4 `CAFE` en el POS se bloquea por stock disponible; al entregar el
+  reparto, el físico baja a **3** y la reserva queda consumida; si lo anula antes, el disponible
+  vuelve a **5**.
+- Si el stock físico no alcanza al entregar (por un ajuste manual posterior), la entrega falla
+  como siempre; la reserva se restaura activa: avise para corregir el stock y reintente, o
+  anule/no entregue.
+
+**3. Tarifa por distancia (cuando administración activó «Habilitar tarifa por distancia»).**
+
+- En **«Datos de entrega»** aparece el campo **«Distancia (km)»**: es **obligatorio** (número mayor
+  a 0, hasta 2 decimales, máximo 9999). Si falta, el POS avisa
+  **`La distancia en km es obligatoria para calcular la tarifa por distancia.`**.
+- El **envío** se calcula con la tarifa de la zona **más** un recargo por los km que excedan los
+  **km base incluidos** configurados (`Km base incluidos` / `Bs por km extra` en **Delivery →
+  Configuración**): `recargo = (km − km base) × Bs por km extra` (si los km son menores o iguales
+  a la base, el recargo es 0). Con **envío gratis**, el envío y el recargo son **0**.
+- **Ejemplos** (km base **5**, **Bs 2,00** por km extra, zona **Centro** **10,00**):
+  - **3 km o 5 km:** recargo **0,00** → envío **10,00** → total **110,00** (carrito 100,00).
+  - **8 km:** `(8 − 5) × 2,00 =` recargo **6,00** → envío **16,00** → total **116,00**.
+  - **12,5 km:** `(12,5 − 5) × 2,00 =` recargo **15,00** → envío **25,00** → total **125,00**.
+  - Carrito de **200,00** (envío gratis): recargo **0,00**, envío **0,00**, total **200,00**.
+- El comprobante y el reporte muestran la **distancia** y el **recargo**. Al **entregar** un COD,
+  el sistema recalcula el envío con la distancia guardada y la configuración vigente: si cambió,
+  los pagos deben sumar el **total nuevo** (como cualquier re-precio de COD).
+
+**4. Canal externo / apps (cuando administración activó «Habilitar canales externos / apps»).**
+
+- Si el pedido vino de una **app de delivery**, en el reparto elija **Canal del reparto: App
+  externa**, escriba la **App externa** (p. ej. `PedidosYa`) y, si la tiene, la **Referencia del
+  pedido (opcional)** (p. ej. `PY-7781`). Con **Canal del reparto: Mostrador (POS)** es un reparto
+  propio normal.
+- La **comisión de la app** se calcula sola (`Comisión de apps (%)`, configurada sobre el subtotal
+  + IVA) y se muestra como **informativa** (`Comisión app (informativa)`): **no** se suma al total,
+  a los pagos, a la factura ni a la caja. Se ve en el comprobante y en el reporte (por canal). Al
+  entregar se conserva la comisión calculada al crear.
+- **No hay integración automática** con la app: el pedido se registra a mano con su referencia; el
+  POS no recibe pedidos de la app ni sincroniza estados.
+- **Ejemplo:** pedido de app con carrito 100,00 + envío 10,00 = **110,00** y comisión **10 %**:
+  comisión informativa **11,00**; el cliente paga **110,00**; en el reporte verá `APP` con venta
+  110,00 y comisión 11,00.
+
+**Qué NO hacer.**
+
+- **No cobre la propina real por el POS** ni la incluya en los pagos: la cobra el repartidor en
+  efectivo. No prometa propina real con tarjeta ni transferencia.
+- **No cuente el stock reservado como disponible:** si el POS lo muestra reservado/bloqueado en
+  una venta o en otro reparto, es el comportamiento esperado. Si anula el reparto, el disponible
+  vuelve.
+- **No invente la distancia:** escríbala en km (solo números, hasta 2 decimales, `> 0`). No hay
+  mapa ni geolocalización; el recargo se calcula con la distancia que usted escribe.
+- **No espere integración con la app:** no hay API, webhooks ni importación de pedidos. Registre a
+  mano el canal `APP`, la app y la referencia; la comisión es informativa.
+- **No cambie la configuración de delivery** (la enciende y parametriza administración con
+  `pos:edit`); el cajero opera con `pos:create`.
+
+**Si algo falla.**
+
+| Síntoma / mensaje | Causa | Qué hacer |
+|---|---|---|
+| No aparece **«Distancia (km)»** o **«Canal del reparto»** en el modal | La tarifa por distancia o los canales externos están apagados en la configuración; **no es un permiso** | Pida a administración que los active en **Delivery → Configuración** (`pos:edit`) |
+| **400** `La distancia en km es obligatoria para calcular la tarifa por distancia.` | La tarifa por distancia está encendida y falta la distancia o es inválida (`<= 0`, `> 9999`, más de 2 decimales) | Escriba la **Distancia (km)** con un número mayor a 0 y hasta 2 decimales |
+| **400** `La tarifa por distancia no está habilitada.` | Se envió distancia con la tarifa apagada | Quite la distancia o pida habilitar la tarifa por distancia |
+| **400** `La tarifa por distancia necesita un importe por kilómetro mayor a cero.` | Administración encendió la tarifa con **Bs por km extra = 0** | Avise a administración para cargar un importe por km mayor a 0 y guardar |
+| **400** `El canal de apps externas no está habilitado.` | Se eligió **Canal: APP** con los canales externos apagados | Use **Canal: POS** o pida habilitar **Canales externos / apps** |
+| **400** `El nombre de la app externa es obligatorio para el canal APP.` / `El nombre de la app externa debe tener entre 1 y 60 caracteres.` / `La referencia del pedido externo no puede superar los 60 caracteres.` | Falta la **App externa** con **Canal del reparto: App externa**, excede 60 caracteres o la referencia supera 60 | Escriba la **App externa** (1..60) y acorte la referencia (máx. 60) |
+| **400** `Stock disponible insuficiente …` al crear un reparto COD | La reserva de stock COD está activa y no hay disponible suficiente | Reduzca la cantidad, elija otro artículo con stock o pida revisar el inventario |
+| No se puede vender por el POS un artículo reservado | La reserva de un reparto COD activo **baja el disponible**; el POS la respeta | Es el comportamiento esperado; entregue o anule/no entregue el reparto para consumir o liberar la reserva |
+| **400** `Los pagos deben sumar el total de la venta (Bs <total>).` al entregar un COD con distancia | El re-precio al entregar cambió el envío (configuración/zona vigentes) y los pagos no suman el total nuevo | Cobre el **total recalculado** que muestra el modal **«Entregar reparto»** |
+| La **propina real** sigue **Pendiente** después de entregar o pasa a **Anulada** | Se entregó con la propina en 0 (venía Pendiente) o el reparto se marcó no entregado/cancelado | La propina real con importe `> 0` se marca **Pagada** al entregar; si al entregar se deja en 0 o se marca no entregado/cancelar, queda **Anulada** (no se cobra). Una pagada no se revierte |
+| La **comisión de la app** no aparece en la factura ni en el total | Es **informativa** por diseño: no integra total, pagos, factura, asiento ni arqueo | Consúltela en el comprobante, el detalle del reparto y el **Resumen** (por canal) |
+
+> Manual completo: [cap. 13 §5.19 — Delivery avanzado](../user-manual/13-pos.md).
+> Parametrización y ejemplos: [guía de delivery](guia-delivery-pos.md) §21–§27.
+> Contabilidad: [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §25.
+> Caja y arqueo: [cap. 10 §5.12](../user-manual/10-tesoreria.md).
 
 ---
 
@@ -2303,6 +2588,22 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 | El cierre no deja confirmar o no coincide la **diferencia total en Bs** — falta el contado de una divisa con actividad, o la **diferencia por moneda** se valoriza a la tasa del día (informativa) | Escriba el contado de cada divisa (0 si no hay); el faltante de una divisa no se compensa con Bs; revise la valorización a la tasa del día (§4.13) |
 | La **anulación** o **NC** de una venta en divisa deja el esperado en USD distinto de cero o el cliente pide que le devuelvan dólares — es el comportamiento esperado: el **efectivo en divisa permanece en caja** y el reembolso es en **Bs** por el importe base; la anulación registra el reembolso local y la NC reembolsa el abono con **Devolver abono** | Explique que el reembolso es en **bolivianos**; verifique el esperado por moneda y el valor total; nunca se reembolsa en divisa (§4.13, §8) |
 | El **Reporte de caja** no muestra las divisas o no aparece el bloque **«POR MONEDA»** — el desglose por moneda aparece **solo si hay divisas** en el rango; sin divisa el reporte es igual que siempre | Pida al supervisor que revise la tabla **Por moneda** o el PDF del reporte (§4.13) |
+| No aparece **«Distancia (km)»** o **«Canal del reparto»** en el modal de reparto, o **400** `La tarifa por distancia no está habilitada.` / `El canal de apps externas no está habilitado.` — la opción está apagada en **Delivery → Configuración** (o se envió distancia con la tarifa apagada); **no es un permiso** | Pida a administración activar **«Habilitar tarifa por distancia»** o **«Habilitar canales externos / apps»** en **Delivery → Configuración** (`pos:edit`); §4.16 |
+| **400** `La distancia en km es obligatoria para calcular la tarifa por distancia.` — la tarifa por distancia está encendida y falta la distancia o es inválida | Escriba la **Distancia (km)** con un número mayor a 0 y hasta 2 decimales (§4.16) |
+| **400** `La tarifa por distancia necesita un importe por kilómetro mayor a cero.` al guardar la configuración — se encendió la tarifa con **Bs por km extra = 0** | Avise a administración para cargar un importe por km mayor a 0 y guardar (§4.16) |
+| **400** `Stock disponible insuficiente …` al crear un reparto COD — la reserva de stock COD está activa y el disponible no alcanza | Reduzca la cantidad, elija otro artículo con stock o pida revisar el inventario (§4.16) |
+| No se puede vender por el POS un artículo reservado por un reparto COD — la reserva **baja el disponible** y el POS la respeta | Entregue o anule/no entregue el reparto para consumir o liberar la reserva (§4.16) |
+| La **propina real** queda **Pendiente** o pasa a **Anulada**; el arqueo no la incluye — la propina real se marca **Pagada** al entregar; al no entregar/cancelar queda **Anulada**; siempre queda fuera del arqueo | Revise el estado en el detalle; no la registre como cobro ni movimiento de caja; una **Pagada** no se revierte (§4.16) |
+| La **comisión de la app** no suma al total, a la factura ni al arqueo — es informativa por diseño | Consúltela en el comprobante, el detalle y el reporte (`byChannel`, `commissionAmount`) (§4.16) |
+| No aparece **«Factura en»** en el checkout o la divisa figura con **`sin tasa vigente`** — la facturación en moneda extranjera está apagada, no hay divisas facturables o falta la tasa de esa divisa | Pida a administración activar **Facturación en moneda extranjera** en **Monedas y tasas** y al responsable de tasas cargar la tasa; mientras tanto facture/cobre en moneda local (§4.15) |
+| **400** `La facturación en moneda extranjera no está habilitada.` / `La moneda EUR no está habilitada para facturar en el POS.` — se pidió factura en divisa con la facturación apagada o la divisa no es facturable | Active la facturación en divisa o use una divisa facturable; o facture en moneda local (§4.15) |
+| **400** `La factura en moneda extranjera no admite lealtad, propina ni delivery.` / `… no admite precio manual ni descuentos manuales.` / `… no admite factura de reserva.` / `… no admite pedidos de venta.` / `… no admite kits.` / `… no admite lote ni número de serie.` / `… no admite campos personalizados.` — el carrito lleva algo fuera del alcance de la factura en divisa | Quite lealtad/propina/delivery/precio o descuento manual o el artículo no simple, o facture en moneda local (los descuentos automáticos sí valen) (§4.15) |
+| **400** `Los pagos de una factura en moneda extranjera deben ser en su moneda.` / `La factura en moneda extranjera no admite pagos con abono del cliente.` — un pago está en Bs u otra divisa, o se agregó **Abono del cliente** | Pague todo en la divisa de la factura; quite el abono (§4.15) |
+| **400** `El crédito en moneda extranjera no está habilitado.` / `El crédito (fiado) requiere un cliente identificado; no está disponible para el consumidor final.` / `Solo se permite un pago a crédito por venta.` — crédito en divisa apagado, sin cliente identificado o más de un pago a crédito | Pida habilitar el crédito en moneda extranjera, seleccione un cliente identificado o cobre al contado; deje un solo pago a crédito (§4.15) |
+| **400** `El pago en efectivo en USD supera el tope permitido (Bs 100.00).` / `El pago en efectivo en USD no está permitido por la configuración del POS.` — el efectivo en USD excede el tope en Bs equivalentes o está deshabilitado | Reciba menos efectivo USD y complete con tarjeta/transferencia/QR, o pida revisar el tope; con efectivo deshabilitado use otro medio (§4.15) |
+| **400** `El efectivo recibido (5.00) no puede ser menor que el importe aplicado (4.02).` / `El pago (USD 3.00) es insuficiente para el total de la venta (USD 4.02).` / `El pago (USD 5.00) excede el total de la venta (USD 4.02). …` / `La suma de pagos y crédito (USD 4.02) no coincide con el total de la venta (USD 4.02).` — el recibido no cubre lo aplicado o la Σ de pagos/crédito no cuadra con el total en la divisa | Ajuste el **Recibido** (≥ aplicado) y la Σ de pagos al total en USD; solo puede sobrar efectivo (vuelto en USD) (§4.15) |
+| Pantalla: **`Faltan USD 0,98 por cobrar o asignar a crédito.`** / **`El pago (USD 5.00) excede el total de la venta (USD 4.02). Registre el vuelto en cashReceived y ajuste el monto imputado a la venta.`** — la Σ de pagos en USD no cuadra con el total | Complete el pago o asígnele el resto a crédito (si está habilitado); si se aplica de más, ajuste el importe aplicado y registre el vuelto en **Recibido** (§4.15) |
+| La **anulación/NC** de una factura en USD no devuelve el esperado USD a su nivel o el reembolso aparece en Bs — en una factura en divisa el reembolso y la NC son en **USD**; el efectivo se devuelve en USD (no hay reembolso en Bs) | Verifique la fila `isRefund`/abono en USD y el desglose por moneda; explique al cliente que el reembolso es en dólares (§4.15) |
 | No aparece el botón **«Contingencia»** ni el indicador de conexión — La contingencia está apagada o sin cliente de contingencia configurado; **no es un permiso** | Pida a administración que la active en **Contingencia offline** (`/pos-offline`); con la contingencia apagada el POS es igual que siempre (§4.14) |
 | Al pulsar **«Contingencia»**: **`Abre la caja antes de pasar a contingencia.`** — No hay caja abierta en la terminal | Abra la caja (§2); la venta offline pertenece a la sesión abierta cacheada (§4.14) |
 | Al pulsar **«Contingencia»**: **`No hay catálogo de contingencia en este navegador: conéctate una vez y actualiza el catálogo.`** — Este navegador no tiene catálogo cacheado | Conéctese, abra `/pos-offline` y pulse **«Actualizar catálogo»**; sin red no se puede vender (§4.14) |
@@ -2344,10 +2645,15 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
   turno; si no hay hardware, el POS imprime por **PDF**. Si su empresa usa **delivery**, recuerde
   que **crear, despachar, entregar, marcar no entregado y cancelar exigen caja abierta** y que la
   **anulación de la factura prepago** (no entregado o cancelar) pide supervisor con
-  `pos:supervisor` + `sale-invoices:cancel` (§4.12). Si su empresa usa **cobro en moneda
+  `pos:supervisor` + `sale-invoices:cancel` (§4.12). Si administración activó el **delivery
+  avanzado (2.6-b)**, revise la configuración: **propina real** (se cobra en efectivo al
+  repartidor al entregar), **reserva de stock en COD** (baja el disponible al crear), **tarifa por
+  distancia** (pide la **Distancia (km)**) y **canal externo / apps** (§4.16). Si su empresa usa **cobro en moneda
   extranjera**, verifique que la **tasa del día** esté cargada por el responsable de tasas y, si va
   a operar con efectivo en divisa, cargue el **fondo en divisas** al abrir la caja; si el POS avisa
   **`Tasa del día pendiente para USD: solo se cobra en moneda local.`**, cobre en **Bs** (§4.13).
+  Si su empresa **factura en moneda extranjera**, verifique que la facturación esté habilitada y que
+  la divisa tenga tasa; el checkout mostrará **«Factura en»** (§4.15).
 - **Durante:** factura directa si se lleva la mercadería; entrega pendiente si se entrega después;
   verifique el cliente y el vuelto. Si el cliente no existe, cree el mínimo con **«+ Nuevo
   cliente»** (nombre/NIT/teléfono/email; queda seleccionado). Si captura un **descuento manual**,
@@ -2373,11 +2679,19 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
   el efectivo a caja) y **prepago** al crear; la **propina al repartidor** es informativa y **no**
   entra al arqueo; si el reparto no se entrega, use **No entregado** (y **Cancelar** antes de
   salir) con su motivo, y en prepago pida la **Autorización de supervisor** para anular la factura.
+  Con **delivery avanzado (2.6-b, §4.16)**: la **propina real** se cobra **en efectivo al
+  repartidor** al entregar (no por el POS, no suma al total ni al arqueo); un COD con **reserva de
+  stock** ya tiene el disponible comprometido; con **tarifa por distancia** escriba la **Distancia
+  (km)** y revise el recargo; un reparto de **app** lleva **Canal: APP**, la app y la referencia
+  (la comisión es informativa).
   Si la empresa usa **cobro en moneda extranjera** (§4.13): elija la **`Moneda`** en cada fila de
   pago, revise la **tasa**, el **equivalente en Bs** y el **vuelto** (en Bs o en la divisa según la
   política), respete el **tope de efectivo extranjero** y los **pagos mixtos** si están permitidos;
   la **factura y el IVA siguen en Bs**. Si el cliente devuelve o se anula la venta, el reembolso es
-  en **Bs** y el cajón **conserva la divisa**.
+  en **Bs** y el cajón **conserva la divisa**. Si el cliente pide **factura en dólares** y la
+  empresa la tiene habilitada (§4.15): elija la divisa en **«Factura en»**, cobre **solo en esa
+  divisa** (el vuelto es en USD) y recuerde que no se admite lealtad, propina, delivery ni
+  descuento/precio manual; la anulación/NC y el reembolso son en la divisa.
   Si el cliente quiere **pedir** o
   **cotizar** antes de comprar, cambie el **modo** a **«Pedido»** o **«Cotización»** y guarde el
   carrito (§6): tampoco crea factura, stock, caja ni asiento, y el cobro es al convertirlo a
@@ -2416,7 +2730,10 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 - **Si hay divisas:** el **esperado local** y el de cada divisa se comparan **por separado**; el
   faltante de una divisa no se compensa con Bs. La **valorización** en Bs del arqueo es
   **informativa** (tasa del día); no hay revaluación de caja ni asiento por la diferencia de caja.
-  Revise el bloque **«Saldos por moneda»** (con las **Tasas aplicadas**) del Z (§4.13).
+  Revise el bloque **«Saldos por moneda»** (con las **Tasas aplicadas**) del Z (§4.13). Con
+  **factura en divisa** (§4.15), el esperado en USD incluye lo recibido − el vuelto en USD − los
+  reembolsos en USD + los movimientos en USD; las **ventas totales** suman el equivalente base
+  (`totalInBaseCurrency`); una factura a **crédito en USD** no suma efectivo (es **CxC ME**).
 - **Si hubo contingencia offline:** antes de cerrar, abra **«Ventas pendientes»** (en
   `/pos-contingency`) o la **cola local** en `/pos-offline` y **sincronice**: la cola debe quedar
   vacía. Revise cada conflicto y resuélvalo (**«Reintentar»** tras reponer stock; **«Aceptar
@@ -2458,11 +2775,25 @@ canjeable, sin `SalesOrder`/`DeliveryOrder` del ERP y sin cuentas ni `EntryType`
 **activado y parametrizado** en **Monedas y tasas** (`/pos-currency`, §4.13): selector de moneda en
 el cobro, **vuelto en Bs (`LOCAL`, por defecto) o en la divisa (`PAYMENT`)**, pagos mixtos y tope de
 efectivo extranjero, **fondo, esperado, conteo y diferencia por moneda**, movimientos en divisa y
-**anulación/NC con reembolso en moneda local**; la **factura, el IVA, la CxC, la lealtad, la
-propina, el delivery y la contabilidad siguen en moneda local**; límites: sin facturación, CxC,
-revaluación ni NC en divisa (**2.7-b**), sin crédito/abono ni reembolso en divisa, delivery y
-propina en Bs, sin revaluación de caja ni asiento por diferencia de caja, sin cuentas ni
-`EntryType` nuevos y sin QR dinámico (2.8). La **contingencia offline** ya está disponible si
+**anulación/NC con reembolso en moneda local**; en 2.7 la **factura, el IVA, la CxC, la lealtad, la
+propina, el delivery y la contabilidad siguen en moneda local**; límites de 2.7: sin
+crédito/abono ni reembolso en divisa en el flujo local, delivery y propina en Bs, sin revaluación
+de caja ni asiento por diferencia de caja, sin cuentas ni `EntryType` nuevos y sin QR dinámico
+(2.8). La **facturación en moneda extranjera** (2.7-b, §4.15) ya está disponible si administración
+la activa en **Monedas y tasas**: **«Factura en»** en el checkout, factura en la divisa con tasa
+congelada, precios locales convertidos, pagos solo en la divisa (efectivo con vuelto en USD),
+crédito en divisa con cupo en Bs, CxC ME, anulación/NC y reembolso en la divisa y revaluación con
+el módulo existente de Tesorería; límites: solo venta en línea con artículos simples (sin lealtad,
+propina, delivery, precio/descuento manual, reserva, kit, lote/serie ni UDF), sin listas de
+precios en divisa, sin revaluación automática ni de caja, sin cuentas ni `EntryType` nuevos y sin
+factura en divisa offline. El **delivery avanzado** (2.6-b, §4.16) ya está disponible si
+administración lo activa en **Delivery → Configuración**: **propina real** (efectivo directo al
+repartidor al entregar; fuera del arqueo, la factura y el asiento), **reserva de stock en COD**
+(baja el disponible al crear; se consume al facturar o se libera al anular/no entregar),
+**tarifa por distancia** (pide la distancia en km; recargo sobre la zona; envío gratis ⇒ 0) y
+**canal externo / apps** (registro manual con app y referencia; comisión informativa). Límites:
+solo efectivo para la propina real; sin integración automática con apps; sin cuentas ni
+`EntryType` nuevos. La **contingencia offline** ya está disponible si
 administración la **activa y parametriza** en **Contingencia offline** (`/pos-offline`, §4.14):
 venta sin red desde la pestaña del POS con catálogo cacheado, cliente de contingencia y un solo
 pago; comprobante `CONT-…` **no fiscal**; cola local que se sincroniza al volver la red y emite la

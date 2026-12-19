@@ -475,6 +475,23 @@ Muestra la **matriz de la configuración legacy de permisos**: una pestaña por 
 > [guía de delivery](../guides/guia-delivery-pos.md) y en
 > [cap. 13 §12](13-pos.md#12-roles-cajero-pos_supervisor-y-administrador).
 
+> **Delivery avanzado (Incremento 2.6-b de Fase 2).** **No hay permiso ni rol nuevos** ni cambios
+> de catálogo, seed, backfill ni matriz: las cuatro funciones opcionales (propina real, reserva de
+> stock COD, tarifa por distancia y canal externo / apps) reutilizan los permisos del delivery.
+> **Ver** la configuración, los repartos, el comprobante y el reporte usa **`pos:view`**; **configurar**
+> los interruptores y campos nuevos (`courierTipReal`, `reserveStockOnCod`, `distanceFeeEnabled`,
+> `distanceBaseKm`, `distanceFeePerKm`, `externalChannelsEnabled`, `appCommissionPct`) usa
+> **`pos:edit`** (`PATCH /pos/delivery/config`, con `AuditLog` **`POS_DELIVERY_CONFIG`** `UPDATE` y
+> `before`/`after`; sin cambios no audita); **crear/despachar/entregar/anular** un reparto con
+> reserva de stock, distancia o canal APP usa **`pos:create`** + terminal accesible + **caja
+> abierta**; la **anulación de la factura prepago** sigue exigiendo **`pos:supervisor` +
+> `sale-invoices:cancel`**. El **`CAJERO`** conserva sus permisos y **no gana** `pos:supervisor` ni
+> `pos:edit` para configurar; la página **Delivery** (`/pos-delivery`) es de administración. La
+> auditoría **`POS_DELIVERY_CONFIG`** y la de los repartos (`POS_DELIVERY`) se leen con
+> **`audit-logs`**. No hay cuentas, `EntryType` ni mapeos nuevos. Detalle operativo en
+> [cap. 13 §5.19](13-pos.md#519-delivery-avanzado-incremento-26-b-de-fase-2) y en la
+> [guía de delivery](../guides/guia-delivery-pos.md) §21–§27.
+
 > **Cobro en moneda extranjera y caja por moneda (Incremento 2.7 de Fase 2).** **No hay permiso
 > ni rol nuevos** ni cambios de catálogo, seed, backfill ni matriz: el cobro multi-moneda reutiliza
 > los permisos del POS y los del módulo de **tipos de cambio** que ya existen. **Ver** la
@@ -511,6 +528,37 @@ Muestra la **matriz de la configuración legacy de permisos**: una pestaña por 
 > Reporte de caja (ahora con el desglose por moneda). Detalle operativo en
 > [cap. 13 §5.16](13-pos.md#516-cobro-en-moneda-extranjera-y-caja-por-moneda-incremento-27-de-fase-2),
 > en la [guía de cobro multi-moneda](../guides/guia-multimoneda-pos.md) y en
+> [cap. 13 §12](13-pos.md#12-roles-cajero-pos_supervisor-y-administrador).
+
+> **Facturación en moneda extranjera (Incremento 2.7-b de Fase 2).** **No hay permiso ni rol
+> nuevos** ni cambios de catálogo, seed, backfill ni matriz: la facturación en divisa reutiliza los
+> permisos del POS, del crédito y los del módulo de revaluación que ya existen. **Ver** la
+> configuración de facturación, las tasas y el arqueo usa **`pos:view`** (`GET
+> /pos/currency/config`, `GET /pos/currency/rates`; páginas **Monedas y tasas** y **Sesiones
+> POS**); **guardar** la facturación en divisa (`foreignInvoicing`, `foreignInvoiceCurrencies`,
+> `foreignInvoiceCredit`) usa **`pos:edit`** (`PATCH /pos/currency/config`, con `AuditLog`
+> **`POS_CURRENCY_CONFIG`** `UPDATE` y los campos nuevos; sin cambios no audita); **facturar en
+> divisa** (`POST /pos` con `invoiceCurrency`), **cobrar** sus pagos, **anular** y **acreditar**
+> usan **`pos:create`** + terminal accesible + **caja abierta** y la **autorización de
+> supervisor** de siempre: **`pos:supervisor` + `sale-invoices:cancel`** (anulación) o
+> **`pos:supervisor` + `sales-credit-notes:create`** (NC). La **excepción de crédito** en divisa
+> usa **`pos:supervisor` + `credit:override`** y motivo (auditoría **`CREDIT_OVERRIDE`**). La
+> **revaluación** de la CxC en moneda extranjera usa **`fiscal-years:edit`**, que ya existe para
+> **Revaluación por Diferencia de Cambio** (Informes → Reportes), y se asigna al área
+> contable/tesorería desde **Administración → Roles**. La **tasa del día** sigue siendo del
+> **responsable de tasas** (`exchange-rates:create`/`edit`/`view`). La auditoría
+> **`POS_CURRENCY_CONFIG`**, **`CREDIT_OVERRIDE`**, la de la venta/anulación/NC y la del asiento
+> de revaluación se consultan con **`audit-logs`**. El **`CAJERO`** conserva sus permisos:
+> factura en divisa, cobra, anula/acredita con supervisor y opera la caja con
+> `pos:create`/`pos:view`, y **no gana** `pos:edit`, `pos:supervisor`, `credit:override`,
+> `sale-invoices:cancel`, `sales-credit-notes:create`, `fiscal-years:edit` ni
+> `exchange-rates:*`; la página **Monedas y tasas** (sección **Facturación en moneda extranjera**)
+> y la **revaluación** son tarea de administración / tesorería (la separación es de
+> **proceso/pantalla**, no de un permiso nuevo). El **`POS_SUPERVISOR`** no cambia: autoriza
+> anulación/NC, la excepción de crédito y sigue viendo arqueo ciego y Reporte de caja; el
+> **ADMIN** (`*:*`) conserva todo. Detalle operativo en
+> [cap. 13 §5.18](13-pos.md#518-facturación-en-moneda-extranjera-incremento-27-b-de-fase-2), en la
+> [guía de moneda extranjera](../guides/guia-multimoneda-pos.md) §20 y §24, y en
 > [cap. 13 §12](13-pos.md#12-roles-cajero-pos_supervisor-y-administrador).
 
 > **Contingencia offline (Incremento 2.9 de Fase 2).** **No hay permiso ni rol nuevos** ni cambios
@@ -662,6 +710,16 @@ Hay **dos niveles de acceso distintos**:
 | El POS avisa `Tasa del día pendiente para USD: solo se cobra en moneda local.` o el pago en divisa responde **400** `No existe el tipo de cambio del día entre BOB y USD. Regístrelo en Configuración > Tipos de Cambio antes de realizar operaciones.` — falta la tasa del par `USD → BOB` para hoy (`TODAY`) o no hay ninguna con fecha `≤` hoy (`LATEST`); **no es un permiso** y el POS sigue operando en moneda local | Cargue la tasa en **Tesorería → Tipos de cambio** (`exchange-rates:create`) o pídala al responsable de tasas; mientras tanto cobre en **Bs** (cap. 13 §5.16, cap. 10 §5.9). |
 | No se encuentra la **auditoría** del cambio de monedas — la configuración de monedas deja **`POS_CURRENCY_CONFIG`** (`UPDATE` con `before`/`after`) y se consulta con **`audit-logs`** en **Administración → Acceso → Logs de auditoría**; los cambios de tasas están en la auditoría del módulo de tipos de cambio | Busque el evento `POS_CURRENCY_CONFIG` con `audit-logs`; asigne `audit-logs` si el usuario no lo tiene (cap. 13 §5.16). |
 | No se encuentra la **auditoría de delivery** (`POS_DELIVERY`, `POS_DELIVERY_CONFIG`) — se consulta con `audit-logs` en **Administración → Acceso → Logs de auditoría**; `POS_DELIVERY` registra el alta y cada transición (con `from`/`to`, repartidor, factura, motivo y `attempts`) y `POS_DELIVERY_CONFIG` el guardado de la configuración | Busque el evento por su tipo; la anulación de la factura prepago deja además la auditoría de la anulación (cap. 13 §5.15). |
+| No aparece **«Distancia (km)»** o **«Canal del reparto»** en el modal de reparto, o **400** `La tarifa por distancia no está habilitada.` / `El canal de apps externas no está habilitado.` — la opción está apagada en **Delivery → Configuración** (o se envió distancia con la tarifa apagada); **no es un permiso** | Pida a administración activar **«Habilitar tarifa por distancia»** o **«Habilitar canales externos / apps»** en **Delivery → Configuración** (`pos:edit`); el cajero opera con `pos:create` (cap. 13 §5.19). |
+| Un cajero **no puede configurar el delivery avanzado** (interruptores de propina real, reserva COD, distancia, apps en **Delivery → Configuración**) — exige `pos:edit` y es tarea de administración; **no es un permiso nuevo** | Configure desde administración; el cajero crea/entrega con `pos:create` y lee con `pos:view` (cap. 13 §5.19). |
+| Un cajero **no puede anular la factura prepago** de un reparto con las opciones nuevas y recibe **403** — la anulación exige **`pos:supervisor` + `sale-invoices:cancel`** (flujo existente, sin permiso nuevo) | Llame a un `POS_SUPERVISOR` con el permiso o a un administrador `*:*` (cap. 13 §5.19). |
+| No se encuentra la **auditoría** del delivery avanzado — la configuración deja **`POS_DELIVERY_CONFIG`** (`UPDATE`, `before`/`after` con los campos nuevos); cada reparto deja **`POS_DELIVERY`** `CREATE`/`UPDATE` (con `channel`/`externalApp`/`distanceKm`/`courierTipStatus` en el alta/transiciones) | Busque el evento con `audit-logs` en **Administración → Acceso → Logs de auditoría**; asigne `audit-logs` si el usuario no lo tiene (cap. 13 §5.19, guía de delivery §21–§27). |
+| No aparece **«Factura en»** en el checkout o la divisa figura con `sin tasa vigente` — la facturación en moneda extranjera está apagada (`foreignInvoicing = false`), no hay divisas facturables o falta la tasa; **no es un permiso** | Pida a administración que active **«Habilitar facturación en moneda extranjera»** en **Monedas y tasas** (`pos:edit`) y al responsable de tasas que cargue la tasa (`exchange-rates:create`); mientras tanto facture/cobre en moneda local (cap. 13 §5.18). |
+| Un cajero **no puede configurar la facturación en moneda extranjera** (sección **Facturación en moneda extranjera** de **Monedas y tasas**, `/pos-currency`) — exige `pos:edit` y es tarea de administración; **no es un permiso nuevo** | Configure la facturación en divisa desde administración; el cajero factura y cobra con `pos:create` y lee con `pos:view` (cap. 13 §5.18). |
+| Un cajero **no puede anular ni acreditar una factura en divisa** y recibe **403** — la anulación exige **`pos:supervisor` + `sale-invoices:cancel`** y la NC **`pos:supervisor` + `sales-credit-notes:create`** (flujo existente, sin permiso nuevo) | Llame a un `POS_SUPERVISOR` con el permiso o a un administrador `*:*`; la anulación, la NC y el reembolso son en la **divisa** de la factura (cap. 13 §5.18). |
+| Un cajero **no puede vender a crédito en divisa** y el POS pide supervisor — el crédito en moneda extranjera está apagado (`foreignInvoiceCredit = false`), no hay cliente identificado o el cupo/política bloquea; la excepción se autoriza con **`pos:supervisor` + `credit:override`** y motivo, auditada `CREDIT_OVERRIDE` | Active **«Permitir crédito (fiado) en moneda extranjera»** (`pos:edit`), seleccione un cliente identificado o pida la autorización de un `POS_SUPERVISOR` con `credit:override`; el **cupo se mide en Bs** (equivalente base) (cap. 13 §5.18, cap. 10 §5.11). |
+| Un usuario **no puede revaluar** la CxC en moneda extranjera (la pantalla **Revaluación por Diferencia de Cambio** responde 403 o no está en el menú) — exige **`fiscal-years:edit`**, el permiso existente del módulo de revaluación; no es un permiso nuevo | Asigne `fiscal-years:edit` a un usuario o rol del área contable/tesorería desde **Administración → Roles**; el cajero no revalúa (cap. 10 §5.11, cap. 13 §5.18). |
+| No se encuentra la **auditoría** de la facturación en moneda extranjera — la configuración deja **`POS_CURRENCY_CONFIG`** con los campos nuevos; la excepción de crédito `CREDIT_OVERRIDE`; la venta/anulación/NC su auditoría de documento; la revaluación su asiento | Busque el evento con `audit-logs` en **Administración → Acceso → Logs de auditoría**; asigne `audit-logs` si el usuario no lo tiene (cap. 13 §5.18, cap. 10 §5.11). |
 | No aparece el botón **«Contingencia»** ni el indicador de conexión en el POS — La contingencia está apagada (`enabled = false` o sin fila) o falta el cliente de contingencia; **no es un permiso** | Pida a administración que la active y configure en **Contingencia offline** (`/pos-offline`, `pos:edit`); con la contingencia apagada el POS queda igual que siempre (cap. 13 §5.17). |
 | Un cajero **no puede configurar la contingencia** (página **Contingencia offline**, `/pos-offline`) — La configuración exige `pos:edit` y es tarea de administración (el seed del `CAJERO` lo trae para operar la caja, pero no debe usarlo para configurar la contingencia; no es un permiso nuevo) | Configure la contingencia desde administración; el cajero opera con `pos:view`/`pos:create` (cap. 13 §5.17). |
 | Un cajero **no puede sincronizar** la cola y recibe **403** `No tiene permiso para vender en esta terminal POS.` — El `terminalId` del sync no está asignado al usuario (o no tiene `pos:create`) | Asigne la terminal en **TERMINALES POS ASIGNADAS** y un rol con `pos:create` (el `CAJERO` lo trae); el sync exige la terminal del actor (cap. 13 §5.17). |

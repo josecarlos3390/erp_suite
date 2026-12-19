@@ -2,7 +2,7 @@
 
 > **Estado:** **aprobado por el usuario el 2026-12-17** («vamos con tu sugerencia»), con el orden de
 > incrementos pedido («todas las funcionalidades, con un orden para ver por cuál empezar»).
-> **Habilitadores 2.0 implementados** (T1188, 2026-12-17: mapeos contables explícitos, excepciones solo supervisor, restore drill y este plan). **Incremento 2.1 «Venta en espera» implementado** (T1189, 2026-12-17; backend `7f67ec70` (origin = deploy; `7075358a` feat, `428ea186` test, `7f67ec70` CHANGELOG 102), frontend `4f40be4e`). **Incremento 2.2 «Pedido y cotización desde el POS» implementado** (T1190, 2026-12-17; backend `3e88ff18`, frontend `df0d0165`). **Incremento 2.3 «Propinas» implementado** (T1191, 2026-12-18; backend `3ee80448`, frontend `d5e580d4`). **Incremento 2.4 «Impresión y cajón» implementado** (T1192, 2026-12-18; backend `4d431254`, frontend `11a29979`). **Incremento 2.5 «Lealtad, cupones y regalos» implementado** (T1193, 2026-12-18; backend `ca740871`, frontend `d760f9b8`). **Incremento 2.6 «Delivery» implementado** (T1194, 2026-12-18; backend `41f1eed0`, frontend `2d26f472`). **Incremento 2.7 «Cobro multi-moneda y caja por moneda» implementado** (T1195, 2026-12-19; backend `67d3e4f3`, frontend `310eb542`; E2E `03dd14b5`/`2ec251e2`). **Incremento 2.9 «Offline / contingencia» implementado** (T1196, 2026-12-19; backend `fbecc8b7`, frontend `d2e71a41` (producto `f1b6747e`; tests `9cb8b8a1`, docs `3ff27dc7`, `chore(api)` `759629ad`, ajustes de spec `4d8fa23d` y `d2e71a41`)). **Siguiente: 2.10 Verticales** (2.8 QR bancario sigue pendiente de la integración con el proveedor de QR; 2.9 se adelantó por decisión del usuario 2026-12-19).
+> **Habilitadores 2.0 implementados** (T1188, 2026-12-17: mapeos contables explícitos, excepciones solo supervisor, restore drill y este plan). **Incremento 2.1 «Venta en espera» implementado** (T1189, 2026-12-17; backend `7f67ec70` (origin = deploy; `7075358a` feat, `428ea186` test, `7f67ec70` CHANGELOG 102), frontend `4f40be4e`). **Incremento 2.2 «Pedido y cotización desde el POS» implementado** (T1190, 2026-12-17; backend `3e88ff18`, frontend `df0d0165`). **Incremento 2.3 «Propinas» implementado** (T1191, 2026-12-18; backend `3ee80448`, frontend `d5e580d4`). **Incremento 2.4 «Impresión y cajón» implementado** (T1192, 2026-12-18; backend `4d431254`, frontend `11a29979`). **Incremento 2.5 «Lealtad, cupones y regalos» implementado** (T1193, 2026-12-18; backend `ca740871`, frontend `d760f9b8`). **Incremento 2.6 «Delivery» implementado** (T1194, 2026-12-18; backend `41f1eed0`, frontend `2d26f472`). **Incremento 2.7 «Cobro multi-moneda y caja por moneda» implementado** (T1195, 2026-12-19; backend `67d3e4f3`, frontend `310eb542`; E2E `03dd14b5`/`2ec251e2`). **Incremento 2.9 «Offline / contingencia» implementado** (T1196, 2026-12-19; backend `fbecc8b7`, frontend `d2e71a41` (producto `f1b6747e`; tests `9cb8b8a1`, docs `3ff27dc7`, `chore(api)` `759629ad`, ajustes de spec `4d8fa23d` y `d2e71a41`)). **2.7-b «Facturación en moneda extranjera» (T1197) y 2.6-b «Delivery avanzado» (T1198) implementados** (2026-12-19; backend `3be28e04`, frontend `f48ff2da` (8 commits: A+B `2a96b771` + `f48ff2da` test E2E; origin/main = HEAD; pre-push verde)). **Siguiente: 2.10 Verticales** (2.8 QR bancario y la integración automática con apps de delivery siguen pendientes de proveedor).
 >
 > **Base:** Fase 0 y Fase 1 **cerradas** el 2026-12-17 (acta en
 > [`plan-pos-estandar.md`](plan-pos-estandar.md) §8.4; ledger T1180–T1187). El alcance de Fase 2
@@ -330,6 +330,57 @@ tarifa de envío o contra entrega).
   conciliación de cobros contra entrega.
 - **Tamaño:** L (6–9 días).
 
+### 2.6-b Delivery avanzado
+
+> **Estado: implementado (2026-12-19; T1198).** **Delivery avanzado** (cierre de **2.6-b**; pedido del usuario
+> 2026-12-19: «cerremos 2.7-b y 2.6-b, con el mismo criterio configurable o parametrizable»). Backend `3be28e04` (origin = deploy; `4dcb3089` feat 2.7-b, `b074d502` test 23 casos, `86794c43` CHANGELOG 110, `323258c5` test normaliza E2E ME, `61c12227` feat 2.6-b, `d1da8d94` test delivery avanzado, `9cb9fdb0` chore(gates) re-ancla citas + census:bulk 282/0 + generados 232, `4de88474` CHANGELOG 111, `5c59719d` fix(pos) desglose de reembolsos en divisa, `3be28e04` chore(gates) re-ancla citas de pendingTotal/totalDifferenceBase)
+> (migración `pos_delivery_advanced` 131→132; modelo `PosDeliveryStockReservation`; `src/generated` **232**; unit
+> unit **413 suites / 5.464 tests PASS** en el pre-push (126 s; +39 sobre 5.425 de 2.9) + unit focalizada A 6 suites/153 y B 5 suites/119; `gate:rapido` 7/7 y post-commit 6/6; `typecheck:all` 0; `lint:ci` 0; 21 auditorías del pre-push verdes (`audit:exit-codes` 17/17); E2E nuevo `pos-delivery-advanced` **13/13** + regresión POS 21 suites `pos-*` + `credit-policy` en 3 lotes (10 + 5 + 6 PASS; 205 tests; lote 1 sin FAIL, corte por OOM de Node tras 10 suites) + trío final 3/3 PASS (57 tests, tras lotear escrituras); `pos-post-sale` con aditivos corregidos; figuras `audit:agents-figures` 30/30 VERDE (generados 232; date-class 1693; census:bulk 282 sitios/185 bucles/0 movibles); `erp_uat2` 132 con
+> backup `backup-erp-uat2-pre-pos-2-6b.sql` y datos manuales intactos; `erp_db` 118 intacta; `erp_test` limpia),
+> frontend `f48ff2da` (8 commits: A+B `2a96b771` + `f48ff2da` test E2E; origin/main = HEAD; pre-push verde) (commits B: `e5bced6f` feat, `e928b3e3` test, `2a96b771` docs 126; Karma **5.487/5.487** SUCCESS (A 5.469; base 5.414 → +73; 18 nuevas en B; 2m31s); bundle
+> ARRANQUE 158,6 / TOTAL **2.297,6** kB contra techos 163/2.310 (sin tocar techo); `/pos-delivery`, formulario, comprobante, repartos y reporte; ayuda; spec `pos-delivery-advanced-ui`),
+> docs 11 ficheros `docs/`, +3.586/−172; **216/216** literales, **131/131** ejemplos, enlaces 654 (0 nuevos rotos), tablas 0 nuevas mal, backticks 0, `git diff --check -- docs/` 0, `audit:encoding:check` VERDE; `%TEMP%\pos-fase30-docs\12-resumen.md` regenerado con HEADs finales, Playwright dirigido dirigido en tandas (arnés real con seed/restore de `erp_test`, `--workers=1`, agente de impresión `--dry-run`): **`pos-foreign-invoice-ui` 8/8** (`…dirigido12.log`: 7 casos + auth), **`pos-delivery-advanced-ui` 5/5** (`…dirigido5.log`), **`pos-delivery-ui` 8/8** y **`pos-printing-ui` 3/3** (`…dirigido3.log`), **`pos-currency-ui` 8/8** y **`pos-offline-ui` 8/8** (`…dirigido2.log`); `erp_test` restaurada por el arnés (huella idéntica) al final de cada corrida. En el camino se corrigió 1 bug de producto (`paymentBreakdown` de reembolsos en divisa: `amount` usaba el base; `fix(pos)` `5c59719d`) y supuestos de los specs nuevos; `ui-states` no se incluyó, on-premise on-premise demo **`b.10`** (`2026.12.14-cliente-b.10`, :4300) y TLS **`b.11`** (`2026.12.14-cliente-b.11`, https://localhost:8443): `update.sh` verde, 7/7 contenedores healthy, backup pre-update, conteos idénticos antes/después (demo 308 s; TLS 88 s); logs `%TEMP%\onprem-update-pos-fase30.log` / `%TEMP%\onprem-tls-update-pos-fase30.log`. **Qué es**: cuatro extensiones **configurables
+> por tenant** en el delivery propio (con los defaults apagados el delivery queda idéntico al de 2.6/2.9):
+> **(1) Propina real al repartidor** (`courierTipReal=false`): con `true`, la propina (`courierTipAmount`) se cobra
+> **en efectivo, directamente al repartidor, al entregar** (no entra en total/pagos/factura/IVA/asiento/arqueo; no
+> se cobra en el prepago); estados `PosDeliveryTipStatus` `INFO|PENDING|PAID|VOID` (`PENDING` al crear; `PAID` +
+> `courierTipPaidAt` al entregar; `VOID` en no entregado/anulado); comprobante y reporte
+> (`courierTipsPaid`/`courierTipsPending`) la distinguen de la informativa; solo efectivo y directa, sin
+> liquidación centralizada (declarado). **(2) Reserva de stock en COD** (`reserveStockOnCod=false`): con `true`, al
+> crear un reparto **COD** se reservan los artículos inventariables por la cantidad del carrito
+> (`PosDeliveryStockReservation` `ACTIVE`, unique por reparto/artículo/almacén) y la reserva **baja el disponible
+> del motor** (`stockCommitted` + `recalcCommitted` suma las reservas POS activas → `stockAvailable`;
+> `validateWarehouseStock`/POS la respetan; pedidos/OC no la pisan); sin disponible → 400 con el literal del motor;
+> al **entregar** se libera (`CONSUMED`) antes de facturar y se restaura `ACTIVE` si la factura falla; al **anular/
+> no entregado** → `RELEASED`; el prepago no reserva (la factura ya movió stock); con `false` no hay reservas.
+> **(3) Tarifa por distancia** (`distanceFeeEnabled=false`, `distanceBaseKm=5` (0..9999, 2 dec), `distanceFeePerKm=0`
+> (≥0; con tarifa habilitada exige >0)): el reparto exige `distanceKm` (>0, ≤9999, 2 dec; si no → 400 literal) y
+> `deliveryFee = freeDelivery ? 0 : round2(zone.fee + max(0, distanceKm − distanceBaseKm) × distanceFeePerKm)`;
+> `distanceSurcharge` guardado; `freeDeliveryOver` sigue sobre la base de ítems; al entregar el re-precio de 2.6
+> recalcula con la distancia guardada; comprobante/reporte muestran distancia y «Recargo por distancia (incluido en
+> envío)». **(4) Canal externo / apps** (`externalChannelsEnabled=false`, `appCommissionPct=0` 0..100): canal
+> `POS` (default) | `APP`; `APP` exige canal habilitado y `externalApp` (1..60; `externalOrderRef` opcional ≤60);
+> `commissionAmount = round2((subtotal + tax) × appCommissionPct / 100)` **informativa** (no integra total, factura,
+> pagos, asiento ni arqueo; snapshot al crear; reporte `byChannel[]` y `commissionAmount`); **sin integración
+> automática con apps de terceros** (pendiente de credenciales/proveedor; el pedido se registra manualmente con su
+> referencia), declarado. **Config** (`PosDeliveryConfig`; GET/PATCH `/pos/delivery/config`; audit
+> `POS_DELIVERY_CONFIG`): siete campos aditivos + literales de validación; **sin permisos ni roles nuevos**.
+> **`PosDelivery`**: +8 campos aditivos (`distanceKm`, `distanceSurcharge`, `channel`, `externalApp`,
+> `externalOrderRef`, `commissionAmount`, `courierTipStatus`, `courierTipPaidAt`) y enum `PosDeliveryTipStatus`.
+> **Reporte**: `totals.courierTipsPaid/courierTipsPending/commissionAmount`, `byCourier[].courierTipsPaid/Pending`,
+> `byChannel[]`; comprobante/PDF con propina real, distancia/recargo, canal y comisión informativa. **UI**:
+> `/pos-delivery` con «Propina real al repartidor», «Reservar stock en repartos COD», «Habilitar tarifa por
+> distancia» (`Km base incluidos`, `Bs por km extra`), «Habilitar canales externos / apps» (`Comisión de apps
+> (%)`); formulario de reparto con `distanceKm` y recargo estimado, «Canal del reparto» (`Mostrador (POS)`/`App
+> externa`), «App externa», «Referencia del pedido (opcional)» y leyenda de propina real; comprobante/repartos/
+> reporte con estados de propina (`Pendiente`/`Pagada`/`Anulada`), canal, distancia y comisión informativa; POS
+> modo Delivery envía los campos nuevos; ayuda `pos-delivery` + toques. **Límites declarados**: propina real solo
+> en efectivo y directa al repartidor (sin tarjeta/transferencia ni liquidación centralizada; no pasa por caja); la
+> reserva es de artículos inventariables del reparto propio (sin lote/serie/kit/servicios salvo la línea de envío,
+> como 2.6); sin apps de terceros integradas ni TMS/rutas/seguimiento en vivo (canal manual con comisión
+> informativa); sin notificaciones al cliente; sin envío gratis por cupón (el umbral sigue sobre ítems); sin
+> reembolsos/NC nuevos (flujos POS de 2.6/2.7-b); sin cuentas ni `EntryType` nuevos; preexistentes no tocados.
+
 ### 2.7 Multi-moneda
 
 > **Estado: implementado (2026-12-19; T1195).** **Cobro multi-moneda y caja por moneda** (pedido del usuario:
@@ -413,6 +464,59 @@ moneda, manteniendo BOB como moneda base contable.
 - **Riesgos:** contable (diferencia de cambio), redondeo, expectativas de precios en USD, caja
   física; normativa.
 - **Tamaño:** L (5–8 días). **Gate:** solo si un cliente lo requiere.
+
+### 2.7-b Facturación en moneda extranjera
+
+> **Estado: implementado (2026-12-19; T1197).** **Facturación en moneda extranjera** (cierre de **2.7-b**; pedido del
+> usuario 2026-12-19: «cerremos 2.7-b y 2.6-b, con el mismo criterio configurable o parametrizable»). Backend
+> `3be28e04` (origin = deploy; `4dcb3089` feat 2.7-b, `b074d502` test 23 casos, `86794c43` CHANGELOG 110, `323258c5` test normaliza E2E ME, `61c12227` feat 2.6-b, `d1da8d94` test delivery avanzado, `9cb9fdb0` chore(gates) re-ancla citas + census:bulk 282/0 + generados 232, `4de88474` CHANGELOG 111, `5c59719d` fix(pos) desglose de reembolsos en divisa, `3be28e04` chore(gates) re-ancla citas de pendingTotal/totalDifferenceBase) (migración `pos_foreign_invoicing` 130→131; unit unit **413 suites / 5.464 tests PASS** en el pre-push (126 s; +39 sobre 5.425 de 2.9) + unit focalizada A 6 suites/153 y B 5 suites/119; `gate:rapido` 7/7 y post-commit 6/6; `typecheck:all` 0; `lint:ci` 0; 21 auditorías del pre-push verdes (`audit:exit-codes` 17/17); E2E nuevo `pos-foreign-invoice` **23/23**;
+> regresión POS 21 suites `pos-*` + `credit-policy` en 3 lotes (10 + 5 + 6 PASS; 205 tests; lote 1 sin FAIL, corte por OOM de Node tras 10 suites) + trío final 3/3 PASS (57 tests, tras lotear escrituras); `pos-post-sale` con aditivos corregidos; figuras `audit:agents-figures` 30/30 VERDE (generados 232; date-class 1693; census:bulk 282 sitios/185 bucles/0 movibles); `erp_uat2` 131 con backup `backup-erp-uat2-pre-pos-2-7b.sql` y datos
+> manuales intactos; `erp_db` 118 intacta; `erp_test` limpia), frontend `f48ff2da` (8 commits: A+B `2a96b771` + `f48ff2da` test E2E; origin/main = HEAD; pre-push verde) (Karma **5.487/5.487** SUCCESS (A 5.469; base 5.414 → +73; 18 nuevas en B; 2m31s); bundle
+> ARRANQUE 158,6 / TOTAL **2.297,6** kB contra techos 163/2.310 (sin tocar techo); `/pos-currency` + checkout «Factura en» + post-venta/anulación/NC en divisa + ayuda; spec
+> `pos-foreign-invoice-ui`), docs 11 ficheros `docs/`, +3.586/−172; **216/216** literales, **131/131** ejemplos, enlaces 654 (0 nuevos rotos), tablas 0 nuevas mal, backticks 0, `git diff --check -- docs/` 0, `audit:encoding:check` VERDE; `%TEMP%\pos-fase30-docs\12-resumen.md` regenerado con HEADs finales, Playwright dirigido dirigido en tandas (arnés real con seed/restore de `erp_test`, `--workers=1`, agente de impresión `--dry-run`): **`pos-foreign-invoice-ui` 8/8** (`…dirigido12.log`: 7 casos + auth), **`pos-delivery-advanced-ui` 5/5** (`…dirigido5.log`), **`pos-delivery-ui` 8/8** y **`pos-printing-ui` 3/3** (`…dirigido3.log`), **`pos-currency-ui` 8/8** y **`pos-offline-ui` 8/8** (`…dirigido2.log`); `erp_test` restaurada por el arnés (huella idéntica) al final de cada corrida. En el camino se corrigió 1 bug de producto (`paymentBreakdown` de reembolsos en divisa: `amount` usaba el base; `fix(pos)` `5c59719d`) y supuestos de los specs nuevos; `ui-states` no se incluyó, on-premise on-premise demo **`b.10`** (`2026.12.14-cliente-b.10`, :4300) y TLS **`b.11`** (`2026.12.14-cliente-b.11`, https://localhost:8443): `update.sh` verde, 7/7 contenedores healthy, backup pre-update, conteos idénticos antes/después (demo 308 s; TLS 88 s); logs `%TEMP%\onprem-update-pos-fase30.log` / `%TEMP%\onprem-tls-update-pos-fase30.log`. **Qué es**: con
+> `PosCurrencyConfig.foreignInvoicing=true` (default **false** → POS idéntico al de 2.9/2.7) el POS emite la
+> **factura en una divisa habilitada** (no local) con **tasa congelada** de la política vigente (`ratePolicy`),
+> **CxC en moneda extranjera** si hay crédito/saldo, **anulación total y NC (total/parcial) en la misma divisa** y
+> **revaluación por el módulo existente** `exchange-rate-adjustments` (sin motor/cuentas/`EntryType` nuevos).
+> **Config** (`PosCurrencyConfig`, GET/PATCH `/pos/currency/config`, audit `POS_CURRENCY_CONFIG`): `foreignInvoicing`
+> (false), `foreignInvoiceCurrencies` (`[]` = todas las divisas habilitadas no locales; subconjunto de las
+> habilitadas, sin duplicados ni la local), `foreignInvoiceCredit` (false; exige facturación habilitada); sin
+> permisos ni roles nuevos. **Precios**: el motor POS resuelve el bruto local por línea para el cliente/lista
+> vigentes (descuentos automáticos incluidos; **sin** precio/descuento manual); `precioUnitDivisa =
+> round2((brutoLocal/cantidad)/tasa)` y la línea se recalcula **en la divisa** con `calcLineWithIndicator` (IVA
+> incl./excl. y método del indicador); subtotal/IVA/total en divisa; base con `buildDocumentHeaderData(docTotales,
+> tasa)` (p. ej. 28,00 Bs ÷ 6,96 = **4,02 USD** → 3,50 + 0,52 con `BOLIVIA_SIN`; base 27,98 Bs). La factura
+> persiste `currency=divisa`, `exchangeRate=tasa`, `subtotal/tax/total` en divisa y `*InBaseCurrency`; el redondeo
+> por unidad puede diferir céntimos del total en Bs (declarado; sin listas de precios en divisa). **Pagos**: todos
+> en la divisa de la factura — efectivo (`cashReceived`/vuelto en la divisa; reglas 2.7 `allowForeignCash`/tope
+> `maxForeignCashBase`), tarjeta, transferencia, QR (referencia) y **crédito** si `foreignInvoiceCredit` (cliente
+> identificado; un solo pago a crédito); mixtos de la misma divisa si `allowMixedPayments`;
+> **sin** `advance` ni pagos en Bs/otra divisa; Σ pagos+crédito = total. **Crédito/CxC ME**: mismo motor de
+> crédito que la venta local evaluado sobre el **equivalente en base** (cupo en Bs); mismas reglas/override de
+> supervisor (auditoría `CREDIT_OVERRIDE`); `balanceDue`/`paidAmount`/`status` en divisa; `IncomingPayment` de los
+> cobros reales en divisa; CxC en ME con `balanceDue` USD; la **revaluación** la toma el módulo existente (preview
+> + revaluate; asiento en base; no toca CxC en Bs). **Contabilidad**: motores existentes con `currency`/
+> `exchangeRate`: asiento en **Bs (base)** cuadrado (ingreso/IVA/CxC/COGS convertidos; sin cuentas nuevas); stock/
+> kardex/costos en base como Ventas. **Caja**: `PosPayment` en divisa (amount/exchangeRate/baseAmount; crédito sin
+> `PosPayment`), `PosSessionCurrency` por moneda (esperado USD = efectivo aplicado − reembolsos; `expectedBase`);
+> `totalSales` en Bs = Σ `totalInBaseCurrency`; `expectedBalance` local intacto por efectivo divisa; cierre con
+> `foreignClosingBalances`, reporte `byCurrency`/`byProduct`/`byMethod` en Bs, `post-sale`/ticket/PDF con divisa y
+> tasa (ticket: `Moneda: USD`, `Total en BOB`, `Efectivo`/`Vuelto` USD). **Anulación/NC**: `POST /pos/invoices/:id/
+> cancel` y `/credit-note` (mismas rutas/permisos/supervisor) para facturas en divisa → NC/anulación en la divisa,
+> abono `IncomingPayment` en divisa, `REFUND` (`PosCashMovement`) y `PosPayment isRefund` en la divisa; stock/
+> asiento/CxC revertidos en divisa; sin reembolso en Bs. **UI**: `/pos-currency` sección «Facturación en moneda
+> extranjera» (switch, checklist de divisas facturables, crédito en divisa, avisos y límites); checkout del POS con
+> selector **«Factura en»** (Moneda local por defecto / divisas facturables): totales en divisa con tasa y
+> referencia en Bs, se ocultan/deshabilitan lealtad/cupones/regalos, propina, delivery y precio/descuento manual;
+> pagos solo en la divisa (Efectivo con Recibido/Vuelto USD, Tarjeta, Transferencia, QR, Crédito si habilitado);
+> éxito/post-venta/anulación/NC en divisa; ayuda `pos-currency`/`pos-checkout`/`pos-post-sale`. **Límites
+> declarados**: solo modo Venta en línea y artículos simples; sin lealtad, propina, delivery, reserva de venta,
+> pedidos, UDF, kits, lote/serie ni precio/descuento manual; sin listas de precios en divisa (precio local
+> convertido; el redondeo por unidad puede diferir céntimos); sin pagos en Bs/otra divisa ni abonos/anticipos; sin
+> offline de facturas en divisa (la contingencia sigue en moneda local); sin revaluación de caja en divisa; sin
+> edición de la factura en divisa; sin integración automática con apps ni conciliación bancaria nueva; NC/anu-
+> lación solo desde POS; revaluación y contabilidad por los motores existentes; sin cuentas ni `EntryType`
+> nuevos; sin cambio de tasa manual.
 
 ### 2.8 QR bancario / pasarela
 
@@ -608,6 +712,6 @@ acta; ningún pendiente de Fase 2 sin declarar.
 
 *Plan propuesto el 2026-12-17. Orden recomendado: 2.0 (implementado) → **2.1 Venta en espera** (implementado) →
 2.2 Pedido/cotización (implementado) → 2.3 Propinas (implementado) → 2.4 Impresión y cajón (implementado) →
-2.5 Lealtad, cupones y regalos (implementado) → 2.6 Delivery (implementado) → 2.7 Multi-moneda (implementado) → 2.8 QR bancario (pendiente de proveedor) → 2.9 Offline (implementado) →
+2.5 Lealtad, cupones y regalos (implementado) → 2.6 Delivery (implementado) → 2.7 Multi-moneda (implementado) → 2.8 QR bancario (pendiente de proveedor) → 2.9 Offline (implementado) → 2.7-b Facturación ME (implementado) → 2.6-b Delivery avanzado (implementado) →
 2.10 Verticales. Cada incremento actualiza este plan y el ledger al abrirse y cerrarse. Fase 1
-cerrada en [`plan-pos-estandar.md`](plan-pos-estandar.md) §8.4. **2.0 (T1188), 2.1 (T1189) y 2.2 (T1190) implementados el 2026-12-17, y 2.3 (T1191), 2.4 (T1192), 2.5 (T1193) y 2.6 (T1194) el 2026-12-18 y 2.7 (T1195) el 2026-12-19 y 2.9 (T1196) el 2026-12-19**; siguiente 2.10 Verticales (2.8 QR pendiente de proveedor).*
+cerrada en [`plan-pos-estandar.md`](plan-pos-estandar.md) §8.4. **2.0 (T1188), 2.1 (T1189) y 2.2 (T1190) implementados el 2026-12-17, y 2.3 (T1191), 2.4 (T1192), 2.5 (T1193) y 2.6 (T1194) el 2026-12-18 y 2.7 (T1195) el 2026-12-19, 2.9 (T1196) el 2026-12-19 y 2.7-b/2.6-b (T1197/T1198) el 2026-12-19**; siguiente 2.10 Verticales (2.8 QR y apps de delivery integradas pendientes de proveedor).*
