@@ -2,7 +2,7 @@
 
 > **Estado:** **aprobado por el usuario el 2026-12-17** («vamos con tu sugerencia»), con el orden de
 > incrementos pedido («todas las funcionalidades, con un orden para ver por cuál empezar»).
-> **Habilitadores 2.0 implementados** (T1188, 2026-12-17: mapeos contables explícitos, excepciones solo supervisor, restore drill y este plan). **Incremento 2.1 «Venta en espera» implementado** (T1189, 2026-12-17; backend `7f67ec70` (origin = deploy; `7075358a` feat, `428ea186` test, `7f67ec70` CHANGELOG 102), frontend `4f40be4e`). **Incremento 2.2 «Pedido y cotización desde el POS» implementado** (T1190, 2026-12-17; backend `3e88ff18`, frontend `df0d0165`). **Incremento 2.3 «Propinas» implementado** (T1191, 2026-12-18; backend `3ee80448`, frontend `d5e580d4`). **Incremento 2.4 «Impresión y cajón» implementado** (T1192, 2026-12-18; backend `4d431254`, frontend `11a29979`). **Incremento 2.5 «Lealtad, cupones y regalos» implementado** (T1193, 2026-12-18; backend `ca740871`, frontend `d760f9b8`). **Incremento 2.6 «Delivery» implementado** (T1194, 2026-12-18; backend `41f1eed0`, frontend `2d26f472`). **Siguiente: 2.7 Multi-moneda.**
+> **Habilitadores 2.0 implementados** (T1188, 2026-12-17: mapeos contables explícitos, excepciones solo supervisor, restore drill y este plan). **Incremento 2.1 «Venta en espera» implementado** (T1189, 2026-12-17; backend `7f67ec70` (origin = deploy; `7075358a` feat, `428ea186` test, `7f67ec70` CHANGELOG 102), frontend `4f40be4e`). **Incremento 2.2 «Pedido y cotización desde el POS» implementado** (T1190, 2026-12-17; backend `3e88ff18`, frontend `df0d0165`). **Incremento 2.3 «Propinas» implementado** (T1191, 2026-12-18; backend `3ee80448`, frontend `d5e580d4`). **Incremento 2.4 «Impresión y cajón» implementado** (T1192, 2026-12-18; backend `4d431254`, frontend `11a29979`). **Incremento 2.5 «Lealtad, cupones y regalos» implementado** (T1193, 2026-12-18; backend `ca740871`, frontend `d760f9b8`). **Incremento 2.6 «Delivery» implementado** (T1194, 2026-12-18; backend `41f1eed0`, frontend `2d26f472`). **Incremento 2.7 «Cobro multi-moneda y caja por moneda» implementado** (T1195, 2026-12-19; backend `67d3e4f3`, frontend `310eb542`; E2E `03dd14b5`/`2ec251e2`). **Siguiente: 2.9 Offline** (2.8 QR bancario queda pendiente de la integración con el proveedor de QR; decisión del usuario 2026-12-19).
 >
 > **Base:** Fase 0 y Fase 1 **cerradas** el 2026-12-17 (acta en
 > [`plan-pos-estandar.md`](plan-pos-estandar.md) §8.4; ledger T1180–T1187). El alcance de Fase 2
@@ -332,6 +332,65 @@ tarifa de envío o contra entrega).
 
 ### 2.7 Multi-moneda
 
+> **Estado: implementado (2026-12-19; T1195).** **Cobro multi-moneda y caja por moneda** (pedido del usuario:
+> «debemos permitir las monedas que nos permita el ERP…; las tasas del día las carga el responsable…; por defecto
+> manda la moneda local; ayudame según los POS robustos del mercado y las buenas prácticas; dale con 2.7»).
+> Backend `67d3e4f3` (origin = deploy; `5516e631` feat, `af9720ee` test, `ba427131` CHANGELOG 108, `6bb5425d` fix(pos) import sin usar, `67d3e4f3` fix(seed) conteos del resumen en lotes) (migración `pos_multicurrency`, `erp_uat2` 128→129; **409/409 suites, 5.384/5.384 tests**; E2E nuevo `pos-currency` **30/30** (`pos-currency`) +
+> regresión `pos-*` **17/17 suites** + `pos-currency` 30/30 (339 + 30 tests); `pos-tips` ajustado por la semántica de reembolsos en `paymentBreakdown` (original + reembolso, neto 0); `census:derived` 1009 ficheros / **270** nombres / **82** diana; `derived-invariants` 82/82/82/82/**78** comparan, cita rota 0; `date-class` 0 hallazgos (1686 apariciones, 1444 ambiguos); `non-null` 1095; `census:bulk` 281 sitios/184 bucles; `inmemory` 106 (base 100); `src/generated` 229; `AGENTS.md`/declaraciones 30/30; `erp_uat2` con backup y datos manuales intactos; `erp_db` intacta), frontend
+> `310eb542` (producto; E2E `03dd14b5` y `2ec251e2`; Karma **5.119 → 5.259 SUCCESS** (+140; coverage 61,64 %); bundle **2.239,4 kB** (158,5 gzip) contra techos 2.265/163; margen ~25,6; página `/pos-currency` + cobro multi-moneda en el POS; spec
+> `pos-currency-ui`), docs 9 `.md`: 8 modificados **+1.587/−77** + nueva `guia-multimoneda-pos.md` (1.377 líneas); 501/501 literales, 98/98 ejemplos, 125/125 cifras; enlaces 0 nuevos, Playwright dirigido: **70 pruebas** (35 POS + 35 `ui-states`, 20,1 min; `erp_test` restaurada): corrida conjunta **57/70 verdes**, 4 fallos y 9 no corridos — 7 specs completos verdes (`pos-delivery-ui` 8/8, `pos-printing-ui` 3/3, `pos-parked-sales-ui` 3/3, `pos-ui`, `pos-density`, `ui-states` 35/35)—; fallos solo de spec: `pos-currency-ui` (a) por `GET /pos-sessions/active` con cuerpo vacío (`ApiClient.get` revienta en `res.json()`), y `pos-loyalty-ui` (e), `pos-tips-ui` (b), `pos-sales-docs-ui` (b) por la carrera del botón «Abrir caja» (el modal queda abierto tapando el POS cuando la sesión ya resolvió); **fix solo de spec** `03dd14b5` (ApiClient tolera cuerpo vacío; el helper espera la caja y cierra el modal con «Cancelar») → re-corrida: loyalty 5/5, tips 3/3, sales-docs 3/3 y `pos-currency-ui` (a) ✓ (12/12); `pos-currency-ui` afinado (cliente, artículo simple `ART-00002` en vez de `WEB-0012`, aserciones sin mayúsculas de CSS, filtro de cliente en Facturas, importe de línea) → **`pos-currency-ui` 8/8** (7,5 min; `%TEMP%\pos-fase27-e2e-currency18.log`); FE final `2ec251e2` (E2E; producto `310eb542`); `erp_test` restaurada en cada corrida (verificada al cierre), on-premise demo `:4300` + TLS `:8443` actualizados a **`67d3e4f3`** (producto `6bb5425d` + `67d3e4f3` solo cambia `prisma/seed.ts`, sin runtime) (imágenes demo `2026.12.14-cliente-b.6`, TLS `…-b.7`; backups demo `erp-onprem-20261219-070204-pre-update.dump` 1.683.493 B y TLS `…-071538-…` 1.682.654 B; 7/7 healthy; `/health` 200 ambos; `GET /api/pos/currency/config` 200 `enabled:false`, `isDefault:true`, local BOB/sistema USD, 2 monedas activas, tasas BOB:TODAY/USD:STALE; conteos demo AuditLog=4, sesión=1, facturas=1, PosPayment=0, PosCurrencyConfig=0, migraciones=129; TLS AuditLog=2, facturas=2, PosPayment=0, PosCurrencyConfig=0, migraciones=129). **Alcance acordado**:
+> la **factura, los totales, el IVA, la lealtad, la propina, el delivery y la contabilidad siguen en moneda
+> local/base**; la divisa es **medio de cobro** con su detalle en `PosPayment` (la factura no cambia de moneda).
+> **Contado en divisa sí; crédito/abono en divisa no**; **movimientos de caja en divisa sí**; **anulación/NC y
+> reembolsos en moneda local** por el importe base (el efectivo en divisa recibido permanece en caja y el local
+> baja: el valor neto cuadra); delivery y propina en moneda local; **sin facturación en moneda extranjera**
+> (2.7-b: documento USD, CxC ME, revaluación, NC en divisa); QR sin cambios (2.8 cuando integren el proveedor; un
+> QR en divisa se cobra como no-efectivo, sin vuelto). **Config `PosCurrencyConfig`** (1/tenant; sin fila =
+> deshabilitado = solo local): `enabled` (false), `currencyCodes` (vacío = todas las activas no-index del ERP; la
+> local siempre), `ratePolicy` (`TODAY` default / `LATEST`), `changePolicy` (`LOCAL` default / `PAYMENT`),
+> `allowForeignCash` (true), `maxForeignCashBase` (0 = sin tope), `allowMixedPayments` (true), `showEquivalent`
+> (true). **Tasas**: del **módulo de tasas del ERP** (`ExchangeRate`, par `moneda→local`; `getRateForDate`), se
+> congelan por pago; `TODAY` exige la tasa del día del tenant y `LATEST` la última ≤ hoy; si falta, solo se cobra
+> en local con el literal accionable; las carga el **responsable** con `exchange-rates:create`/`edit`
+> (Tesorería/Configuración → Tipos de cambio); el POS solo lee; **sin permisos ni roles nuevos**. **Cobro**:
+> pagos en local o cualquier moneda habilitada (efectivo/tarjeta/transferencia/QR) y mixtos; `baseAmount =
+> round(amount×rate, 2)`; efectivo local igual que hoy; efectivo en divisa con `LOCAL`: se aplica el restante
+> acotado al valor recibido y el vuelto es en local (`changeCurrency=local`, `changeAmount=changeBaseAmount=
+> tenderedBase−baseAmount`), la divisa entra completa al cajón y el local baja por el vuelto; con `PAYMENT`:
+> `amount` aplicado en divisa y vuelto en la misma divisa (`cashReceived−amount`); Σ `baseAmount` (+credit/advance
+> local) = total Bs exacto; no-efectivo no excede; tope de efectivo extranjero en Bs equivalentes; `credit`/
+> `advance` solo local; delivery solo local; `IncomingPayment`/`SaleInvoice`/reconciliación/asientos en **base
+> Bs** como hoy + detalle en `PosPayment` (moneda, importe, tasa, base, recibido, vuelto, `isRefund`). **Caja y
+> arqueo**: `PosSession.expectedBalance`/`totalSales`/`difference` siguen en local; `PosSessionCurrency` +
+> `currencyBalances` (local incluida) con apertura/esperado/contado/diferencia por moneda, tasa y equivalente
+> base; apertura/cierre con fondos y conteos por divisa (`foreignOpeningBalances`/`foreignClosingBalances`);
+> arqueo ciego respetado; fórmula única en `pos-session-arqueo.util.ts`; fallback legacy para ventas sin
+> `PosPayment` (sesión 25 de UAT2 y sesiones abiertas al migrar); **movimientos de caja en divisa** (`currency`,
+> `exchangeRate`, `baseAmount`; asiento en Bs por el equivalente); **reembolsos** (`isRefund` en local; la
+> anulación total revierte factura/`IncomingPayment`/stock/asiento/lealtad y registra el reembolso local; NC y
+> reembolso de abono en local); `paymentBreakdown` y reporte de caja con desglose por (método, moneda) y
+> `byCurrency`; ticket ESC/POS, PDF de factura, comprobante, Corte X/Cierre Z con pagos en divisa, tasa y vuelto
+> (sin divisa, salida idéntica) y bloques por moneda. **UI**: página `/pos-currency` «Monedas y tasas»
+> (Configuración con checklist de monedas activas del ERP, política de tasa, vuelto, efectivo/tope, mixto,
+> equivalente; Tasas del día con estado y carga para quien tenga `exchange-rates:create`; Resumen/enlace a
+> reporte); POS: selector de moneda por pago, efectivo con Recibido y vuelto Bs/divisa, pagos mixtos,
+> totales/equivalente, aviso de tasa pendiente sin bloquear el cobro local; apertura con fondo por moneda;
+> detalle/arqueo/cierre por moneda; movimientos con moneda y equivalente; post-venta con detalle de pago/tasa/
+> vuelto; reporte con desglose por moneda; guard de tasa ampliado a las rutas POS (el POS opera en local; la
+> divisa se bloquea sola); con `enabled:false`/sin fila el POS queda idéntico al de 2.6. **Límites declarados**:
+> sin facturación en moneda extranjera (2.7-b: documento USD con CxC ME, revaluación y NC en divisa); sin
+> crédito/abono en divisa; delivery y propina en moneda local; sin reembolsos en divisa (siempre local por el
+> base; el efectivo en divisa recibido permanece en caja); sin tasa compra/venta separada (se usa la del par/día
+> del ERP); sin doble expresión nueva en el asiento del cobro; sin precios/listas en divisa (catálogo en local;
+> la divisa es medio de cobro); sin impuesto calculado en divisa; sin revaluación de caja en divisa (valorización
+> al arqueo a la tasa del día; la diferencia por variación de tasa se ve en el arqueo); `exchangeRateRequired`
+> del ERP: el POS sigue operativo en local aunque falte la tasa del día (rutas POS permitidas en el guard y
+> `createInvoice`/`cancelInvoice`/`createCreditNote` exentos del guard de clase de `POST /pos`; el resto del ERP
+> conserva su regla); QR dinámico pendiente de proveedor (2.8); sin offline; los pagos en divisa se registran
+> sobre factura/contabilidad en Bs y la conciliación bancaria no cambia de motor. **Seed** `erp_test` recreada en 129 y limpia: 1 tenant, 3 usuarios, 14 socios, 137 ítems, 212 stocks, 1 tasa, 0 facturas/sesiones/pagos/movimientos; seed 2 pasadas idempotentes; `PosCurrencyConfig`/`PosPayment`/`PosSessionCurrency` limpiadas por el seed/cleanup. **Siguiente:
+> 2.9 Offline** (2.8 QR bancario queda pendiente de la integración con el proveedor de QR; decisión del usuario
+> 2026-12-19); luego 2.10 verticales; gates completos al cierre de Fase 2. Evidencia: backend `%TEMP%\pos-fase27-backend\README-EVIDENCIA.md` + `contrato-estable*.md`; FE `%TEMP%\pos-fase27-frontend\notes.md`; docs `%TEMP%\pos-fase27-docs\12-resumen.md`; figuras `%TEMP%\fig27c.log`; on-prem `%TEMP%\onprem-update-pos-fase27*.log`; Playwright `%TEMP%\pos-fase27-e2e-*.log`.
+
 **Objetivo.** Cobrar en moneda extranjera (p. ej. USD) con la tasa del día, vuelto y caja por
 moneda, manteniendo BOB como moneda base contable.
 
@@ -487,6 +546,6 @@ acta; ningún pendiente de Fase 2 sin declarar.
 
 *Plan propuesto el 2026-12-17. Orden recomendado: 2.0 (implementado) → **2.1 Venta en espera** (implementado) →
 2.2 Pedido/cotización (implementado) → 2.3 Propinas (implementado) → 2.4 Impresión y cajón (implementado) →
-2.5 Lealtad, cupones y regalos (implementado) → 2.6 Delivery (implementado) → 2.7 Multi-moneda → 2.8 QR bancario → 2.9 Offline →
+2.5 Lealtad, cupones y regalos (implementado) → 2.6 Delivery (implementado) → 2.7 Multi-moneda (implementado) → 2.8 QR bancario (pendiente de proveedor) → 2.9 Offline →
 2.10 Verticales. Cada incremento actualiza este plan y el ledger al abrirse y cerrarse. Fase 1
-cerrada en [`plan-pos-estandar.md`](plan-pos-estandar.md) §8.4. **2.0 (T1188), 2.1 (T1189) y 2.2 (T1190) implementados el 2026-12-17, y 2.3 (T1191), 2.4 (T1192), 2.5 (T1193) y 2.6 (T1194) el 2026-12-18**; siguiente 2.7.*
+cerrada en [`plan-pos-estandar.md`](plan-pos-estandar.md) §8.4. **2.0 (T1188), 2.1 (T1189) y 2.2 (T1190) implementados el 2026-12-17, y 2.3 (T1191), 2.4 (T1192), 2.5 (T1193) y 2.6 (T1194) el 2026-12-18 y 2.7 (T1195) el 2026-12-19**; siguiente 2.9 (2.8 QR pendiente de proveedor).*

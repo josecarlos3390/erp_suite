@@ -89,6 +89,14 @@ Regla de oro:
 > entrega** es un PDF de entrega/firma que **no reemplaza la factura**; la **propina al repartidor**
 > es informativa (sin asiento ni arqueo). **No** hay cuentas ni `EntryType` nuevos ni entrega
 > parcial. Ver «POS → delivery» en §2.
+>
+> **Cobro en moneda extranjera y caja por moneda (Incremento 2.7 de Fase 2):** la divisa es
+> **medio de cobro**, no un documento nuevo: la **factura** sigue siendo una **FVE/FRV** normal en
+> **moneda local** y el pago en divisa se registra como un **`IncomingPayment` en base Bs** por su
+> equivalente (el detalle en divisa vive en `PosPayment`, que es tesorería/POS). Los movimientos en
+> divisa y las filas de caja por moneda (`PosSessionCurrency`) **no son documentos comerciales**;
+> la **anulación/NC** reembolsa en **moneda local** (la divisa permanece en caja). Ver «POS → pago
+> en divisa» en §2.
 
 ---
 
@@ -362,11 +370,14 @@ descarga el stock, **con qué serie** se numera y **en qué formato** sale el PD
   el cobro»**, **2.4 «impresión y cajón»** (no son documentos: ver «POS → impresión y cajón» en
   §2), **2.5 «lealtad, cupones y regalos»** (viven dentro de la factura del POS; ver «POS →
   lealtad, cupones y regalos» en §2) y **2.6 «delivery»** (vive en el POS; su factura es una FVE
-  directa con envío; ver «POS → delivery» en §2) implementados.
+  directa con envío; ver «POS → delivery» en §2) y **2.7 «cobro en moneda extranjera y caja por
+  moneda»** (la divisa es medio de cobro; la factura sigue en moneda local; ver «POS → pago en
+  divisa» en §2) implementados.
   Siguen fuera
   los límites de 1.2-b/1.3 (FRV física desde el POS, reembolso en tarjeta, cambio asistido, etc.)
-  y lo que falta de Fase 2 (offline, multi-moneda, QR bancario,
-  e-facturación, verticales).
+  y lo que falta de Fase 2 (offline, QR bancario,
+  e-facturación, verticales); de multi-moneda queda **2.7-b** (facturación, CxC, revaluación y NC
+  en moneda extranjera).
 
 Ver [cap. 13 §2 — Terminales POS](../user-manual/13-pos.md#2-terminales-pos),
 [cap. 13 §10 — Reporte de caja](../user-manual/13-pos.md#10-reporte-de-caja) y
@@ -599,6 +610,46 @@ Ver [cap. 13 §5.15 — Delivery](../user-manual/13-pos.md#515-delivery-incremen
 
 ---
 
+### POS → pago en divisa (Incremento 2.7 de Fase 2)
+
+El **cobro en moneda extranjera** **no agrega un documento comercial del ERP**: la **factura**
+sigue siendo una **FVE/FRV normal en moneda local** (`SaleInvoice.currency = local`,
+`exchangeRate = 1`), con los mismos ítems, precios, impuestos, lealtad y asiento **en Bs**. La
+**divisa es el medio de cobro**: cada pago no-crédito/no-abono se registra como un
+**`IncomingPayment` en base Bs** por su **equivalente** (`baseAmount`), y el detalle de la divisa
+(moneda, importe, tasa congelada, recibido y vuelto) vive en el **`PosPayment`** del POS. La caja
+se lleva **por moneda** (`PosSessionCurrency`, `currencyBalances`), sin que ello cree un documento
+ni un asiento en divisa.
+
+| Pieza | Documento / dato | Efecto |
+|---|---|---|
+| **Factura** (`SaleInvoice`) cobrada en divisa | **FVE o FRV** normal en **moneda local** (`currency = local`, `exchangeRate = 1`) | **No cambia** por cobrarse en divisa: total, IVA/IT, CxC, lealtad, propina y asiento siguen en **Bs**. La factura **no** se emite en divisa (2.7-b) |
+| **Pago en divisa** (`IncomingPayment` + `PosPayment`) | `IncomingPayment` en base Bs por `baseAmount` + detalle `PosPayment` (moneda, importe, tasa, base, recibido, vuelto, `changeCurrency`, `changeAmount`) | El `IncomingPayment` es el cobro de siempre (**Dr Caja/Banco / Cr CxC**) por el **equivalente en Bs**; el `PosPayment` es **tesorería/POS** (no un asiento en divisa). El pago entra al arqueo por moneda: efectivo según recibido/vuelto; no-efectivo al desglose por método; Σ `baseAmount` = total en Bs |
+| **Vuelto** (`changePolicy` `LOCAL` / `PAYMENT`) | `LOCAL` (default): vuelto en **Bs** (`changeAmount = changeBaseAmount`); `PAYMENT`: vuelto en la **divisa** (`changeAmount = cashReceived − amount`), en caja queda lo aplicado | `LOCAL`: entra la divisa completa y sale Bs; `PAYMENT`: la divisa neta que queda es lo aplicado. No es un documento ni un asiento aparte: lo controla el arqueo |
+| **Fondo, esperado y conteo por moneda** (`PosSessionCurrency`, `currencyBalances`) | Por sesión y divisa: `openingBalance`, `expectedBalance`, `closingBalance`, `difference`; la sesión publica `currencyBalances` (local incluida) y `expectedTotalBase`/`totalDifferenceBase` | **No** son documentos comerciales ni asientos; `PosSession.expectedBalance`/`difference` siguen en **Bs** y las divisas se publican aparte. La valorización en Bs es **informativa** (tasa del día); **sin revaluación de caja** |
+| **Movimiento de caja en divisa** (`PosCashMovement` con `currency`) | Movimiento con moneda, `exchangeRate` y `baseAmount = round(amount × tasa, 2)` | Asiento **en Bs** por `baseAmount` (mismo builder, `INCOMING_PAYMENT / CASH`, sin cuentas nuevas); suma en **su** moneda en el esperado por moneda; el `REFUND` de `Devolver abono` sigue en local |
+| **Anulación total** de una factura cobrada en divisa | Reversa de factura + `IncomingPayment` en Bs + fila `PosPayment` `isRefund = true` en **local** por cada pago original | Revierte la factura, el cobro base, el stock/kardex, el asiento y la lealtad; **el efectivo en divisa permanece en caja** y el reembolso se paga en **Bs** (el valor total neto vuelve al de la apertura). **No** es una NC |
+| **NC parcial / devolución** | NC de Ventas (§2) que acredita venta/IVA/CxC y genera un **abono**; el reembolso en efectivo es el movimiento `REFUND` local de `Devolver abono` | El reembolso es en **moneda local** por el importe base; la divisa permanece en caja. **Nunca** se reembolsa en divisa; el reembolso por transferencia no mueve caja |
+| **Configuración de monedas** (`PosCurrencyConfig`) y tasas (`ExchangeRate`) | Configuración y tasas del ERP (`/pos/currency/config`, `/exchange-rates`) | **No** generan asiento, factura, stock ni caja. La **tasa** la carga el responsable (`exchange-rates:create`/`edit`); el POS la lee y la congela en el pago. Sin fila o con `enabled = false`, el POS queda solo en moneda local. Auditoría `POS_CURRENCY_CONFIG` |
+| **X/Z, ticket, PDF y reporte** | Salidas de lectura de la sesión/factura | X/Z con bloques **«Saldos por moneda»** y **«Tasas aplicadas»** solo si hay divisas; ticket/PDF con los pagos en divisa (moneda, tasa, vuelto); Reporte de caja con `byCurrency` y bloque **«POR MONEDA»** en CSV/PDF solo si hay divisas. Sin divisa, salida **idéntica** a 2.6. **No** generan asiento |
+
+- **Sin cuentas ni `EntryType` nuevos:** el asiento es el de la factura, el del `IncomingPayment`
+  en Bs, el del movimiento en Bs y los de anulación/NC; no hay cuenta en divisa, revaluación de
+  caja ni asiento automático por diferencia de caja.
+- **No confundir con Ventas:** la factura cobrada en divisa es la **misma** venta POS en moneda
+  local; no hay `SalesOrder`/`DeliveryOrder` ni documento en divisa.
+- **Límites:** sin facturación/CxC/revaluación/NC en moneda extranjera (**2.7-b**), sin crédito ni
+  abono en divisa, delivery y propina en local, sin reembolso en divisa, sin cambio de tasa por
+  compra/venta, sin conversión de precios, sin QR dinámico (2.8), sin offline (2.9); la
+  valorización al arqueo es informativa y no se contabiliza.
+
+Ver [cap. 13 §5.16 — Cobro en moneda extranjera y caja por moneda](../user-manual/13-pos.md#516-cobro-en-moneda-extranjera-y-caja-por-moneda-incremento-27-de-fase-2),
+[guía de cobro multi-moneda](guia-multimoneda-pos.md),
+[`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §22 y
+[cap. 10 §5.9 — Cobro en divisa y caja por moneda](../user-manual/10-tesoreria.md#59-cobro-en-divisa-y-caja-por-moneda).
+
+---
+
 ## 3. COMPRAS
 
 ### C1 — Flujo con recepción (GRIR)
@@ -666,6 +717,7 @@ PREQ → PCOT → PO → FCP (mueve stock ↑) → [NC] + [Devolución]
 - [x] **Propina en el cobro del POS (Incremento 2.3, 2026-12-18)**: la propina es un **importe único** (`tipAmount`) con forma de pago propia (`cash`/`card`/`transfer`/`qr`, por defecto efectivo) que va **dentro de la factura POS** pero **se cobra aparte** del total fiscal: no cambia `total`, `paidAmount`, `balanceDue`, CxC, IVA ni los libros; no crea cobro ni documento. El asiento de la factura suma **dos líneas** (Dr Caja/Banco según el medio / Cr `SALES_REVENUE`). El ticket/PDF la muestra aparte (**Propina** / **Total a pagar**); el arqueo/Corte X/Z publica `tipsTotal`/`cashTips` y el **esperado** incluye la propina en efectivo; el reporte de caja publica `totals.tips` y la incluye en **Por método** y **Por cajero**. **Anular** la revierte; la **NC no**. Prohibida en ventas a crédito, facturas de reserva y ventas menores. Sin reparto entre el personal, sin tope/motivo, sin ajuste por empresa, sin cuenta/mapeo nuevos y sin cambios de permisos (`pos:create`). Ver «POS → propina en el cobro» en §2 y `ACCOUNTING_ENTRIES_GUIDE.md` §18.
 - [x] **Lealtad, cupones y regalos del POS (Incremento 2.5, 2026-12-18)**: programa **parametrizable por empresa** (`PosLoyaltyConfig`, apagado por defecto) con módulos de **puntos** (acumulación `TOTAL`/`SUBTOTAL`, `FLOOR`/`ROUND`, mínimo, vigencia y crédito; canje con valor del punto, mínimo, paso y tope `%`; saldo = suma de movimientos), **cupones** (monto/porcentaje/regalo, vigencia, usos totales y por cliente, acumulable con puntos; un cupón por venta; usos derivados de redenciones `ACTIVE`) y **regalos** (manuales con supervisor si la configuración lo exige, o de cupón) como líneas a **precio 0** con stock/kardex al costo y COGS/gasto. Cupón y puntos son **descuentos comerciales** (menor ingreso/IVA; no son caja ni cobro); la acumulación **no genera asiento**. **Anular/NC** revierten la lealtad (NC parcial proporcional; el cupón se libera con `ratio = 1`); `AuditLog` `POS_LOYALTY_CONFIG`, `POS_COUPON`, `POS_LOYALTY_MANUAL_GIFT` y `POS_LOYALTY_REVERSAL`. Sin permisos ni roles nuevos; sin lealtad en pedidos, cotizaciones, ventas menores, reservas ni venta en espera. Ver «POS → lealtad, cupones y regalos» en §2, `ACCOUNTING_ENTRIES_GUIDE.md` §20 y [guía de lealtad, cupones y regalos](guia-lealtad-cupones-pos.md).
 - [x] **Delivery del POS (Incremento 2.6, 2026-12-18)**: el reparto (`PosDelivery`) **vive en el POS** y no genera `SalesOrder`/`DeliveryOrder`; su **factura** es una **FVE directa** normal con los ítems inventariables + la **línea de servicio de envío** (`isDeliveryFee`, precio = tarifa de la zona, indicador del artículo de envío) → **envío = ingreso por servicio** con su IVA. **Prepago** = factura, stock, asiento y cobro **al crear**; **COD** = factura, stock, asiento y cobro **al entregar** (al crear solo estimación; **sin reserva de stock**; total recalculado al entregar). **COD no entregado/cancelado** = sin asiento; **prepago no entregado/cancelado** = anulación de la factura con supervisor (`pos:supervisor` + `sale-invoices:cancel`), revierte pagos/stock/asiento/lealtad y sale del arqueo. **Propina al repartidor informativa** (sin total, pagos, factura, asiento ni arqueo); **Comprobante de entrega** (PDF de entrega/firma que no reemplaza la factura) y **reporte de delivery** (por reparto, no es el Reporte de caja). Sin cuentas ni `EntryType` nuevos, sin `corte X/Z` de delivery y sin permisos nuevos. Ver «POS → delivery» en §2, `ACCOUNTING_ENTRIES_GUIDE.md` §21 y [guía de delivery](guia-delivery-pos.md).
+- [x] **Cobro en moneda extranjera y caja por moneda del POS (Incremento 2.7, 2026-12-19)**: la **divisa es medio de cobro**; la **factura sigue en moneda local** (`SaleInvoice.currency = local`, `exchangeRate = 1`) y **no** se emite en divisa (**2.7-b**). Cada pago en divisa es un **`IncomingPayment` en base Bs** por su equivalente (`baseAmount`) y el detalle (moneda, importe, tasa congelada, recibido y vuelto) vive en **`PosPayment`** (tesorería/POS, no asiento en divisa). La caja se lleva **por moneda** (`PosSessionCurrency`, `currencyBalances`, `expectedTotalBase`, `totalDifferenceBase`), con **tolerancia a sesiones abiertas al migrar** (fallback legacy de efectivo local). Los **movimientos en divisa** se asientan en Bs por `baseAmount`; la **anulación total** revierte en Bs y crea filas `isRefund` en local (la divisa permanece en caja); la **NC** reembolsa con el `REFUND` local. **Sin revaluación de caja**, **sin asiento por diferencia de caja**, sin cuentas ni `EntryType` nuevos; sin crédito/abono en divisa; delivery y propina en local; sin reembolso en divisa; X/Z, ticket, PDF y reporte con bloques por moneda solo si hay divisas (sin divisa, idénticos a 2.6). Sin permisos ni roles nuevos (`exchange-rates:create`/`edit`/`view` para el **responsable de tasas**). Ver «POS → pago en divisa» en §2, `ACCOUNTING_ENTRIES_GUIDE.md` §22 y [guía de cobro multi-moneda](guia-multimoneda-pos.md).
 - [ ] **Regla de negocio para elegir V1 vs V2 / C1 vs C2**: ¿configurable por tipo de venta (mostrador → directa, crédito/logística → con entrega) o decisión del usuario al facturar? Recomendado: decisión del usuario con defaults inteligentes.
 - [ ] **Estado de trazabilidad**: unificar el mapa visual por flujo (qué documentos quedan OPEN/PARTIAL/CLOSED en cada eslabón).
 - [ ] **Verificar cuenta de IVA en NC de venta**: el builder revierte contra "IVA — Crédito Fiscal" (decisión documentada en `sales.journal-builder`); validar si debe ser "IVA — Débito Fiscal" para el balance de la deuda tributaria.

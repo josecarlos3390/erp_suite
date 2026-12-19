@@ -469,6 +469,44 @@ Muestra la **matriz de la configuración legacy de permisos**: una pestaña por 
 > [guía de delivery](../guides/guia-delivery-pos.md) y en
 > [cap. 13 §12](13-pos.md#12-roles-cajero-pos_supervisor-y-administrador).
 
+> **Cobro en moneda extranjera y caja por moneda (Incremento 2.7 de Fase 2).** **No hay permiso
+> ni rol nuevos** ni cambios de catálogo, seed, backfill ni matriz: el cobro multi-moneda reutiliza
+> los permisos del POS y los del módulo de **tipos de cambio** que ya existen. **Ver** la
+> configuración de monedas, las tasas y el estado de cada moneda usa **`pos:view`** (`GET
+> /pos/currency/config`, `GET /pos/currency/rates`; página **Monedas y tasas**, `/pos-currency`);
+> **guardar** la configuración (monedas permitidas, política de tasa, vuelto, tope, pagos mixtos,
+> equivalente) usa **`pos:edit`** (`PATCH /pos/currency/config`, con `AuditLog`
+> **`POS_CURRENCY_CONFIG`** `UPDATE`); **cobrar en divisa** (efectivo, no-efectivo o mixto),
+> **abrir/cerrar caja** con fondo y conteo por moneda y **registrar movimientos en divisa** usan
+> **`pos:create`** + terminal accesible + **caja abierta** (`POST /pos`, `POST
+> /pos-sessions/open`, `PATCH /pos-sessions/:id/close`, `POST /pos-sessions/:id/cash-movements`).
+> **La tasa del día es del responsable de tasas:** un usuario o rol del **área contable/tesorería**
+> con **`exchange-rates:create`** (cargar), **`exchange-rates:edit`** (corregir) y
+> **`exchange-rates:view`** (leer), que se asigna desde **Administración → Acceso → Roles** o en la
+> ficha del usuario; la tasa se carga en **Tesorería → Tipos de cambio** (`/exchange-rates`) y
+> `/pos-currency` la muestra y permite cargarla si el usuario tiene el permiso (`canManageRates`).
+> **El POS lee la tasa** (no la inventa) y la **congela** en cada pago. **El POS no se bloquea por
+> la tasa:** el `exchange-rate.guard` del frontend deja operar las rutas del POS (`/pos*`,
+> `/pos-currency`, `/pos-delivery`, `/pos-loyalty`, etc.) y los controllers mantienen
+> `@SkipExchangeRate`; el POS opera en **moneda local** siempre y **bloquea solo los pagos en
+> divisa** hasta que exista tasa según la política (`TODAY`/`LATEST`), con el aviso «Tasa del día
+> pendiente para USD: solo se cobra en moneda local.»; el resto del ERP conserva su regla de tasa
+> del día. La auditoría **`POS_CURRENCY_CONFIG`** (`UPDATE` con `before`/`after`) se consulta con
+> **`audit-logs`**. Las monedas del POS son las **activas y no-index** del ERP (se excluyen las
+> unidades de índice, `isIndexUnit`, p. ej. UFV); la **local** siempre se permite y la del sistema
+> se identifica con `isSystemCurrency`/`settings.foreignCurrency`; la **facturación, CxC,
+> revaluación y NC en moneda extranjera** quedan para **2.7-b**. El `CAJERO` conserva sus permisos:
+> cobra en divisa y opera la caja con
+> `pos:create`/`pos:view` y **no gana** `pos:supervisor`, `exchange-rates:*` ni `settings` en
+> escritura; la página **Monedas y tasas** (`/pos-currency`) y la carga de tasas son tarea de
+> **administración / responsable de tasas** (el seed del `CAJERO` trae `pos:edit` para operar la
+> caja, pero no debe usarlo para configurar monedas; la separación es de **proceso/pantalla**, no
+> de un permiso nuevo). El **`POS_SUPERVISOR`** no cambia: sigue viendo el arqueo ciego y el
+> Reporte de caja (ahora con el desglose por moneda). Detalle operativo en
+> [cap. 13 §5.16](13-pos.md#516-cobro-en-moneda-extranjera-y-caja-por-moneda-incremento-27-de-fase-2),
+> en la [guía de cobro multi-moneda](../guides/guia-multimoneda-pos.md) y en
+> [cap. 13 §12](13-pos.md#12-roles-cajero-pos_supervisor-y-administrador).
+
 ---
 
 ## 3. Asignación de sucursal y alcance del usuario
@@ -577,4 +615,9 @@ Hay **dos niveles de acceso distintos**:
 | Un cajero **no puede configurar el delivery**, las zonas ni los repartidores — la página **Delivery** (`/pos-delivery`) exige `pos:edit` y es tarea de administración (proceso/UI, no un permiso nuevo): el seed del `CAJERO` trae `pos:edit` para operar la caja, pero no la configuración | Configure el programa, las zonas y los repartidores desde administración; el cajero opera repartos con `pos:create` (cap. 13 §5.15). |
 | Un cajero **no puede anular la factura prepago** de un reparto o recibe **403** — la anulación de la factura prepago (no entregado o cancelar) exige un **supervisor** con **`pos:supervisor` + `sale-invoices:cancel`** (flujo existente); no hay permiso nuevo | Llame a un `POS_SUPERVISOR` con `sale-invoices:cancel` o a un administrador `*:*`; si la anulación falla, el reparto **no** cambia de estado (cap. 13 §5.15). |
 | El **reporte de delivery** no aparece o el cajero recibe **403** — el reporte de delivery usa `pos:view` (`GET /pos/delivery/report`); **no** es el Reporte de caja (que sigue siendo de `pos:supervisor`) ni un permiso nuevo | Asigne `pos:view` (el `CAJERO` ya lo trae) para el **Resumen** de delivery; el Reporte de caja sigue siendo de supervisor (cap. 13 §5.15). |
+| No aparece el cobro en **moneda extranjera** en el POS o el cajero no puede cobrar en divisa — el programa está apagado (`enabled = false` o sin fila), la moneda no está habilitada o falta la tasa; **no es un permiso** | Pida a administración que active **«Habilitar cobro en moneda extranjera»** y marque la moneda en **Monedas y tasas** (`/pos-currency`, `pos:edit`), y al **responsable de tasas** que cargue la tasa del día (`exchange-rates:create`); el cajero cobra con `pos:create` y la moneda local sigue disponible (cap. 13 §5.16). |
+| Un cajero **no puede configurar las monedas** (página **Monedas y tasas**, `/pos-currency`) — exige `pos:edit` y es tarea de administración (el seed del `CAJERO` trae `pos:edit` para operar la caja, pero no la configuración; no es un permiso nuevo) | Configure monedas y política en **Monedas y tasas** desde administración; el cajero opera con `pos:view`/`pos:create` (cap. 13 §5.16). |
+| Un cajero **no puede cargar ni editar la tasa del día** — la carga exige **`exchange-rates:create`** (y editar, `exchange-rates:edit`), que tiene el **responsable de tasas**; no es un permiso nuevo ni el POS lo otorga | Asigne `exchange-rates:create`/`edit` a un usuario o rol del área contable/tesorería desde **Administración → Roles**; el cajero solo lee la tasa y cobra en moneda local mientras falta (cap. 13 §5.16, cap. 10 §5.9). |
+| El POS avisa `Tasa del día pendiente para USD: solo se cobra en moneda local.` o el pago en divisa responde **400** `No existe el tipo de cambio del día entre BOB y USD. Regístrelo en Configuración > Tipos de Cambio antes de realizar operaciones.` — falta la tasa del par `USD → BOB` para hoy (`TODAY`) o no hay ninguna con fecha `≤` hoy (`LATEST`); **no es un permiso** y el POS sigue operando en moneda local | Cargue la tasa en **Tesorería → Tipos de cambio** (`exchange-rates:create`) o pídala al responsable de tasas; mientras tanto cobre en **Bs** (cap. 13 §5.16, cap. 10 §5.9). |
+| No se encuentra la **auditoría** del cambio de monedas — la configuración de monedas deja **`POS_CURRENCY_CONFIG`** (`UPDATE` con `before`/`after`) y se consulta con **`audit-logs`** en **Administración → Acceso → Logs de auditoría**; los cambios de tasas están en la auditoría del módulo de tipos de cambio | Busque el evento `POS_CURRENCY_CONFIG` con `audit-logs`; asigne `audit-logs` si el usuario no lo tiene (cap. 13 §5.16). |
 | No se encuentra la **auditoría de delivery** (`POS_DELIVERY`, `POS_DELIVERY_CONFIG`) — se consulta con `audit-logs` en **Administración → Acceso → Logs de auditoría**; `POS_DELIVERY` registra el alta y cada transición (con `from`/`to`, repartidor, factura, motivo y `attempts`) y `POS_DELIVERY_CONFIG` el guardado de la configuración | Busque el evento por su tipo; la anulación de la factura prepago deja además la auditoría de la anulación (cap. 13 §5.15). |

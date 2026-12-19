@@ -22,7 +22,7 @@
 | Extractos bancarios | `bank-statements` | `view`, `create`, `edit`, `delete` |
 | Reconciliaciones | `bank-reconciliations` | `view`, `create`, `edit`, `delete` |
 | Monedas | `currencies` | `view`, `create`, `edit` |
-| Tipos de cambio | `exchange-rates` | `view`, `create`, `edit` |
+| Tipos de cambio | `exchange-rates` | `view`, `create`, `edit` (y `delete` para eliminar una tasa) |
 | POS (terminales y sesiones) | `pos` | `view`, `create`, `edit`, `delete` |
 
 > **Devolver abono** usa **`incoming-payments:create`** (también desde el POS). En el POS con
@@ -38,6 +38,14 @@
 - La tasa se guarda por **fecha**. Un documento usa la tasa de **su** fecha, no la de hoy (pagos,
   facturas, notas). Puede cargarse a mano, por **Asignación masiva** (rango de fechas) o **Importar
   serie**.
+- **Responsable de tasas:** la tasa del día la carga un usuario o rol del **área contable/tesorería**
+  con los permisos existentes **`exchange-rates:create`** (cargar) y **`exchange-rates:edit`**
+  (corregir), más **`exchange-rates:view`** (leer); **no hay permiso ni rol nuevo** por el cobro
+  multi-moneda. La **tasa del par/día** es la que usa el POS para cobrar en divisa (§5.9): una tasa
+  por par y día, sin tasa de compra/venta separadas.
+- **El POS y la tasa:** el POS **no se bloquea** porque falte la tasa del día: opera en **moneda
+  local** y valida la tasa **solo** para los pagos en **divisa** (según la política
+  `TODAY`/`LATEST`). El resto del ERP conserva su regla de tasa del día (§5.9).
 
 ![Tipos de cambio](img/10-tipos-cambio-lista.png)
 
@@ -260,7 +268,7 @@ permite **generar ajustes** si hace falta.
 > y descuentos»**, **1.4 «terminal, roles y reportes»** (con el que se **cierra la Fase 1**) y los
 > **Incrementos 2.1 «venta en espera»**, **2.2 «pedido y cotización desde el POS»**, **2.3
 > «propina en el cobro»**, **2.4 «impresión y cajón»**, **2.5 «lealtad, cupones y regalos»** y
-> **2.6 «delivery»**:
+> **2.6 «delivery»** y **2.7 «cobro en moneda extranjera y caja por moneda»**:
 > **terminal con almacén, serie de facturación y formato de impresión** (opcionales, con
 > precedencia), **movimientos de caja** (incluido el **Reembolso de abono** en el
 > arqueo), **arqueo ciego**, **Corte X / Cierre Z** con movimientos y **reimpresión sellada**,
@@ -298,11 +306,19 @@ permite **generar ajustes** si hace falta.
 > **informativa** y queda **fuera del arqueo**; la **anulación prepago** (no entregado o cancelar,
 > con supervisor) saca la factura del arqueo; el **reporte de delivery** es aparte y **no** es el
 > Reporte de caja (§5.8). **Imprimir y abrir el cajón no cambia importes, arqueo ni
-> asientos.** Quedan **fuera de esta edición (Fase 2 o límites
+> asientos.** El **cobro en moneda extranjera y la caja por moneda** (Incremento 2.7) ya están
+> **implementados**: el POS cobra en divisa (efectivo, no-efectivo o mixto) con **vuelto en Bs o en
+> la divisa**; la **factura y la contabilidad siguen en moneda local**; la caja se abre, se cuenta y
+> se cierra **por moneda** (`currencyBalances`, `expectedTotalBase` y `totalDifferenceBase`), los
+> **movimientos** pueden ser en divisa (asiento en Bs por su equivalente) y las **anulaciones/NC**
+> reembolsan en **moneda local** (la divisa permanece en caja). La **valorización al arqueo es
+> informativa** (tasa del día) y **no** hay revaluación de caja ni asiento automático por diferencia
+> (§5.9). Quedan **fuera de esta edición (Fase 2 o límites
 > declarados)**:
 > la devolución física de una **FRV** desde el POS (se registra en **Ventas → Devoluciones**), el
 > reembolso en **tarjeta**, la pantalla combinada de cambio/venta automática, y lo de **Fase 2**
-> que falta (offline, multi-moneda, QR bancario, e-facturación, verticales).
+> que falta (offline, QR bancario, e-facturación, verticales); de multi-moneda queda para **2.7-b**
+> la **facturación, CxC, revaluación y NC en moneda extranjera**.
 > **Zebra/ZPL no** está implementado: una Zebra que solo hable ZPL se imprime por el driver/PDF.
 > Ver [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
 
@@ -599,14 +615,17 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 > **Pendiente (no disponible aún; resto de Fase 2 o límites declarados):** la devolución física de
 > una **FRV** desde el POS (se registra en **Ventas → Devoluciones**), el **reembolso en tarjeta**
 > desde el POS, la **pantalla combinada de cambio/venta automática** (el cambio es asistido) y lo
-> previsto para **Fase 2** que falta (offline, multi-moneda, QR bancario,
-> e-facturación, verticales). La **impresión ESC/POS y el cajón** (2.4) ya están implementados
+> previsto para **Fase 2** que falta (offline, QR bancario,
+> e-facturación, verticales); de **multi-moneda** queda **2.7-b** (facturación, CxC, revaluación y
+> NC en moneda extranjera). La **impresión ESC/POS y el cajón** (2.4) ya están implementados
 > (§5.6); **Zebra/ZPL no** (por driver/PDF). Con el **Incremento 1.4** la **Fase 1** queda **cerrada**;
 > la **venta en espera** (2.1) ya está implementada y **no afecta la caja** (§5.3), y el **pedido y
 > la cotización del POS** (2.2) tampoco mueven la caja: el cobro es al convertirlos a venta (§5.4);
 > la **lealtad, los cupones y los regalos** (2.5) **no son caja** (§5.7); y el **delivery** (2.6)
 > se cobra en **prepago** en la sesión de creación y en **contra entrega** al entregar en la sesión
-> abierta, con la propina al repartidor **fuera del arqueo** (§5.8).
+> abierta, con la propina al repartidor **fuera del arqueo** (§5.8). El **cobro en divisa y la caja
+> por moneda** (2.7) se rigen por §5.9: la divisa es **medio de cobro**, la factura y el asiento
+> siguen en Bs, y el arqueo suma un **esperado por moneda** con valorización informativa.
 > El detalle está en el [capítulo 13](13-pos.md) y en el plan.
 
 > **Límites declarados:** el reembolso **en efectivo** desde el POS exige **caja abierta** (si no,
@@ -946,6 +965,113 @@ repartidor queda fuera de la caja.
 
 ---
 
+### 5.9 Cobro en divisa y caja por moneda
+
+El **cobro multi-moneda** (Incremento 2.7 de Fase 2) permite que el POS cobre una venta en una
+**moneda distinta de la local** (p. ej. USD) con **vuelto en Bs o en la divisa**, y que la caja se
+abra, se cuente y se cierre **por moneda**. La **divisa es medio de cobro**: la **factura, los
+totales, el IVA/IT, la CxC, la lealtad, la propina, el delivery y la contabilidad siguen en moneda
+local/base**. El detalle operativo está en
+[cap. 13 §5.16](13-pos.md#516-cobro-en-moneda-extranjera-y-caja-por-moneda-incremento-27-de-fase-2),
+la parametrización y los ejemplos en la
+[guía de cobro multi-moneda](../guides/guia-multimoneda-pos.md) y la contabilidad en
+[`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §22.
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Quién carga la tasa del día? | El **responsable de tasas** (usuario/rol del área contable) con **`exchange-rates:create`/`edit`** y **`exchange-rates:view`**, en **Tesorería → Tipos de cambio** (`/exchange-rates`). **No hay permiso ni rol nuevos**; la tasa es del módulo `ExchangeRate` del ERP y el POS **la lee** (no la inventa). En **Monedas y tasas** (`/pos-currency`) se ve y se puede cargar si el usuario tiene el permiso (`canManageRates`); sin permiso queda en solo lectura. **Una tasa por par y día** (`divisa → local`), con la fecha del día del tenant |
+| ¿La factura se emite en divisa? | **No** (2.7). La `SaleInvoice` sigue en **moneda local** (`currency = local`, `exchangeRate = 1`); precios, descuentos, lealtad, IVA/IT y contabilidad en Bs. La divisa solo es **medio de cobro**; la facturación/CxC/revaluación/NC en divisa queda para **2.7-b** |
+| ¿Qué pasa si falta la tasa del día? | El **POS sigue operativo en moneda local** (el guard de tasa no bloquea las rutas del POS y los controllers mantienen `@SkipExchangeRate`); los **pagos en divisa** se bloquean según `ratePolicy`: `TODAY` exige la tasa de hoy; `LATEST` usa la última `≤` hoy; `MISSING` nunca. El POS muestra el aviso `Tasa del día pendiente para USD: solo se cobra en moneda local.` y el backend responde con el literal de tasa faltante: `No existe el tipo de cambio del día entre BOB y USD. Regístrelo en Configuración > Tipos de Cambio antes de realizar operaciones.` (`TODAY`) o `No hay tipo de cambio registrado entre BOB y USD. Regístrelo en Configuración > Tipos de Cambio antes de realizar operaciones.` (`LATEST`) (§6) |
+| ¿Cómo entra el cobro a la caja? | Cada pago no-crédito/no-abono se registra como **`IncomingPayment` en base Bs** por su **equivalente** (`baseAmount`, `currency = local`, `exchangeRate = 1`) con su asiento **Dr Caja/Banco / Cr CxC**; el **detalle en divisa** (`PosPayment`: moneda, importe, tasa congelada, recibido y vuelto) es de tesorería/POS, **no** un asiento en divisa. El **efectivo en divisa** que queda en caja: **todo lo recibido** si el vuelto es en Bs (`LOCAL`), o lo **aplicado** si el vuelto es en la divisa (`PAYMENT`) |
+| ¿Cómo se calcula el **esperado por moneda**? | **Local (Bs)** = apertura local + `+cashReceived` de efectivo local − `−changeAmount` de vuelto en local − `−amount` de filas `isRefund` `CASH` de las filas `PosPayment` del turno (sin filtrar por estado de factura) + **fallback legacy** (`IncomingPaymentLine` `CASH` de cobros `POSTED` de facturas activas **sin** `PosPayment`) + propinas en efectivo + neto de movimientos locales. **Divisa X** = apertura X + `+cashReceived` de efectivo en X − `−changeAmount` cuando `changeCurrency = X` − `−amount` de filas `isRefund` (que son locales: no restan a X) + neto de `PosCashMovement` `POSTED` con `currency = X`. La sesión publica `currencyBalances` (local + divisas) y `expectedTotalBase` |
+| ¿Cómo se **cuenta y cierra**? | El cierre (`PATCH /pos-sessions/:id/close`) recibe `closingBalance` (contado local) y `foreignClosingBalances` (contado por divisa; si falta una con actividad se toma **0** y la diferencia se calcula; el POS envía todas). `PosSession.difference` = `contado local − esperado local`; cada fila de divisa se guarda en **`PosSessionCurrency`** con `closingBalance`, `expectedBalance` y `difference` en su moneda; `totalDifferenceBase` = `diferencia local + Σ diferencia divisa × tasa de valorización` (solo en `CLOSED`). En la pantalla se ven **«Saldos por moneda»** (con la columna **Diferencia** por moneda y **«Valor total esperado en Bs»**) y **«Diferencia total en Bs»** (esta última solo si el backend la publica). Validaciones: `La moneda USD está repetida en la apertura.` / `La moneda USD está repetida en el cierre.`, `La moneda local (BOB) no se informa en los saldos por moneda.`, `El importe del fondo en USD debe ser un número mayor o igual a 0 con máximo 2 decimales.` (apertura) e `El importe contado en USD debe ser un número mayor o igual a 0 con máximo 2 decimales.` (cierre). Con **arqueo ciego**, el cajero solo captura los contados y no ve esperados ni diferencias (local ni por moneda); el supervisor sí; el Z los publica |
+| ¿Cómo se **valoriza** la divisa al arqueo? | A la **tasa de valorización** = exacta de hoy si existe; si no, la última `≤` hoy; si no hay ninguna, `null`. El equivalente en Bs (`expectedBase`, `differenceBase`, `expectedTotalBase`, `totalDifferenceBase`) es **informativo** y **no se contabiliza**: no hay revaluación de caja ni asiento por variación de tasa. En el X/Z se publica el bloque **«Saldos por moneda»** con las **«Tasas aplicadas»** (`1 USD = 6.960000 BOB`) |
+| ¿Los **movimientos** pueden ser en divisa? | **Sí**: `POST /pos-sessions/:id/cash-movements` acepta `currency`; `amount` en esa moneda, tasa resuelta y congelada, `baseAmount = round(amount × tasa, 2)` persistido; el asiento va en **Bs** por `baseAmount` (mismo builder, `INCOMING_PAYMENT / CASH`, sin cuentas ni `EntryType` nuevos). El movimiento suma en **su** moneda en el esperado; el **esperado local solo suma movimientos locales**; `GET .../cash-movements` mantiene `totals` en Bs y solo locales. El `REFUND` de **Devolver abono** sigue en local |
+| ¿La **anulación / NC / devolución** reembolsa en divisa? | **No**: siempre en **moneda local** por el **importe base**. La **anulación total** revierte factura, `IncomingPayment`, stock/kardex, asiento y lealtad con los motores en Bs y crea, por cada `PosPayment` original, una fila **`isRefund = true` en local** (`amount = baseAmount = baseAmount original`); el **efectivo en divisa permanece en caja** y el valor total neto vuelve a la apertura. La **NC** sigue generando un **abono**; su reembolso en efectivo es el movimiento **`REFUND` local** de **Devolver abono** (`POST /incoming-payments/:id/refund` + `posSessionId`), que baja el esperado local y deja la divisa. Si no se reembolsa, queda saldo a favor. La anulación de una factura **legacy** (sin `PosPayment`) no crea fila de reembolso: su efectivo local deja de contar al anularse |
+| ¿Hay **asiento por la diferencia de caja**? | **No automático** (tampoco en Bs). El cierre publica `difference` local, la diferencia por divisa y `totalDifferenceBase`; si la empresa decide contabilizarla, es un **asiento manual**. El único asiento del cierre/arqueo es el de cada `PosCashMovement` (y su reversa) y el de los cobros/reembolsos por sus motores |
+| ¿**Delivery** y **propina** se cobran en divisa? | **No**: el delivery solo admite pagos en **moneda local** (**400**); la propina (2.3) se cobra en **Bs** con su forma de pago y no se convierte. Con pagos en divisa, la propina puede cobrarse en efectivo Bs aparte, como hoy |
+| ¿Quién puede qué? | **Ver** la configuración, las tasas y el arqueo: `pos:view` (el arqueo ciego y el Reporte de caja siguen con `pos:supervisor`); **configurar** monedas: `pos:edit`; **cobrar**, abrir/cerrar y mover caja: `pos:create` + terminal accesible + caja abierta; **cargar/editar tasas**: `exchange-rates:create`/`edit`; **auditar**: `audit-logs` (`POS_CURRENCY_CONFIG`). Sin permisos nuevos |
+| ¿Sin divisa, la caja cambia? | **No**: sin pagos, movimientos ni fondos/cierres en divisa, el POS, el arqueo, el X/Z, el reporte y su CSV/PDF salen **igual que en 2.6**; los campos nuevos de la API son aditivos. El bloque **«POR MONEDA»** del CSV/PDF y los bloques **«Saldos por moneda»** y **«Tasas aplicadas»** del X/Z aparecen solo si hay divisas |
+| ¿Las sesiones abiertas al migrar cuadran? | **Sí**: las ventas anteriores a 2.7 (sin `PosPayment`) se siguen contando por la consulta legacy de efectivo local; las nuevas por `PosPayment`; una sesión abierta al migrar suma ambas vías **sin doble conteo** (las nuevas ya no se cuentan por la vía legacy) |
+
+**Ejemplo (cobro).** Venta de **Bs 100,00** (IVA 13 % `BOLIVIA_SIN` incluido: neto 87,00 + IVA
+13,00); tasa **USD → BOB 6,96**; el cliente paga con **USD 20,00** y vuelto en Bs (`LOCAL`):
+`20,00 × 6,96 = 139,20`; base aplicada **100,00**; vuelto **39,20 Bs**; el cajón suma **USD 20,00**
+y resta **39,20 Bs** → esperado local **−39,20**, esperado USD **+20,00**, valor total **+100,00**.
+El `IncomingPayment` es de **100,00 Bs** (Dr Caja 100,00 / Cr CxC 100,00); el `PosPayment` guarda
+USD 20,00, tasa 6,96, base 100,00, vuelto 39,20 Bs.
+
+**Ejemplo (apertura, turno y cierre con tasa 7,00).** Apertura: **Bs 100,00 + USD 20,00**. Turno:
+venta de **140,00** con USD 20,00 exacto; venta de **100,00** con USD 20,00 y vuelto 40,00 Bs;
+venta de **70,00** con USD 15,00 (`PAYMENT`: aplicado USD 10,00, vuelto 5,00 USD); **Ingreso** de
+USD 10,00 (equivalente 70,00). Esperado: local **60,00** (`100,00 − 40,00`), USD **80,00**
+(`20 + 20 + 20 + 10 + 10`); ventas totales **310,00**; `expectedTotalBase` = `60,00 + 80,00 × 7,00 =`
+**620,00**. Contado: **Bs 58,00** y **USD 78,00** → diferencia local **−2,00**, diferencia USD
+**−2,00**; `totalDifferenceBase` = `−2,00 + (−2,00 × 7,00) =` **−16,00**. El detalle completo está
+en la [guía de cobro multi-moneda](../guides/guia-multimoneda-pos.md) §10.4.
+
+**Ejemplo (anulación).** Apertura **Bs 200,00**; venta de **Bs 100,00** con **USD 20,00** a 6,96 y
+vuelto 39,20 Bs → esperado local **160,80**, USD **20,00**. Anulación total con supervisor: se
+revierte la factura, el cobro, el stock, el asiento y la lealtad; se crea la fila `isRefund` local
+de **100,00**; el **efectivo en USD 20,00 permanece en caja** → esperado local `160,80 − 100,00 =`
+**60,80**, USD **20,00**; valor total `60,80 + 20,00 × 6,96 =` **200,00** = la apertura (valor
+neto **0**). El cliente recibe en Bs el reembolso (100,00) más el vuelto que ya tenía (39,20).
+
+**Cobros y arqueo: lo que no cambia.** Las fórmulas de **ventas totales**, **propinas**
+(`tipsTotal`/`cashTips`), **desglose por método** en Bs, **arqueo ciego**, **Corte X/Z**,
+**Reporte de caja** (`totals`, `byCashier`, `byMethod`, `byProduct`, `movements`, `sessions`) y
+sus permisos siguen con el mismo significado en Bs; el reporte agrega `byCurrency` y el bloque
+**«POR MONEDA»** en CSV/PDF solo si hay divisas. El **desglose por moneda** de la sesión
+(`paymentBreakdown`) y los campos nuevos de la API son **aditivos**. La caja **no** crea cuentas,
+`EntryType` ni mapeos nuevos: la divisa se asienta por su **equivalente en Bs**.
+
+`byCurrency` es el **arqueo de todas las sesiones del rango** (no de una sola): `counted` y
+`difference` suman solo las `CLOSED` y son `null` si no hay ninguna `CLOSED` en esa moneda.
+**Tipos del JSON:** `rate` y `maxForeignCashBase` son **number** (`rate` es `null` sin tasa),
+`rateDate` es **`YYYY-MM-DD`**; los importes de `currencyBalances` son number y, en **arqueo ciego
+OPEN**, `expectedBalance`/`difference`/`expectedBase`/`differenceBase` son `null` en todas las filas,
+`expectedTotalBase`/`totalDifferenceBase` son `null` y `paymentBreakdown` es `[]` (se conservan
+`openingBalance` y `closingBalance: null`).
+
+**Factura anulada en el desglose (cambio de 2.7).** `paymentBreakdown` y `byMethod` conservan el
+**cobro original** (`isRefund: false`) **y** su **reembolso** (`isRefund: true`, importes negativos):
+neto **0** en caja y `expected`/`totals`/`cashSales` sin cambio; antes la factura `CANCELLED` se
+ocultaba. Tras anular una venta local en efectivo hay dos filas `CASH` `BOB` (p. ej. `113.00` y
+`−113.00`); la propina de la anulada sigue fuera (`tipsTotal`/`cashTips` 0). El orden es por método
+según el enum `PaymentMethod` (`CASH`, `BANK_TRANSFER`, `CHECK`, `QR`, `CARD`, `CREDIT_NOTE`) y,
+dentro del método, local primero, `currency` y `isRefund` al final.
+
+> **Regla de oro:** la **divisa entra y sale del cajón**, pero **la venta y la contabilidad viven
+> en moneda local**. El arqueo se cuadra **por moneda** (el conteo de USD no se compensa con Bs) y
+> la valorización en Bs es **informativa** (tasa del día). La anulación/NC **no** devuelve la
+> divisa: el cajón la conserva y entrega Bs. Sin tasa del día, el POS sigue cobrando en Bs.
+
+**Límites declarados (2.7).**
+
+- **Sin facturación en moneda extranjera (2.7-b):** la factura, la CxC, la revaluación y la NC en
+  divisa quedan fuera; la factura y la contabilidad siguen en moneda local/base.
+- **Sin crédito ni abono en divisa:** solo en moneda local (**400** `El crédito y el abono solo se
+  aceptan en la moneda local.`).
+- **Delivery y propina en moneda local:** el delivery rechaza pagos en divisa (**400** `El delivery
+  solo admite pagos en la moneda local.`); la propina se cobra en Bs.
+- **Sin reembolsos en divisa:** siempre en local por el importe base; el efectivo en divisa
+  permanece en caja.
+- **Sin revaluación de caja** (valorización informativa a la tasa del día) y **sin asiento
+  automático por diferencia de caja**.
+- **Sin cuentas, `EntryType`, mapeos ni migración contable nuevos**; **sin cambio de tasa por
+  compra/venta** (una tasa del par/día) y **sin conversión de precios/listas**.
+- **Sin QR dinámico** (2.8, pendiente de proveedor; el QR sigue con referencia y puede cobrarse en
+  divisa como no-efectivo) y **sin offline** (2.9).
+- **Tope solo para efectivo en divisa y por pago** (`maxForeignCashBase` en Bs equivalentes;
+  `0` = sin tope); el no-efectivo no está sujeto. El efectivo extranjero puede deshabilitarse
+  (`allowForeignCash = false`).
+- **Fallback legacy declarado:** ventas anteriores a 2.7 por la consulta actual de efectivo local;
+  nuevas por `PosPayment`; sin doble conteo en sesiones abiertas al migrar.
+- **El resumen de `/pos-currency`** depende de lo que publique el backend; si no hay agregado, la
+  página enlaza al **Reporte de caja** (que sí trae el desglose por moneda).
+
+---
+
 ## 6. Errores típicos y qué hacer
 
 | Mensaje / síntoma | Causa | Qué hacer |
@@ -1029,6 +1155,20 @@ repartidor queda fuera de la caja.
 | El reparto **prepago** se canceló o quedó **No entregado** y la factura salió del arqueo, pero el efectivo devuelto no está en la sesión abierta | La anulación revierte los cobros y saca la venta `CANCELLED` del arqueo; si la sesión de creación ya estaba cerrada, la anulación **no reabre** el arqueo cerrado y el efectivo devuelto se maneja como en cualquier anulación | Verifique la factura `CANCELLED` y el arqueo de la sesión de creación; si la sesión estaba cerrada, registre/explique la devolución según el procedimiento de anulación (cap. 13 §7.3) y avise al supervisor (§5.8) |
 | **403/401** al marcar **No entregado** o **Cancelar** un reparto **prepago** | Falta la **Autorización de supervisor** o el supervisor no tiene `pos:supervisor` + `sale-invoices:cancel`; si la anulación falla, el reparto **no** cambia de estado | Llame a un supervisor con `pos:supervisor` + `sale-invoices:cancel` (o admin `*:*`) y reintente; lea el mensaje del motor de anulación (§5.8) |
 | No aparece el **Reporte de caja** para el cajero o no se ve el **reporte de delivery** | El Reporte de caja sigue siendo de `pos:supervisor`; el **reporte de delivery** usa `pos:view` (`GET /pos/delivery/report`) y **no** es el Reporte de caja ni un permiso nuevo | Use un `POS_SUPERVISOR`/admin para el Reporte de caja y el **Resumen** de **Delivery** con `pos:view` para el reparto (§5.8) |
+| La venta en divisa no se puede cobrar: **400** `No existe el tipo de cambio del día entre BOB y USD. Regístrelo en Configuración > Tipos de Cambio antes de realizar operaciones.` (o el literal de `LATEST`: `No hay tipo de cambio registrado entre BOB y USD…`) | No hay tasa para `USD → BOB` según la política del POS (`TODAY` exige hoy; `LATEST` la última `≤` hoy) | Cargue la tasa en **Tesorería → Tipos de cambio** (o pida al responsable de tasas, `exchange-rates:create`); mientras tanto cobre en **moneda local** (§5.9) |
+| El POS avisa `Tasa del día pendiente para USD: solo se cobra en moneda local.` | Falta la tasa del día de una moneda habilitada; no es un permiso ni un error del POS | Cargue la tasa del día o cobre en Bs; la moneda local sigue operando (§5.9) |
+| **400** `El pago en efectivo en USD supera el tope permitido (Bs 100.00).` | `maxForeignCashBase` (en Bs equivalentes) y el efectivo recibido valorado en Bs lo supera | Reduzca el efectivo en divisa, complete con otro medio o revise el tope en **Monedas y tasas → Configuración** (§5.9) |
+| **400** `La configuración no permite pagos mixtos en distintas monedas.` | `allowMixedPayments = false` y la venta mezcla monedas | Use una sola moneda en los pagos o pida habilitar **Pagos mixtos** (§5.9) |
+| **400** `El crédito y el abono solo se aceptan en la moneda local.` | Se intentó vender a crédito o aplicar abono con una divisa | Cobre el crédito/abono en **Bs**; la venta a crédito sigue en moneda local (§5.9) |
+| **400** `La moneda USD no está habilitada para cobrar en el POS.` / `La moneda XXX no existe o no está activa.` | La moneda no está en el subconjunto de la configuración, no existe o está inactiva | Habilite la moneda en **Monedas y tasas → Configuración** o use una moneda activa (§5.9) |
+| El **efectivo esperado local** bajó por una venta en divisa | Es el comportamiento esperado con vuelto en Bs (`LOCAL`): entró la divisa y salió el vuelto en Bs | Revise el vuelto y el conteo de Bs; con vuelto en la divisa (`PAYMENT`) el esperado local no baja (§5.9) |
+| El **efectivo esperado en USD** no coincide con lo recibido | Con `PAYMENT` se descontó el vuelto en USD (queda lo aplicado); con `LOCAL` queda todo lo recibido en USD | Revise `changeCurrency`/`changeAmount` de cada pago y el desglose por moneda (§5.9) |
+| La **diferencia total en Bs** no coincide con la suma de las diferencias | Se valoriza a la tasa del día (informativa): `diferencia local + Σ diferencia divisa × tasa`; la tasa de cada pago puede ser distinta de la de cierre | Revise la tasa de valorización del cierre; la diferencia local y la de cada divisa son las que comparan contra el conteo (§5.9) |
+| El cierre pide contado de una divisa con actividad o **400** `La moneda USD está repetida en el cierre.` / `La moneda local (BOB) no se informa en los saldos por moneda.` | La divisa tiene fondo o actividad; o se repitió una moneda / se incluyó la local en la lista | Escriba el contado por divisa (0 si no hay); no incluya la local en `foreignClosingBalances`; una fila por moneda (§5.9) |
+| Una **anulación** o **NC** de una venta en divisa deja el esperado en USD distinto de cero | Es el comportamiento esperado: la divisa **permanece** en caja y el reembolso es en **local** (fila `isRefund` en la anulación total; movimiento `REFUND` local en el reembolso del abono de la NC) | Verifique la fila `isRefund`/el movimiento `REFUND` y el esperado de la divisa; el valor total neto debe volver al de la apertura (§5.9) |
+| La **diferencia de caja** no aparece en la contabilidad | No hay asiento automático por diferencia de caja (tampoco en Bs); el cierre solo publica `difference` local, la diferencia por divisa y `totalDifferenceBase` | Si la empresa quiere contabilizarla, registre un **asiento manual**; el control del turno es el arqueo por moneda y su PDF (§5.9) |
+| El **Reporte de caja** no muestra las divisas | El bloque **«POR MONEDA»** (CSV/PDF) y `byCurrency` aparecen **solo si hay divisas** en el rango; sin divisa el reporte es idéntico a 2.6 | Verifique que la sesión tenga pagos/movimientos/fondos en divisa; revise `byCurrency` o el PDF (§5.9) |
+| Una **sesión anterior a 2.7** no cuadra con la nueva fórmula | Es el **fallback** declarado: ventas viejas por `IncomingPaymentLine` `CASH` de facturas activas; nuevas por `PosPayment`; una sesión que mezcla suma ambas sin doble conteo | Revise el conteo y los movimientos; no cambie la fórmula ni registre un movimiento de ajuste sin explicación (§5.9) |
 
 ---
 
@@ -1052,7 +1192,11 @@ repartidor queda fuera de la caja.
     suma; la de tarjeta/transferencia/QR no) y que **Ventas totales** no la incluya; el
     **CSV/PDF/API** del reporte de caja publica `totals.tips` y la propina en **Por método**
     (§5.5). En pantalla no hay fila/columna «Propinas» aparte: el **Efectivo**, el **Esperado** y
-    el **Monto** por método ya la incluyen.
+    el **Monto** por método ya la incluyen. Si la empresa usa **cobro en divisa**, verifique en el
+    detalle/X/Z el **esperado por moneda**, el **contado por divisa**, la **diferencia por moneda**
+    y su equivalente en Bs (`totalDifferenceBase`): el conteo de USD no se compensa con Bs y la
+    valorización es informativa (tasa del día). Revise que las **anulaciones/NC** de ventas en
+    divisa hayan dejado el reembolso en **local** y la divisa en caja (§5.9).
 6. **Impresión y cajón:** verifique que el ticket y el Z salieron por el transporte configurado
    (agente ESC/POS o PDF/driver) y que, si hubo fallo, quedó el PDF equivalente y el aviso; el
    formato (rollo/carta/media carta) no cambia importes ni sello. Si la empresa usa cajón,
@@ -1071,7 +1215,10 @@ repartidor queda fuera de la caja.
    factura `CANCELLED` sale del arqueo y los cobros se revirtieron; el **reporte de delivery**
    (totales, por repartidor y por zona) se revisa aparte del Reporte de caja y **no** hay
    `corte X/Z` de delivery (§5.8).
-7. **Diferencia de cambio**: revaluación de fin de período ejecutada y revisada (si aplica).
+7. **Diferencia de cambio**: revaluación de fin de período ejecutada y revisada (si aplica). La
+   **valorización de la caja en divisa** al arqueo es **informativa** y no entra en la revaluación
+   de fin de período (no se contabiliza revaluación de caja); la **diferencia de caja** (local o
+   por moneda) tampoco tiene asiento automático (§5.9).
 8. Saldos de bancos y caja contra el **Balance de comprobación** (cap. 11).
 
 ---

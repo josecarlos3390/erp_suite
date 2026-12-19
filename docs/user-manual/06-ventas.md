@@ -420,6 +420,36 @@ La FRV registra la parte financiera y fiscal **sin mover stock**. Se usa como **
 > contable en [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §21 y de caja en
 > [cap. 10 §5.8](10-tesoreria.md#58-delivery-cobro-contra-entrega-prepago-y-arqueo).
 
+> **Cobro del POS en moneda extranjera (Incremento 2.7).** La **factura sigue en moneda local**:
+> una venta del POS cobrada en **dólares** (u otra divisa) es una **FVE/FRV normal en Bs**, con su
+> **total, IVA/IT, CxC, lealtad y asiento en moneda local** (`SaleInvoice.currency = local`,
+> `exchangeRate = 1`); la divisa es **medio de cobro**, no una segunda facturación. El **cobro** se
+> registra como un `IncomingPayment` en **base Bs** por el **equivalente** del pago (con su asiento
+> Dr Caja/Banco / Cr CxC), y el **detalle en divisa** (moneda, importe, tasa congelada, recibido y
+> vuelto) vive en el **`PosPayment`** del POS; el **vuelto** puede ser en **Bs** (`LOCAL`, default)
+> o en la **misma divisa** (`PAYMENT`). **No cambia** la factura, el precio, el catálogo ni el
+> impuesto: solo cambia **cómo se paga**.
+>
+> - **Facturación en divisa: no en 2.7.** Emitir la factura en USD, la CxC en divisa, la
+>   revaluación de CxC y la NC en divisa quedan para **2.7-b**; en 2.7 la factura es siempre en
+>   **moneda local**. El cobro en divisa **no** crea una cuenta ni un `EntryType` nuevos.
+> - **Crédito y abono en divisa: no.** El crédito (fiado) y el abono del cliente se aceptan solo en
+>   **moneda local** (**400** `El crédito y el abono solo se aceptan en la moneda local.`); el saldo
+>   de la factura a crédito sigue en **Bs**.
+> - **Anulación y NC: en moneda local.** La **anulación total** revierte la factura, el cobro base,
+>   el stock/kardex, el asiento y la lealtad en **Bs** y registra filas de **reembolso en local**
+>   (`isRefund`); el **efectivo en divisa permanece en caja**. La **NC parcial/total** sigue su
+>   motor normal (acredita venta/IVA/CxC y genera un **abono**); el reembolso en efectivo del abono
+>   es el movimiento **`REFUND` local** de **Devolver abono**. **Nunca** se reembolsa en divisa.
+> - **Delivery y propina: en moneda local.** El delivery solo admite pagos en **Bs** (**400** `El
+>   delivery solo admite pagos en la moneda local.`); la propina se cobra en Bs con su forma de pago.
+> - **Mostrador intacto:** sin pagos en divisa, la factura, el ticket y el PDF se emiten **igual que
+>   antes**; los campos nuevos de los pagos son aditivos.
+>
+> Detalle operativo en [cap. 13 §5.16](13-pos.md#516-cobro-en-moneda-extranjera-y-caja-por-moneda-incremento-27-de-fase-2),
+> contable en [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §22 y de caja en
+> [cap. 10 §5.9](10-tesoreria.md#59-cobro-en-divisa-y-caja-por-moneda).
+
 En la cabecera encontrará **Cliente, Sucursal, Almacén, Fecha, F. Contab., Moneda, Tipo de cambio,
 Condiciones de pago, Vencimiento**, los datos de contacto/envío y el interruptor **Venta de
 exportación** (tasa cero). La factura manual sin origen muestra un aviso y exige confirmar el modo
@@ -642,6 +672,17 @@ El diálogo muestra el motivo y las reglas:
   reparto **no** es una NC (no se emite NC desde el reparto); la factura de un reparto **entregado**
   se corrige por esta misma vía o por NC según el plazo, como cualquier factura. Detalle en
   [cap. 13 §5.15](13-pos.md#515-delivery-incremento-26-de-fase-2).
+- **Cobro en moneda extranjera (Incremento 2.7):** la anulación de una factura cobrada en divisa
+  revierte la factura, el **cobro base en Bs**, el stock/kardex, el asiento y la lealtad con los
+  motores existentes, y registra por cada pago original una fila de **reembolso en moneda local**
+  (`isRefund`, por el importe base); el **efectivo en divisa permanece en caja** (no se revierte
+  como si no hubiera entrado). La **NC parcial/total** sigue en **moneda local**: acredita
+  venta/IVA/CxC y genera un **abono**; su reembolso en efectivo es el movimiento **`REFUND` local**
+  de **Devolver abono**, nunca en divisa. La factura **legacy** (sin filas `PosPayment`) no crea
+  fila de reembolso: su efectivo local deja de contar al quedar `CANCELLED`. Detalle en
+  [cap. 13 §5.16](13-pos.md#516-cobro-en-moneda-extranjera-y-caja-por-moneda-incremento-27-de-fase-2),
+  [cap. 10 §5.9](10-tesoreria.md#59-cobro-en-divisa-y-caja-por-moneda) y
+  [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §22.
 
 Las anulaciones quedan visibles en **Ventas → Facturas de Venta → Cancelaciones** (documento
 **ANV-1**, con la factura que anula, cliente, fecha e importe).
@@ -716,6 +757,12 @@ Cuando el saldo llega a cero, la factura pasa a **Cerrada**.
 | No aparece un **pedido** o una **entrega** del reparto de delivery en Ventas | Es el comportamiento esperado: el reparto **vive en el POS** y **no genera `SalesOrder` ni `DeliveryOrder`** del ERP; su factura es la venta POS normal y sí aparece en **Facturas de Venta** | Busque la factura en **Facturas de Venta** y el reparto en **Delivery → Repartos** (o en **«Repartos»** del POS); el **Comprobante de entrega** no reemplaza la factura (cap. 13 §5.15) |
 | La factura **prepago** de un reparto no se puede anular desde **Ventas → Facturas** o la anulación del reparto falló | El reparto prepago se anula **desde el reparto** (No entregado / Cancelar) con el flujo de anulación del POS y supervisor; si la anulación falla (plazo, período, etc.), el reparto **no** cambia de estado | Anule desde el reparto con supervisor (`pos:supervisor` + `sale-invoices:cancel`) y lea el mensaje del motor; si la factura está fuera del plazo, corresponde la vía normal (§10) |
 | El reparto **COD** no generó factura al crearlo | Es el comportamiento esperado: en **contra entrega** la factura (y su stock, asiento y cobro) se genera **al entregar**; al crear solo hay una **estimación** | Entregue el reparto en **«Entregar reparto»**; recién entonces nace la factura; el stock se descuenta en la entrega (no hay reserva en COD) |
+| La factura del POS cobrada en **dólares** sale en **Bs** y el total no cambia | Es el comportamiento esperado (2.7): la divisa es **medio de cobro**; la factura, el IVA/IT, la CxC y la contabilidad siguen en **moneda local** (`currency = local`, `exchangeRate = 1`) | Use la factura en Bs; el detalle del pago en divisa (moneda, tasa, vuelto) está en el post-venta, el ticket y el PDF (cap. 13 §5.16) |
+| Se pidió una **factura en moneda extranjera** o una **NC en divisa** | Límite declarado de 2.7: la **facturación, CxC, revaluación y NC en divisa** quedan para **2.7-b**; el POS solo cobra en divisa como medio de pago | Emita la factura en **moneda local** y cobre en divisa; la factura en USD no está disponible en 2.7 (cap. 13 §5.16) |
+| **400** `El crédito y el abono solo se aceptan en la moneda local.` en una venta cobrada en divisa | Se intentó vender a crédito (fiado) o aplicar un abono con una moneda distinta de la local | Cobre el crédito/abono en **Bs**; la venta a crédito sigue en moneda local (cap. 13 §5.16) |
+| **400** `El delivery solo admite pagos en la moneda local.` | Se envió un pago en divisa en un reparto de delivery | Cobre el delivery en **Bs**; el delivery no admite divisa en 2.7 (cap. 13 §5.15 y §5.16) |
+| Al anular una factura cobrada en divisa, el **efectivo en USD** sigue en caja y el reembolso es en **Bs** | Es el comportamiento esperado: la anulación revierte la factura y el cobro base en Bs y registra el reembolso en **local** (`isRefund`); el cajón conserva la divisa y entrega Bs (valor total neto 0) | Verifique el esperado por moneda y el valor total; el reembolso en divisa no existe (cap. 13 §5.16, cap. 10 §5.9) |
+| La **NC** de una factura cobrada en divisa no devuelve dólares | Es el comportamiento esperado: la NC sigue en **moneda local** y genera un **abono**; el reembolso en efectivo es el movimiento `REFUND` local de **Devolver abono** | Reembolse el abono en **Caja (efectivo)** con caja abierta (o déjelo como saldo a favor); nunca en divisa (cap. 13 §5.16) |
 
 ---
 
@@ -768,6 +815,18 @@ sesión y documentos (capítulos 13 y 10).
   total, política de pago, propina al repartidor (solo si `> 0`) y nota de firma/recibido, y
   referencia la factura cuando existe; **no reemplaza la factura** ni genera asiento, stock o caja
   ([cap. 13 §5.15](13-pos.md#515-delivery-incremento-26-de-fase-2)).
+- **Cobro en moneda extranjera (Incremento 2.7):** si la factura del POS se cobró en divisa, el
+  **ticket ESC/POS** y el **PDF** muestran en **Pagos** cada pago en su moneda con la **tasa** y el
+  **equivalente**, y el **vuelto** en Bs o en la divisa (importes con **2 decimales y punto** en el
+  ticket/PDF). En el **ticket ESC/POS** el `×` se translitera a **`x`**: `Efectivo USD 20.00 x
+  6.960000` … `= 139.20`; `Vuelto: 39.20 Bs` (o `Vuelto: 5.00 USD (Bs 34.80)`). En el **PDF** se
+  conserva `×` en la tabla **Pagos** (`Efectivo | 20.00 USD | × 6.960000 | = 139.20`). El **TOTAL**
+  sigue en **Bs** (`TOTAL: 100.00`). En la **pantalla** del POS
+  se ve con coma decimal (`Efectivo USD 20,00 × 6,960000 = Bs 139,20`; `Vuelto: Bs 39,20`). Sin
+  pagos en divisa, el ticket y el PDF son **idénticos** a 2.6. El **post-venta** (`GET
+  /pos/invoices/:id/post-sale`) y `GET /sale-invoices/:id` (solo facturas POS) publican `payments[]`
+  con moneda, tasa, base, recibido y vuelto
+  ([cap. 13 §5.16](13-pos.md#516-cobro-en-moneda-extranjera-y-caja-por-moneda-incremento-27-de-fase-2)).
 
 ---
 

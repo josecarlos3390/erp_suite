@@ -7,7 +7,8 @@
 > QR»**, **1.3-b «cliente y descuentos»** y **1.4 «terminal, roles y reportes»** (que **cierra la
 > Fase 1**) del POS genérico estándar, y los **Incrementos 2.1 «venta en espera»** y **2.2
 > «pedido y cotización desde el POS»**, **2.3 «propina en el cobro»** y **2.4 «impresión y
-> cajón»**, **2.5 «lealtad, cupones y regalos»** y **2.6 «delivery»** de Fase 2:
+> cajón»**, **2.5 «lealtad, cupones y regalos»**, **2.6 «delivery»** y **2.7 «cobro en moneda
+> extranjera y caja por moneda»** de Fase 2:
 > **movimientos de caja** (incluido el **Reembolso de abono**
 > en el arqueo), **arqueo ciego**, **Corte X / Cierre Z** con reimpresión sellada, **Reporte de
 > caja** para supervisores (con filtros de **sucursal**, **estado de sesión** y **producto**),
@@ -32,15 +33,20 @@
 > junto a Vender/Pedido/Cotización, visible solo si administración habilitó el programa: datos de
 > entrega, zona y tarifa, envío gratis desde, pedido mínimo, artículo de servicio de envío,
 > repartidor y hora prometida; **contra entrega** se cobra al entregar y **prepago** al crear; la
-> **anulación de la factura prepago** pide supervisor; **comprobante** y reporte; §4.12):
-> facturación** y **formato de impresión**; para el cajero son **transparentes**: el POS usa lo
+> **anulación de la factura prepago** pide supervisor; **comprobante** y reporte; §4.12), **cobrar
+> en dólares/divisa y dar vuelto** (selector de moneda, vuelto en Bs o en la divisa, pagos mixtos
+> y tope de efectivo extranjero; §4.13) y **abrir, contar y cerrar la caja por moneda**,
+> **registrar movimientos en divisa** y **devolver en Bs** (el cajón conserva la divisa; §4.13); la
+> **terminal con almacén, serie de facturación** y **formato de impresión**; para el cajero son
+> **transparentes**: el POS usa lo
 > que administración definió (§1 y §13). **Antes de la Fase 2** se agregaron dos habilitadores: la
 > **Cuenta de Caja** visible en el modal de movimiento (mapeo `INCOMING_PAYMENT / CASH`; el POS no
 > tiene plan de cuentas propio) y la regla de que **toda excepción la autoriza un supervisor**
 > (`pos:supervisor` + el permiso específico). Lo que aún no está: devolución física de una **FRV**
 > desde el POS (se registra en **Ventas → Devoluciones**), reembolso en **tarjeta**, pantalla
 > combinada de cambio/venta automática, integración bancaria del QR y lo previsto para **Fase 2**
-> que falta (offline, multi-moneda, QR bancario, e-facturación, verticales). La **lealtad,
+> que falta (offline, QR bancario, e-facturación, verticales); de multi-moneda queda **2.7-b**
+> (facturación, CxC, revaluación y NC en moneda extranjera). La **lealtad,
 > cupones y regalos** ya están disponibles con el programa **activado y parametrizado** por
 > administración en **Lealtad y promociones** (si el programa está apagado, el POS se ve igual que
 > antes; §4.11). La
@@ -57,7 +63,7 @@
 
 ## 1. Antes de abrir
 
-Compruebe estas ocho cosas:
+Compruebe estas nueve cosas:
 
 1. **Su usuario tiene rol `CAJERO`** (o el rol que le haya asignado el administrador). El rol
    `CAJERO` incluye `accounts:view`, necesario para elegir la **cuenta de contrapartida** de un
@@ -70,7 +76,9 @@ Compruebe estas ocho cosas:
    ambos casos el almacén debe ser de la sucursal de la terminal. Si no, avise al
    administrador: no podrá vender.
 4. **La tasa del día está cargada** (si la empresa usa dólares u otra moneda). Si falta, el POS
-   avisa y ofrece ir a **Tipos de Cambio**.
+   avisa y ofrece ir a **Tipos de Cambio**. Con el **cobro multi-moneda** activo, el POS **no se
+   bloquea** por la tasa: sigue cobrando en **Bs** y solo bloquea los pagos en la divisa sin tasa
+   (§4.13).
 5. **No hay otra caja abierta en la misma terminal.** Si la hay, use esa sesión o pida que la
    cierren. Recuerde que **aparcar una venta en espera también exige caja abierta** (§7).
 6. **Si su empresa usa contabilidad:** para un movimiento de caja necesitará la **cuenta de
@@ -91,6 +99,12 @@ Compruebe estas ocho cosas:
    una zona, el artículo de envío o el mínimo, avise a administración (§4.12). Recuerde que
    **crear, despachar, entregar, marcar no entregado y cancelar exigen caja abierta** en la
    terminal.
+9. **Si su empresa usa cobro en moneda extranjera**, el POS muestra un **selector de moneda** en
+   cada fila de pago y avisa **`Tasa del día pendiente para USD: solo se cobra en moneda local.`**
+   si falta la tasa de una divisa habilitada. Usted **no configura** monedas ni carga tasas: eso es
+   de administración (**Monedas y tasas**, `/pos-currency`) y del **responsable de tasas**
+   (**Tesorería → Tipos de cambio**). Si va a recibir efectivo en divisa o dar vuelto en la misma
+   divisa, cargue el **fondo en divisas** al abrir la caja (§4.13).
 
 ---
 
@@ -100,13 +114,15 @@ Compruebe estas ocho cosas:
 2. Elija su **terminal** arriba.
 3. Si dice **Caja cerrada**, pulse **Abrir caja**.
 4. Escriba el **saldo inicial en efectivo** (el fondo con el que empieza el turno) y pulse
-   **Abrir**.
+   **Abrir**. Si va a operar con **efectivo en divisa**, complete también **«Fondo en divisas
+   (opcional)»** con **«Agregar divisa»** (una fila por divisa; §4.13).
 5. Debe quedar **Caja abierta**. Si dice que la terminal ya tiene una sesión abierta, no abra otra:
    use la que está abierta.
 
 Con la caja abierta ya puede **vender** (§3), **guardar un pedido o una cotización** (§6),
 **aparcar ventas en espera** (§7), **crear y operar repartos de delivery** (§4.12), **registrar
-movimientos de caja** (§10) y sacar un **Corte X** (§11).
+movimientos de caja** (§10), **cobrar en divisa y operar la caja por moneda** (§4.13) y sacar un
+**Corte X** (§11).
 
 ---
 
@@ -174,6 +190,14 @@ permitido), **Abono del cliente** (si el cliente tiene abonos con saldo) y **Cr�
 - **Efectivo:** escriba el **Monto** que cubre la venta y, si el cliente entregó más, escriba lo
   que entregó en **Recibido**. La pantalla muestra el **Cambio**; el monto que se imputa a la
   venta es el **Monto**, no lo recibido.
+- **Moneda extranjera (si el cobro multi-moneda está activo):** cada fila de pago tiene un
+  **selector `Moneda`**. Con **USD** y **Efectivo**, según la política de vuelto: vuelto en **Bs**
+  (`LOCAL`, lo habitual) → escriba **`Recibido (USD)`** y el POS muestra la tasa, el equivalente,
+  lo aplicado y el **`Vuelto: Bs …`**; vuelto en **USD** (`PAYMENT`) → escriba **`Monto (USD)`** y
+  **`Recibido (USD)`**, y el POS muestra **`Vuelto: USD … (Bs …)`**. Con **Tarjeta,
+  Transferencia o QR** en USD, escriba **`Monto (USD)`** y el **`Equivalente: Bs …`**; no hay
+  vuelto. Los totales **Total / Pagado / Restante** siguen en **Bs** y se muestra **Pagado por
+  moneda**. Detalle, ejemplos y tope en **§4.13**.
 - **Tarjeta o transferencia:** escriba el **Monto** y la **Referencia** (número de voucher o de
   transferencia; opcional).
 - **Abono del cliente:** si el cliente tiene un anticipo con saldo, aparece **Abono del cliente**;
@@ -961,6 +985,214 @@ errores muestran el literal del backend.
 
 ---
 
+### 4.13 Cobrar en dólares/divisa, caja por moneda y devolución en Bs
+
+Si su empresa **activó el cobro multi-moneda** (lo hace administración en **Ventas → Punto de
+venta → Monedas y tasas**, `/pos-currency`), el checkout muestra un **selector `Moneda`** en cada
+fila de pago y el POS puede cobrar en **dólares** (u otra divisa) además de bolivianos. Usted **no
+configura** monedas ni carga tasas: la **tasa del día** la carga el **responsable de tasas** (área
+contable, con `exchange-rates:create`/`edit`) en **Tesorería → Tipos de cambio**. Si el programa
+está **apagado**, el POS se ve y funciona **igual que siempre**: solo moneda local.
+
+> **Regla de oro:** la **divisa es un medio de cobro**; la **factura, el total, el IVA, la propina,
+> el delivery y la contabilidad siguen en bolivianos**. Cobrar en USD una venta de Bs 100,00 **no**
+> cambia el total ni el IVA: cambia cómo lo paga el cliente. La **anulación/NC** se reembolsa en
+> **Bs**; el cajón conserva la divisa.
+
+**Antes de cobrar en divisa:**
+1. Verifique que su **caja esté abierta** (§2) y, si va a dar vuelto en la misma divisa, que el
+   **fondo en divisas** esté cargado.
+2. Si el POS muestra el aviso **`Tasa del día pendiente para USD: solo se cobra en moneda local.`**,
+   esa divisa **no** se puede cobrar todavía: cobre en **Bs** o pida al responsable de tasas que la
+   cargue. La moneda local funciona siempre.
+3. En la fila de pago, el **selector `Moneda`** ofrece `BOB — Boliviano (moneda local)` y las
+   divisas con tasa usable (p. ej. `USD — Dólar estadounidense — tasa 6,960000`). Una divisa **sin
+   tasa usable** o con el efectivo extranjero deshabilitado aparece **deshabilitada** con el motivo.
+
+**A) Cobrar en efectivo USD con vuelto en Bs (lo habitual; `LOCAL`)**
+
+1. Arme el carrito y pulse **Cobrar**.
+2. En la fila de pago elija método **Efectivo** y **Moneda `USD`**.
+3. Escriba lo que el cliente le entrega en **`Recibido (USD)`** (p. ej. **20,00**).
+4. El POS muestra: **`Tasa: 6,960000`** · **`Recibido: $ 20,00 = Bs 139,20`** · **`Aplicado a la
+   venta: Bs 100,00`** · **`Vuelto: Bs 39,20`**.
+5. Revise **Total / Pagado / Restante (Bs)**: **Restante = 0,00**.
+6. Pulse **Completar Venta**, entregue **39,20 Bs** de vuelto y guarde el ticket. En la pantalla de
+   éxito, **Pagos** muestra `Efectivo: Bs 100,00`; `Efectivo USD 20,00 × 6,960000 = Bs 139,20`;
+   `Vuelto: Bs 39,20`. El **ticket ESC/POS** imprime con punto y translitera el `×` a `x`:
+   `Efectivo USD 20.00 x 6.960000` … `= 139.20`; `Vuelto: 39.20 Bs` (el **PDF** conserva `×`).
+   - El cajón suma **USD 20,00** y resta **39,20 Bs**; el esperado local baja **39,20** y el
+     esperado en USD sube **20,00**.
+
+**B) Cobrar en efectivo USD con vuelto en USD (`PAYMENT`)**
+
+Si administración configuró **«Vuelto en la moneda del pago (PAYMENT)»**:
+
+1. Elija **Efectivo** + **Moneda `USD`**.
+2. Escriba **`Monto (USD)`** (lo que cubre la venta; p. ej. **10,00**) y **`Recibido (USD)`** (lo
+   que entrega el cliente; p. ej. **15,00**).
+3. El POS muestra **`Tasa: 6,960000`**, **`Aplicado: $ 10,00 = Bs 69,60`** y **`Vuelto: USD 5,00
+   (Bs 34,80)`**.
+4. Entregue **USD 5,00** de vuelto. En el cajón quedan **USD 10,00** (lo aplicado); el esperado
+   local no cambia y el esperado en USD sube **10,00**.
+
+**C) Cobrar con tarjeta, transferencia o QR en USD (no-efectivo)**
+
+1. Elija el método (**Tarjeta**, **Transferencia** o **QR**) y **Moneda `USD`**.
+2. Escriba **`Monto (USD)`**; el POS muestra **`Tasa: 6,960000`** y **`Equivalente: Bs 69,60`**
+   (si está activo **Mostrar equivalente**).
+3. No hay vuelto ni movimiento de cajón; el cobro se asienta en **Bs** por el equivalente.
+4. En **QR**, siga escribiendo la **Referencia** (N° de operación); **puede cobrarse en QR en
+   USD** como no-efectivo, sin cambiar el flujo.
+
+**D) Pago mixto (Bs + divisa)**
+
+1. Agregue una fila en **Bs** y otra en **USD** (o dos divisas) si la empresa admite **pagos
+   mixtos**.
+2. En cada fila escriba su **Monto** en su moneda; en efectivo, lo **Recibido**. El POS reparte la
+   base y calcula el vuelto de cada efectivo.
+3. Ejemplo (tasa 6,96; venta de **Bs 100,00**): **efectivo USD 10,00** recibido (cubre **69,60**,
+   sin vuelto) + **efectivo Bs 40,00** recibido (aplicado **30,40**, vuelto **9,60 Bs**) → Σ base
+   **100,00**; **Pagado por moneda**: `Bs 30,40` y `$ 10,00 (aplicado Bs 69,60)`; esperado local
+   **+30,40**, esperado USD **+10,00**.
+4. Con **pagos mixtos apagados**, todos los pagos deben estar en la **misma moneda**; si no, el
+   backend responde `La configuración no permite pagos mixtos en distintas monedas.`.
+
+**Tope de efectivo extranjero.** Si la empresa fijó un **tope de efectivo extranjero** (en Bs
+equivalentes), un pago en efectivo en divisa que lo supere se rechaza: **400** `El pago en efectivo
+en USD supera el tope permitido (Bs 500.00).` (el importe del mensaje es el tope configurado).
+Reduzca el efectivo en divisa, complete con otro medio o pida revisar el tope. El tope es **por
+pago** y **solo para efectivo**; con `0` no hay tope. Si el efectivo extranjero está
+**deshabilitado**, el pago en efectivo en divisa responde **400** `El pago en efectivo en USD no
+está permitido por la configuración del POS.` (cobre por tarjeta, transferencia o QR).
+
+**Si algo falla al cobrar en divisa:**
+
+| Mensaje / síntoma | Causa | Qué hacer |
+|---|---|---|
+| `El crédito y el abono solo se aceptan en la moneda local.` | Se intentó vender a crédito o aplicar un abono con una divisa | Cobre el crédito/abono en **Bs**; la venta a crédito sigue en moneda local |
+| `La moneda USD no está habilitada para cobrar en el POS.` | La moneda no está marcada en **Monedas permitidas** o el programa está apagado | Cobre en **Bs**; pida a administración que la habilite |
+| `La moneda XXX no existe o no está activa.` | La moneda no existe en el ERP o está inactiva | Use una moneda activa; pida a administración que la cree/active |
+| `La moneda UFV es una unidad de índice y no se puede usar para cobrar en el POS.` | Es una unidad de índice, no una moneda de cobro | Use una moneda transaccional activa |
+| `No existe el tipo de cambio del día entre BOB y USD. Regístrelo en Configuración > Tipos de Cambio antes de realizar operaciones.` | La política es **`TODAY`** y falta la tasa de hoy | Cargue la tasa (responsable) o cobre en **Bs**; ver «Qué hacer si falta la tasa» |
+| `No hay tipo de cambio registrado entre BOB y USD. Regístrelo en Configuración > Tipos de Cambio antes de realizar operaciones.` | La política es **`LATEST`** y no hay ninguna tasa con fecha `≤` hoy | Pida que carguen una tasa del par `USD → BOB` o cobre en **Bs** |
+| `El pago en efectivo en USD supera el tope permitido (Bs 500.00).` | El efectivo recibido en divisa supera el tope (en Bs equivalentes) | Reduzca el efectivo en divisa, complete con otro medio o pida revisar el tope |
+| `El pago en efectivo en USD no está permitido por la configuración del POS.` | El efectivo extranjero está deshabilitado | Cobre la divisa por tarjeta, transferencia o QR, o pida habilitarlo |
+| `La configuración no permite pagos mixtos en distintas monedas.` | La venta mezcla monedas y los pagos mixtos están apagados | Use una sola moneda en todos los pagos o pida habilitar **Permitir pagos mixtos en distintas monedas** |
+| `El efectivo recibido (20.00) no puede ser menor que el importe aplicado (20.02).` | El **Recibido** es menor que lo aplicado | Suba el **Recibido** o baje el **Monto**; lo recibido debe cubrir lo aplicado |
+| `El pago excede el total.` / `Faltan Bs 30,40 por cobrar o asignar a crédito.` (pantalla) o `El pago (Bs …) excede el total de la venta (Bs …). Registre el vuelto en cashReceived y ajuste el monto imputado a la venta.` / `El pago (Bs …) es insuficiente para el total de la venta (Bs …).` (backend) | La **Σ base** de los pagos no cuadra con el total en Bs | Ajuste hasta **Restante = 0,00**; el efectivo puede sobrar (vuelto), el no-efectivo no |
+| `El delivery solo admite pagos en la moneda local.` | Se intentó pagar un reparto de delivery en divisa | Cobre el delivery en **Bs**; el delivery no admite divisa |
+| El selector de moneda **no aparece** o la página de monedas avisa que el programa está desactivado | El cobro multi-moneda está apagado (`enabled = false` o sin configurar) | Pida a administración que active **«Habilitar cobro multi-moneda»** en **Monedas y tasas**; mientras tanto cobre en Bs |
+
+**Abrir caja con fondo en divisas.** Si va a recibir efectivo en divisa o dar vuelto en la misma
+divisa, cargue el fondo:
+
+1. Al pulsar **Abrir caja**, escriba el **`Saldo inicial en efectivo`** (Bs), como siempre.
+2. En **«Fondo en divisas (opcional)»**, pulse **«Agregar divisa»**, elija la divisa (p. ej.
+   **USD**) y escriba el importe (p. ej. **20,00**). Puede agregar más de una.
+3. Pulse **Abrir**. El esperado local arranca en el saldo inicial; el esperado de esa divisa arranca
+   en el fondo cargado. Las divisas que no cargue quedan en **0**.
+
+Errores de la apertura: `La moneda USD está repetida en la apertura.` (una fila por moneda); `La
+moneda local (BOB) no se informa en los saldos por moneda.` (el fondo local va en **Saldo inicial
+en efectivo**, no en la lista de divisas); `El importe del fondo en USD debe ser un número mayor o
+igual a 0 con máximo 2 decimales.` En el cierre, el importe del contado tiene su literal: `El
+importe contado en USD debe ser un número mayor o igual a 0 con máximo 2 decimales.`
+
+**Cierre y conteo por moneda.** Al cerrar la caja, el conteo es **por moneda**:
+
+1. **Cuente billetes y monedas de cada moneda** por separado: **Bs** y cada divisa con fondo o
+   actividad. Con **arqueo ciego** activo, cuente **sin** consultar el esperado (ni el local ni el
+   de las divisas).
+2. En **Sesiones POS**, abra su sesión y pulse **Cerrar caja**. Antes puede ver el bloque
+   **«Saldos por moneda»** (Moneda, Apertura, Esperado, Contado, Diferencia, Tasa, Equivalente Bs);
+   con arqueo ciego y sesión abierta, el esperado y la diferencia se ocultan y queda el aviso
+   «Arqueo ciego: el esperado y la diferencia se publican al cerrar la caja.».
+3. En el modal escriba **`Efectivo contado`** (Bs) y, en **«Conteo en divisas»**, el contado de
+   **cada divisa** (una fila por divisa con apertura o actividad, con el campo **`Contado en USD`**
+   y **`Esperado: USD 80,00`** visible solo si no es ciego). Si no escribe una divisa con
+   actividad, se toma **0** y la diferencia se calcula igual.
+4. Revise la **diferencia por moneda** (columna **Diferencia** de **«Saldos por moneda»**) y
+   **«Diferencia total en Bs»** (si el backend la publica) y pulse **Cerrar caja**. La diferencia
+   local es `contado Bs − esperado local`; la de cada divisa
+   es `contado divisa − esperado divisa` **en esa divisa**; el total en Bs las valoriza a la **tasa
+   del día** (informativo).
+5. El Z publica el resultado: el bloque **«Saldos por moneda»** (por moneda: Apertura, Esperado,
+   Contado, Diferencia; totales **Esperado total (Bs)** y **Diferencia total (Bs)**) y las **Tasas
+   aplicadas** (`1 USD = 6.960000 BOB`). Imprima el **Cierre Z** (§13).
+
+> **El faltante de una divisa no se compensa con un sobrante de Bs.** El conteo de USD se compara
+> contra el esperado en USD. Si la diferencia no es cero, identifique la causa: vuelto mal dado
+> (¿en Bs o en la divisa?), movimiento de caja faltante, cobro no registrado, conteo. Anote la
+> explicación para el supervisor.
+
+**Ejemplo rápido (tasa 6,96; apertura Bs 200,00 y USD 0,00).** Venta de **Bs 100,00** cobrada con
+**USD 20,00** y vuelto en Bs (`LOCAL`): esperado local `200,00 − 39,20 =` **160,80**; esperado USD
+**+20,00**. Si el cajón se cuenta en **Bs 160,80** y **USD 20,00**, la diferencia es **0** en ambas
+monedas. El valor total del cajón (`160,80 + 20,00 × 6,96 = 300,00`) es informativo: la apertura
+era 200,00 y la venta neta 100,00.
+
+**Registrar un movimiento de caja en divisa.** Si entra o sale efectivo de una divisa (cambio de
+fondo, retiro, entrega, etc.):
+
+1. Abra **Movimiento de caja** y en el selector **`Moneda`** elija la divisa (por defecto, la
+   local).
+2. Escriba el **`Importe`** en esa moneda; el POS muestra **`Equivalente en Bs: Bs 69,60 (tasa
+   6,960000)`**.
+3. Elija la **cuenta de contrapartida** (si la contabilidad está activa) y escriba el **Motivo**.
+   **Retiro**, **Entrega de turno** y la **anulación** de un movimiento piden **supervisor**;
+   **Ingreso** y **Egreso** los registra el cajero.
+4. Guarde. El movimiento suma (o resta) en **su** moneda en el esperado; el esperado local **no**
+   cambia; en el **Reporte de caja** se informa con su equivalente en Bs. La tabla de movimientos
+   muestra la columna **`Moneda`** y, en divisa, **`Tasa`**/`Equivalente Bs`.
+   - Ejemplo: **Ingreso de USD 10,00** con tasa **7,00**: `baseAmount = 70,00`; el esperado en USD
+     sube **10,00** y el local no cambia.
+
+**Devolución, anulación y NC: siempre en Bs.** Si el cliente devuelve o se anula una venta
+cobrada en divisa:
+
+- **Anulación total** (con supervisor, dentro del plazo): se revierte la factura, el cobro, el
+  stock, el asiento y la lealtad, y se registra el **reembolso en moneda local**; **el efectivo en
+  divisa permanece en el cajón**. El cajero **entrega Bs**, no divisa.
+- **NC parcial/devolución:** sigue su flujo normal (con supervisor); el reembolso en efectivo del
+  abono se hace en **Bs** con **Devolver abono** (destino **Caja (efectivo)**, caja abierta), que
+  crea el movimiento **Reembolso de abono** local; si no se reembolsa, queda **saldo a favor**.
+- **Nunca** se reembolsa en divisa. Si el cliente pide «que le devuelvan los dólares», explique que
+  el reembolso es en **bolivianos** por el importe de la factura y que el cajón conserva la divisa.
+- **Ejemplo:** venta de **Bs 100,00** con **USD 20,00** a 6,96 y vuelto **39,20 Bs** (esperado local
+  **160,80**, USD **20,00**, apertura 200,00). Anulación total: se revierte la factura y el cobro y
+  se registra el reembolso local de **100,00** → esperado local **60,80**, USD **20,00**; valor
+  total `60,80 + 20,00 × 6,96 =` **200,00** = la apertura. El cliente recibe **139,20 Bs** (el
+  reembolso de 100,00 más el vuelto que ya tenía de 39,20) por sus USD 20,00.
+
+**Qué hacer si falta la tasa:**
+
+1. El POS avisa **`Tasa del día pendiente para USD: solo se cobra en moneda local.`** y la opción
+   de esa divisa queda deshabilitada; **la moneda local sigue operando**.
+2. **Usted no carga tasas** (salvo que administración le haya dado `exchange-rates:create`/`edit`):
+   pida al **responsable de tasas** que cargue la tasa del día en **Tesorería → Tipos de cambio**.
+3. Si el POS le muestra **«Cargar tasa»** / **«Actualizar tasa»** en **Monedas y tasas → Tasas del
+   día**, es porque tiene permiso de tasas: escriba la **Tasa de hoy (USD → BOB)** y pulse
+   **«Guardar tasa»**; la tasa de hoy existente se actualiza con **«Actualizar tasa»**.
+4. Mientras falta la tasa, cobre en **Bs**. Si la política es `LATEST` y hay una tasa anterior,
+   esa divisa puede aparecer en estado **«Vencida»** y usarse; si la política es `TODAY`, debe ser
+   la de **hoy**.
+5. La **moneda local** no depende de la tasa: el POS no se bloquea por la tasa del día.
+
+**No olvide:** la divisa es **cobro**, no facturación (la factura y el IVA siguen en Bs); el
+**delivery** y la **propina** se cobran en **Bs**; la **anulación/NC** se reembolsa en **Bs**; el
+**efectivo en divisa** se cuenta y se cierra **por moneda**; y la **valorización** al arqueo es
+informativa (tasa del día). Detalle completo en la
+[guía de cobro multi-moneda](guia-multimoneda-pos.md) y en
+[cap. 13 §5.16](../user-manual/13-pos.md#516-cobro-en-moneda-extranjera-y-caja-por-moneda-incremento-27-de-fase-2).
+
+> Manual completo: [cap. 13 §5.16 — Cobro en moneda extranjera y caja por moneda](../user-manual/13-pos.md#516-cobro-en-moneda-extranjera-y-caja-por-moneda-incremento-27-de-fase-2).
+> Parametrización, ejemplos numéricos y límites: [guía de cobro multi-moneda](guia-multimoneda-pos.md).
+> Contabilidad: [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §22.
+> Caja y arqueo: [cap. 10 §5.9](../user-manual/10-tesoreria.md#59-cobro-en-divisa-y-caja-por-moneda).
+
+---
+
 ## 5. Cargar un pedido
 
 1. En el POS abra **Facturas** y elija **Pedidos**.
@@ -1314,6 +1546,12 @@ En los tres casos, refresque la lista y vuelva a armar el carrito si aún lo nec
   anulación falla, el reparto **no** cambia de estado. No se emite NC para un reparto; si el
   reparto ya no está en esas condiciones, corrija la factura por la vía normal (§8 y §9). Detalle
   en §4.12.
+- **Venta cobrada en divisa (anulación / NC):** la **anulación total** (con supervisor, dentro del
+  plazo) revierte la factura, el cobro, el stock, el asiento y la lealtad, y registra el reembolso
+  en **moneda local**; **el efectivo en divisa permanece en el cajón**: usted **entrega Bs**, no
+  divisa. La **NC** sigue su flujo normal: el reembolso en efectivo del abono se hace en **Bs**
+  con **Devolver abono** (Caja, caja abierta) y crea el movimiento **Reembolso de abono** local; si
+  no se reembolsa, queda saldo a favor. **Nunca** se reembolsa en divisa (§4.13).
 - **Cambio:** desde el POS es **asistido**: acredite lo devuelto y pulse **Iniciar cambio (nueva
   venta)**; luego cobre la venta nueva con **Abono del cliente** y la diferencia (§9). No hay
   una pantalla combinada que calcule la diferencia ni una venta automática.
@@ -1512,6 +1750,12 @@ cajero. Con la caja abierta, use el botón **Movimiento de caja** en la cabecera
 **Registrar movimiento** en el detalle de la sesión abierta: en **Sesiones POS**, haga clic en la
 fila de la sesión para abrir su detalle).
 
+Si la empresa usa **cobro en moneda extranjera**, el modal agrega el selector **`Moneda`** (local o
+una divisa habilitada con tasa; por defecto la local), el **`Importe`** se escribe en esa moneda y
+se muestra **`Equivalente en Bs: Bs 69,60 (tasa 6,960000)`**. La tabla de movimientos agrega la
+columna **`Moneda`** y, en divisa, **`Tasa`**/`Equivalente Bs`. El **efecto** que muestra el modal
+es el de la **moneda local**; el backend calcula el esperado por moneda.
+
 | Tipo | Cuándo usarlo | ¿Pide supervisor? |
 |---|---|---|
 | **Ingreso** | Entra efectivo que no es de una venta (por ejemplo, fondo adicional para vuelto). | No |
@@ -1526,7 +1770,8 @@ fila de la sesión para abrir su detalle).
 > destino es **Caja (efectivo)**. Con **Transferencia (banco)** no se crea movimiento.
 
 1. Elija el **Tipo**.
-2. Escriba el **Importe** y el **Motivo** (obligatorio; puede elegir uno sugerido o escribir otro).
+2. Si hay moneda extranjera, elija la **`Moneda`**. Escriba el **`Importe`** (en esa moneda) y el
+   **Motivo** (obligatorio; puede elegir uno sugerido o escribir otro).
 3. Si la contabilidad está activa, mire la **Cuenta de Caja (mapeo INCOMING_PAYMENT / CASH)** que
    muestra el modal (la pone el sistema: esa es la cuenta de Caja) y elija la **Cuenta de
    contrapartida** (obligatoria; es la otra pata del asiento, **no** la Caja). Si el modal avisa
@@ -1549,6 +1794,11 @@ si hace falta, registre uno nuevo correcto.
   congelado.
 - El **esperado** cambia por el movimiento: **ingresos suman**; **egresos, retiros, entregas y
   reembolsos de abono restan**.
+- **Movimiento en divisa:** suma (o resta) en **su** moneda en el esperado de esa divisa; el
+  **esperado local solo suma los movimientos locales**. El asiento va en **Bs** por su equivalente
+  (no hay asiento en divisa). Ejemplo: **Ingreso de USD 10,00** con tasa **7,00**: `baseAmount =
+  70,00`; el esperado en USD sube **10,00** y el local no cambia. El **Reembolso de abono**
+  (`REFUND`) sigue naciendo en **moneda local**.
 - Con la contabilidad activa, si falta la cuenta de contrapartida o el mapeo de Caja, el
   movimiento **no se registra** (verá el error en el modal).
 - La **Cuenta de Caja** es **una sola por empresa** (el mapeo `INCOMING_PAYMENT / CASH` no
@@ -1574,6 +1824,11 @@ si hace falta, registre uno nuevo correcto.
 - Si hubo **propina**, el PDF muestra **Propinas** (total y en efectivo) y el **desglose por
   método** la incluye en su método; el **efectivo esperado** ya incluye la propina en efectivo
   (§4.9).
+- Si la sesión tiene **divisas** (fondo, cobros o movimientos en divisa), el Corte X agrega el
+  bloque **«Saldos por moneda»** (por moneda: Apertura, Esperado, Contado, Diferencia; totales
+  **Esperado total (Bs)** y **Diferencia total (Bs)**) y las **Tasas aplicadas** (`1 USD = 6.960000
+  BOB`); los movimientos en divisa se listan con su moneda. Sin divisas, el Corte X es **igual que
+  siempre** (§4.13).
 - Puede repetirlo las veces que necesite. El Corte X **no** lleva sello.
 - Con **arqueo ciego** activo y si usted no es supervisor, el Corte X oculta el esperado y el
   desglose, y muestra la nota «Arqueo ciego: el esperado se publica al cerrar». El supervisor ve
@@ -1599,6 +1854,9 @@ Es una opción que activa el administrador en **Administración → Configuraci�
 - En el **Corte X** no verá el esperado ni el desglose, pero **sí los movimientos de caja**
   (incluido **Reembolso de abono**) y las **Propinas** (total y en efectivo), igual que
   **Ventas totales** (§4.9).
+- Con **divisas**, tampoco verá el esperado ni la diferencia **de las divisas** (el bloque
+  **«Saldos por moneda»** los oculta en la sesión abierta); el supervisor ve el arqueo completo
+  (local y por moneda). Al cerrar, el Z publica todo (§4.13).
 - En el **modal de cierre**, el bloque de arqueo solo le pedirá **Efectivo contado** y mostrará el
   aviso de arqueo ciego.
 - El **supervisor** sí ve todo. El **Reporte de caja** es solo para supervisores: **usted no ve la
@@ -1628,8 +1886,12 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
    anula desde caja**: si falta o sobra, avise al supervisor antes de cerrar.
 3. Si usa **ventas menores**, vaya a **Sesiones POS** y abra **Cerrar caja**: en **Ventas menores
    del día**, pulse **Consolidar** si quedan pendientes.
-4. En **Sesiones POS**, busque su sesión **abierta** y pulse **Cerrar caja**.
-5. Escriba el **saldo final contado** (lo que contó).
+4. En **Sesiones POS**, busque su sesión **abierta** y pulse **Cerrar caja**. Antes puede ver el
+   bloque **«Saldos por moneda»** (Moneda, Apertura, Esperado, Contado, Diferencia, Tasa,
+   Equivalente Bs); con arqueo ciego y sesión abierta, el esperado y la diferencia se ocultan.
+5. Escriba el **saldo final contado** (lo que contó). Si hay **divisas**, escriba además el
+   **Conteo en divisas**: una fila por divisa con apertura o actividad (el esperado se ve solo si
+   no es ciego; el contado es editable; si no escribe una divisa con actividad, se toma **0**).
 6. Revise el **esperado** y la **vista previa de la diferencia**:
    - **Diferencia = contado − esperado.** Si contó más, es sobrante; si contó menos, es faltante.
    - El esperado es **saldo inicial + lo cobrado en efectivo de las ventas + ingresos − egresos −
@@ -1647,11 +1909,18 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
      **QR** no entra al cajón y se concilia por su método. **Ventas totales** no incluye la
      propina (§4.9). En la **pantalla** del detalle/cierre no hay una fila «Propinas» aparte: el
      esperado y el **Monto** del desglose ya la incluyen.
+   - Si hay **divisas**, revise la **diferencia por moneda** (columna **Diferencia** de **«Saldos
+     por moneda»**) y **«Diferencia total en Bs»**: la diferencia local es `contado Bs − esperado
+     local`; la de cada divisa es `contado divisa − esperado divisa` **en esa divisa**; el total
+     en Bs las valoriza a la **tasa del día** (informativo). El faltante de una divisa **no se
+     compensa** con un sobrante de Bs. El **efectivo en divisa** con vuelto en Bs (`LOCAL`)
+     **resta el vuelto en Bs** del esperado local; el vuelto en la misma divisa (`PAYMENT`) deja
+     solo lo aplicado.
 7. Si la diferencia no es cero, busque la causa antes de cerrar (vuelto, conteo, cobro no
    registrado, movimiento faltante, reembolso de abono en efectivo no registrado) y anótela para
    el supervisor.
-8. Pulse **Cerrar caja**. El sistema recalcula el arqueo y abre el **detalle** de la sesión
-   cerrada.
+8. Pulse **Cerrar caja**. El sistema recalcula el arqueo (local y por moneda) y abre el
+   **detalle** de la sesión cerrada.
 9. Pulse **Imprimir cierre (Z)** y guarde el PDF; sale en el **formato de su terminal** (**Rollo**,
    **Carta** o **Media carta**; si no tiene formato configurado, **rollo**). Con **agente local**
    y rollo va a la impresora térmica (**«Cierre Z enviado a la impresora»**); si no, se abre el
@@ -1811,6 +2080,17 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 | `El pago QR requiere una referencia para conciliar.` — se agregó un pago **QR** sin **Referencia** (N° de operación) | Escriba la referencia del QR en la fila del pago o cambie el medio (§4.12, §4.4) |
 | `Seleccione una terminal antes de crear un reparto` — no hay terminal activa seleccionada en el POS | Elija su terminal arriba en el POS y reintente (§2) |
 | `Ingresa usuario y contraseña del supervisor para anular la factura prepago.` — el reparto prepago no se entregó o se canceló y falta la **Autorización de supervisor** | Llame a un supervisor con `pos:supervisor` + `sale-invoices:cancel`, escriba **Usuario del supervisor** y **Contraseña**, y confirme (§4.12) |
+| El POS muestra `Tasa del día pendiente para USD: solo se cobra en moneda local.` o una divisa aparece deshabilitada — falta la tasa del día de esa moneda; **no es un permiso** | Cobre en **Bs** (la moneda local sigue operando) o pida al **responsable de tasas** que cargue la tasa en **Tesorería → Tipos de cambio**; si tiene permiso, cárguela en **Monedas y tasas → Tasas del día** (§4.13) |
+| **400** `No existe el tipo de cambio del día entre BOB y USD. Regístrelo en Configuración > Tipos de Cambio antes de realizar operaciones.` / `No hay tipo de cambio registrado entre BOB y USD. Regístrelo en Configuración > Tipos de Cambio antes de realizar operaciones.` — falta la tasa según la política (`TODAY`/`LATEST`) | Cargue la tasa (responsable de tasas) o cobre en **Bs**; mientras tanto use la moneda local (§4.13) |
+| **400** `La moneda USD no está habilitada para cobrar en el POS.` / `La moneda XXX no existe o no está activa.` / `La moneda UFV es una unidad de índice y no se puede usar para cobrar en el POS.` — la moneda no está permitida, no existe/está inactiva o es de índice | Cobre en **Bs** o use una moneda activa habilitada; pida a administración revisar **Monedas permitidas** (§4.13) |
+| **400** `El crédito y el abono solo se aceptan en la moneda local.` — se intentó vender a crédito o aplicar un abono en divisa | Cobre el crédito/abono en **Bs**; la venta a crédito sigue en moneda local (§4.13) |
+| **400** `El pago en efectivo en USD no está permitido por la configuración del POS.` / `El pago en efectivo en USD supera el tope permitido (Bs 500.00).` — el efectivo extranjero está deshabilitado o el efectivo recibido en divisa supera el tope en Bs equivalentes | Cobre la divisa por tarjeta/transferencia/QR o reduzca el efectivo; pida revisar el tope o habilitar el efectivo extranjero (§4.13) |
+| **400** `La configuración no permite pagos mixtos en distintas monedas.` — la venta mezcla monedas y los pagos mixtos están apagados | Use una sola moneda en todos los pagos o pida habilitar **Permitir pagos mixtos en distintas monedas** (§4.13) |
+| **400** `El efectivo recibido debe ser un número mayor o igual a 0 con máximo 2 decimales.` / `El efectivo recibido (90.00) no puede ser menor que el importe aplicado (100.00).` — el **Recibido** es inválido (negativo, no numérico o con más de 2 decimales) o menor que lo aplicado | Escriba un **Recibido** `>= 0` con hasta 2 decimales que cubra lo aplicado; suba el **Recibido** o baje el **Monto** (§4.13) |
+| **400** `La moneda USD está repetida en la apertura.` / `La moneda USD está repetida en el cierre.` / `La moneda local (BOB) no se informa en los saldos por moneda.` / `El importe del fondo en USD debe ser un número mayor o igual a 0 con máximo 2 decimales.` / `El importe contado en USD debe ser un número mayor o igual a 0 con máximo 2 decimales.` / `Los saldos por moneda deben ser una lista de {currency, amount}.` — error al cargar el **Fondo en divisas** o el **Conteo en divisas** | Una fila por divisa, sin incluir la local, con importe `>= 0` y hasta 2 decimales (§4.13) |
+| El cierre no deja confirmar o no coincide la **diferencia total en Bs** — falta el contado de una divisa con actividad, o la **diferencia por moneda** se valoriza a la tasa del día (informativa) | Escriba el contado de cada divisa (0 si no hay); el faltante de una divisa no se compensa con Bs; revise la valorización a la tasa del día (§4.13) |
+| La **anulación** o **NC** de una venta en divisa deja el esperado en USD distinto de cero o el cliente pide que le devuelvan dólares — es el comportamiento esperado: el **efectivo en divisa permanece en caja** y el reembolso es en **Bs** por el importe base; la anulación registra el reembolso local y la NC reembolsa el abono con **Devolver abono** | Explique que el reembolso es en **bolivianos**; verifique el esperado por moneda y el valor total; nunca se reembolsa en divisa (§4.13, §8) |
+| El **Reporte de caja** no muestra las divisas o no aparece el bloque **«POR MONEDA»** — el desglose por moneda aparece **solo si hay divisas** en el rango; sin divisa el reporte es igual que siempre | Pida al supervisor que revise la tabla **Por moneda** o el PDF del reporte (§4.13) |
 
 > Los mensajes de **forma** (largos, decimales/tope de la propina, QR sin referencia, terminal) los
 > valida el **formulario** antes de enviar; el **backend revalida** todo y, si el dato llega inválido
@@ -1831,7 +2111,10 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
   turno; si no hay hardware, el POS imprime por **PDF**. Si su empresa usa **delivery**, recuerde
   que **crear, despachar, entregar, marcar no entregado y cancelar exigen caja abierta** y que la
   **anulación de la factura prepago** (no entregado o cancelar) pide supervisor con
-  `pos:supervisor` + `sale-invoices:cancel` (§4.12).
+  `pos:supervisor` + `sale-invoices:cancel` (§4.12). Si su empresa usa **cobro en moneda
+  extranjera**, verifique que la **tasa del día** esté cargada por el responsable de tasas y, si va
+  a operar con efectivo en divisa, cargue el **fondo en divisas** al abrir la caja; si el POS avisa
+  **`Tasa del día pendiente para USD: solo se cobra en moneda local.`**, cobre en **Bs** (§4.13).
 - **Durante:** factura directa si se lleva la mercadería; entrega pendiente si se entrega después;
   verifique el cliente y el vuelto. Si el cliente no existe, cree el mínimo con **«+ Nuevo
   cliente»** (nombre/NIT/teléfono/email; queda seleccionado). Si captura un **descuento manual**,
@@ -1857,6 +2140,11 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
   el efectivo a caja) y **prepago** al crear; la **propina al repartidor** es informativa y **no**
   entra al arqueo; si el reparto no se entrega, use **No entregado** (y **Cancelar** antes de
   salir) con su motivo, y en prepago pida la **Autorización de supervisor** para anular la factura.
+  Si la empresa usa **cobro en moneda extranjera** (§4.13): elija la **`Moneda`** en cada fila de
+  pago, revise la **tasa**, el **equivalente en Bs** y el **vuelto** (en Bs o en la divisa según la
+  política), respete el **tope de efectivo extranjero** y los **pagos mixtos** si están permitidos;
+  la **factura y el IVA siguen en Bs**. Si el cliente devuelve o se anula la venta, el reembolso es
+  en **Bs** y el cajón **conserva la divisa**.
   Si el cliente quiere **pedir** o
   **cotizar** antes de comprar, cambie el **modo** a **«Pedido»** o **«Cotización»** y guarde el
   carrito (§6): tampoco crea factura, stock, caja ni asiento, y el cobro es al convertirlo a
@@ -1872,8 +2160,10 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
   exitosa y solo verá un aviso. También puede abrirlo con **«Abrir cajón»** (requiere caja
   abierta).
 - **Al cerrar:** revise los movimientos (incluidos los **reembolsos de abono**), cuente el
-  efectivo (sin ver el esperado si hay **arqueo ciego**), consolide ventas menores si aplica,
-  registre el contado, revise la diferencia e imprima el **Z** (en el **formato del terminal** o,
+  efectivo **de cada moneda** (Bs y las divisas con fondo o actividad; sin ver el esperado si hay
+  **arqueo ciego**), consolide ventas menores si aplica, registre el contado local y el **Conteo
+  en divisas**, revise la **diferencia por moneda** y la **diferencia total en Bs** e imprima el
+  **Z** (en el **formato del terminal** o,
   si no tiene, rollo; por agente si la terminal es ESC/POS de rollo, o por PDF; si el agente
   falla, se abre el PDF y el cierre no se bloquea; §4.10). Recuerde que las **propinas** se muestran aparte en el **PDF** (**Propinas:**
   y **Propinas en efectivo:**) y que la **propina en efectivo** suma al esperado; que las ventas con **crédito
@@ -1890,20 +2180,25 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
   tiene su cobro en el arqueo); la **propina al repartidor** queda fuera del arqueo; el **reporte
   de delivery** (totales, por repartidor y por zona) es aparte del Reporte de caja y no hay
   `corte X/Z` de delivery (§4.12).
+- **Si hay divisas:** el **esperado local** y el de cada divisa se comparan **por separado**; el
+  faltante de una divisa no se compensa con Bs. La **valorización** en Bs del arqueo es
+  **informativa** (tasa del día); no hay revaluación de caja ni asiento por la diferencia de caja.
+  Revise el bloque **«Saldos por moneda»** (con las **Tasas aplicadas**) del Z (§4.13).
 - **Si hay algo raro:** no invente el cierre; llame al supervisor y deje la observación escrita.
 
 *Guía de Fase 0, Incrementos 1.1 «caja completa», 1.2-a «post-venta financiera», 1.2-b
 «post-venta física y reembolsos», 1.3-a «cobro con pago parcial, crédito/fiado y QR», 1.3-b
 «cliente y descuentos», 1.4 «terminal, roles y reportes» y **2.1 «venta en espera»**, **2.2
 «pedido y cotización desde el POS»**, **2.3 «propina en el cobro»**, **2.4 «impresión y
-cajón»**, **2.5 «lealtad, cupones y regalos»** y **2.6 «delivery»** de Fase 2.
-Con el 1.4 la **Fase 1** queda cerrada y la **Fase 2 está en curso** (2.1, 2.2, 2.3, 2.4, 2.5 y 2.6 implementados). **Antes de
+cajón»**, **2.5 «lealtad, cupones y regalos»**, **2.6 «delivery»** y **2.7 «cobro en moneda
+extranjera y caja por moneda»** de Fase 2.
+Con el 1.4 la **Fase 1** queda cerrada y la **Fase 2 está en curso** (2.1, 2.2, 2.3, 2.4, 2.5, 2.6 y 2.7 implementados). **Antes de
 la Fase 2** se agregaron dos habilitadores (no son un incremento de Fase 1): la **Cuenta de Caja**
 visible en el modal de movimiento (mapeo `INCOMING_PAYMENT / CASH`) y la **autorización de
 excepciones solo por supervisor**. Lo que aún no está: devolución física de una **FRV** desde el
 POS (se registra en Ventas → Devoluciones), reembolso en **tarjeta** desde el POS, pantalla
 combinada de cambio/venta automática, integración bancaria del QR y el resto de **Fase 2**
-(offline, multi-moneda, QR bancario, e-facturación, verticales) siguen
+(offline, QR bancario, e-facturación, verticales) siguen
 planificados y no disponibles. La **impresión ESC/POS y el cajón** ya están disponibles por
 agente local (§4.10); **Zebra/ZPL no** (por driver/navegador). La **lealtad, cupones y regalos**
 ya están disponibles con el programa **activado y parametrizado** en **Lealtad y promociones**
@@ -1916,7 +2211,16 @@ o contra entrega, cadena de estados, no entregado/cancelación con supervisor en
 al repartidor informativa, comprobante y reporte; límites: reparto propio (sin apps de terceros,
 TMS, rutas optimizadas ni notificaciones), direcciones como texto, solo artículos inventariables
 simples, **sin reserva de stock en COD**, sin entregas parciales ni reapertura, sin lealtad
-canjeable, sin `SalesOrder`/`DeliveryOrder` del ERP y sin cuentas ni `EntryType` nuevos. Límites de
+canjeable, sin `SalesOrder`/`DeliveryOrder` del ERP y sin cuentas ni `EntryType` nuevos. El
+**cobro en moneda extranjera y la caja por moneda** ya están disponibles con el programa
+**activado y parametrizado** en **Monedas y tasas** (`/pos-currency`, §4.13): selector de moneda en
+el cobro, **vuelto en Bs (`LOCAL`, por defecto) o en la divisa (`PAYMENT`)**, pagos mixtos y tope de
+efectivo extranjero, **fondo, esperado, conteo y diferencia por moneda**, movimientos en divisa y
+**anulación/NC con reembolso en moneda local**; la **factura, el IVA, la CxC, la lealtad, la
+propina, el delivery y la contabilidad siguen en moneda local**; límites: sin facturación, CxC,
+revaluación ni NC en divisa (**2.7-b**), sin crédito/abono ni reembolso en divisa, delivery y
+propina en Bs, sin revaluación de caja ni asiento por diferencia de caja, sin cuentas ni
+`EntryType` nuevos y sin QR dinámico (2.8) ni offline (2.9). Límites de
 la propina: no se reparte entre el personal ni
 tiene tope, motivo, propina por ítem ni interruptor por empresa; la **NC no revierte la propina**
 (solo la anulación). El Reporte de caja sigue siendo solo de supervisor.*
