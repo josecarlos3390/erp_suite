@@ -7,7 +7,7 @@
 > QR»**, **1.3-b «cliente y descuentos»** y **1.4 «terminal, roles y reportes»** (que **cierra la
 > Fase 1**) del POS genérico estándar, y los **Incrementos 2.1 «venta en espera»** y **2.2
 > «pedido y cotización desde el POS»**, **2.3 «propina en el cobro»** y **2.4 «impresión y
-> cajón»** y **2.5 «lealtad, cupones y regalos»** de Fase 2:
+> cajón»**, **2.5 «lealtad, cupones y regalos»** y **2.6 «delivery»** de Fase 2:
 > **movimientos de caja** (incluido el **Reembolso de abono**
 > en el arqueo), **arqueo ciego**, **Corte X / Cierre Z** con reimpresión sellada, **Reporte de
 > caja** para supervisores (con filtros de **sucursal**, **estado de sesión** y **producto**),
@@ -27,8 +27,12 @@
 > si la terminal lo tiene configurado, o con el botón **«Abrir cajón»**; si la impresora o el
 > agente fallan, se abre el PDF y la venta no se bloquea; §4.10), y **aplicar puntos, cupones y
 > regalos** en el cobro (el cliente acumula puntos al comprar y puede canjearlos; cupón por código
-> de monto/porcentaje o de regalo; regalo manual con autorización de supervisor; §4.11):
-> El **terminal** puede traer configurados **almacén**, **serie de
+> de monto/porcentaje o de regalo; regalo manual con autorización de supervisor; §4.11), y **crear,
+> despachar, entregar, marcar no entregado y cancelar un reparto de delivery** (modo **«Delivery»**
+> junto a Vender/Pedido/Cotización, visible solo si administración habilitó el programa: datos de
+> entrega, zona y tarifa, envío gratis desde, pedido mínimo, artículo de servicio de envío,
+> repartidor y hora prometida; **contra entrega** se cobra al entregar y **prepago** al crear; la
+> **anulación de la factura prepago** pide supervisor; **comprobante** y reporte; §4.12):
 > facturación** y **formato de impresión**; para el cajero son **transparentes**: el POS usa lo
 > que administración definió (§1 y §13). **Antes de la Fase 2** se agregaron dos habilitadores: la
 > **Cuenta de Caja** visible en el modal de movimiento (mapeo `INCOMING_PAYMENT / CASH`; el POS no
@@ -53,7 +57,7 @@
 
 ## 1. Antes de abrir
 
-Compruebe estas siete cosas:
+Compruebe estas ocho cosas:
 
 1. **Su usuario tiene rol `CAJERO`** (o el rol que le haya asignado el administrador). El rol
    `CAJERO` incluye `accounts:view`, necesario para elegir la **cuenta de contrapartida** de un
@@ -81,6 +85,12 @@ Compruebe estas siete cosas:
    **Cierre Z** salen en el formato del terminal (o en **rollo** si el terminal no tiene formato
    configurado). Si la terminal tiene **cajón**, verá el botón **«Abrir cajón»** y el cajón se
    abrirá solo en cada cobro si así está configurado (§4.10).
+8. **Si su empresa usa delivery**, el modo **«Delivery»** aparece en el POS solo si administración
+   lo habilitó y configuró (zonas, tarifas, artículo de servicio de envío, repartidor, mínimo y
+   envío gratis). Usted no configura nada de eso; si al crear un reparto el POS le avisa que falta
+   una zona, el artículo de envío o el mínimo, avise a administración (§4.12). Recuerde que
+   **crear, despachar, entregar, marcar no entregado y cancelar exigen caja abierta** en la
+   terminal.
 
 ---
 
@@ -95,8 +105,8 @@ Compruebe estas siete cosas:
    use la que está abierta.
 
 Con la caja abierta ya puede **vender** (§3), **guardar un pedido o una cotización** (§6),
-**aparcar ventas en espera** (§7), **registrar movimientos de caja** (§10) y sacar un **Corte X**
-(§11).
+**aparcar ventas en espera** (§7), **crear y operar repartos de delivery** (§4.12), **registrar
+movimientos de caja** (§10) y sacar un **Corte X** (§11).
 
 ---
 
@@ -763,6 +773,192 @@ de administración (`pos:edit` en **Lealtad y promociones**); usted no la edita 
 > Parametrización y ejemplos: [guía de lealtad, cupones y regalos](guia-lealtad-cupones-pos.md).
 > Contabilidad: [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §20.
 
+### 4.12 Delivery: crear, despachar, entregar, no entregado y cancelar
+
+Si su empresa **activó y configuró** el delivery (lo hace administración en **Ventas → Punto de
+venta → Delivery**, `/pos-delivery`), el POS muestra el modo **«Delivery»** junto a **«Vender» /
+«Pedido» / «Cotización»**. Si el programa está apagado, el POS se ve **igual que antes** y no hay
+modo Delivery. Usted **no** configura el delivery: solo lo opera. **Crear, despachar, entregar,
+marcar no entregado y cancelar exigen caja abierta** en la terminal (§2); **listar, ver, reportar y
+descargar el comprobante no la exigen**.
+
+**Qué pide el reparto.** Un **cliente identificado y activo** (el consumidor final no sirve), los
+**datos de entrega** (dirección, teléfono y referencia, según lo que exija la empresa), la **zona**
+(que fija la **tarifa**), el **repartidor** (si la empresa exige repartidor para despachar), la
+**hora prometida**, la **política de pago** y, si está habilitada, la **propina al repartidor**
+(informativa). Los artículos deben ser **inventariables simples**: no se admiten artículos con
+**lote/serie**, **kits** ni servicios (la línea de envío la agrega el sistema). No hay **lealtad
+canjeable** (ni cupón, ni canje de puntos, ni regalos) ni **propina del cajero** en delivery; el
+cliente **sí acumula puntos** automáticamente si el programa de lealtad está activo.
+
+**Crear un reparto (paso a paso)**
+
+1. **Elija el cliente** identificado y activo (puede crearlo con **«+ Nuevo cliente»**, §4.5). Sin
+   cliente identificado el POS no deja continuar: **`El delivery requiere un cliente
+   identificado.`**.
+2. **Arme el carrito** con artículos inventariables simples. Si agrega un artículo con lote/serie,
+   kit o servicio, el backend lo rechaza: **`El delivery solo admite artículos inventariables
+   simples (sin lote, serie ni kit).`**. Al pie del carrito no verá **«Aparcar venta»** ni
+   **«Asignar lotes/series»**; tampoco hay lealtad ni propina de cajero.
+3. Pulse **«Continuar con delivery»** (en vez de «Cobrar»).
+4. En el modal **«Datos de entrega»** complete:
+   - **Dirección de entrega** (obligatoria si la empresa la exige), **Teléfono de contacto**
+     (obligatorio si se exige) y **Referencia** (si se exige);
+   - **Zona de envío** (solo aparecen las activas de la sucursal del terminal o globales);
+   - **Repartidor (opcional)** (solo activos; puede asignarlo ahora o al pasar a **En camino**);
+   - **Hora prometida** (el POS propone ahora + los minutos configurados; puede cambiarla, debe ser
+     **futura** al crear);
+   - **Política de pago** (**Contra entrega (COD)** o **Pagado al pedir (prepago)**, según lo que
+     permita la empresa);
+   - **Propina al repartidor (opcional)** (si está habilitada; es **informativa**, no suma al total)
+     y **Notas de entrega (opcional)**.
+5. Revise los totales: **Subtotal**, **Envío** (o **Envío (gratis)**, con valor **Gratis**) y
+   **Total**; el POS avisa que el total definitivo lo confirma el backend. Si la base no
+   alcanza el **pedido mínimo**, el POS avisa **`El pedido mínimo para delivery es Bs <min>.`**; si
+   falta el artículo de servicio de envío, **`El envío requiere configurar el artículo de servicio
+   de envío.`**; si la zona está inactiva, **`La zona de envío no existe o no está activa.`**.
+6. Cobre o cree según la política:
+   - **Contra entrega (COD):** **no** se cobra ahora. Pulse **«Crear reparto»**. Nace con estado
+     **Pendiente** y los totales **estimados**; **no** hay factura, stock, asiento ni cobro
+     todavía. No agregue pagos: **`Los pagos se registran al entregar en un reparto contra
+     entrega.`**.
+   - **Prepago:** en el bloque **Pagos** agregue los medios (**Efectivo**, **Tarjeta**,
+     **Transferencia**, **QR**) que **sumen el Total** y pulse **«Cobrar y crear reparto»**. Se
+     crea la **factura POS** en ese momento (stock, asiento, cobro y arqueo de la sesión) y el
+     reparto queda **Pendiente** con su factura. Si los pagos no suman el total: **`Los pagos deben
+     sumar el total de la venta (Bs <total>).`**.
+7. Al crear verá **«Reparto DEL-000001 creado»** (con el código real); el carrito se **limpia** y
+   el reparto queda en la lista.
+
+> Los medios del reparto son **efectivo, tarjeta, transferencia o QR**; **no** se admite **crédito
+> (fiado)** ni **abono/anticipo**: **`El delivery solo admite pagos en efectivo, tarjeta,
+> transferencia o QR.`**. El pago contra entrega es **único** (puede mezclar medios en las filas
+> de pago, pero deben sumar exactamente el total).
+
+**Seguir el reparto: Preparar → En camino**
+
+- Abra **«Repartos»** en la barra del modo Delivery (o la pestaña **Repartos** de la página
+  **Delivery**): verá los repartos del terminal (hoy) con **Código**, **Cliente**, **Dirección**,
+  **Zona**, **Total**, **Estado**, **Repartidor** y **Hora prometida**.
+- **Preparar:** `Pendiente → En preparación`.
+- **En camino:** `En preparación → En camino`. Si la empresa exige repartidor y no hay uno asignado,
+  el POS le pide **«Repartidor»** y **«Confirmar»**; sin repartidor el backend responde **`Debe
+  asignar un repartidor antes de despachar.`**. No se puede saltar de **Pendiente** directo a
+  **En camino**: **`Transición de reparto no permitida: PENDING → ON_THE_WAY.`** (el estado se
+  muestra con su nombre; siga la cadena).
+- No se puede **cancelar** un reparto que ya está **En camino** (`Solo se puede cancelar un reparto
+  pendiente o en preparación.`): en ese caso se marca **No entregado**.
+
+**Entregar el reparto**
+
+- **Contra entrega (COD):** abra **«Entregar reparto»**; el modal muestra **Total a cobrar**,
+  **Propina al repartidor (opcional)** y las filas de pago (**Efectivo**, **Tarjeta**,
+  **Transferencia**, **QR**, **Agregar pago**). Agregue los medios que **sumen el total** y pulse
+  **«Registrar entrega»**.
+  - **Efectivo contra entrega:** el cliente le paga al repartidor; al registrar la entrega, el
+    cobro queda registrado en la **sesión abierta** de la terminal y **entra al arqueo** como
+    cualquier cobro (si es efectivo, suma al **efectivo esperado**). El **repartidor rinde el
+    efectivo** a caja: usted lo registra en el cobro al entregar y maneja el efectivo que recibe
+    del repartidor según el procedimiento de su empresa.
+  - **El total se recalcula al entregar:** si un precio o una promoción cambió desde que creó el
+    reparto, el backend actualiza los totales y exige que los pagos sumen el **total nuevo**. Si
+    envió los pagos por el total anterior, verá **`Los pagos deben sumar el total de la venta (Bs
+    <total>).`**: ajuste los montos al total que muestra el modal y registre la entrega.
+  - La **factura POS** se crea en ese momento (ítems + **Envío**), con su stock, asiento y cobro.
+    El reparto queda **Entregado** y enlazado a la factura.
+- **Prepago:** el reparto **ya está pagado**; el modal muestra **«El reparto ya está pagado: solo
+  se registra la entrega y la factura <código> queda como está.»** y **no** pide pagos. Pulse
+  **«Registrar entrega»**: solo cambia el estado a **Entregado** (y la propina si la ajusta). La
+  factura y el arqueo **no** se mueven otra vez.
+- Si no hay caja abierta al entregar: **`Abre la caja para registrar la entrega.`**; abra caja
+  (§2) y reintente; el reparto sigue **En camino**.
+- **Propina al repartidor:** el importe que anote (0..100000, hasta 2 decimales) es **informativo**:
+  **no** suma al total, **no** va en la factura, **no** genera asiento y **no** entra al arqueo; se
+  asume que el repartidor la recibe en efectivo por fuera del cobro. Si la empresa no la habilitó,
+  no la capture (**`La propina al repartidor no está habilitada.`**).
+
+**No entregado (el reparto ya salió)**
+
+Si el reparto está **En camino** y no se pudo entregar (el cliente no estaba, rechazó, dirección
+errada…):
+
+1. Pulse **«No entregado»**.
+2. Escriba el **Motivo de no entrega** (obligatorio, de 3 a 120 caracteres): **`El motivo de no
+   entrega es obligatorio (3 a 120 caracteres).`**. Puede ajustar la **Propina al repartidor**.
+3. **Si es contra entrega (COD):** no hay nada que revertir (no había factura, stock ni cobro).
+   Confirme **«Marcar no entregado»**.
+4. **Si es prepago:** el POS muestra el bloque **«Autorización de supervisor»** (**Usuario del
+   supervisor** y **Contraseña**). Llame a un supervisor con **`pos:supervisor` +
+   `sale-invoices:cancel`**: al confirmar se **anula la factura** y se revierten pagos,
+   stock/kardex, asiento y lealtad. **Si la anulación falla, el reparto no cambia de estado**:
+   corrija lo que indique el mensaje (plazo, período, etc.) y reintente.
+5. El reparto queda **No entregado** con su motivo y **no se reabre**; si el cliente vuelve a
+   pedir, cree un reparto nuevo. El intento fallido incrementa `attempts`.
+
+**Cancelar (antes de salir)**
+
+Si el reparto está **Pendiente** o **En preparación** y el pedido se cancela:
+
+1. Pulse **«Cancelar»**.
+2. Escriba el **Motivo de cancelación** (obligatorio, de 3 a 120 caracteres): **`El motivo de
+   cancelación es obligatorio (3 a 120 caracteres).`**.
+3. **Contra entrega (COD):** sin efectos; confirme **«Cancelar reparto»**.
+4. **Prepago:** pida la **Autorización de supervisor** (con `pos:supervisor` +
+   `sale-invoices:cancel`) para **anular la factura** y revertir pagos, stock/kardex, asiento y
+   lealtad. Si la anulación falla, el reparto **no** cambia de estado.
+5. El reparto queda **Cancelado** y **no se reabre**. Un reparto **En camino** **no** se cancela:
+   márquelo **No entregado**.
+
+**Comprobante de entrega**
+
+- Desde la lista **Repartos** o el modal **«Repartos»**, pulse **«Comprobante»**: se descarga/abre
+  el PDF **`COMPROBANTE DE ENTREGA`** con cliente, dirección, zona, repartidor, hora prometida,
+  ítems, envío, subtotal/IVA/total, política de pago, propina (si es mayor a 0) y la nota de
+  firma/recibido; si el reparto tiene factura, la referencia.
+- **El comprobante no reemplaza la factura**: la factura es la venta POS normal y se consulta en
+  **Ventas → Facturas de Venta**. El comprobante no mueve caja, stock ni asiento.
+
+**Qué pasa con el efectivo contra entrega y con el arqueo**
+
+- **Prepago:** el cobro se registra en la **sesión de creación**; el arqueo de esa sesión ya lo
+  incluye (efectivo → **esperado**; tarjeta/transferencia/QR → desglose por método).
+- **Contra entrega (COD):** el cobro se registra **al entregar**, en la **sesión abierta** de ese
+  momento; si es efectivo, suma al **efectivo esperado**. Un reparto en camino **no** tiene aún su
+  cobro en el arqueo.
+- **Propina al repartidor:** **fuera del arqueo** y de la factura.
+- **Anulación prepago (no entregado o cancelar):** la factura `CANCELLED` **sale del arqueo** y los
+  cobros se revierten; si esa sesión ya estaba cerrada, la anulación no reabre el arqueo cerrado.
+- **Sin `corte X/Z` de delivery:** saque el Corte X / Cierre Z de la caja como siempre (§11 y §13).
+  Para el reparto use el **reporte de delivery** de la página **Delivery → Resumen** (o
+  **`GET /pos/delivery/report`**), que es **por reparto** y **no** es el Reporte de caja.
+
+**Ejemplo rápido.** Un reparto con 1 × `CAFE` de **Bs 100,00**, zona **Centro** (envío **10,00**),
+artículo de envío con IVA 13 % incluido y propina al repartidor **5,00**: el modal **«Datos de
+entrega»** muestra **Subtotal 100,00** (base de ítems con IVA) + **Envío 10,00** = **Total
+110,00**; la factura y el comprobante publican **Subtotal 95,70** (neto sin IVA) + **IVA 14,30** =
+**Total 110,00**. Son dos conceptos distintos, no un error (no lea el «Subtotal» del modal como el
+`subtotal` de la factura; ver [guía de delivery](guia-delivery-pos.md) §9.2). En **COD**, al crear
+no se cobra; al **entregar** con **Efectivo
+110,00**, el arqueo de la sesión abierta sube **110,00** y la propina de 5,00 no entra al arqueo
+(es informativa). En **prepago**, los **110,00** entran al arqueo en la **sesión de creación** y al
+entregar ya no se cobra. Si se **cancela** un prepago, la factura se anula y la venta sale del
+arqueo.
+
+**Permisos y avisos.** Crear, avanzar, entregar, marcar no entregado y cancelar usan
+**`pos:create`** + caja abierta (**sin permiso nuevo**); la **anulación de la factura prepago**
+exige supervisor con **`pos:supervisor` + `sale-invoices:cancel`**. Ver los repartos, el reporte y
+el comprobante usa `pos:view`. La configuración, las zonas y los repartidores son de
+administración (`pos:edit` en **Delivery**): no los edite desde el POS. Avisos de éxito:
+**«Reparto creado»** (o **«Reparto DEL-000001 creado»**), **«Reparto actualizado»**, **«Entrega
+registrada»**, **«Reparto no entregado»** y **«Reparto cancelado»**; **«Comprobante»** abre/descarga
+el PDF sin aviso de éxito (si falla: **`No se pudo generar el comprobante de entrega.`**); los
+errores muestran el literal del backend.
+
+> Manual completo: [cap. 13 §5.15 — Delivery](../user-manual/13-pos.md#515-delivery-incremento-26-de-fase-2).
+> Parametrización, ejemplos numéricos y límites: [guía de delivery](guia-delivery-pos.md).
+> Contabilidad: [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §21.
+> Caja y arqueo: [cap. 10 §5.8](../user-manual/10-tesoreria.md#58-delivery-cobro-contra-entrega-prepago-y-arqueo).
+
 ---
 
 ## 5. Cargar un pedido
@@ -941,6 +1137,10 @@ Si el cliente de adelante todavía está decidiendo o se olvidó de algo, no pie
 **apárquelo** y atienda al siguiente. Aparcar **no es vender**: no crea factura, no mueve stock,
 no toca la caja ni consume numeración.
 
+> **Delivery:** en el modo **Delivery** no hay **«Aparcar venta»** ni **«Asignar lotes/series»**;
+> el reparto se crea desde el modal **«Datos de entrega»** (§4.12). Si necesita guardar un carrito
+> sin cobrar, hágalo en el modo **Vender** (sin Delivery).
+
 **Aparcar**
 
 1. Arme el carrito con el cliente y los artículos (como en §3). Hace falta **caja abierta** en la
@@ -1106,6 +1306,14 @@ En los tres casos, refresque la lista y vuelva a armar el carrito si aún lo nec
   **lealtad**, la **NC total** revierte todos los puntos ganados, restaura los canjeados y libera
   el cupón; la **NC parcial** revierte/restaura solo la **parte proporcional** y **no** libera el
   cupón hasta completar el total (§4.11).
+- **Factura prepago de un reparto (delivery):** cuando un reparto **prepago** no se entrega o se
+  cancela **antes de salir** (estado `PENDING` o `PREPARING`), la factura se **anula** desde el
+  propio reparto (**«No entregado»** si ya está **En camino**, o **«Cancelar»** si está pendiente o
+  en preparación) con la **Autorización de supervisor** (`pos:supervisor` +
+  `sale-invoices:cancel`); la anulación revierte pagos, stock/kardex, asiento y lealtad. Si la
+  anulación falla, el reparto **no** cambia de estado. No se emite NC para un reparto; si el
+  reparto ya no está en esas condiciones, corrija la factura por la vía normal (§8 y §9). Detalle
+  en §4.12.
 - **Cambio:** desde el POS es **asistido**: acredite lo devuelto y pulse **Iniciar cambio (nueva
   venta)**; luego cobre la venta nueva con **Abono del cliente** y la diferencia (§9). No hay
   una pantalla combinada que calcule la diferencia ni una venta automática.
@@ -1129,6 +1337,12 @@ En los tres casos, refresque la lista y vuelva a armar el carrito si aún lo nec
 |---|---|---|
 | **Dentro del plazo de anulación** (por defecto, hasta el día 9 del mes siguiente a su emisión; la fecha exacta la muestra el modal) | **Anular** la factura | **Anular** con el **supervisor** (usuario, contraseña y motivo). No se emite NC. |
 | **Fuera del plazo** y dentro de los días configurados para acreditar (180 por defecto; `0` = sin límite) | **Nota de Crédito parcial** | **Devolver / Acreditar** con el supervisor. |
+
+> **Reparto de delivery:** si la factura viene de un reparto **entregado**, se corrige por esta
+> misma vía (anulación o NC) como cualquier factura. Si el reparto **no se entregó** o se canceló
+> **antes de salir**, la factura prepago se anula desde el propio reparto (**«No entregado»** o
+> **«Cancelar»**, con supervisor) y su reversión es la de la anulación (§4.12); no se emite NC por
+> el reparto.
 | **Sin cantidades por acreditar** o **anulada** | No se puede acreditar | El modal explica el motivo. |
 
 > **Dentro del plazo no se acredita: se anula.** Si el modal dice «Dentro del plazo de anulación
@@ -1570,6 +1784,38 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
 | «La venta debe tener al menos un artículo con importe para aplicar lealtad.» | La venta solo tiene regalos (base 0): agregue al menos un artículo con precio; no se vende solo de regalos. |
 | «Quita el cupón, los puntos y los regalos antes de aparcar la venta.» | Se intentó **Aparcar venta** con lealtad: quite cupón, puntos y regalos (o cobre la venta) antes de aparcar (§4.11, §7). |
 | La lealtad no se revirtió al anular/acreditar o el saldo de puntos no cambia | La reversión corre en el motor: la **anulación** y la **NC total** revierten todo; la **NC parcial** revierte/restaura de forma proporcional y no libera el cupón hasta `ratio = 1`; el saldo puede quedar negativo. Revise la factura/NC y el `AuditLog` **`POS_LOYALTY_REVERSAL`**; no es un movimiento de caja (§4.11). |
+| No aparece el modo **Delivery** en el POS — el programa está apagado o no configurado (`enabled = false`); no es un permiso | Pida a administración que lo active y configure en **Delivery** (`/pos-delivery`); recargue el POS (§4.12) |
+| **409** `Abre la caja para registrar el delivery.` / `Abre la caja para registrar la entrega.` — no hay caja abierta en la terminal al crear el reparto o al entregar | Abra caja (§2); crear, despachar, entregar, no entregado y cancelar exigen caja abierta (§4.12) |
+| **400** `El delivery requiere un cliente identificado.` — el carrito no tiene un cliente identificado (el consumidor final no sirve) | Seleccione un cliente identificado y activo (o créelo con **«+ Nuevo cliente»**, §4.5); el POS no deja crear sin él (§4.12) |
+| **400** `La dirección de entrega es obligatoria.` / `El teléfono de contacto es obligatorio para el delivery.` / `La referencia de entrega es obligatoria.` / `La hora prometida no es válida.` / `La hora prometida debe ser futura.` — falta un dato que la empresa exige o la hora prometida no es válida/futura | Complete **Dirección**, **Teléfono de contacto** y **Referencia** en **«Datos de entrega»**; corrija la **Hora prometida** (debe ser futura al crear) (§4.12) |
+| **400** `La zona de envío no existe o no está activa.` — la zona elegida se desactivó, es de otra sucursal o se borró | Elija una zona **activa** de la sucursal del terminal (o global); pida a administración que la active o cree (§4.12) |
+| **400** `El pedido mínimo para delivery es Bs <min>.` — la base de ítems (sin envío) no alcanza el **pedido mínimo** de la empresa | Agregue ítems hasta el mínimo o pida revisar **«Pedido mínimo (Bs)»**; el envío no cuenta para el mínimo (§4.12) |
+| **400** `El envío requiere configurar el artículo de servicio de envío.` / `El artículo de envío no es el configurado para la terminal.` / `El envío no está configurado.` — el envío es mayor a 0 y falta configurar el artículo de servicio de envío, o se envió uno distinto | Avise a administración para que configure **«Artículo de servicio de envío»** (servicio activo, vendible, no inventariable); no envíe otro artículo (§4.12) |
+| **400** `El delivery solo admite artículos inventariables simples (sin lote, serie ni kit).` — el carrito tiene un artículo con lote/serie, un kit o un servicio | Quite la línea o use un artículo **inventariable simple**; la línea de envío la agrega el sistema (§4.12) |
+| **400** `Los pagos se registran al entregar en un reparto contra entrega.` — se agregaron pagos a un reparto **contra entrega** al crearlo | Quite los pagos: en COD se cobra en **«Entregar reparto»**; o elija **prepago** si cobra al pedir (§4.12) |
+| **400** `Los pagos deben sumar el total de la venta (Bs <total>).` — los pagos (prepago al crear o COD al entregar) no suman el total, o en COD el total se recalculó al entregar y los pagos quedaron con el total anterior | Agregue/ajuste los pagos para que sumen exactamente el **Total** que muestra el modal y reintente (§4.12) |
+| **400** `El delivery solo admite pagos en efectivo, tarjeta, transferencia o QR.` — se intentó pagar el reparto con **crédito (fiado)** o **abono/anticipo** | Use efectivo, tarjeta, transferencia o QR; el reparto no admite crédito ni anticipo (§4.12) |
+| **400** `El pago anticipado no está habilitado.` / `El pago contra entrega no está habilitado.` — la empresa no admite la política elegida | Elija la otra política o pida a administración habilitarla en **Delivery → Configuración → Políticas de pago** (§4.12) |
+| **400** `La propina al repartidor debe ser un número mayor o igual a cero.` / `La propina al repartidor no está habilitada.` — la propina al repartidor es negativa/no numérica, o la empresa no la habilita | Escriba un importe `>= 0` con hasta 2 decimales o deje 0; si no está habilitada, no la capture (§4.12) |
+| **409** `Transición de reparto no permitida: <actual> → <pedida>.` — se intentó una transición fuera de la cadena (p. ej. **Pendiente → En camino** sin preparar, o reabrir un reparto terminado) | Siga **Preparar → En camino → Entregar / No entregado**; cancele solo desde **Pendiente** o **En preparación** (§4.12) |
+| **400** `Debe asignar un repartidor antes de despachar.` — se intentó pasar a **En camino** sin repartidor y la empresa lo exige | Asigne un repartidor **activo** en el modal **«En camino»** (o al crear el reparto) (§4.12) |
+| **400** `Solo se puede entregar un reparto en camino.` / `Solo se puede marcar no entregado un reparto en camino.` — el reparto no está **En camino** (aún pendiente o ya terminado) | Avance a **En camino** antes de entregar o marcar no entregado; un reparto terminado no se reabre (§4.12) |
+| **400** `Solo se puede cancelar un reparto pendiente o en preparación.` — el reparto ya está **En camino** o es terminal | Un reparto en camino se marca **No entregado** con su motivo; no se cancela (§4.12) |
+| **400** `El motivo de no entrega es obligatorio (3 a 120 caracteres).` / `El motivo de cancelación es obligatorio (3 a 120 caracteres).` — falta el motivo o no tiene entre 3 y 120 caracteres | Escriba un motivo de 3 a 120 caracteres en el modal (§4.12) |
+| **403/401** al marcar **No entregado** o **Cancelar** un reparto **prepago** — falta la **Autorización de supervisor** o el supervisor no tiene `pos:supervisor` + `sale-invoices:cancel`; si la anulación falla, el reparto **no** cambia de estado | Llame a un supervisor con **`pos:supervisor` + `sale-invoices:cancel`** y reintente; lea el mensaje (plazo, período, etc.) (§4.12) |
+| El **reporte de delivery** no coincide con el Reporte de caja o no incluye un reparto cancelado en los totales — son reportes distintos: el de delivery es **por reparto** (totales y por repartidor/zona) y solo suma `salesTotal`/`deliveryFees`/`courierTips` de los **Entregados**; el de caja es por sesión y es de supervisor | Use **Delivery → Resumen** para el reparto y el **Reporte de caja** para la caja (§4.12) |
+| No aparece un **pedido** o una **entrega** del reparto en Ventas — es el comportamiento esperado: el reparto vive en el POS y **no genera `SalesOrder`/`DeliveryOrder`**; su factura sí está en **Ventas → Facturas de Venta** | Busque la factura en Ventas y el reparto en **Delivery → Repartos** o en **«Repartos»** del POS (§4.12) |
+| En **contra entrega** el stock no baja al crear el reparto — es el comportamiento esperado: en COD **no hay reserva de stock**; se revalida y descuenta **al entregar** | Entregue el reparto (si no hay stock, reponga y reintente o marque **No entregado**); use prepago para descontar al pedir (§4.12) |
+| `La propina al repartidor no puede tener más de dos decimales.` / `La propina al repartidor no puede superar Bs 100000.` / `La propina al repartidor debe ser un número mayor o igual a cero.` — la propina tiene más de 2 decimales, supera Bs 100000 o es negativa (validación del formulario; el backend revalida) | Escriba un importe `>= 0`, con hasta 2 decimales y `<= 100000`; si no aplica, déjelo en 0 (§4.12) |
+| `La referencia de entrega no puede superar 120 caracteres.` / `Las notas de entrega no pueden superar 240 caracteres.` / `La dirección de entrega debe tener entre 3 y 200 caracteres.` / `El teléfono de contacto debe tener entre 5 y 30 caracteres.` — un dato de entrega excede el largo admitido o es más corto que el mínimo (validación del formulario; el backend revalida) | Acorte o complete el dato en **«Datos de entrega»** (§4.12) |
+| `El pago QR requiere una referencia para conciliar.` — se agregó un pago **QR** sin **Referencia** (N° de operación) | Escriba la referencia del QR en la fila del pago o cambie el medio (§4.12, §4.4) |
+| `Seleccione una terminal antes de crear un reparto` — no hay terminal activa seleccionada en el POS | Elija su terminal arriba en el POS y reintente (§2) |
+| `Ingresa usuario y contraseña del supervisor para anular la factura prepago.` — el reparto prepago no se entregó o se canceló y falta la **Autorización de supervisor** | Llame a un supervisor con `pos:supervisor` + `sale-invoices:cancel`, escriba **Usuario del supervisor** y **Contraseña**, y confirme (§4.12) |
+
+> Los mensajes de **forma** (largos, decimales/tope de la propina, QR sin referencia, terminal) los
+> valida el **formulario** antes de enviar; el **backend revalida** todo y, si el dato llega inválido
+> por API, responde con sus propios literales (los mismos en pantalla y API; ver la
+> [guía de delivery](guia-delivery-pos.md) §18).
 
 ---
 
@@ -1582,7 +1828,10 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
   configurarlo. La **impresora y el cajón** los configura administración en la terminal
   (**Impresión y cajón**): si su terminal tiene **cajón**, verá **«Abrir cajón»**; si no, no
   aparece. Compruebe con administración que la terminal tenga la impresora correcta antes del
-  turno; si no hay hardware, el POS imprime por **PDF**.
+  turno; si no hay hardware, el POS imprime por **PDF**. Si su empresa usa **delivery**, recuerde
+  que **crear, despachar, entregar, marcar no entregado y cancelar exigen caja abierta** y que la
+  **anulación de la factura prepago** (no entregado o cancelar) pide supervisor con
+  `pos:supervisor` + `sale-invoices:cancel` (§4.12).
 - **Durante:** factura directa si se lleva la mercadería; entrega pendiente si se entrega después;
   verifique el cliente y el vuelto. Si el cliente no existe, cree el mínimo con **«+ Nuevo
   cliente»** (nombre/NIT/teléfono/email; queda seleccionado). Si captura un **descuento manual**,
@@ -1602,7 +1851,13 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
   descuento, no un cobro**: la lealtad **no cambia el arqueo** ni el efectivo esperado. No
   aparque una venta con cupón, puntos o regalos: quite la lealtad antes de **Aparcar venta**.
   Si un cliente no puede cerrar la compra, **apárquele la venta** en lugar de dejarla abierta:
-  aparcar **no crea factura ni mueve stock ni caja** (§7). Si el cliente quiere **pedir** o
+  aparcar **no crea factura ni mueve stock ni caja** (§7). Si la empresa usa **delivery** (§4.12):
+  cree el reparto en el modo **«Delivery»** con cliente identificado, datos de entrega, zona y
+  repartidor; **contra entrega** se cobra **al entregar** en la sesión abierta (el repartidor rinde
+  el efectivo a caja) y **prepago** al crear; la **propina al repartidor** es informativa y **no**
+  entra al arqueo; si el reparto no se entrega, use **No entregado** (y **Cancelar** antes de
+  salir) con su motivo, y en prepago pida la **Autorización de supervisor** para anular la factura.
+  Si el cliente quiere **pedir** o
   **cotizar** antes de comprar, cambie el **modo** a **«Pedido»** o **«Cotización»** y guarde el
   carrito (§6): tampoco crea factura, stock, caja ni asiento, y el cobro es al convertirlo a
   venta. Registre los **movimientos de caja** en
@@ -1629,15 +1884,20 @@ esperado); **no** es una garantía contra alguien que estime el número. Cuente 
   terminal (§7). Los **pedidos y cotizaciones del POS** tampoco se suman al arqueo ni al reporte
   (no son ventas ni cobros) y no se borran al cerrar; el cobro y la factura se registran al
   convertirlos a venta (§6). La **lealtad** (puntos, cupones y regalos) tampoco cambia el arqueo:
-  el canje es un descuento y no un cobro (§4.11).
+  el canje es un descuento y no un cobro (§4.11). Los **repartos de delivery** del turno se revisan
+  en **Delivery → Repartos** / **«Repartos»** del POS: el **prepago** ya está en el arqueo de su
+  sesión de creación y el **COD** entra **al entregar** (un reparto **En camino** sin entregar no
+  tiene su cobro en el arqueo); la **propina al repartidor** queda fuera del arqueo; el **reporte
+  de delivery** (totales, por repartidor y por zona) es aparte del Reporte de caja y no hay
+  `corte X/Z` de delivery (§4.12).
 - **Si hay algo raro:** no invente el cierre; llame al supervisor y deje la observación escrita.
 
 *Guía de Fase 0, Incrementos 1.1 «caja completa», 1.2-a «post-venta financiera», 1.2-b
 «post-venta física y reembolsos», 1.3-a «cobro con pago parcial, crédito/fiado y QR», 1.3-b
 «cliente y descuentos», 1.4 «terminal, roles y reportes» y **2.1 «venta en espera»**, **2.2
 «pedido y cotización desde el POS»**, **2.3 «propina en el cobro»**, **2.4 «impresión y
-cajón»** y **2.5 «lealtad, cupones y regalos»** de Fase 2.
-Con el 1.4 la **Fase 1** queda cerrada y la **Fase 2 está en curso** (2.1, 2.2, 2.3, 2.4 y 2.5 implementados). **Antes de
+cajón»**, **2.5 «lealtad, cupones y regalos»** y **2.6 «delivery»** de Fase 2.
+Con el 1.4 la **Fase 1** queda cerrada y la **Fase 2 está en curso** (2.1, 2.2, 2.3, 2.4, 2.5 y 2.6 implementados). **Antes de
 la Fase 2** se agregaron dos habilitadores (no son un incremento de Fase 1): la **Cuenta de Caja**
 visible en el modal de movimiento (mapeo `INCOMING_PAYMENT / CASH`) y la **autorización de
 excepciones solo por supervisor**. Lo que aún no está: devolución física de una **FRV** desde el
@@ -1649,6 +1909,14 @@ agente local (§4.10); **Zebra/ZPL no** (por driver/navegador). La **lealtad, cu
 ya están disponibles con el programa **activado y parametrizado** en **Lealtad y promociones**
 (§4.11); límites de la lealtad: sin pasarela externa, sin ajuste manual de puntos, sin puntos por
 producto/campaña, sin cupones por producto/categoría y sin lealtad en pedidos, cotizaciones,
-ventas menores, reservas ni venta en espera. Límites de la propina: no se reparte entre el personal ni
+ventas menores, reservas ni venta en espera. El **delivery** ya está disponible con el programa
+**activado y parametrizado** en **Delivery** (`/pos-delivery`, §4.12): modo **«Delivery»**, zonas y
+tarifas, pedido mínimo, envío gratis, artículo de servicio de envío, repartidores propios, prepago
+o contra entrega, cadena de estados, no entregado/cancelación con supervisor en prepago, propina
+al repartidor informativa, comprobante y reporte; límites: reparto propio (sin apps de terceros,
+TMS, rutas optimizadas ni notificaciones), direcciones como texto, solo artículos inventariables
+simples, **sin reserva de stock en COD**, sin entregas parciales ni reapertura, sin lealtad
+canjeable, sin `SalesOrder`/`DeliveryOrder` del ERP y sin cuentas ni `EntryType` nuevos. Límites de
+la propina: no se reparte entre el personal ni
 tiene tope, motivo, propina por ítem ni interruptor por empresa; la **NC no revierte la propina**
 (solo la anulación). El Reporte de caja sigue siendo solo de supervisor.*

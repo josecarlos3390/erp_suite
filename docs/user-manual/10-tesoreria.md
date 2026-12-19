@@ -259,7 +259,8 @@ permite **generar ajustes** si hace falta.
 > física y reembolsos»**, **1.3-a «cobro con pago parcial, crédito/fiado y QR»**, **1.3-b «cliente
 > y descuentos»**, **1.4 «terminal, roles y reportes»** (con el que se **cierra la Fase 1**) y los
 > **Incrementos 2.1 «venta en espera»**, **2.2 «pedido y cotización desde el POS»**, **2.3
-> «propina en el cobro»**, **2.4 «impresión y cajón»** y **2.5 «lealtad, cupones y regalos»**:
+> «propina en el cobro»**, **2.4 «impresión y cajón»**, **2.5 «lealtad, cupones y regalos»** y
+> **2.6 «delivery»**:
 > **terminal con almacén, serie de facturación y formato de impresión** (opcionales, con
 > precedencia), **movimientos de caja** (incluido el **Reembolso de abono** en el
 > arqueo), **arqueo ciego**, **Corte X / Cierre Z** con movimientos y **reimpresión sellada**,
@@ -291,7 +292,12 @@ permite **generar ajustes** si hace falta.
 > están **implementados**: el canje de puntos y el cupón son **descuentos**, no cobros; la
 > lealtad **no es caja** ni mueve el arqueo, el efectivo esperado ni el Reporte de caja; los
 > regalos mueven stock/kardex al costo (no son plata); **anular** o la **NC** revierten la
-> lealtad (§5.7). **Imprimir y abrir el cajón no cambia importes, arqueo ni
+> lealtad (§5.7). El **delivery** (Incremento 2.6) ya está **implementado**: en **prepago** el
+> cobro se registra en la **sesión de creación** y en **contra entrega (COD)** **al entregar** en
+> la sesión abierta (el repartidor rinde el efectivo a caja); la **propina al repartidor** es
+> **informativa** y queda **fuera del arqueo**; la **anulación prepago** (no entregado o cancelar,
+> con supervisor) saca la factura del arqueo; el **reporte de delivery** es aparte y **no** es el
+> Reporte de caja (§5.8). **Imprimir y abrir el cajón no cambia importes, arqueo ni
 > asientos.** Quedan **fuera de esta edición (Fase 2 o límites
 > declarados)**:
 > la devolución física de una **FRV** desde el POS (se registra en **Ventas → Devoluciones**), el
@@ -598,7 +604,9 @@ precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 > (§5.6); **Zebra/ZPL no** (por driver/PDF). Con el **Incremento 1.4** la **Fase 1** queda **cerrada**;
 > la **venta en espera** (2.1) ya está implementada y **no afecta la caja** (§5.3), y el **pedido y
 > la cotización del POS** (2.2) tampoco mueven la caja: el cobro es al convertirlos a venta (§5.4);
-> la **lealtad, los cupones y los regalos** (2.5) **no son caja** (§5.7).
+> la **lealtad, los cupones y los regalos** (2.5) **no son caja** (§5.7); y el **delivery** (2.6)
+> se cobra en **prepago** en la sesión de creación y en **contra entrega** al entregar en la sesión
+> abierta, con la propina al repartidor **fuera del arqueo** (§5.8).
 > El detalle está en el [capítulo 13](13-pos.md) y en el plan.
 
 > **Límites declarados:** el reembolso **en efectivo** desde el POS exige **caja abierta** (si no,
@@ -875,6 +883,69 @@ caja de puntos.
 
 ---
 
+### 5.8 Delivery: cobro contra entrega, prepago y arqueo
+
+El **delivery** (Incremento 2.6 de Fase 2) es un **reparto del POS** que se cobra por **prepago**
+(pagado al pedir) o **contra entrega (COD)**; su factura es una **venta POS normal** (ítems +
+**línea de servicio de envío**), y el **reporte de delivery** es un reporte **por reparto** que
+**no** es el Reporte de caja. El detalle operativo está en
+[cap. 13 §5.15](13-pos.md#515-delivery-incremento-26-de-fase-2) y la parametrización en la
+[guía de delivery](../guides/guia-delivery-pos.md).
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Cuándo entra el cobro a la caja en **prepago**? | **Al crear** el reparto, en la **sesión abierta de creación** (`PENDING`): la factura POS se emite en ese momento y el cobro (efectivo/tarjeta/transferencia/QR) se registra como cualquier venta del POS. El arqueo de esa sesión lo incluye: el efectivo suma al **esperado** y el resto va al desglose por método |
+| ¿Cuándo entra el cobro en **contra entrega (COD)**? | **Al entregar**, en la **sesión abierta** del cajero/terminal en ese momento (`POST /pos/deliveries/:id/deliver`). Al crear el reparto **no** hay factura, cobro ni stock; solo una estimación. El cobro del entregado es el que entra al arqueo (efectivo → **esperado**; tarjeta/transferencia/QR → desglose) |
+| ¿Qué pasa con el **efectivo que cobra el repartidor**? | El POS registra el **cobro al entregar** en la sesión abierta y el arqueo lo incluye; el **repartidor rinde el efectivo a caja** (supuesto operativo declarado). El reparto **no** crea un movimiento de caja propio ni una cuenta aparte: es el cobro de la factura POS. Si el reparto sigue **En camino**, su cobro **no** está en el arqueo |
+| ¿Qué pasa si el **total cambia** antes de entregar un COD? | El backend **recalcula** el total al entregar con el motor vigente; si cambió, actualiza `subtotal/tax/total` del reparto y exige que los `payments` sumen el **total nuevo** (`Los pagos deben sumar el total de la venta (Bs <total>).`). El arqueo y la factura toman el **total recalculado** |
+| ¿La **propina al repartidor** entra al arqueo o a la factura? | **No.** Es **informativa**: no integra el total, los pagos, la factura, el asiento ni el arqueo (se asume efectivo para el repartidor). Queda en el reparto (`courierTipAmount`) y en el **reporte de delivery** (`courierTips`); no es un cobro ni un movimiento de caja. **No confundir** con la **propina del cajero** (§5.5), que sí entra al arqueo cuando es en efectivo |
+| ¿La **anulación prepago** (no entregado o cancelar) cambia el arqueo? | **Sí**: se anula la factura con supervisor (`pos:supervisor` + `sale-invoices:cancel`), se revierten los cobros y la factura `CANCELLED` **sale del arqueo** (efectivo, desglose y ventas). Si la sesión de creación ya estaba cerrada, la anulación **no reabre** el arqueo cerrado; el efectivo devuelto se maneja como en cualquier anulación (cap. 13 §7.3). Si la anulación falla, el reparto **no** cambia de estado |
+| ¿Un **COD no entregado o cancelado** mueve la caja? | **No**: no hubo factura, cobro ni stock; no hay nada que revertir en el arqueo ni movimiento de caja |
+| ¿Hay **Corte X/Z** específico de delivery? | **No.** El Corte X y el Cierre Z son los de la caja (sesión) y no cambian de fórmulas. Para el reparto use el **reporte de delivery** (`GET /pos/delivery/report`), que es **por reparto** y no reemplaza al Reporte de caja |
+| ¿El **reporte de delivery** es el Reporte de caja? | **No.** El de delivery es de `pos:view`, **por reparto**, con `totals` (`deliveries`, `pending`, `preparing`, `onTheWay`, `delivered`, `notDelivered`, `cancelled`, `salesTotal`, `deliveryFees`, `courierTips`), `byCourier` y `byZone`; `salesTotal`/`deliveryFees`/`courierTips` suman **solo** los `DELIVERED` y `byCourier`/`byZone` incluyen los **no cancelados**. El **Reporte de caja** sigue siendo de `pos:supervisor`, por sesión, con sus filtros de sucursal, estado de sesión y producto |
+| ¿Quién puede ver y operar el delivery? | **Ver** el reporte, el listado, el detalle y el comprobante: `pos:view` (sin sesión). **Crear/despachar/entregar/no entregado/cancelar**: `pos:create` + terminal accesible + **caja abierta**. **Anular la factura prepago**: supervisor con `pos:supervisor` + `sale-invoices:cancel`. **No hay permiso nuevo** |
+
+**Ejemplo (COD).** Reparto de 1 × `CAFE` de **Bs 100,00** con envío **Bs 10,00** (zona Centro),
+total **110,00**, propina al repartidor **5,00**:
+
+1. **Al crear** (COD) no hay cobro: el arqueo de la sesión **no** cambia; el reparto queda
+   `PENDING` con la estimación de 110,00.
+2. Al **entregar** con **efectivo 110,00** en la sesión abierta: la factura (100,00 + envío 10,00)
+   y su cobro entran a esa sesión; el **efectivo esperado** sube **110,00** (y **Ventas totales**
+   también). La **propina de 5,00** no suma al esperado, ni al total, ni a la factura: se informa
+   en el reparto y en `courierTips`.
+3. Si el reparto se hubiera **marcado no entregado** desde **En camino** (COD), no habría factura
+   ni cobro: nada cambia en el arqueo.
+4. En el **reporte de delivery** del día: `delivered = 1`, `salesTotal = 110,00`, `deliveryFees =
+   10,00`, `courierTips = 5,00`; el **Reporte de caja** muestra la venta de 110,00 en la sesión en
+   que se entregó.
+
+**Ejemplo (prepago y anulación).** Reparto prepago de 2 × `TAZA` (Bs 50,00) con envío **10,00**:
+total **110,00**, pagado en **efectivo** al crear:
+
+1. **Al crear**: la factura y el cobro se registran en la **sesión de creación**; el **efectivo
+   esperado** sube **110,00**; el reparto queda `PENDING` con su factura. Al **entregar** no se
+   mueve la caja otra vez.
+2. Si se **cancela** (o **no se entrega**) con supervisor: se anula la factura y se revierten los
+   cobros; la venta `CANCELLED` **sale del arqueo** (el esperado baja 110,00) y el reparto queda
+   `CANCELLED`/`NOT_DELIVERED`. En el **reporte de delivery** cuenta en `cancelled`/`notDelivered`,
+   pero **no** en `salesTotal`, `deliveryFees` ni `courierTips`.
+
+**Cobros y arqueo: lo que no cambia.** El **desglose por método** (efectivo, tarjeta,
+transferencia, QR), el **esperado** (solo efectivo + propina en efectivo del cajero, si la hubo),
+el **arqueo ciego**, el **Corte X/Z**, el **Reporte de caja** y sus filtros siguen con las mismas
+fórmulas y permisos. El delivery **no** crea movimientos de caja propios, cuentas ni mapeos: el
+cobro es el de la factura POS; el envío es una línea de servicio con su IVA y la propina al
+repartidor queda fuera de la caja.
+
+> **Regla de oro:** en **prepago** el cobro entra a la caja **cuando se crea** el reparto; en
+> **contra entrega** entra **cuando se entrega** (en la sesión abierta de ese momento). La
+> **propina al repartidor** no es plata de la empresa: no va al arqueo ni a la factura. Si un
+> reparto COD no se entrega, no hay cobro que revertir; si un prepago se anula, la venta sale del
+> arqueo con su anulación.
+
+---
+
 ## 6. Errores típicos y qué hacer
 
 | Mensaje / síntoma | Causa | Qué hacer |
@@ -949,6 +1020,15 @@ caja de puntos.
 | Un **regalo** no aparece como cobro ni en **Por método** | Es el comportamiento esperado: el regalo es una **línea a precio 0** que mueve stock/kardex al costo y su costo va a COGS/gasto; no es un cobro ni un movimiento de caja | No lo registre como pago; verifique el stock/kardex y el asiento (`ACCOUNTING_ENTRIES_GUIDE.md` §20) |
 | La **lealtad no revirtió** al anular o acreditar, o el saldo de puntos no cambia | La reversión corre en el **motor**: la **anulación** y la **NC total** revierten todo (puntos ganados, canje restaurado, cupón liberado); la **NC parcial** revierte/restaura de forma proporcional y no libera el cupón hasta `ratio = 1`; el saldo puede quedar negativo si el cliente ya gastó los puntos | Revise la factura/NC y el `AuditLog` **`POS_LOYALTY_REVERSAL`**; la lealtad no mueve la caja por sí misma (§5.7) |
 | El **canje de puntos** o el **cupón** no se pueden usar en una venta a **crédito**, **reserva** o **venta menor**, o el regalo manual pide supervisor | Son reglas del programa: la lealtad no está disponible en ventas menores ni en facturas de reserva; el canje en crédito depende de `allowRedeemOnCredit` (default `false`); el regalo manual pide supervisor si `manualGiftRequiresSupervisor` está activo | Ajuste la venta o la configuración en **Lealtad y promociones**; los literales están en [cap. 13 §5.14](13-pos.md#514-lealtad-cupones-y-regalos-incremento-25-de-fase-2) y en la [guía de lealtad](../guides/guia-lealtad-cupones-pos.md) §14 |
+| El **efectivo esperado** no sube cuando creé un reparto **contra entrega** | Es el comportamiento esperado: en **COD** no hay cobro al crear; el cobro se registra **al entregar** en la sesión abierta (§5.8) | Entregue el reparto en **«Entregar reparto»** con caja abierta; recién entonces la factura y su cobro entran al arqueo. En **prepago** el cobro entra al crear |
+| El **efectivo esperado** no incluye el reparto **entregado** | La entrega se hizo en otra sesión/terminal, o sin caja abierta no se pudo entregar (`Abre la caja para registrar la entrega.`), o el cobro se registró por otro medio (tarjeta/transferencia/QR) | Revise la sesión en que se entregó (el reparto guarda la sesión de creación; el cobro COD va a la sesión abierta al entregar) y el medio del cobro; reabra/verifique la sesión de la entrega (§5.8) |
+| La **propina al repartidor** no aparece en el arqueo, en el total de la factura ni en **Ventas totales** | Es el comportamiento esperado: es **informativa**; no integra total, pagos, factura, asiento ni arqueo (se asume efectivo para el repartidor) | Mírela en el reparto (`courierTipAmount`), en el **Comprobante de entrega** (si `> 0`) y en el **reporte de delivery** (`courierTips`); no la registre como cobro ni movimiento de caja (§5.8) |
+| El **reporte de delivery** no coincide con el Reporte de caja o no incluye un reparto **cancelado** en sus totales | Son reportes distintos: el de delivery es **por reparto**; `salesTotal`/`deliveryFees`/`courierTips` suman solo los **Entregados** y `byCourier`/`byZone` excluyen los **Cancelados**. El de caja es por sesión y de `pos:supervisor` | Use **Delivery → Resumen** (`GET /pos/delivery/report`) para el reparto y el **Reporte de caja** para la caja; no hay `corte X/Z` de delivery (§5.8) |
+| **409** `Abre la caja para registrar el delivery.` / `Abre la caja para registrar la entrega.` | No hay sesión `OPEN` del usuario en la terminal al crear el reparto o al entregar | Abra caja (§5.1); crear, despachar, entregar, no entregado y cancelar exigen caja abierta; listar, ver, reportar y comprobante no (§5.8) |
+| **400** `Los pagos deben sumar el total de la venta (Bs <total>).` en un reparto **COD** al entregar | El total se recalculó al entregar (cambió un precio o promoción) y los pagos quedaron con el total anterior, o los pagos no suman el total | Ajuste los pagos al **total recalculado** que muestra el modal **«Entregar reparto»**; el arqueo y la factura toman ese total (§5.8) |
+| El reparto **prepago** se canceló o quedó **No entregado** y la factura salió del arqueo, pero el efectivo devuelto no está en la sesión abierta | La anulación revierte los cobros y saca la venta `CANCELLED` del arqueo; si la sesión de creación ya estaba cerrada, la anulación **no reabre** el arqueo cerrado y el efectivo devuelto se maneja como en cualquier anulación | Verifique la factura `CANCELLED` y el arqueo de la sesión de creación; si la sesión estaba cerrada, registre/explique la devolución según el procedimiento de anulación (cap. 13 §7.3) y avise al supervisor (§5.8) |
+| **403/401** al marcar **No entregado** o **Cancelar** un reparto **prepago** | Falta la **Autorización de supervisor** o el supervisor no tiene `pos:supervisor` + `sale-invoices:cancel`; si la anulación falla, el reparto **no** cambia de estado | Llame a un supervisor con `pos:supervisor` + `sale-invoices:cancel` (o admin `*:*`) y reintente; lea el mensaje del motor de anulación (§5.8) |
+| No aparece el **Reporte de caja** para el cajero o no se ve el **reporte de delivery** | El Reporte de caja sigue siendo de `pos:supervisor`; el **reporte de delivery** usa `pos:view` (`GET /pos/delivery/report`) y **no** es el Reporte de caja ni un permiso nuevo | Use un `POS_SUPERVISOR`/admin para el Reporte de caja y el **Resumen** de **Delivery** con `pos:view` para el reparto (§5.8) |
 
 ---
 
@@ -982,7 +1062,15 @@ caja de puntos.
    §5.13 y §5.6). Si la empresa usa **lealtad**, recuerde que **no es caja**: el canje y el cupón
    son descuentos, los regalos mueven stock a costo y **el arqueo y el Reporte de caja no
    cambian** por la lealtad; revise el **Reporte de lealtad** aparte (`Lealtad y promociones →
-   Resumen`) y, si hubo anulación/NC, que la lealtad se haya revertido (§5.7).
+   Resumen`) y, si hubo anulación/NC, que la lealtad se haya revertido (§5.7). Si la empresa usa
+   **delivery**, revise los repartos del turno en **Delivery → Repartos**: el **prepago** ya está
+   en el arqueo de su **sesión de creación**; el **contra entrega** entra **al entregar** en la
+   sesión abierta (un reparto **En camino** sin entregar no tiene su cobro en el arqueo) y el
+   repartidor **rinde el efectivo** a caja; la **propina al repartidor** es informativa y queda
+   **fuera del arqueo** y de la factura; si un reparto prepago se **canceló o no se entregó**, la
+   factura `CANCELLED` sale del arqueo y los cobros se revirtieron; el **reporte de delivery**
+   (totales, por repartidor y por zona) se revisa aparte del Reporte de caja y **no** hay
+   `corte X/Z` de delivery (§5.8).
 7. **Diferencia de cambio**: revaluación de fin de período ejecutada y revisada (si aplica).
 8. Saldos de bancos y caja contra el **Balance de comprobación** (cap. 11).
 

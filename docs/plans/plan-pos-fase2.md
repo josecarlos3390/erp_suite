@@ -2,7 +2,7 @@
 
 > **Estado:** **aprobado por el usuario el 2026-12-17** («vamos con tu sugerencia»), con el orden de
 > incrementos pedido («todas las funcionalidades, con un orden para ver por cuál empezar»).
-> **Habilitadores 2.0 implementados** (T1188, 2026-12-17: mapeos contables explícitos, excepciones solo supervisor, restore drill y este plan). **Incremento 2.1 «Venta en espera» implementado** (T1189, 2026-12-17; backend `7f67ec70` (origin = deploy; `7075358a` feat, `428ea186` test, `7f67ec70` CHANGELOG 102), frontend `4f40be4e`). **Incremento 2.2 «Pedido y cotización desde el POS» implementado** (T1190, 2026-12-17; backend `3e88ff18`, frontend `df0d0165`). **Incremento 2.3 «Propinas» implementado** (T1191, 2026-12-18; backend `3ee80448`, frontend `d5e580d4`). **Incremento 2.4 «Impresión y cajón» implementado** (T1192, 2026-12-18; backend `4d431254`, frontend `11a29979`). **Incremento 2.5 «Lealtad, cupones y regalos» implementado** (T1193, 2026-12-18; backend `ca740871`, frontend `d760f9b8`). **Siguiente: 2.6 Delivery.**
+> **Habilitadores 2.0 implementados** (T1188, 2026-12-17: mapeos contables explícitos, excepciones solo supervisor, restore drill y este plan). **Incremento 2.1 «Venta en espera» implementado** (T1189, 2026-12-17; backend `7f67ec70` (origin = deploy; `7075358a` feat, `428ea186` test, `7f67ec70` CHANGELOG 102), frontend `4f40be4e`). **Incremento 2.2 «Pedido y cotización desde el POS» implementado** (T1190, 2026-12-17; backend `3e88ff18`, frontend `df0d0165`). **Incremento 2.3 «Propinas» implementado** (T1191, 2026-12-18; backend `3ee80448`, frontend `d5e580d4`). **Incremento 2.4 «Impresión y cajón» implementado** (T1192, 2026-12-18; backend `4d431254`, frontend `11a29979`). **Incremento 2.5 «Lealtad, cupones y regalos» implementado** (T1193, 2026-12-18; backend `ca740871`, frontend `d760f9b8`). **Incremento 2.6 «Delivery» implementado** (T1194, 2026-12-18; backend `41f1eed0`, frontend `2d26f472`). **Siguiente: 2.7 Multi-moneda.**
 >
 > **Base:** Fase 0 y Fase 1 **cerradas** el 2026-12-17 (acta en
 > [`plan-pos-estandar.md`](plan-pos-estandar.md) §8.4; ledger T1180–T1187). El alcance de Fase 2
@@ -246,6 +246,66 @@ contabilidad, el arqueo y los reportes.
 
 ### 2.6 Delivery
 
+> **Estado: implementado (2026-12-18; T1194).** Reparto **propio**, **parametrizable y activable** por tenant
+> (pedido del usuario: «todo lo que indicás sería interesante poder parametrizarlo y también poder activarlo; todos
+> los defaults que mencionás me parecen interesantes de implementarlos»). Backend `41f1eed0` (origin = deploy; `1a248c15` feat, `0d414c02` test, `18efcb5d` CHANGELOG 107, `2bc6cd3b` fix(pos) almacén del delivery, `41f1eed0` chore(scripts) comentario de generados 226) (migración
+> `20261218170000_pos_delivery`, `erp_uat2` 127→128; 409 suites / 5.384 tests (+4/+91; 2.5: 405/5.293; unit de delivery 85/85 con 3 casos nuevos del almacén; pre-push final 5.384); E2E nuevo `pos-delivery` 21/21 (`pos-delivery`, incluye G1 terminal sin almacén y G2 terminal con almacén) + regresión
+> 17 suites / 339 tests `pos-*` (16/320 + delivery; lotes 5/134, 4/94, 7/92; incluye `pos-post-sale` y `pos-loyalty`); tests de facturación/NC tocados por `deliveryFee`/`isDeliveryFee` verdes; sin E2E completa; `src/generated` 226; `census:derived` 1003 ficheros / 265 nombres / 173 cálculos no persistidos / 80 diana; `derived-invariants` diana 80 / 80 declaradas / 80 con cita / 80 con caso / 76 comparan / cita rota 0 (3 citas re-ancladas: `pendingIds` 2245, `totalTax` 1333, `totalToPay` 2203); `date-class` 0 hallazgos (1684 apariciones, 1442 ambiguos); `non-null` 1095; `census:bulk` 280/183; `census:inmemory` 106; `branch-required` 0/3/41/2; `explicit-any` 1; `suppressions` 35; `fixtures` 277/502; `AGENTS.md`/declaraciones actualizados; `audit:encoding` VERDE; `erp_uat2` con backup y datos manuales intactos; `erp_db` intacta), frontend `2d26f472`
+> (Karma 5.119 SUCCESS (+188; base 4.931; dirigidos: util+servicio 75, página 46, POS 336 —313 antes—, acciones/data/ayuda 44; coverage 61,06 % statements); bundle 2.168,4 → 2.210,5 kB (+42,1; techo 2.185→2.225, razón escrita; margen ~14,5; arranque 158,3/163); página `/pos-delivery` + modo «Delivery» en el POS; spec
+> `pos-delivery-ui`), docs 9 `.md`: 8 modificados (+1.342/−52) + nueva `docs/guides/guia-delivery-pos.md` (1.086 líneas): `13-pos.md` §5.15 L3267 (+631/−28), `guia-cajero-pos.md` §4.12 (+280/−12), `ACCOUNTING_ENTRIES_GUIDE.md` §21 (+187/−3), `10-tesoreria.md` §5.8 (+92/−4), `FLUJOS_DOCUMENTOS.md` (+55/−2), `05-usuarios` (+30), `06-ventas` (+64), `README` (+3/−3); 92/92 literales backend + 130/130 FE + 3/3 formato, 40/40 ejemplos, 110 candidatos/13 plantillas/0 faltan, enlaces 388/8 preexistentes (0 nuevos), encoding VERDE; 2 precisiones documentadas: «Subtotal» del modal = base con IVA vs `subtotal` del API = neto, y almacén de la factura (terminal → usuario → sucursal → tenant), Playwright dirigido dirigido: `pos-delivery-ui` (8 escenarios a–h: config+zonas+repartidor por UI; COD completo con arqueo/factura/stock/reporte/comprobante; COD no entregado; prepago + cancelación con supervisor; filtros/detalle/Resumen/409; validaciones; mostrador intacto; delivery apagado) + regresiones `pos-tips-ui`, `pos-printing-ui` (con agente dry-run `:17890`), `pos-loyalty-ui`, `pos-parked-sales-ui`, `pos-sales-docs-ui`, `pos-ui` y `pos-density` + `ui-states` (dependencia) = 62 pruebas en la corrida conjunta (20,3 min; `erp_test` `312c9557121f`/219): **54 verdes**, las **7 regresiones + ui-states todas verdes**, y el único fallo de `pos-delivery-ui` (a) (regex de toggles con paréntesis); `pos-delivery-ui` se estabilizó en el spec (`e2e/pos-delivery-ui.spec.ts`; commits `8b840a2f`, `2d26f472`; solo spec): regex escapada en toggles, «Subtotal» del modal (base con IVA) vs `subtotal` neto del API, combobox «Repartidor» (su ariaLabel; el `getByLabel` parcial chocaba con «Propina al repartidor (opcional)»), `CASH` en mayúsculas en `paymentBreakdown`, rehidratación de la sesión tras abrir caja (recarga antes del carrito), cierre del carrito por overlay (la X la tapa el menú de usuario a 1280 px), código de factura `FVE-…`/`POS-…` (no solo `POS-`) y el `POST /pos` de mostrador no trae `items` (se valida por la factura). Iteraciones del spec (serial, 8 escenarios): (a) fallo → (b) subtotal → (b) combobox → (b) 400 almacén → (c) combobox → (f) cierre de carrito → (g) items → **final 8/8 verdes (8,9 min; `erp_test` restaurada `e4fd16f30996`/219)**. El E2E cazó un **bug de producto** (`2bc6cd3b`): con terminal sin almacén, `deliver` COD devolvía 400 `La venta POS requiere un almacén (warehouseId)`; corregido en backend (terminal → usuario → sucursal → tenant) y cubierto por unit 85/85 y E2E 21/21. Varios intentos con el trap del seed del arnés, reintentados; `e2e:visual` no re-corrido (ningún formulario de `FORM_CASES` cambió); sin E2E completa/`e2e:functional`/`e2e:mobile` (al cierre de Fase 2)., on-premise demo `:4300` + TLS `:8443` actualizados a **`2bc6cd3b`** (`update.sh` con backup; backups de la actualización final: demo `erp-onprem-20261219-002535-pre-update.dump` 1.683.452 B y TLS `…-003146-…` 1.682.616 B; 7 healthy; Caddy sin recrear; `/health` 200 ambos). En vivo tras la actualización final (solo lectura): `GET /api/pos/delivery/config` → 200 defaults (`enabled:false`, `isDefault:true`, `deliveryFeeItemId:null`, `defaultPolicy:'COD'`, `minOrderAmount:0`, `freeDeliveryOver:0`); `POST /api/pos/deliveries {}` → 400 `El delivery no está habilitado.`; `GET /api/pos-sessions/1` 200; `GET /api/pos/config` 200; conteos sin cambios (`AuditLog=4`, `PosTerminal=1`, `PosSession=1`, `SaleInvoice=1`, `PosDeliveryConfig`/`PosDeliveryZone`/`PosCourier`/`PosDelivery`=0, `_prisma_migrations=128`); TLS `AuditLog=2`, migraciones 128, `PosDelivery=0`, `delivery/config` 200 `enabled:false`/`isDefault:true`. En la actualización anterior (a `18efcb5d`) se verificó además zones/couriers `{items:[]}`, `GET /pos/deliveries` `{items:[],total:0}`, reporte en ceros y `POST` 400; en la de `7140ecdd` (2.5) los probes de lealtad. Imágenes demo `…-1.4` y TLS `…-1.5` reconstruidas; el backend contiene `resolveDeliveryInvoiceWarehouse` (fix del almacén) en `dist/pos/pos-delivery.{util,service}.js`; el frontend en `8b840a2f` (producto; los commits posteriores son solo del spec E2E). El HEAD final del backend (`41f1eed0`) solo actualiza el comentario de `scripts/audit-explicit-any.mjs` a 226 ficheros (tooling sin runtime; producto idéntico al desplegado en `2bc6cd3b`).. **Configuración
+> (`PosDeliveryConfig`, 1/tenant; sin fila = deshabilitado)**: `enabled` (master, false), `allowPrepaid` (true),
+> `allowCashOnDelivery` (true), `defaultPolicy` (`COD` default / `PREPAID`), `requirePhone` (true),
+> `requireAddress` (true), `requireReference` (false), `requireCourier` (true), `minOrderAmount` (0),
+> `freeDeliveryOver` (0), `deliveryFeeItemId` (artículo de **servicio** —vendible, no inventariable—; su indicador
+> de IVA da el tratamiento de la tarifa; obligatorio si el envío resultante > 0), `courierTipEnabled` (true;
+> propina **informativa** al repartidor, fuera de total/pagos/factura/asiento/arqueo), `defaultPromisedMinutes`
+> (45). **Zonas** (`PosDeliveryZone`: nombre, sucursal o global, tarifa, activa, orden; CRUD con unicidad y 409 si
+> tiene repartos) y **repartidores** (`PosCourier`: nombre, teléfono?, activo; CRUD con 409 si tiene repartos).
+> **Repartos** (`PosDelivery`, `DEL-000001`): `PENDING→PREPARING→ON_THE_WAY→DELIVERED|NOT_DELIVERED`,
+> `PENDING|PREPARING→CANCELLED`; `attempts` en no entregado; `promisedAt`/`dispatchedAt`/`deliveredAt`/
+> `notDeliveredAt`/`cancelledAt`; snapshot de ítems, zona y repartidor; `invoiceId`/`invoiceCode`; auditoría
+> `POS_DELIVERY` (`CREATE`/`UPDATE` con `from`/`to`/`courierId`/`invoiceId`/`reason`/`attempts`) y
+> `POS_DELIVERY_CONFIG` (`UPDATE`); sin permisos ni roles nuevos (`pos:view`/`pos:edit`/`pos:create`; supervisor
+> `sale-invoices:cancel` solo para anular la factura prepago). **Reglas**: solo artículos inventariables simples
+> (sin lote/serie/kit/servicios/UDF/priceOverride; descuento manual con tope y excepción supervisor); cliente
+> identificado; dirección/teléfono/referencia según config; zona activa de la sucursal del terminal o global;
+> base = Σ `lineTotal` de ítems sin envío; mínimo (`El pedido mínimo para delivery es Bs 30.00.`); envío gratis si
+> base ≥ umbral; **tarifa de envío** = línea de servicio por `calcLineWithIndicator` con el artículo configurado y
+> `SaleInvoiceItem.isDeliveryFee`, sin stock ni descuentos, por el **mismo motor** que `POST /pos`
+> (`resolveItemPriceForPartner` + `pricePosSaleLine`, helper compartido `pricePosCartLines`; test de contrato
+> estimado == factura); **PREPAID** = factura POS al crear con pagos (efectivo/tarjeta/transferencia/QR; sin
+> crédito/anticipo) → stock/kardex/asiento/cobros/arqueo por el motor; **COD** = sin factura, stock ni cobro al
+> crear; al **entregar** se recalcula el total vigente, se exige que los pagos sumen y se crea la factura en la
+> sesión abierta (el repartidor rinde el efectivo a caja; supuesto operativo declarado); **NO_DELIVERED** (solo
+> desde `ON_THE_WAY`) y **CANCELLED** (desde `PENDING`/`PREPARING`): COD sin efectos (no había factura, stock ni
+> cobro; sin reserva de stock); PREPAID anula la factura con `supervisor` (`sale-invoices:cancel`), revirtiendo
+> pagos, stock/kardex, asiento y lealtad (hooks 2.5) y conservando la referencia en el reparto; **sin lealtad
+> canjeable** en delivery (sí acumulación automática de la factura si el programa está activo); sin propina de
+> cajero; propina al repartidor informativa; todas las mutaciones exigen terminal accesible y sesión abierta del
+> caller en la terminal del reparto (409 con literal de la casa); listado/detalle/reporte/comprobante sin sesión.
+> **Comprobante** `GET /pos/deliveries/:id/receipt` (`carta` default / `rollo` / `media-carta`); **reporte**
+> `GET /pos/delivery/report?from&to` por día del tenant de `createdAt` (totales, `byCourier`, `byZone`;
+> `salesTotal`/`deliveryFees`/`courierTips` sobre `DELIVERED`; `byCourier`/`byZone` sobre no cancelados). **No**
+> genera `SalesOrder` ni `DeliveryOrder` del ERP: el reparto vive en el POS y la factura es la estándar (aparece
+> en Ventas). **UI**: página `/pos-delivery` (Configuración, Zonas, Repartidores, Repartos, Resumen) y 4.º modo
+> «Delivery» en el POS (mismo catálogo/carrito/cliente; modal «Datos de entrega» con dirección, teléfono,
+> referencia, zona, repartidor, hora prometida, política, propina y notas; totales Subtotal/Envío/Total;
+> «Crear reparto» COD o «Cobrar y crear reparto» prepago con pagos; modal «Repartos» con Preparar / En camino /
+> Entregar / No entregado / Cancelar / Comprobante); con `enabled:false` el POS queda idéntico al de 2.5; el
+> mostrador (Vender/Pedido/Cotización) no cambia. **Mensajes con importe**: canónicos con 2 decimales y punto
+> (`Bs 30.00`/`Bs 120.00`); en pantalla, formato local es-ES. **Límites declarados**: reparto propio (sin
+> apps/terceros/TMS/rutas optimizadas); sin notificaciones WhatsApp/SMS; direcciones como texto (no maestro);
+> **sin reserva de stock en COD** (se revalida al entregar); solo artículos inventariables simples; sin lealtad
+> canjeable ni propina de cajero; propina al repartidor informativa; no genera `SalesOrder`/`DeliveryOrder`; un
+> reparto = una factura; sin entregas parciales ni reintentos (`NOT_DELIVERED` terminal; `attempts` cuenta el
+> intento fallido); cobro contra entrega con pago único (sin crédito/anticipo); `CANCELLED`/`NOT_DELIVERED` no se
+> reabren; el comprobante no reemplaza la factura; reporte por reparto (no por factura); precios estimados en COD
+> se recalculan al entregar (si cambian, los pagos deben ajustarse); envío gratis sobre la base de ítems antes de
+> envío; sin cupones de envío gratis; sin corte X/Z específico de delivery; los mensajes de prevalidación del
+> formulario FE son propios (documentados aparte; el backend revalida); sin toast «Comprobante generado». **Fix de producto cazado por Playwright** (`2bc6cd3b`, sin DTOs): el delivery resuelve el almacén de la factura como el POS — terminal con almacén ⇒ ese; si no, `resolveDefaultWarehouseId` (usuario → sucursal → tenant, `warehouse-default.util.ts`) — y lo manda en `buildPosInvoicePayload` en **prepago al crear** y **COD al entregar**; antes, con una terminal sin almacén, `POST /pos/deliveries/:id/deliver` devolvía 400 `La venta POS requiere un almacén (warehouseId)` (visto en la UI y en el E2E). Cubierto por unit (85/85, 3 casos) y E2E (21/21: G1 terminal sin almacén, G2 terminal con almacén). **Seed**
+> `prisma/seed.ts`/`scripts/clean-documents.js`/`prisma/cleanup.ts` limpian `PosDelivery`/zonas/couriers/config antes de facturas; en `erp_seed_pos26` (descartable) idempotencia 0 diffs/219 tablas y residuo de delivery limpiado; `erp_test` 128 y limpia (0 facturas/0 repartos/0 config delivery); límite de entorno: el `Promise.all` de ~39 `count()` del resumen final del seed puede salir 1 por `timeout exceeded` con el host cargado (escrituras y limpieza completas, verificadas por snapshots). **Siguiente: 2.7 Multi-moneda** (preguntas: monedas habilitadas, tasa del día, pagos en divisa y
+> vuelto, asiento/reporte); luego 2.8 QR bancario, 2.9 offline y 2.10 verticales. Evidencia: `%TEMP%\pos-fase26-backend\`, `%TEMP%\pos-fase26-frontend\`, `%TEMP%\pos-fase26-docs\`, `%TEMP%\pos-fase26-e2e-*.log`, `%TEMP%\onprem-*-update-pos-fase26*.log`, `%TEMP%\backup-erp-uat2-pre-pos-2-6.sql`, ledger T1188–T1194.
+
 **Objetivo.** Pedido con **reparto**: datos de entrega, repartidor, estados y cobro (incluida
 tarifa de envío o contra entrega).
 
@@ -427,6 +487,6 @@ acta; ningún pendiente de Fase 2 sin declarar.
 
 *Plan propuesto el 2026-12-17. Orden recomendado: 2.0 (implementado) → **2.1 Venta en espera** (implementado) →
 2.2 Pedido/cotización (implementado) → 2.3 Propinas (implementado) → 2.4 Impresión y cajón (implementado) →
-2.5 Lealtad, cupones y regalos (implementado) → 2.6 Delivery → 2.7 Multi-moneda → 2.8 QR bancario → 2.9 Offline →
+2.5 Lealtad, cupones y regalos (implementado) → 2.6 Delivery (implementado) → 2.7 Multi-moneda → 2.8 QR bancario → 2.9 Offline →
 2.10 Verticales. Cada incremento actualiza este plan y el ledger al abrirse y cerrarse. Fase 1
-cerrada en [`plan-pos-estandar.md`](plan-pos-estandar.md) §8.4. **2.0 (T1188), 2.1 (T1189) y 2.2 (T1190) implementados el 2026-12-17, y 2.3 (T1191) y 2.4 (T1192) y 2.5 (T1193) el 2026-12-18**; siguiente 2.6.*
+cerrada en [`plan-pos-estandar.md`](plan-pos-estandar.md) §8.4. **2.0 (T1188), 2.1 (T1189) y 2.2 (T1190) implementados el 2026-12-17, y 2.3 (T1191), 2.4 (T1192), 2.5 (T1193) y 2.6 (T1194) el 2026-12-18**; siguiente 2.7.*

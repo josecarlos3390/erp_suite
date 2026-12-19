@@ -445,6 +445,30 @@ Muestra la **matriz de la configuración legacy de permisos**: una pestaña por 
 > [guía de lealtad, cupones y regalos](../guides/guia-lealtad-cupones-pos.md) y en
 > [cap. 13 §12](13-pos.md#12-roles-cajero-pos_supervisor-y-administrador).
 
+> **Delivery en los roles y en la matriz (Incremento 2.6 de Fase 2).** **No hay permiso ni rol
+> nuevos** ni cambios de catálogo, seed, backfill ni matriz: el delivery reutiliza los permisos del
+> POS. **Ver** la configuración, las zonas, los repartidores, el listado/detalle de repartos, el
+> reporte y el **Comprobante de entrega** usa **`pos:view`** (`GET /pos/delivery/config`,
+> `GET /pos/delivery/zones`, `GET /pos/delivery/couriers`, `GET /pos/deliveries`,
+> `GET /pos/deliveries/:id`, `GET /pos/delivery/report`,
+> `GET /pos/deliveries/:id/receipt`); **configurar** el programa y **crear/editar/eliminar** zonas
+> y repartidores usa **`pos:edit`** (`PATCH /pos/delivery/config`, `POST`/`PATCH`/`DELETE
+> /pos/delivery/zones` y `/pos/delivery/couriers`); **crear** el reparto, **avanzar estados**
+> (`Preparar` / `En camino`), **entregar**, **marcar no entregado** y **cancelar** usan
+> **`pos:create`** + **terminal accesible** + **caja abierta** (409 si no; listar, ver, reportar y
+> comprobante no exigen sesión). La **anulación de la factura prepago** (al marcar no entregado o
+> cancelar) exige credenciales de un **supervisor** con **`pos:supervisor`** y
+> **`sale-invoices:cancel`** (flujo de anulación existente); si la anulación falla, el reparto
+> **no** cambia de estado. La auditoría **`POS_DELIVERY`** (`CREATE` al crear y `UPDATE` en cada
+> transición) y **`POS_DELIVERY_CONFIG`** (`UPDATE` al guardar la configuración) se consulta con
+> **`audit-logs`**. El `CAJERO` conserva sus permisos y **no gana** `pos:supervisor` ni
+> `sale-invoices:cancel`: la página **Delivery** (`/pos-delivery`) y los maestros de zonas y
+> repartidores son tarea de administración (el seed del `CAJERO` trae `pos:edit` para operar la
+> caja, pero no debe usarlo para configurar el delivery). Detalle operativo en
+> [cap. 13 §5.15](13-pos.md#515-delivery-incremento-26-de-fase-2), en la
+> [guía de delivery](../guides/guia-delivery-pos.md) y en
+> [cap. 13 §12](13-pos.md#12-roles-cajero-pos_supervisor-y-administrador).
+
 ---
 
 ## 3. Asignación de sucursal y alcance del usuario
@@ -548,3 +572,9 @@ Hay **dos niveles de acceso distintos**:
 | Un **cupón no se puede eliminar**: **409** `El cupón ya tiene canjes registrados; desactívelo en lugar de eliminarlo.` | El cupón tiene redenciones registradas (`PosCouponRedemption`); el backend no permite borrarlo: **desactívelo** (`active = false`) desde **Lealtad y promociones → Cupones**; conserva el historial (cap. 13 §5.14). |
 | El **reporte de lealtad** no aparece o el cajero recibe **403** | El reporte de lealtad usa `pos:view` (`GET /pos/loyalty/report`); **no** es el Reporte de caja (que sigue siendo `pos:supervisor`) ni un permiso nuevo: asigne `pos:view` (el `CAJERO` lo trae) para el Resumen de lealtad; el Reporte de caja sigue siendo de supervisor (cap. 13 §5.14). |
 | No se encuentra la **auditoría de lealtad** (`POS_LOYALTY_CONFIG`, `POS_COUPON`, `POS_LOYALTY_MANUAL_GIFT`, `POS_LOYALTY_REVERSAL`) | Se consulta con `audit-logs` en **Administración → Acceso → Logs de auditoría**: busque el evento por su tipo; la configuración, los cupones, el regalo manual y la reversión quedan trazados. |
+| No aparece el modo **Delivery** en el POS — el programa está apagado o no configurado (`enabled = false`); no es un permiso | Pida a administración que active **«Habilitar delivery»** en **Delivery → Configuración** (`pos:edit`), guarde y recargue el POS (cap. 13 §5.15). |
+| Un cajero **no puede crear ni operar repartos** y recibe **409** `Abre la caja para registrar el delivery.` / `Abre la caja para registrar la entrega.` — no hay sesión `OPEN` del usuario en la terminal; crear, avanzar, entregar, no entregado y cancelar exigen caja abierta (no es un permiso) | Abra caja en la terminal (cap. 13 §3); listar, ver, reportar y descargar el comprobante no exigen sesión (cap. 13 §5.15). |
+| Un cajero **no puede configurar el delivery**, las zonas ni los repartidores — la página **Delivery** (`/pos-delivery`) exige `pos:edit` y es tarea de administración (proceso/UI, no un permiso nuevo): el seed del `CAJERO` trae `pos:edit` para operar la caja, pero no la configuración | Configure el programa, las zonas y los repartidores desde administración; el cajero opera repartos con `pos:create` (cap. 13 §5.15). |
+| Un cajero **no puede anular la factura prepago** de un reparto o recibe **403** — la anulación de la factura prepago (no entregado o cancelar) exige un **supervisor** con **`pos:supervisor` + `sale-invoices:cancel`** (flujo existente); no hay permiso nuevo | Llame a un `POS_SUPERVISOR` con `sale-invoices:cancel` o a un administrador `*:*`; si la anulación falla, el reparto **no** cambia de estado (cap. 13 §5.15). |
+| El **reporte de delivery** no aparece o el cajero recibe **403** — el reporte de delivery usa `pos:view` (`GET /pos/delivery/report`); **no** es el Reporte de caja (que sigue siendo de `pos:supervisor`) ni un permiso nuevo | Asigne `pos:view` (el `CAJERO` ya lo trae) para el **Resumen** de delivery; el Reporte de caja sigue siendo de supervisor (cap. 13 §5.15). |
+| No se encuentra la **auditoría de delivery** (`POS_DELIVERY`, `POS_DELIVERY_CONFIG`) — se consulta con `audit-logs` en **Administración → Acceso → Logs de auditoría**; `POS_DELIVERY` registra el alta y cada transición (con `from`/`to`, repartidor, factura, motivo y `attempts`) y `POS_DELIVERY_CONFIG` el guardado de la configuración | Busque el evento por su tipo; la anulación de la factura prepago deja además la auditoría de la anulación (cap. 13 §5.15). |

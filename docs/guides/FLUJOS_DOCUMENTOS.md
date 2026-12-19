@@ -78,6 +78,17 @@ Regla de oro:
 > asiento ni un movimiento de caja**. Nada de esto cambia importes, IVA, stock, arqueo ni
 > asientos; si el agente falla, se abre el **PDF** y la venta no se bloquea. **Zebra/ZPL no** está
 > implementado (por driver/PDF). Ver «POS → impresión y cajón» en §2.
+>
+> **Delivery (Incremento 2.6 de Fase 2):** el reparto **no es un documento comercial del ERP** ni
+> genera **`SalesOrder`** ni **`DeliveryOrder`**: es un documento operativo del POS (`PosDelivery`)
+> cuya **factura** es una **FVE directa** normal (V2) con los ítems + la **línea de servicio de
+> envío** (`isDeliveryFee`). En **prepago**, la factura (y su stock, asiento y cobro) nace **al
+> crear** el reparto; en **contra entrega (COD)** nace **al entregar** (al crear no hay factura,
+> stock ni cobro; **sin reserva de stock**). **COD no entregado/cancelado** no tiene factura que
+> revertir; **prepago no entregado/cancelado** anula la factura con supervisor. El **Comprobante de
+> entrega** es un PDF de entrega/firma que **no reemplaza la factura**; la **propina al repartidor**
+> es informativa (sin asiento ni arqueo). **No** hay cuentas ni `EntryType` nuevos ni entrega
+> parcial. Ver «POS → delivery» en §2.
 
 ---
 
@@ -349,8 +360,9 @@ descarga el stock, **con qué serie** se numera y **en qué formato** sale el PD
   «venta en espera»** (no es un documento; ver «POS → venta en espera» en §2) y **2.2 «pedido y
   cotización»** (documentos de Ventas; ver «POS → pedido y cotización» en §2), **2.3 «propina en
   el cobro»**, **2.4 «impresión y cajón»** (no son documentos: ver «POS → impresión y cajón» en
-  §2) y **2.5 «lealtad, cupones y regalos»** (viven dentro de la factura del POS; ver «POS →
-  lealtad, cupones y regalos» en §2) implementados.
+  §2), **2.5 «lealtad, cupones y regalos»** (viven dentro de la factura del POS; ver «POS →
+  lealtad, cupones y regalos» en §2) y **2.6 «delivery»** (vive en el POS; su factura es una FVE
+  directa con envío; ver «POS → delivery» en §2) implementados.
   Siguen fuera
   los límites de 1.2-b/1.3 (FRV física desde el POS, reembolso en tarjeta, cambio asistido, etc.)
   y lo que falta de Fase 2 (offline, multi-moneda, QR bancario,
@@ -547,6 +559,46 @@ Ver [cap. 13 §5.14 — Lealtad, cupones y regalos](../user-manual/13-pos.md#514
 
 ---
 
+### POS → delivery (Incremento 2.6 de Fase 2)
+
+El **delivery** **no agrega un documento comercial del ERP**: el reparto (`PosDelivery`) **vive en
+el POS** y **no genera `SalesOrder` ni `DeliveryOrder`** (tampoco entrega parcial ni reserva de
+stock). La **factura del reparto** es una **FVE directa** normal (V2: mueve stock y contabiliza en
+la propia factura), con los **ítems inventariables** + la **línea de servicio de envío**
+(`SaleInvoiceItem.isDeliveryFee = true`; precio = tarifa de la zona, cantidad 1, sin descuento, sin
+stock, con el indicador de IVA del artículo de envío). El **envío** es **ingreso por servicio** con
+su IVA; la factura aparece en **Ventas → Facturas de Venta** como cualquier venta POS.
+
+| Pieza | Documento / dato | Efecto |
+|---|---|---|
+| **Configuración** (`PosDeliveryConfig`), **zonas** (`PosDeliveryZone`) y **repartidores** (`PosCourier`) | Configuración y maestros del POS (`/pos/delivery/config`, `/pos/delivery/zones`, `/pos/delivery/couriers`) | **No** generan asiento, factura, stock ni caja. Sin fila o con `enabled = false`, el POS **no muestra** el modo Delivery. Auditoría `POS_DELIVERY_CONFIG`; eliminar una zona/repartidor con repartos → **409** (desactivar) |
+| **Reparto** (`PosDelivery`) | Documento operativo del POS: `DEL-000001`, estado `PENDING`/`PREPARING`/`ON_THE_WAY`/`DELIVERED`/`NOT_DELIVERED`/`CANCELLED`, política `PREPAID`/`COD`, ítems (snapshot), zona, repartidor, tarifa, propina informativa | **No** es un documento comercial ni genera asiento por sí mismo. **Prepago:** la factura (y su stock, asiento y cobro) nace **al crear**. **COD:** al crear solo hay **estimación** (sin factura, stock, asiento ni cobro); la factura nace **al entregar**, con el **total recalculado** en la **sesión abierta** y el cobro correspondiente. **Sin reserva de stock** en COD |
+| **Estados** (`PENDING → PREPARING → ON_THE_WAY → DELIVERED / NOT_DELIVERED`; `CANCELLED` desde `PENDING` o `PREPARING`) | Transiciones estrictas con auditoría `POS_DELIVERY` (`CREATE`/`UPDATE`) | `ON_THE_WAY` exige repartidor si `requireCourier`; `NOT_DELIVERED` y `CANCELLED` son terminales y no se reabren; `attempts` cuenta el intento fallido; no se salta `PREPARING` |
+| **No entregado / cancelado COD** | Sin factura, stock ni cobro | **Nada que revertir**, **sin asiento**; el reparto queda `NOT_DELIVERED`/`CANCELLED` |
+| **No entregado / cancelado prepago** | Se **anula la factura** con el flujo de anulación del POS (supervisor con `pos:supervisor` + `sale-invoices:cancel`) | Revierte **pagos, stock/kardex, asiento y lealtad** (asiento espejo completo, incluida la línea de envío) y saca la factura `CANCELLED` del arqueo. **No es una NC**; si la anulación falla, el reparto **no** cambia de estado |
+| **Comprobante de entrega** (`GET /pos/deliveries/:id/receipt`) | PDF de entrega/firma (carta/rollo/media-carta) | **No** es un documento comercial ni reemplaza la factura; **no** genera asiento, stock ni caja. Con `saleInvoiceId` referencia la factura |
+| **Propina al repartidor** (`courierTipAmount`) | Informativa, en el reparto | **No** integra total, pagos, factura, asiento ni arqueo; no hay cuenta ni `EntryType` nuevos. **No confundir** con la propina del cajero (2.3), que va dentro de la factura POS |
+| **Reporte de delivery** (`GET /pos/delivery/report?from=&to=`) | Consulta de lectura, **por reparto** | Totales (`deliveries`, `pending`, `preparing`, `onTheWay`, `delivered`, `notDelivered`, `cancelled`, `salesTotal`, `deliveryFees`, `courierTips`), `byCourier` y `byZone`; `salesTotal`/`deliveryFees`/`courierTips` solo de los **`DELIVERED`**; `byCourier`/`byZone` incluyen los **no cancelados**. **No** es el Reporte de caja ni genera asiento |
+| **Caja y tesorería** | Cobro POS de la factura | **Prepago:** el cobro entra en la **sesión de creación**. **COD:** el cobro entra **al entregar**, en la sesión abierta; el repartidor **rinde el efectivo** a caja (supuesto operativo declarado). La propina al repartidor queda **fuera del arqueo**; no hay `corte X/Z` de delivery |
+
+- **Sin cuentas ni `EntryType` nuevos:** el envío es **ingreso por servicio** con el IVA de su
+  artículo; los ítems mueven stock/kardex y COGS como cualquier FVE directa; la propina al
+  repartidor no tiene asiento.
+- **No confundir con Ventas:** el reparto no crea pedido ni entrega del ERP; su factura es la venta
+  POS normal y, si el cliente devuelve un reparto **entregado**, la corrección es la anulación o NC
+  de esa factura (como cualquier factura).
+- **Límites:** reparto propio (sin apps de terceros/TMS/rutas/notificaciones), direcciones como
+  texto, solo artículos inventariables simples, sin lealtad canjeable (sí acumulación automática),
+  sin propina del cajero, sin reserva de stock en COD, sin entregas parciales ni reapertura, sin
+  `corte X/Z` propio.
+
+Ver [cap. 13 §5.15 — Delivery](../user-manual/13-pos.md#515-delivery-incremento-26-de-fase-2),
+[guía de delivery](guia-delivery-pos.md),
+[`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §21 y
+[cap. 10 §5.8 — Delivery: cobro contra entrega, prepago y arqueo](../user-manual/10-tesoreria.md#58-delivery-cobro-contra-entrega-prepago-y-arqueo).
+
+---
+
 ## 3. COMPRAS
 
 ### C1 — Flujo con recepción (GRIR)
@@ -613,6 +665,7 @@ PREQ → PCOT → PO → FCP (mueve stock ↑) → [NC] + [Devolución]
 - [x] **Pedido y cotización desde el POS (Incremento 2.2, 2026-12-17)**: el POS crea **`SalesOrder`** y **`SalesQuotation`** por los motores de Ventas (misma numeración, sucursal y reglas), con origen POS (`posSessionId`/`posTerminalId`) y `createdById` = cajero; **no** generan factura, stock físico, caja ni asiento (la cotización mantiene `stockQuoted` referencial). La **cotización → pedido** reutiliza el motor de conversión de Ventas (todo-o-nada, actualiza el estado y `stockQuoted`); el **pedido → venta** carga el pedido al carrito y factura por el camino único `POST /pos` con `orderId`/`orderItemId`, con el asiento único de venta. Sin cobro/anticipo en el pedido ni en la cotización; vencimiento informativo; lista del POS por terminal; sin permisos nuevos (`pos:create`/`pos:view`) ni cambios de RBAC de Ventas. Ver «POS → pedido y cotización» en §2 y `ACCOUNTING_ENTRIES_GUIDE.md` §17.
 - [x] **Propina en el cobro del POS (Incremento 2.3, 2026-12-18)**: la propina es un **importe único** (`tipAmount`) con forma de pago propia (`cash`/`card`/`transfer`/`qr`, por defecto efectivo) que va **dentro de la factura POS** pero **se cobra aparte** del total fiscal: no cambia `total`, `paidAmount`, `balanceDue`, CxC, IVA ni los libros; no crea cobro ni documento. El asiento de la factura suma **dos líneas** (Dr Caja/Banco según el medio / Cr `SALES_REVENUE`). El ticket/PDF la muestra aparte (**Propina** / **Total a pagar**); el arqueo/Corte X/Z publica `tipsTotal`/`cashTips` y el **esperado** incluye la propina en efectivo; el reporte de caja publica `totals.tips` y la incluye en **Por método** y **Por cajero**. **Anular** la revierte; la **NC no**. Prohibida en ventas a crédito, facturas de reserva y ventas menores. Sin reparto entre el personal, sin tope/motivo, sin ajuste por empresa, sin cuenta/mapeo nuevos y sin cambios de permisos (`pos:create`). Ver «POS → propina en el cobro» en §2 y `ACCOUNTING_ENTRIES_GUIDE.md` §18.
 - [x] **Lealtad, cupones y regalos del POS (Incremento 2.5, 2026-12-18)**: programa **parametrizable por empresa** (`PosLoyaltyConfig`, apagado por defecto) con módulos de **puntos** (acumulación `TOTAL`/`SUBTOTAL`, `FLOOR`/`ROUND`, mínimo, vigencia y crédito; canje con valor del punto, mínimo, paso y tope `%`; saldo = suma de movimientos), **cupones** (monto/porcentaje/regalo, vigencia, usos totales y por cliente, acumulable con puntos; un cupón por venta; usos derivados de redenciones `ACTIVE`) y **regalos** (manuales con supervisor si la configuración lo exige, o de cupón) como líneas a **precio 0** con stock/kardex al costo y COGS/gasto. Cupón y puntos son **descuentos comerciales** (menor ingreso/IVA; no son caja ni cobro); la acumulación **no genera asiento**. **Anular/NC** revierten la lealtad (NC parcial proporcional; el cupón se libera con `ratio = 1`); `AuditLog` `POS_LOYALTY_CONFIG`, `POS_COUPON`, `POS_LOYALTY_MANUAL_GIFT` y `POS_LOYALTY_REVERSAL`. Sin permisos ni roles nuevos; sin lealtad en pedidos, cotizaciones, ventas menores, reservas ni venta en espera. Ver «POS → lealtad, cupones y regalos» en §2, `ACCOUNTING_ENTRIES_GUIDE.md` §20 y [guía de lealtad, cupones y regalos](guia-lealtad-cupones-pos.md).
+- [x] **Delivery del POS (Incremento 2.6, 2026-12-18)**: el reparto (`PosDelivery`) **vive en el POS** y no genera `SalesOrder`/`DeliveryOrder`; su **factura** es una **FVE directa** normal con los ítems inventariables + la **línea de servicio de envío** (`isDeliveryFee`, precio = tarifa de la zona, indicador del artículo de envío) → **envío = ingreso por servicio** con su IVA. **Prepago** = factura, stock, asiento y cobro **al crear**; **COD** = factura, stock, asiento y cobro **al entregar** (al crear solo estimación; **sin reserva de stock**; total recalculado al entregar). **COD no entregado/cancelado** = sin asiento; **prepago no entregado/cancelado** = anulación de la factura con supervisor (`pos:supervisor` + `sale-invoices:cancel`), revierte pagos/stock/asiento/lealtad y sale del arqueo. **Propina al repartidor informativa** (sin total, pagos, factura, asiento ni arqueo); **Comprobante de entrega** (PDF de entrega/firma que no reemplaza la factura) y **reporte de delivery** (por reparto, no es el Reporte de caja). Sin cuentas ni `EntryType` nuevos, sin `corte X/Z` de delivery y sin permisos nuevos. Ver «POS → delivery» en §2, `ACCOUNTING_ENTRIES_GUIDE.md` §21 y [guía de delivery](guia-delivery-pos.md).
 - [ ] **Regla de negocio para elegir V1 vs V2 / C1 vs C2**: ¿configurable por tipo de venta (mostrador → directa, crédito/logística → con entrega) o decisión del usuario al facturar? Recomendado: decisión del usuario con defaults inteligentes.
 - [ ] **Estado de trazabilidad**: unificar el mapa visual por flujo (qué documentos quedan OPEN/PARTIAL/CLOSED en cada eslabón).
 - [ ] **Verificar cuenta de IVA en NC de venta**: el builder revierte contra "IVA — Crédito Fiscal" (decisión documentada en `sales.journal-builder`); validar si debe ser "IVA — Débito Fiscal" para el balance de la deuda tributaria.

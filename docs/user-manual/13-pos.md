@@ -6,8 +6,8 @@
 > pago parcial, crédito/fiado y QR»**, **1.3-b «cliente y descuentos»** y **1.4 «terminal, roles
 > y reportes»** (con el que se **cierra la Fase 1**), y los **Incrementos 2.1 «Venta en espera»**
 > (con el que **arranca la Fase 2**), **2.2 «Pedido y cotización desde el POS»**, **2.3 «Propina
-> en el cobro»**, **2.4 «Impresión y cajón»** y **2.5 «Lealtad, cupones y regalos»**:
-> terminales **con almacén, serie de facturación y formato de impresión** (opcionales, con
+> en el cobro»**, **2.4 «Impresión y cajón»**, **2.5 «Lealtad, cupones y regalos»** y **2.6
+> «Delivery»**: terminales **con almacén, serie de facturación y formato de impresión** (opcionales, con
 > precedencia), apertura y cierre de caja, **movimientos de caja** (incluido el **Reembolso de
 > abono** en el arqueo), venta, **factura directa** y **factura con entrega pendiente**, **pago
 > parcial**, **crédito (fiado)** con **cupo** y política y **excepción autorizada por supervisor**,
@@ -28,12 +28,17 @@
 > supervisor, y la **lealtad, cupones y regalos** (programa de lealtad **parametrizable por
 > empresa**: puntos por importe que se acumulan al vender y se canjean como descuento, cupones de
 > monto/porcentaje/regalo con vigencia y usos, y regalos manuales con supervisor; se revierte con
-> la anulación o la NC).
+> la anulación o la NC), y el **delivery** (programa **parametrizable por empresa** y **apagado por
+> defecto**: zonas y tarifas, pedido mínimo, envío gratis desde, artículo de servicio de envío con
+> su IVA, repartidores propios, pago **prepago** o **contra entrega**, cadena de estados, entrega y
+> cobro COD, no entregado/cancelación con supervisor en prepago, propina al repartidor informativa,
+> comprobante y reporte; §5.15).
 >
 > **Alcance de esta edición.** La **Fase 1** quedó **cerrada** con el **Incremento 1.4** y la
 > **Fase 2 está en curso**: los **Incrementos 2.1 «Venta en espera»** (§5.10), **2.2 «Pedido y
 > cotización desde el POS»** (§5.11), **2.3 «Propina en el cobro»** (§5.12), **2.4 «Impresión y
-> cajón»** (§5.13) y el **2.5 «Lealtad, cupones y regalos»** (§5.14) ya están implementados.
+> cajón»** (§5.13), **2.5 «Lealtad, cupones y regalos»** (§5.14) y el **2.6 «Delivery»** (§5.15) ya
+> están implementados.
 > Quedan **fuera de la versión actual (resto de Fase 2 o
 > límites declarados)**: la devolución física de una **FRV** desde el POS (se registra en
 > **Ventas → Devoluciones**), el reembolso en **tarjeta** desde el POS, la pantalla combinada de
@@ -49,6 +54,15 @@
 > y regalos (líneas a precio 0) y los revierte con la **anulación** o la **NC**. No hay pasarela
 > externa, app de fidelidad, ajuste manual de puntos, puntos por producto ni cupones por
 > producto/categoría (§5.14).
+> El **delivery** (2.6) es **opcional y parametrizable por empresa**: sin configurarlo o con el
+> programa apagado, el POS se ve **igual que antes**; con el programa activo suma el **modo
+> Delivery** (zonas y tarifas, pedido mínimo, envío gratis, artículo de servicio de envío con su
+> IVA, repartidores propios, pago **prepago** o **contra entrega**, cadena de estados, entrega y
+> cobro COD, no entregado/cancelación con supervisor en prepago, propina al repartidor
+> informativa, comprobante y reporte). No hay repartidores terceros, apps externas, TMS,
+> notificaciones, rutas optimizadas, maestro de direcciones, reserva de stock en COD, entregas
+> parciales ni `SalesOrder`/`DeliveryOrder` del ERP: el reparto vive en el POS y la factura es la
+> venta POS estándar (§5.15).
 > La **propina** (2.3) es un **ingreso de la empresa**: **no se reparte** entre el personal, no
 > tiene **tope ni motivo**, no se captura **por ítem**, no se admite en **pedidos ni cotizaciones**
 > (no cobran) ni **fuera del POS** (**Ventas**), y no tiene un **interruptor por empresa**: está
@@ -61,7 +75,8 @@
 > [`docs/plans/plan-pos-estandar.md`](../plans/plan-pos-estandar.md).
 >
 > **Capturas.** Las capturas de este capítulo no se regeneraron en los lotes de Fase 0,
-> incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b y 1.4 ni en los Incrementos 2.1, 2.2, 2.3, 2.4 y 2.5. Las capturas de
+> incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b y 1.4 ni en los Incrementos 2.1, 2.2, 2.3, 2.4, 2.5
+> y 2.6. Las capturas de
 > capítulos anteriores (por ejemplo la de sesiones en el capítulo 10) pueden mostrar la interfaz
 > previa —etiquetas «Normal»/«Reserva», la tabla de sesiones sin las columnas **Esperado** y
 > **Diferencia** o sin los movimientos y la reimpresión, el formulario de terminal sin **Almacén**,
@@ -70,7 +85,8 @@
 > o el POS sin **«Aparcar venta»** ni **«En espera (N)»**, sin los modos **«Vender» / «Pedido» /
 > «Cotización»** ni **«Pedidos y cotizaciones»**, sin el botón **«Abrir cajón»**, o el checkout
 > sin el bloque **Propina** ni los controles de **lealtad** (chip de puntos, cupón, canje de puntos
-> y regalos), o sin la página **Lealtad y promociones**—. Los textos, botones y columnas descritos aquí son los vigentes;
+> y regalos), sin el modo **«Delivery»** ni el modal **«Datos de entrega»**, o sin las páginas
+> **Lealtad y promociones** y **Delivery**—. Los textos, botones y columnas descritos aquí son los vigentes;
 > cuando no hay una captura actual se indica.
 
 ---
@@ -298,6 +314,12 @@ Antes de abrir caja y vender, verifique:
 | **Aplicar cupón, canjear puntos y agregar regalos en la venta** (y **vista previa**) | `pos:create`: `POST /pos/loyalty/preview` y `POST /pos` con `couponCode`, `loyaltyPointsRedeemed` y `gifts`. **Cupón y puntos no exigen `pos:supervisor`** ni cuentan contra el tope del descuento manual del cajero (`posLineDiscountMaxPct`). **No hay permiso nuevo** |
 | **Autorizar un regalo manual** | `pos:create` + **`pos:supervisor`** cuando `manualGiftRequiresSupervisor = true` (default): credenciales de un supervisor en la venta (`supervisor`) o el propio cajero si tiene `pos:supervisor`; si falta, **403** `Para agregar regalos manuales se requiere autorización de supervisor.`. **No hay permiso nuevo** (§5.14) |
 | **Ver la auditoría de lealtad** (`POS_LOYALTY_CONFIG`, `POS_COUPON`, `POS_LOYALTY_MANUAL_GIFT`, `POS_LOYALTY_REVERSAL`) | `audit-logs` en **Administración → Acceso → Logs de auditoría** |
+| **Configurar el programa de delivery** (switch maestro, políticas prepago/COD, requisitos, mínimo, envío gratis, artículo de servicio de envío, propina al repartidor, minutos prometidos) | `pos:edit` en **Delivery** (`/pos-delivery`): `PATCH /pos/delivery/config`. Ver la configuración: `pos:view` (`GET /pos/delivery/config`). **No hay permiso nuevo**; la tarea es de administración (§5.15) |
+| **Crear, editar, activar/desactivar y eliminar zonas y repartidores** | `pos:edit` (`POST`/`PATCH`/`DELETE /pos/delivery/zones` y `/pos/delivery/couriers`). Listar y consultar: `pos:view`. Eliminar una zona o un repartidor con repartos responde **409** (desactivarlo). **No hay permiso nuevo** (§5.15) |
+| **Crear un reparto, avanzar estados (`Preparar` / `En camino`), entregar, marcar no entregado y cancelar** | `pos:create` + **terminal accesible** + **sesión `OPEN`** del usuario en la terminal. Crear, avanzar, entregar, no entregado y cancelar exigen caja abierta (409 si no); listar, ver, reportar y descargar el comprobante **no** la exigen. **No hay permiso nuevo** (§5.15) |
+| **Anular la factura prepago** al marcar no entregado o cancelar un reparto | `pos:create` + credenciales de un **supervisor** con **`pos:supervisor`** y **`sale-invoices:cancel`** (flujo de anulación del POS). Si la anulación falla, el reparto **no** cambia de estado (§5.15) |
+| **Ver el listado/detalle de repartos, el reporte de delivery y el Comprobante de entrega** | `pos:view`: `GET /pos/deliveries`, `GET /pos/deliveries/:id`, `GET /pos/delivery/report`, `GET /pos/deliveries/:id/receipt` (sin sesión). El reporte no es el Reporte de caja (que sigue siendo de `pos:supervisor`) (§5.15) |
+| **Ver la auditoría de delivery** (`POS_DELIVERY`, `POS_DELIVERY_CONFIG`) | `audit-logs` en **Administración → Acceso → Logs de auditoría** |
 | Ver el **panel de cupo** del cliente | `partners:view` (solo lectura; `GET /credit/partners/:partnerId`); el `CAJERO` ya lo trae |
 | Configurar **Permitir pago QR**, la **política de crédito (fiado)** y el **tope de descuento manual** | `settings` (escritura): Parametrización, `posQrEnabled`, `creditPolicyMode` (`off`/`warn`/`block`) y `posLineDiscountMaxPct` (`0..100`; default `0`) |
 | Anular desde el POS (dentro del plazo) | `pos:create` + credenciales de un supervisor con `pos:supervisor` y `sale-invoices:cancel` |
@@ -341,6 +363,15 @@ Antes de abrir caja y vender, verifique:
 > (`POS_LOYALTY_CONFIG`, `POS_COUPON`, `POS_LOYALTY_MANUAL_GIFT`, `POS_LOYALTY_REVERSAL`) se lee
 > con `audit-logs`. La pantalla **Lealtad y promociones** (`/pos-loyalty`) es tarea de
 > administración (§5.14, §12).
+
+> **Delivery (2.6):** **no agrega permiso, rol, seed, backfill ni cambio de matriz**. `pos:view`
+> lee la configuración, las zonas, los repartidores, el listado/detalle de repartos, el reporte y
+> el comprobante; `pos:edit` configura el programa y administra zonas y repartidores; `pos:create`
+> (con terminal accesible y **caja abierta**) crea repartos, avanza estados, entrega, marca no
+> entregado y cancela; la **anulación de la factura prepago** exige `supervisor` con
+> `pos:supervisor` + `sale-invoices:cancel`. La auditoría (`POS_DELIVERY`, `POS_DELIVERY_CONFIG`)
+> se lee con `audit-logs`. La página **Delivery** (`/pos-delivery`) es tarea de administración
+> (§5.15, §12).
 
 ---
 
@@ -3233,6 +3264,483 @@ artículo de **Bs 100,00** (IVA 13 % SIN: IVA 13,00; neto 87,00):
 - **Sin ZPL** y **sin cambios a los incrementos 2.1–2.4**; **sin cuentas ni `EntryType` nuevos**;
   migración `pos_loyalty` **aditiva**.
 
+### 5.15 Delivery (Incremento 2.6 de Fase 2)
+
+**Qué es.** Un **programa opcional y parametrizable por empresa** para **repartir pedidos con
+reparto propio** desde la caja: el cajero arma el carrito, toma los **datos de entrega**, elige la
+**zona** (que fija la **tarifa**), la **política de pago** (**contra entrega** o **prepago**) y el
+**repartidor**, y el reparto recorre una **cadena de estados** hasta quedar **entregado**, **no
+entregado** o **cancelado**. Se configura en **Delivery** (`/pos-delivery`); **sin fila de
+configuración el programa está DESHABILITADO** (`enabled = false` por defecto) y el POS se ve
+**igual que antes**: no aparece el modo Delivery. La factura del reparto es una **venta POS normal**
+(ítems + **línea de servicio de envío**) que aparece en **Ventas**; **no** se generan
+`SalesOrder`/`DeliveryOrder` del ERP.
+
+| Hace | No hace |
+|---|---|
+| Se **activa y parametriza por empresa** (switch maestro, políticas de pago, requisitos de entrega, mínimo, envío gratis, artículo de servicio de envío, propina al repartidor y minutos prometidos) | No viene activo por defecto; sin configurar no hay modo Delivery, ni zonas, ni repartidores |
+| Administra **zonas con tarifa** (globales o por sucursal) y **repartidores propios** (lista interna del POS) | No hay repartidores terceros, apps externas, TMS, rutas optimizadas ni notificaciones WhatsApp/SMS |
+| Calcula el **envío** con la tarifa de la zona y el **envío gratis desde** un umbral; valida el **pedido mínimo** y exige un **artículo de servicio de envío** cuando el envío es `> 0` | No hay **reserva de stock** en contra entrega (se revalida al entregar); no hay cupones de envío gratis |
+| Cobra **prepago** (factura, stock, asiento y cobro **al crear**) o **contra entrega** (factura, stock, asiento y cobro **al entregar**), con **pago único** repartido en medios (efectivo, tarjeta, transferencia o QR) | No admite **crédito (fiado)** ni **anticipos/abonos** en el reparto; no hay **entregas parciales** ni reintentos: un reparto = una factura |
+| Lleva una **cadena estricta de estados** (`PENDING → PREPARING → ON_THE_WAY → DELIVERED / NOT_DELIVERED`; `CANCELLED` desde `PENDING` o `PREPARING`) y audita cada paso | No se reabre un reparto `CANCELLED` ni `NOT_DELIVERED`; no se salta `PREPARING` para salir a la calle |
+| Emite un **Comprobante de entrega** (PDF) y un **reporte de delivery** por rango (totales, por repartidor y por zona) | El comprobante **no reemplaza la factura**; el reporte es **por reparto** (no por factura) y **no** es el Reporte de caja |
+| Permite **propina al repartidor informativa** (no integra total, pagos, factura, asiento ni arqueo) | No hay **propina del cajero** (2.3) en el modo Delivery; la propina al repartidor es informativa y se asume en efectivo para el repartidor |
+
+**Dónde está (UI).**
+
+- **Página «Delivery»** (`Ventas → Punto de venta → Delivery`, URL `/pos-delivery`; `pos:view` para
+  ver, `pos:edit` para editar; sin `pos:edit` queda en **modo solo lectura**). Pestañas
+  **Configuración**, **Zonas**, **Repartidores**, **Repartos** y **Resumen**:
+  - **Configuración:** secciones **Programa de delivery** (switch **«Habilitar delivery»**),
+    **Políticas de pago** (**«Permitir pago anticipado (prepago)»**, **«Permitir pago contra
+    entrega (COD)»**, **«Política por defecto»** con **«Contra entrega (COD)»** / **«Pagado al
+    pedir (prepago)»**), **Datos de entrega** (**«Exigir teléfono»**, **«Exigir dirección»**,
+    **«Exigir referencia»**, **«Exigir repartidor para despachar»**), **Tarifas** (**«Pedido mínimo
+    (Bs)»**, **«Envío gratis desde (Bs)»**, **«Artículo de servicio de envío»**) y **Repartidor y
+    tiempo** (**«Permitir propina al repartidor»**, **«Minutos prometidos por defecto»**) +
+    **Guardar**. Con el programa apagado la página avisa **«El delivery está deshabilitado: el POS
+    no muestra el modo Delivery y las ventas del mostrador siguen funcionando igual.»**.
+  - **Zonas:** tabla **Nombre**, **Sucursal**, **Tarifa**, **Activa**, **Orden**; **«+ Nueva
+    zona»** y modal **«Nueva zona»** / **«Editar zona»** (Nombre, Sucursal o **«Todas las
+    sucursales»**, Tarifa (Bs), Activa, Orden); **Eliminar** con confirmación (el 409 se muestra
+    con su literal).
+  - **Repartidores:** tabla **Nombre**, **Teléfono**, **Activo**; **«+ Nuevo repartidor»** y modal
+    **«Nuevo repartidor»** / **«Editar repartidor»**; **Eliminar**.
+  - **Repartos:** listado con filtros **Estado** (Todos, Pendiente, En preparación, En camino,
+    Entregado, No entregado, Cancelado), **Desde**, **Hasta** y buscador **«Buscar por código,
+    cliente, teléfono o dirección...»**; acciones por fila (**Ver detalle**, **Comprobante** y las
+    transiciones); detalle con ítems, zona, referencia, notas, motivos e **invoice** asociado.
+  - **Resumen:** rango **Desde**/**Hasta** + tarjetas **Repartos**, **Pendientes**, **En
+    preparación**, **En camino**, **Entregados**, **No entregados**, **Cancelados**, **Ventas**,
+    **Envíos** y **Propinas**, y tablas **Por repartidor** y **Por zona** (`GET
+    /pos/delivery/report`).
+- **POS — modo «Delivery»** (junto a **«Vender» / «Pedido» / «Cotización»**; visible solo si `GET
+  /pos/delivery/config` está `enabled`):
+  - Mismo catálogo, carrito y cliente; botón primario **«Continuar con delivery»** en vez de
+    **«Cobrar»**; sin **«Aparcar venta»** ni **«Asignar lotes/series»**; sin lealtad canjeable ni
+    propina de cajero.
+  - Modal **«Datos de entrega»**: **Datos de entrega** (**Dirección de entrega**, **Teléfono de
+    contacto**, **Referencia**) y **Entrega** (**Zona de envío**, **Repartidor (opcional)**,
+    **Hora prometida**, **Política de pago**, **Propina al repartidor (opcional)**,
+    **Notas de entrega (opcional)**); totales **Subtotal**, **Envío** (o **Envío (gratis)**, con
+    valor **Gratis**) y **Total**; botón **«Crear reparto»** (COD) o **«Cobrar y crear reparto»**
+    (prepago, con bloque **Pagos**: Efectivo, Tarjeta, Transferencia, QR, **Agregar pago** /
+    **Quitar pago**). Sin carrito: **`Agrega al menos un artículo antes de crear un reparto.`**;
+    sin caja: botón deshabilitado con tooltip **`Abre la caja para crear un reparto`**.
+  - **No confundir «Subtotal» del modal con `subtotal` del API:** en el modal **«Datos de entrega»**,
+    **Subtotal** = **base de ítems con IVA incluido** (Σ `lineTotal` del carrito, **sin envío**); en
+    el **listado/detalle** y la **factura**, `subtotal` = **neto sin IVA** (con `tax` y `total`;
+    `total = subtotal + tax`), y el **reporte** publica `salesTotal` = Σ `total` (no `subtotal`).
+    `(subtotal + tax) − deliveryFee` = base de ítems con IVA cuando el envío facturado es la tarifa
+    (artículo de envío con IVA **incluido** o **exento**; con IVA **excluido**, el envío facturado
+    es `deliveryFee` + su IVA). **Son dos conceptos distintos, no un defecto.**
+  - Al crear: aviso **«Reparto DEL-000001 creado»**, el carrito se limpia y el reparto queda
+    listado.
+  - **«Repartos»** (modal del modo Delivery): listado del terminal (hoy; filtro de estado) con
+    Código, Cliente, Dirección, Zona, Total, Estado, Repartidor y Hora prometida; acciones
+    **Preparar**, **En camino**, **Entregar**, **No entregado**, **Cancelar** y **Comprobante**.
+  - Modales: **«Entregar reparto»** (**Total a cobrar**, **Propina al repartidor (opcional)**,
+    pagos, **Registrar entrega**; en prepago: **«El reparto ya está pagado: solo se registra la
+    entrega y la factura <código> queda como está.»**), **«En camino»** (select **Repartidor** +
+    **Confirmar**), **«No entregado»** (**Motivo de no entrega**, **Propina al repartidor
+    (opcional)** si prepago, **Autorización de supervisor** solo si prepago, **Marcar no
+    entregado**) y **«Cancelar reparto»** (**Motivo de cancelación**, supervisor solo si prepago,
+    **Cancelar reparto**).
+  - Avisos de éxito: **«Reparto creado»** (o **«Reparto DEL-000001 creado»**), **«Reparto
+    actualizado»**, **«Entrega registrada»**, **«Reparto no entregado»** y **«Reparto cancelado»**;
+    **«Comprobante»** abre/descarga el PDF sin aviso de éxito (si falla: **`No se pudo generar el
+    comprobante de entrega.`**); los errores muestran el **literal del backend**.
+- **Comprobante:** PDF **«Comprobante de entrega»** (`GET /pos/deliveries/:id/receipt?format=…`),
+  desde el POS o desde la lista de repartos.
+- **Ayuda:** tema **`pos-delivery`** («Delivery») del Centro de ayuda.
+
+**Configuración (parametrización completa).** Una **fila por empresa** (`PosDeliveryConfig`);
+`GET /pos/delivery/config` (`pos:view`) devuelve la configuración efectiva (defaults si no hay
+fila) con `isDefault`, `updatedAt`, `updatedById` y `deliveryFeeItem: {id, code, name} | null`;
+`PATCH /pos/delivery/config` (`pos:edit`) es un **upsert parcial** y deja `AuditLog`
+**`POS_DELIVERY_CONFIG` `UPDATE`**. Con `enabled = false` el POS no muestra el modo Delivery y la
+venta de mostrador no cambia.
+
+| Campo | Default | Rango / valores | Qué controla |
+|---|---|---|---|
+| `enabled` | `false` | booleano | **Switch maestro** del delivery |
+| `allowPrepaid` | `true` | booleano | ¿Se admite **pagado al pedir** (prepago)? |
+| `allowCashOnDelivery` | `true` | booleano | ¿Se admite **pago contra entrega** (COD)? |
+| `defaultPolicy` | `COD` | `PREPAID` \| `COD` | Política que propone el POS; debe estar permitida (si no, se usa la permitida) |
+| `requirePhone` | `true` | booleano | ¿Exige **teléfono de contacto**? |
+| `requireAddress` | `true` | booleano | ¿Exige **dirección de entrega**? |
+| `requireReference` | `false` | booleano | ¿Exige **referencia**? |
+| `requireCourier` | `true` | booleano | ¿Exige **repartidor** para pasar a **En camino**? |
+| `minOrderAmount` | `0.00` | número `>= 0` (2 decimales) | **Pedido mínimo** sobre la base de ítems (sin envío); **0 = sin mínimo** |
+| `freeDeliveryOver` | `0.00` | número `>= 0` (2 decimales) | **Envío gratis** si la base de ítems `>=` el umbral; **0 = sin envío gratis** |
+| `deliveryFeeItemId` | `null` | artículo activo, vendible y **no inventariable** | **Artículo de servicio de envío** con el que se factura la tarifa; obligatorio si el envío resultante es `> 0` |
+| `courierTipEnabled` | `true` | booleano | ¿Se admite **propina al repartidor** (informativa)? |
+| `defaultPromisedMinutes` | `45` | entero `0..480` | Minutos que el POS suma a la hora actual para proponer la **hora prometida** |
+
+**Validaciones de la configuración** (400; el backend revalida con estos literales; la página
+valida la forma antes de guardar con mensajes propios, ver
+[guía de delivery](../guides/guia-delivery-pos.md) §18.6):
+
+| Regla inválida | Mensaje |
+|---|---|
+| `allowPrepaid` y `allowCashOnDelivery` **ambas en `false`** | `Debe habilitar al menos una política de pago (pago anticipado o contra entrega).` |
+| `defaultPolicy` distinto de `PREPAID`/`COD` | `La política de pago por defecto debe ser "PREPAID" o "COD".` |
+| `minOrderAmount` negativo, no numérico o con más de 2 decimales | `El pedido mínimo (minOrderAmount) debe ser un número mayor o igual a 0 con hasta 2 decimales.` |
+| `freeDeliveryOver` negativo, no numérico o con más de 2 decimales | `El umbral de envío gratis (freeDeliveryOver) debe ser un número mayor o igual a 0 con hasta 2 decimales.` |
+| `defaultPromisedMinutes` fuera de `0..480` o no entero | `Los minutos prometidos por defecto (defaultPromisedMinutes) deben ser un entero entre 0 y 480.` |
+| `deliveryFeeItemId` inexistente, inactivo, no vendible o inventariable | `El artículo de envío debe ser un artículo de servicio activo, vendible y no inventariable.` |
+| Un booleano con valor que no es booleano (p. ej. `enabled`) | `El campo <campo> debe ser booleano.` |
+
+La política por defecto debe estar permitida (si no lo está, el backend usa la permitida).
+
+**Zonas, tarifas, mínimo y envío gratis.**
+
+- **Zonas** (`PosDeliveryZone`): `name` (1..60), `branchId?` (`null` = **todas las sucursales**; si
+  viene, sucursal del tenant; la respuesta agrega `branchName?`), `fee` (`>= 0`), `active` (default
+  `true`), `sortOrder` (default `0`). **Nombre único por empresa y sucursal/sucursal global** →
+  **409** `Ya existe una zona de
+  envío con ese nombre.`. CRUD `/pos/delivery/zones` (`pos:view`/`pos:edit`); `DELETE` solo si
+  ningún reparto la referencia → si no, **409** `La zona tiene repartos registrados; desactívela en
+  lugar de eliminarla.`. La zona se guarda por `zoneId` con **snapshot `zoneName`** (renombrar o
+  cambiar la tarifa no altera los repartos ya creados). La zona debe estar **activa**, ser del
+  tenant y **de la sucursal del terminal (o global)** → si no, **400** `La zona de envío no existe
+  o no está activa.`. Otras validaciones: `name` 1..60 → `El nombre de la zona es obligatorio y
+  debe tener entre 1 y 60 caracteres.`; `fee` `>= 0` con hasta 2 decimales → `La tarifa de la zona
+  debe ser un número mayor o igual a 0 con hasta 2 decimales.`; `sortOrder` entero `0..9999` → `El
+  orden de la zona (sortOrder) debe ser un entero entre 0 y 9999.`; `branchId` inexistente → `La
+  sucursal de la zona no existe.`; zona inexistente → **404** `Zona de envío no encontrada`.
+- **Fórmulas:** `base = Σ lineTotal de los ítems (sin envío)`; `free = freeDeliveryOver > 0 && base
+  >= freeDeliveryOver`; `fee = free ? 0 : feeZona`; el envío se factura con el **artículo de
+  servicio de envío** (§ «Artículo de envío»). El **pedido mínimo** se evalúa sobre la **base de
+  ítems** (`base < minOrderAmount` → **400** `El pedido mínimo para delivery es Bs <min>.`), y el
+  **envío gratis** también **antes del envío** (el envío no ayuda a alcanzar el umbral).
+- **Ejemplo** (`minOrderAmount = 30,00`, `freeDeliveryOver = 150,00`, zona **Centro** = 10,00,
+  zona **Norte** = 15,00, artículo de envío con IVA 13 % incluido): 1 × `CAFE` (Bs 100,00) por
+  **Centro** → envío 10,00, total **110,00**; por **Norte** → envío 15,00, total **115,00**; 2 ×
+  `CAFE` (200,00) por **Centro** → envío **gratis**, total **200,00**; 1 × `CAFE` + 1 × `TAZA`
+  (150,00) → envío **gratis** (borde: 150,00 alcanza), total **150,00**; base 149,99 → envío 10,00,
+  total **159,99**; base 25,00 → **400** por mínimo (borde: 30,00 cumple). `minOrderAmount = 0` → sin
+  mínimo; `freeDeliveryOver = 0` → **nunca** hay envío gratis; una zona con tarifa `0,00` cobra
+  envío 0 sin marcar `freeDelivery`. **Los importes de los mensajes se escriben con 2 decimales y
+  punto** (`Bs 30.00`, `Bs 30.50`, `Bs 30.55`; p. ej. `El pedido mínimo para delivery es Bs
+  30.00.`); los importes **en pantalla** (totales, tablas y PDF) van en **formato local es-ES**
+  (`Bs 30,00`, `Bs 1.005,12`). **Cuándo hay línea de envío:** solo si `fee > 0`; con envío gratis por umbral o tarifa de
+  zona `0` **no** se agrega línea de envío a la factura ni se envía `deliveryFee` (`deliveryFee =
+  0`). `POST /pos` admite `deliveryFee: {itemId, amount}` **solo** para el artículo configurado
+  (no exige `enabled = true`; `amount` `0..100000` con hasta 2 decimales —si no, **400** `El
+  importe del envío debe ser un número entre 0 y 100000 con hasta 2 decimales.`—); `amount = 0`
+  agrega una línea de servicio de importe 0, y el flujo de delivery no la manda cuando el envío es
+  0.
+
+**Artículo de servicio de envío y su IVA.** El envío se factura como una **línea de servicio**
+dentro de la factura del reparto: precio = **tarifa**, cantidad 1, sin descuentos, **sin stock**,
+al final, con `SaleInvoiceItem.isDeliveryFee = true`; su nombre en ticket/PDF es el del artículo
+(p. ej. «Envío»). El artículo (`deliveryFeeItemId`) debe ser **activo, vendible y no inventariable**
+(servicio), y **su indicador de IVA** decide el tratamiento: con IVA 13 % **incluido**, la tarifa
+es el importe final (base 100 + envío 10 → subtotal 95,70, IVA 14,30, total **110,00**); con IVA
+**excluido**, la tarifa es el neto y la factura le suma su IVA (envío 10,00 + IVA 1,30 → total
+**111,30**); **exento** → sin IVA en el envío (subtotal 97,00, IVA 13,00, total **110,00**). Sin
+artículo configurado y envío `> 0` → **400** `El envío requiere configurar el artículo de servicio
+de envío.`; al guardar la configuración con un artículo que no sea servicio activo, vendible y no
+inventariable → **400** `El artículo de envío debe ser un artículo de servicio activo, vendible y
+no inventariable.`.
+
+**Políticas de pago y momento de facturación.**
+
+| | **Contra entrega (COD)** | **Prepago (pagado al pedir)** |
+|---|---|---|
+| **Cobro** | Al **entregar** (modal **Entregar reparto**) | Al **crear** (bloque **Pagos**) |
+| **Pagos en el alta** | **No** → `Los pagos se registran al entregar en un reparto contra entrega.` | **Obligatorios**: deben sumar el total → `Los pagos deben sumar el total de la venta (Bs <total>).` |
+| **Factura POS** | Se crea **al entregar** | Se crea **al crear**; el reparto nace `PENDING` con `saleInvoiceId` |
+| **Stock/kardex** | **Sin reserva**; se revalida y descuenta **al entregar** | Se mueve **al crear** |
+| **Asiento** | **Al entregar** | **Al crear** |
+| **Cobro/arqueo** | **Al entregar**, en la **sesión abierta** de ese momento | **Al crear**, en la **sesión de creación** |
+| **Totales** | **Estimación** al crear; se **recalculan al entregar** | Los de la **factura** |
+| **Si se cancela o no se entrega** | **Nada que revertir** | Se **anula la factura** con supervisor (revierte pagos, stock/kardex, asiento y lealtad) |
+
+- **Medios admitidos:** solo **efectivo, tarjeta, transferencia o QR** (sin crédito ni
+  anticipo/abono); si no → **400** `El delivery solo admite pagos en efectivo, tarjeta,
+  transferencia o QR.`. La **propina del cajero** (2.3) no aplica en delivery.
+- **Política pedida no habilitada:** `El pago anticipado no está habilitado.` / `El pago contra
+  entrega no está habilitado.`. **Programa apagado:** `El delivery no está habilitado.`.
+- **Sin pago parcial ni crédito:** los medios se reparten en `payments` y deben sumar exactamente
+  el total; el reparto no admite `credit` ni abono.
+
+**Cliente, datos de entrega, repartidores y propina.**
+
+- **Cliente identificado y activo** obligatorio: el consumidor final (cliente genérico) no se admite
+  → **400** `El delivery requiere un cliente identificado.`; socio inexistente → **404** `Socio no
+  encontrado`.
+- **Datos de entrega:** si `requireAddress` → `La dirección de entrega es obligatoria.` (3..200);
+  si `requirePhone` → `El teléfono de contacto es obligatorio para el delivery.` (5..30); si
+  `requireReference` → `La referencia de entrega es obligatoria.` (1..120); `notes` ≤ 240. La
+  `promisedAt` se valida al crear: inválida → `La hora prometida no es válida.`; no futura →
+  `La hora prometida debe ser futura.`. El modal **«Datos de entrega»** valida la forma con
+  mensajes propios (largos, propina, QR; [guía de delivery](../guides/guia-delivery-pos.md) §18.6)
+  y el backend revalida con estos literales. **Las direcciones son texto** (no hay maestro de
+  direcciones).
+- **Repartidores** (`PosCourier`): `name` (1..60), `phone?` (≤ 30), `active` (default `true`);
+  **nombre único por empresa** → **409** `Ya existe un repartidor con ese nombre.`; `DELETE` solo
+  si no tiene repartos → **409** `El repartidor tiene repartos registrados; desactívelo en lugar de
+  eliminarlo.`; **solo activos** se asignan al crear o al despachar. Con `requireCourier = true`,
+  `ON_THE_WAY` sin repartidor → **400** `Debe asignar un repartidor antes de despachar.` (se puede
+  asignar en el alta con `courierId` o en la transición **En camino**). Validaciones: nombre vacío
+  o de más de 60 → `El nombre del repartidor es obligatorio y debe tener entre 1 y 60 caracteres.`;
+  teléfono de más de 30 → `El teléfono del repartidor no puede superar los 30 caracteres.`;
+  repartidor inexistente → **404** `Repartidor no encontrado`; repartidor inactivo o ajeno al
+  tenant al asignar → **400** `El repartidor no existe o no está activo.`.
+- **Propina al repartidor:** `courierTipAmount` (`0..100000`, ≤ 2 decimales); inválida → **400**
+  `La propina al repartidor debe ser un número mayor o igual a cero.`; con `courierTipEnabled =
+  false` y `> 0` → **400** `La propina al repartidor no está habilitada.`. Es **informativa**: no
+  integra `total`, `payments`, factura, asiento ni arqueo (se asume efectivo para el repartidor);
+  se puede editar al entregar o al marcar no entregado. La **propina del cajero** (2.3) no aplica.
+
+**Artículos y reglas del carrito.** Solo artículos **inventariables, activos, vendibles, sin
+lote/serie (`trackingType = NONE`) y que no sean kits** → si no, **400** `El delivery solo admite
+artículos inventariables simples (sin lote, serie ni kit).`; artículo inexistente → **404**
+`Artículo <id> no encontrado`. **1..100 líneas** → fuera de rango: **400** `El delivery debe tener
+entre 1 y 100 líneas.`; cantidad no positiva → **400** `La línea <n>: la cantidad debe ser un
+número mayor a cero.`. Snapshot validado
+(`itemId, code, name, quantity, price, discountPct?, discountAmt?, discountTotal, taxIndicatorId?,
+uomId?, lineTotal`). **Descuento manual de línea** permitido con el mismo motor y tope
+(`posLineDiscountMaxPct` + excepción de supervisor como en `POST /pos`): la excepción se pide en el
+alta o al entregar un COD con `supervisor` y `discountOverrideReason`; **sin `priceOverride`, sin
+UDF, sin `orderId`**. **Sin lealtad canjeable** (no cupón, puntos ni regalos); **sí acumulación
+automática** de puntos si el programa de lealtad está activo y el cliente identificado, porque la
+factura es una venta POS normal.
+
+**Estados y transiciones** (`PosDeliveryStatus`; auditadas en `AuditLog` **`POS_DELIVERY`**
+`CREATE`/`UPDATE`; `after: {from, to, courierId?, courierName?, invoiceId?, reason?, attempts?,
+cancelledInvoice?}`):
+
+| Estado | Significado | Terminal |
+|---|---|---|
+| `PENDING` | Creado, aún no se prepara | No |
+| `PREPARING` | En preparación | No |
+| `ON_THE_WAY` | Despachado, en camino (con repartidor si `requireCourier`) | No |
+| `DELIVERED` | Entregado y facturado | **Sí** |
+| `NOT_DELIVERED` | No entregado (`attempts++`) | **Sí** |
+| `CANCELLED` | Cancelado antes de salir a la calle | **Sí** |
+
+- **Permitidas:** `PENDING → PREPARING`; `PREPARING → ON_THE_WAY` (con `courierId` opcional y
+  `dispatchedAt`); `ON_THE_WAY → DELIVERED | NOT_DELIVERED`; `PENDING|PREPARING → CANCELLED`.
+  **`PENDING → ON_THE_WAY` no** (cadena estricta). Transición inválida → **409** `Transición de
+  reparto no permitida: <actual> → <pedida>.`.
+- **`POST /pos/deliveries/:id/status`** (`pos:create`, terminal accesible, sesión abierta → si no,
+  **409** `Abre la caja para registrar el delivery.`): body `{status: 'PREPARING'|'ON_THE_WAY',
+  courierId?}`; `courierId` se acepta en cualquiera de las dos transiciones (repartidor **activo**)
+  y `dispatchedAt` se sella solo al pasar a `ON_THE_WAY`. `PENDING|PREPARING → CANCELLED` va por
+  `/cancel`; `ON_THE_WAY → DELIVERED` por `/deliver`; `ON_THE_WAY → NOT_DELIVERED` por
+  `/not-delivered`.
+
+**Crear el reparto** (`POST /pos/deliveries`, `pos:create` + terminal accesible + **sesión abierta**
+→ si no, **409** `Abre la caja para registrar el delivery.`). Acepta `terminalId?` y
+`posSessionId?` (**al menos uno**; con `posSessionId` la sesión debe estar `OPEN`, ser del usuario y
+corresponder a la terminal —si no, `La sesión de caja no corresponde a la terminal indicada.`—; sin
+`posSessionId` se toma la sesión `OPEN` del usuario en la terminal indicada), `courierId?`
+(repartidor activo) y, si un descuento manual supera el tope, `supervisor` +
+`discountOverrideReason`. **Orden de validación:** delivery habilitado → cliente identificado →
+política permitida → terminal/sesión → sucursal → zona → repartidor → datos de entrega → propina →
+artículos y precio (mínimo, envío gratis, tarifa y artículo de envío) → excepción de descuento →
+pagos (prepago). **Respuestas:** el alta (`POST /pos/deliveries`) responde **201**; `status`,
+`deliver`, `not-delivered` y `cancel` responden **200**. En **COD** no admite `payments`, no crea
+factura, no mueve stock/kardex, no genera
+asiento ni cobros; guarda la **estimación** con el mismo motor (`subtotal/tax/total`), estado
+`PENDING`, `saleInvoiceId = null`. En **PREPAID** exige `payments` que sumen el total estimado y
+crea la **factura POS** con el motor existente (ítems + `deliveryFee` si `fee > 0` + `payments`);
+si la factura falla, **no** queda reparto; el reparto nace `PENDING` con `saleInvoiceId` y los
+totales de la factura.
+
+**Entregar** (`POST /pos/deliveries/:id/deliver`, `pos:create`, terminal accesible y **sesión
+abierta** → si no, **409** `Abre la caja para registrar la entrega.`). Solo desde `ON_THE_WAY` →
+**400** `Solo se puede entregar un reparto en camino.`.
+- **COD:** body `{payments, courierTipAmount?}` (y `supervisor` + `discountOverrideReason` si al
+  re-preciar un descuento manual supera el tope); **recalcula el total** con el motor vigente
+  (precio efectivo del socio + `pricePosSaleLine` + indicador del snapshot + descuento manual
+  original; re-evalúa el **envío** gratis/tarifa con la configuración y la zona vigentes; el
+  **pedido mínimo no se re-exige** al entregar). Si cambió respecto de `delivery.total`, actualiza
+  `deliveryFee`/`freeDelivery`/`subtotal`/`tax`/`total` del reparto y exige que los `payments`
+  sumen el total nuevo (`Los pagos deben sumar el total de la venta (Bs <total>).`); crea la
+  **factura POS** en la sesión abierta actual (ítems del snapshot + `deliveryFee` solo si
+  `fee > 0` + pagos, sin lealtad canjeable ni propina de cajero); `DELIVERED`, `deliveredAt`,
+  `saleInvoiceId`, totales = factura. **Ejemplo de recálculo:** si el `CAFE` (Bs 100,00) sube a
+  **Bs 110,00** antes de entregar, el total pasa de **110,00** a **120,00** (subtotal **104,40**,
+  IVA **15,60**); los pagos deben sumar **120,00** (`Los pagos deben sumar el total de la venta (Bs
+  120.00).`).
+- **PREPAID:** sin pagos; la factura ya existe; solo `DELIVERED`/`deliveredAt` (y
+  `courierTipAmount` si viene); `saleInvoiceId` intacto.
+
+**No entregado y cancelación.**
+
+- **No entregado** (`POST /pos/deliveries/:id/not-delivered`, `pos:create` + terminal accesible +
+  **sesión abierta** → si no, **409** `Abre la caja para registrar el delivery.`): solo
+  desde `ON_THE_WAY` → **400** `Solo se puede marcar no entregado un reparto en camino.`; `reason`
+  obligatorio 3..120 → **400** `El motivo de no entrega es obligatorio (3 a 120 caracteres).`;
+  `attempts++`; `NOT_DELIVERED`, `notDeliveredAt`. **COD:** no había factura/stock/cobro → nada que
+  revertir. **PREPAID:** cancela la factura con el flujo POS de anulación (exige `supervisor` con
+  `pos:supervisor` + `sale-invoices:cancel`; body `{reason, supervisor: {username, password},
+  courierTipAmount?}`; los errores de supervisor son los de siempre); la anulación revierte pagos,
+  stock/kardex, asiento y lealtad; **si la anulación falla, el reparto no cambia de estado**. Audit
+  `POS_DELIVERY` `UPDATE` con `reason`, `invoiceId` y `cancelledInvoice`.
+- **Cancelar** (`POST /pos/deliveries/:id/cancel`, `pos:create` + terminal accesible + **sesión
+  abierta** → si no, **409** `Abre la caja para registrar el delivery.`): desde `PENDING` o
+  `PREPARING` → **400** `Solo se puede cancelar un reparto pendiente o en preparación.`; `reason`
+  obligatorio 3..120 → **400** `El motivo de cancelación es obligatorio (3 a 120 caracteres).`;
+  `CANCELLED`, `cancelledAt`. **COD:** sin efectos. **PREPAID:** misma anulación con supervisor.
+  Audit `POS_DELIVERY` `UPDATE`. Un reparto `CANCELLED` o `NOT_DELIVERED` **no se reabre**.
+
+**Propina al repartidor (informativa).** No integra `total`, pagos, factura, asiento ni arqueo; se
+asume **en efectivo** para el repartidor. Ejemplo: total **110,00**, propina **5,00** → el cliente
+paga **110,00**, el repartidor recibe **5,00** por fuera del cobro; factura, asiento y arqueo siguen
+en **110,00**; el reporte publica `courierTips = 5,00`.
+
+**Listado y detalle.** `GET /pos/deliveries?terminalId=&status=&from=&to=&courierId=&search=&page=&limit=`
+(`pos:view`; sin sesión): `from`/`to` por **día calendario del tenant** de `createdAt`, default
+**hoy**; `search` por código, cliente, teléfono o dirección; orden `createdAt desc, id desc`;
+`{items, total, page, limit}` (`page` default **1**, `limit` default **20**, máx. **100**); cada
+ítem con `id, code, status, paymentPolicy, partner:{id, code,
+name}, contactPhone, shipToAddress, zoneName, deliveryFee, freeDelivery, subtotal, tax, total,
+courierId, courierName, courierTipAmount, promisedAt, attempts, createdAt, dispatchedAt,
+deliveredAt, invoiceId, invoiceCode?` (`subtotal` = **neto sin IVA**, `tax` = IVA y `total` =
+neto + IVA; no es la base de ítems del modal, ver «No confundir…» arriba); `GET
+/pos/deliveries/:id` (`pos:view`) devuelve el detalle con `items` (snapshot), `zoneId`,
+`reference`, `notes`, `notDeliveredReason`, `cancelledReason`, `invoice: {id, code, total,
+status} | null`.
+
+**Comprobante** (`GET /pos/deliveries/:id/receipt?format=carta|rollo|media-carta`, `pos:view`, sin
+sesión; default **`carta`**; archivo `comprobante-entrega-<código>`): PDF **`COMPROBANTE DE
+ENTREGA`** con empresa, `DEL-…`, fecha, estado (etiqueta visible), cliente (nombre, código,
+teléfono, dirección, referencia), zona, repartidor, hora prometida, fecha de entrega, ítems y línea
+**Envío** (si `deliveryFee > 0`), **Subtotal** (neto sin IVA; no la base de ítems del modal, ver
+«No confundir…» arriba), **IVA**, **Envío** (o **Envío: Gratis** si
+`freeDelivery = true`; se omite si el envío es 0 y no es gratis), **TOTAL**, política de pago,
+**Propina al repartidor** solo si `> 0`, nota de firma/recibido y las aclaraciones de que la
+propina es informativa y de que el comprobante no reemplaza la factura (`Factura <código>` si
+existe); con `saleInvoiceId` referencia la factura. Si falla su generación: **`No se pudo generar
+el comprobante de entrega.`**. **No reemplaza la factura** ni genera asiento, stock o caja.
+
+**Reporte de delivery.** `GET /pos/delivery/report?from&to` (`pos:view`; sin sesión;
+`@SkipExchangeRate`; mismos parámetros/validación que caja: default **hoy**, `to` **inclusivo**, por
+**día calendario del tenant** de `createdAt`; invertido → `El rango de fechas es inválido: "<from>"
+es posterior a "<to>"`):
+
+- `totals`: `deliveries`, `pending`, `preparing`, `onTheWay`, `delivered`, `notDelivered`,
+  `cancelled`, `salesTotal`, `deliveryFees`, `courierTips`;
+- `byCourier`: `[{courierId, courierName, delivered, notDelivered, salesTotal, courierTips}]`;
+- `byZone`: `[{zoneId, zoneName, deliveries, delivered, salesTotal}]`.
+
+`salesTotal`/`deliveryFees`/`courierTips` = suma sobre repartos **`DELIVERED`**
+(`total`/`deliveryFee`/`courierTipAmount`); `salesTotal` es el **total con IVA** y el reporte **no**
+publica `subtotal` ni `tax` (ese desglose está en el listado/detalle y la factura); `byCourier` y
+`byZone` incluyen **todos los repartos no
+cancelados** del rango (excluyen solo `CANCELLED`: cuentan `PENDING`, `PREPARING`, `ON_THE_WAY`,
+`DELIVERED` y `NOT_DELIVERED`). Un reparto **sin repartidor** aparece en `byCourier` con
+`{courierId: null, courierName: null}` al final; la zona siempre está (obligatoria al crear). Es un
+reporte **por reparto** (no por factura), **no** es el Reporte de caja y **no** genera asiento. En
+la UI: **Delivery → Resumen**.
+
+**Contabilidad y tesorería.** La factura del reparto es una **Factura de Venta (FVE) POS normal**:
+ítems inventariables + **línea de servicio de envío** con el **IVA del artículo configurado**
+(ingreso por servicio); **prepago** = asiento, stock y cobro **al crear**; **COD** = asiento, stock
+y cobro **al entregar**; **anulación prepago** = reversa completa (pagos, stock/kardex, asiento y
+lealtad); **COD no entregado o cancelado** = **sin asiento**; **propina al repartidor** =
+informativa, **sin asiento**; **sin cuentas ni `EntryType` nuevos**. La acumulación automática de
+puntos, si aplica, **no genera asiento**. El detalle está en
+[`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §21 y
+[cap. 10 §5.8](10-tesoreria.md#58-delivery-cobro-contra-entrega-prepago-y-arqueo).
+
+**Almacén de la factura.** El reparto no pide almacén propio: la factura se emite con el **almacén
+de la terminal** si lo tiene configurado o, si no, con el **almacén por defecto del usuario →
+sucursal → tenant**, igual que la venta de mostrador (§2 y §5). El stock de los ítems se descuenta
+del almacén efectivo de esa factura (prepago al crear; COD al entregar).
+
+**Permisos y auditoría.** **No hay permiso ni rol nuevos**: `pos:view` (configuración, zonas,
+repartidores, listado, detalle, reporte, comprobante); `pos:edit` (configuración, zonas,
+repartidores); `pos:create` + terminal accesible + sesión abierta (crear, transiciones, entregar,
+no entregado, cancelar); la anulación de la factura prepago usa `supervisor` con
+`sale-invoices:cancel` (flujo existente). La auditoría (`POS_DELIVERY`, `POS_DELIVERY_CONFIG`) se
+consulta con `audit-logs` en **Administración → Acceso → Logs de auditoría**. El `CAJERO` conserva
+sus permisos y no gana `pos:supervisor` ni `sale-invoices:cancel`; la configuración y los maestros
+de delivery son tarea de administración (§12).
+
+**Ejemplo completo (COD).** Configuración de esta sección (`enabled = true`, `allowPrepaid = true`,
+`allowCashOnDelivery = true`, `defaultPolicy = COD`, `requirePhone = true`, `requireAddress =
+true`, `requireReference = false`, `requireCourier = true`, `minOrderAmount = 30,00`,
+`freeDeliveryOver = 150,00`, artículo `ENVIO` con IVA 13 % incluido, `courierTipEnabled = true`,
+`defaultPromisedMinutes = 45`); zona **Centro** (10,00); repartidor **Luis Pérez**; cliente
+identificado **Ana**; 1 × `CAFE` de **Bs 100,00**:
+
+1. En el POS, modo **Delivery**, con Ana seleccionada y el `CAFE` en el carrito → **«Continuar con
+   delivery»** → modal **«Datos de entrega»**: Dirección «Av. Principal 123», Teléfono
+   «700-00001», Zona **Centro**, Repartidor **Luis Pérez**, Hora prometida (ahora + 45 min),
+   Política **Contra entrega (COD)**, Propina al repartidor **5,00**, Notas «Tocar timbre».
+   Totales del modal: **Subtotal 100,00** (base de ítems con IVA), **Envío 10,00**, **Total
+   110,00**.
+2. **«Crear reparto»**: nace **`DEL-000001`** en `PENDING` con `subtotal 95,70` (neto), `tax 14,30`,
+   `total 110,00` y `deliveryFee 10,00` (estimados) y la propina informativa. **No** hay factura,
+   stock, asiento ni cobro.
+3. **Preparar** (`PENDING → PREPARING`) y **En camino** (`PREPARING → ON_THE_WAY`, repartidor Luis
+   Pérez; `dispatchedAt`).
+4. **Entregar**: el cajero registra **Efectivo 110,00** y confirma la propina **5,00**. Se recalcula
+   el total (sigue 110,00), se crea la **factura POS** con `CAFE` 100,00 + **Envío** 10,00, stock
+   de `CAFE` descontado, asiento y cobro en la sesión abierta; el reparto queda **`DELIVERED`** con
+   `deliveredAt` y `saleInvoiceId`.
+5. **Asiento** (IVA 13 % incluido): **Dr CxC 110,00** / **Cr Ventas 95,70** + **Cr IVA 14,30**;
+   **Dr COGS / Cr Inventario** por el costo promedio del `CAFE`; el cobro en efectivo es un
+   **Incoming Payment** aparte (Dr Caja / Cr CxC). La propina de 5,00 **no** genera asiento ni
+   arqueo.
+6. **Reporte** del día: `delivered = 1`, `salesTotal = 110,00`, `deliveryFees = 10,00`,
+   `courierTips = 5,00`; **Luis Pérez**: `delivered = 1`, `salesTotal = 110,00`, `courierTips =
+   5,00`; **Centro**: `deliveries = 1`, `delivered = 1`, `salesTotal = 110,00`.
+7. **Comprobante**: «Comprobante de entrega» de `DEL-000001` con ítems, envío, totales (`Subtotal
+   95,70` neto + `IVA 14,30` + `Envío 10,00` = `TOTAL 110,00`), política COD, propina 5,00 y la
+   referencia a la factura.
+   (El **Subtotal** del comprobante y de la factura es el **neto sin IVA**; la base de ítems con
+   IVA es la del modal, **100,00**; `(95,70 + 14,30) − 10,00 = 100,00`.)
+
+**Ejemplo completo (prepago y anulación).** 2 × `TAZA` (Bs 50,00) = base **100,00** (con IVA), zona
+Centro (10,00), artículo `ENVIO`; el modal muestra **Subtotal 100,00** + **Envío 10,00** = **Total
+110,00** y la factura publica `subtotal 95,70` (neto), `tax 14,30` y `total 110,00`. El cajero elige
+**Pagado al pedir (prepago)**, registra **Efectivo 110,00** y pulsa **«Cobrar y crear reparto»**:
+
+1. Se crea la **factura POS** (2 × TAZA + Envío 10,00) en la sesión de creación; stock de las 2
+   `TAZA` descontado; asiento (Dr CxC 110,00 / Cr Ventas 95,70 + Cr IVA 14,30; Dr COGS / Cr
+   Inventario); cobro 110,00 en efectivo; el arqueo de esa sesión sube **110,00**. El reparto queda
+   `PENDING` con `saleInvoiceId`.
+2. **Preparar** y **En camino**; **Entregar** (prepago): no se piden pagos; solo `DELIVERED` y
+   `deliveredAt`; la factura y el arqueo no cambian.
+3. **Si se cancela** en `PENDING`/`PREPARING` (o se marca **no entregado** desde `ON_THE_WAY`) con
+   motivo «Cliente canceló el pedido» y credenciales de un supervisor con `pos:supervisor` +
+   `sale-invoices:cancel`: se **anula la factura** (revierte cobros, stock/kardex, asiento y
+   lealtad); el reparto queda `CANCELLED` (o `NOT_DELIVERED`, con `attempts = 1`). La venta
+   anulada **sale del arqueo**. Si la anulación falla, el reparto **no** cambia de estado.
+4. En el **reporte** de ese día el reparto `CANCELLED` cuenta en `cancelled` y en `deliveries`,
+   pero **no** en `salesTotal`, `deliveryFees`, `courierTips` ni en `byCourier`/`byZone`.
+
+**Límites declarados de 2.6.**
+
+- **Reparto propio:** lista interna de repartidores; **sin** apps de terceros, TMS, optimización de
+  rutas, seguimiento en vivo ni notificaciones (WhatsApp/SMS/email).
+- **Direcciones como texto:** no hay maestro de direcciones ni geolocalización; la cobertura es la
+  **zona** que elige el cajero.
+- **Sin reserva de stock en COD:** se revalida al entregar; si el stock no alcanza, la entrega
+  falla y el reparto sigue `ON_THE_WAY` (corrija o marque no entregado).
+- **Solo artículos inventariables simples:** sin lote, serie, kit, servicios (salvo la línea de
+  envío), UDF ni `priceOverride`.
+- **Sin lealtad canjeable** (sí acumulación automática), **sin propina del cajero** y **propina al
+  repartidor informativa**.
+- **No genera `SalesOrder` ni `DeliveryOrder` del ERP:** el reparto vive en el POS y la factura es
+  la `SaleInvoice` estándar.
+- **Un reparto = una factura:** sin entregas parciales ni reintentos; `NOT_DELIVERED` es terminal y
+  `attempts` solo cuenta el intento fallido; `CANCELLED`/`NOT_DELIVERED` no se reabren.
+- **Cobro contra entrega con pago único** (sin crédito ni anticipo), **precios estimados en COD**
+  que se recalculan al entregar y **envío gratis evaluado sobre la base de ítems antes del envío**.
+- **El comprobante no reemplaza la factura**; el reporte es **por reparto** (no por factura) y
+  **no es el Reporte de caja**; **sin `corte X/Z` específico de delivery** y **sin cuentas ni
+  `EntryType` nuevos**.
+- **La anulación del reparto prepago usa la anulación de factura del POS** (dentro del plazo y con
+  las reglas de hoy); **sin NC** desde el reparto.
+
 ---
 
 ## 6. Pedidos
@@ -3609,6 +4117,12 @@ Crédito** de lo devuelto y una **venta nueva** de lo reemplazado—.
   liberar el cupón hasta `ratio = 1`); no hay asiento ni movimiento de caja por la reversión y el
   saldo puede quedar negativo si el cliente ya gastó los puntos. Un cupón con canjes **no se
   elimina** (se desactiva). Detalle en §5.14.
+- **Delivery (2.6):** el reparto **no** es un documento de Ventas ni genera `SalesOrder`/
+  `DeliveryOrder`: vive en el POS y su factura es la venta POS normal. Un reparto = una factura
+  (sin entregas parciales ni reintentos); `NOT_DELIVERED` y `CANCELLED` son terminales y no se
+  reabren; el prepago se anula con la **anulación de factura** del POS (con supervisor y dentro del
+  plazo), no con NC; el COD no reserva stock; no hay `corte X/Z` de delivery ni cuentas ni
+  `EntryType` nuevos. Detalle en §5.15.
 - **No hay campo de observaciones** en el modal: el detalle va en el motivo **«Otro»** (el
   contrato no envía `notes`).
 - Los **plazos** se muestran según la configuración vigente (plazo de anulación y
@@ -4234,8 +4748,8 @@ día. Es opcional y se configura por empresa.
 
 | Rol | Qué puede hacer | Qué NO puede hacer |
 |---|---|---|
-| **`CAJERO`** (nuevo en Fase 0; ampliado en 1.1, 1.3-a y 1.3-b; **sin cambios de permisos en 1.4, los habilitadores previos a Fase 2, el 2.1, el 2.2, el 2.3, el 2.4 ni el 2.5 de Fase 2**) | Operar el POS: vender, abrir/cerrar caja, consultar y cargar pedidos, ver/imprimir facturas y tickets (por agente local ESC/POS o PDF), Corte X/Cierre Z, abrir el cajón (automático en cada cobro o manual), ver sus sesiones; **devolver el abono del cliente** (`incoming-payments:create`; en efectivo con caja abierta crea el `REFUND`; por transferencia no afecta el arqueo); **registrar movimientos de caja** (Ingreso/Egreso directo; Retiro/Entrega de turno con autorización de supervisor) y **elegir la cuenta de contrapartida** (`accounts:view`), **no** la cuenta de Caja (la pone el mapeo `INCOMING_PAYMENT / CASH`); **cobrar con pago parcial** y **QR** (referencia obligatoria; sin integración bancaria); **vender a crédito (fiado)** consultando el **panel de cupo** (`partners:view`) y, con política `block` y exceso, pedir la **autorización de excepción** a un supervisor; **crear el cliente mínimo** con **«+ Nuevo cliente»** (`pos:create`; sin `partners:create` y sin editar el maestro); **capturar descuento manual de línea dentro del tope** (`posLineDiscountMaxPct`; el automático no cuenta) y, si lo supera, pedir la **autorización de excepción** a un supervisor; abrir **Devolver / Acreditar** (NC parcial, con o sin **«Reingresar al stock»**) y **Anular**, que requieren autorización de un supervisor; **aparcar, retomar y descartar sus ventas en espera** en la terminal actual (`pos:create`; listar/ver con `pos:view`; descartar no es anulación fiscal y no requiere `pos:cancel`); **guardar pedidos y cotizaciones** desde el mostrador (modos **«Pedido»** / **«Cotización»**, con caja abierta y cliente obligatorio) y **listarlos, imprimirlos y convertirlos** en **«Pedidos y cotizaciones»** (`pos:create` para guardar/convertir; `pos:view` para listar/imprimir; **sin permiso nuevo y sin ganar permisos de Ventas**: no recibe `sales-quotations:*` y las pantallas de Ventas conservan su matriz); **registrar y editar la propina del checkout** (`pos:create`; **sin permiso nuevo**, §5.12) antes de completar la venta; **aplicar cupón, canjear puntos y agregar regalos** en el cobro (`pos:create`; **sin permiso nuevo**, §5.14), pidiendo autorización de supervisor para el **regalo manual** cuando la configuración lo exige; ver la **configuración de lealtad** (`pos:view`). Opera con la **configuración del terminal** (almacén, serie, formato) que administración haya definido; no la edita como parte de su operación. | No puede autorizar anulaciones, notas de crédito (incluida la **NC parcial**), **Retiros/Entregas de turno** ni **anulación de movimientos**; **no** autoriza **excepciones de crédito**, **descuentos manuales sobre el tope** ni **precios manuales** (no tiene `credit:override`, `discounts:authorize` ni `sales:price-override`, y tampoco `pos:supervisor`); no ve el arqueo ciego, ni el **Reporte de caja** (los filtros nuevos del reporte no agregan permisos), ni las **ventas en espera de otros cajeros** (solo las suyas de la terminal actual). Tampoco anula un **Reembolso de abono** (`REFUND`): no tiene botón y la API lo rechaza. El rol no concede `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel`, `sales-credit-notes:create`, `credit:override`, `discounts:authorize`, `sales:price-override` ni `partners:create`. Tampoco administra la configuración del POS ni la de **lealtad** (aunque el seed le traiga `pos:edit` para operar la caja, la pantalla **Lealtad y promociones** es tarea de administración; §5.14). |
-| **`POS_SUPERVISOR`** (existente; sin cambios en 1.1, 1.2-a, 1.2-b, **1.4**, los habilitadores previos a Fase 2, el **2.1**, el **2.2**, el **2.3**, el **2.4** ni el **2.5 de Fase 2**; **suma `credit:override` en 1.3-a** y **`discounts:authorize` + `sales:price-override` en 1.3-b**) | Autorizar operaciones sensibles del POS con **sus propias credenciales**: **anular facturas**, **notas de crédito** (incluida la **NC parcial** desde el POS, acción **Devolver / Acreditar**, con o sin reingreso de stock), devoluciones sin documento de origen (anclas manual/garantía), **Retiro y Entrega de turno** y **anulación de movimientos de caja** (salvo un `REFUND`, que no se anula); **autorizar excepciones de crédito (fiado)** con **motivo obligatorio** (`pos:supervisor` + **`credit:override`**); **autorizar descuentos manuales sobre el tope** con **motivo opcional** (`pos:supervisor` + **`discounts:authorize`**) y **precios manuales** con **motivo obligatorio** (`pos:supervisor` + **`sales:price-override`**); **ver el arqueo ciego** (esperado/desglose) y el **Reporte de caja** con todos sus filtros (permiso `pos:supervisor`); **ver, retomar y descartar las ventas en espera de otros cajeros de la misma terminal** (permiso `pos:supervisor`, toggle «Ver de otros cajeros»; ámbito terminal actual). Esas **mismas autorizaciones** de descuento y precio valen al **guardar un pedido o una cotización** desde el POS y al **convertir a venta** (la excepción se revalida al convertir). **Toda excepción exige un autorizador supervisor** (`pos:supervisor` + el permiso específico; el admin `*:*` pasa); el `POS_SUPERVISOR` reúne ambos y es el autorizador que la operación espera. En **2.3** no cambia nada: la propina la registra el cajero con `pos:create`, y **Anular** (que revierte la propina) y **Devolver / Acreditar** (que no la revierte) siguen con las credenciales y permisos de siempre (§5.12). En **2.5** tampoco cambia el catálogo: **autoriza los regalos manuales** cuando `manualGiftRequiresSupervisor` está activo (`pos:supervisor`, sin permiso nuevo), y **Anular** / **Devolver / Acreditar** (que ahora revierten también la lealtad) siguen con las credenciales y permisos de siempre (§5.14). | No sustituye al administrador para la configuración del POS ni del terminal; para operar el POS completo (abrir/cerrar caja) necesita además `CAJERO` o el permiso `pos:edit`. Tampoco anula un **Reembolso de abono** (`REFUND`) desde caja. En tenants existentes, la **migración de datos de 1.4** le backfillea `credit:override`, `discounts:authorize` y `sales:price-override` si faltaban; en un tenant sin migrar, re-siembre o use un admin `*:*` (ver nota siguiente). |
+| **`CAJERO`** (nuevo en Fase 0; ampliado en 1.1, 1.3-a y 1.3-b; **sin cambios de permisos en 1.4, los habilitadores previos a Fase 2, el 2.1, el 2.2, el 2.3, el 2.4, el 2.5 ni el 2.6 de Fase 2**) | Operar el POS: vender, abrir/cerrar caja, consultar y cargar pedidos, ver/imprimir facturas y tickets (por agente local ESC/POS o PDF), Corte X/Cierre Z, abrir el cajón (automático en cada cobro o manual), ver sus sesiones; **devolver el abono del cliente** (`incoming-payments:create`; en efectivo con caja abierta crea el `REFUND`; por transferencia no afecta el arqueo); **registrar movimientos de caja** (Ingreso/Egreso directo; Retiro/Entrega de turno con autorización de supervisor) y **elegir la cuenta de contrapartida** (`accounts:view`), **no** la cuenta de Caja (la pone el mapeo `INCOMING_PAYMENT / CASH`); **cobrar con pago parcial** y **QR** (referencia obligatoria; sin integración bancaria); **vender a crédito (fiado)** consultando el **panel de cupo** (`partners:view`) y, con política `block` y exceso, pedir la **autorización de excepción** a un supervisor; **crear el cliente mínimo** con **«+ Nuevo cliente»** (`pos:create`; sin `partners:create` y sin editar el maestro); **capturar descuento manual de línea dentro del tope** (`posLineDiscountMaxPct`; el automático no cuenta) y, si lo supera, pedir la **autorización de excepción** a un supervisor; abrir **Devolver / Acreditar** (NC parcial, con o sin **«Reingresar al stock»**) y **Anular**, que requieren autorización de un supervisor; **aparcar, retomar y descartar sus ventas en espera** en la terminal actual (`pos:create`; listar/ver con `pos:view`; descartar no es anulación fiscal y no requiere `pos:cancel`); **guardar pedidos y cotizaciones** desde el mostrador (modos **«Pedido»** / **«Cotización»**, con caja abierta y cliente obligatorio) y **listarlos, imprimirlos y convertirlos** en **«Pedidos y cotizaciones»** (`pos:create` para guardar/convertir; `pos:view` para listar/imprimir; **sin permiso nuevo y sin ganar permisos de Ventas**: no recibe `sales-quotations:*` y las pantallas de Ventas conservan su matriz); **registrar y editar la propina del checkout** (`pos:create`; **sin permiso nuevo**, §5.12) antes de completar la venta; **aplicar cupón, canjear puntos y agregar regalos** en el cobro (`pos:create`; **sin permiso nuevo**, §5.14), pidiendo autorización de supervisor para el **regalo manual** cuando la configuración lo exige; ver la **configuración de lealtad** (`pos:view`). Opera con la **configuración del terminal** (almacén, serie, formato) que administración haya definido; no la edita como parte de su operación. | No puede autorizar anulaciones, notas de crédito (incluida la **NC parcial**), **Retiros/Entregas de turno** ni **anulación de movimientos**; **no** autoriza **excepciones de crédito**, **descuentos manuales sobre el tope** ni **precios manuales** (no tiene `credit:override`, `discounts:authorize` ni `sales:price-override`, y tampoco `pos:supervisor`); no ve el arqueo ciego, ni el **Reporte de caja** (los filtros nuevos del reporte no agregan permisos), ni las **ventas en espera de otros cajeros** (solo las suyas de la terminal actual). Tampoco anula un **Reembolso de abono** (`REFUND`): no tiene botón y la API lo rechaza. El rol no concede `pos:supervisor`, `pos:cancel`, `sale-invoices:cancel`, `sales-credit-notes:create`, `credit:override`, `discounts:authorize`, `sales:price-override` ni `partners:create`. Tampoco administra la configuración del POS ni la de **lealtad** ni la de **delivery** (aunque el seed le traiga `pos:edit` para operar la caja, la pantalla **Lealtad y promociones** y la página **Delivery** son tarea de administración; §5.14, §5.15). En **2.6** opera el reparto con `pos:create` y caja abierta (crear, preparar, en camino, entregar, no entregado, cancelar); la **anulación de la factura prepago** exige supervisor. |
+| **`POS_SUPERVISOR`** (existente; sin cambios en 1.1, 1.2-a, 1.2-b, **1.4**, los habilitadores previos a Fase 2, el **2.1**, el **2.2**, el **2.3**, el **2.4**, el **2.5** ni el **2.6 de Fase 2**; **suma `credit:override` en 1.3-a** y **`discounts:authorize` + `sales:price-override` en 1.3-b**) | Autorizar operaciones sensibles del POS con **sus propias credenciales**: **anular facturas**, **notas de crédito** (incluida la **NC parcial** desde el POS, acción **Devolver / Acreditar**, con o sin reingreso de stock), devoluciones sin documento de origen (anclas manual/garantía), **Retiro y Entrega de turno** y **anulación de movimientos de caja** (salvo un `REFUND`, que no se anula); **autorizar excepciones de crédito (fiado)** con **motivo obligatorio** (`pos:supervisor` + **`credit:override`**); **autorizar descuentos manuales sobre el tope** con **motivo opcional** (`pos:supervisor` + **`discounts:authorize`**) y **precios manuales** con **motivo obligatorio** (`pos:supervisor` + **`sales:price-override`**); **ver el arqueo ciego** (esperado/desglose) y el **Reporte de caja** con todos sus filtros (permiso `pos:supervisor`); **ver, retomar y descartar las ventas en espera de otros cajeros de la misma terminal** (permiso `pos:supervisor`, toggle «Ver de otros cajeros»; ámbito terminal actual). Esas **mismas autorizaciones** de descuento y precio valen al **guardar un pedido o una cotización** desde el POS y al **convertir a venta** (la excepción se revalida al convertir). **Toda excepción exige un autorizador supervisor** (`pos:supervisor` + el permiso específico; el admin `*:*` pasa); el `POS_SUPERVISOR` reúne ambos y es el autorizador que la operación espera. En **2.3** no cambia nada: la propina la registra el cajero con `pos:create`, y **Anular** (que revierte la propina) y **Devolver / Acreditar** (que no la revierte) siguen con las credenciales y permisos de siempre (§5.12). En **2.5** tampoco cambia el catálogo: **autoriza los regalos manuales** cuando `manualGiftRequiresSupervisor` está activo (`pos:supervisor`, sin permiso nuevo), y **Anular** / **Devolver / Acreditar** (que ahora revierten también la lealtad) siguen con las credenciales y permisos de siempre (§5.14). En **2.6** tampoco cambia el catálogo: **autoriza la anulación de la factura prepago** al marcar no entregado o cancelar un reparto (`pos:supervisor` + `sale-invoices:cancel`), y la operación del reparto la hace el cajero con `pos:create` (§5.15). | No sustituye al administrador para la configuración del POS ni del terminal; para operar el POS completo (abrir/cerrar caja) necesita además `CAJERO` o el permiso `pos:edit`. Tampoco anula un **Reembolso de abono** (`REFUND`) desde caja. En tenants existentes, la **migración de datos de 1.4** le backfillea `credit:override`, `discounts:authorize` y `sales:price-override` si faltaban; en un tenant sin migrar, re-siembre o use un admin `*:*` (ver nota siguiente). |
 | **`ADMIN`** | Todo el sistema (`*:*`), incluida la configuración, la autorización y **`credit:override`**, **`discounts:authorize`** y **`sales:price-override`** (puede autorizar excepciones de crédito y precios manuales con motivo, y descuentos sobre el tope con motivo opcional). El comodín `*:*` **pasa la regla de supervisor** en todas las excepciones. | — |
 
 **Guía «quién puede qué» (operación → quién → cómo)**
@@ -4249,6 +4763,11 @@ día. Es opcional y se configura por empresa.
 | **Ver el reporte de lealtad** (`Resumen`) | **Administración** o quien tenga el permiso del POS | `GET /pos/loyalty/report` con `pos:view`; **no** es el Reporte de caja (que sigue siendo de `pos:supervisor`) ni un permiso nuevo |
 | **Autorizar un regalo manual** | **Supervisor** (`POS_SUPERVISOR`) o admin `*:*`; el cajero si tiene `pos:supervisor` | `pos:supervisor` (credenciales en `supervisor` o la propia sesión del cajero que lo tiene); **sin permiso nuevo** (§5.14) |
 | **Consultar la auditoría de lealtad** (`POS_LOYALTY_CONFIG`, `POS_COUPON`, `POS_LOYALTY_MANUAL_GIFT`, `POS_LOYALTY_REVERSAL`) | Supervisor o administrador con acceso a auditoría | `audit-logs` en **Administración → Acceso → Logs de auditoría** |
+| **Configurar el delivery** (programa, políticas prepago/COD, requisitos, mínimo, envío gratis, artículo de envío, propina, minutos prometidos) y **administrar zonas y repartidores** | **Administración** del POS | Pantalla **Delivery** (`/pos-delivery`): `pos:edit` para guardar la configuración y crear/editar/eliminar zonas y repartidores; `pos:view` para consultar. **Sin permiso nuevo**; no es un ajuste de Parametrización ni del terminal (el seed del `CAJERO` trae `pos:edit` para operar la caja, pero la configuración no es su operación) |
+| **Crear un reparto, prepararlo, despacharlo, entregarlo, marcarlo no entregado y cancelarlo** | **Cajero** (`CAJERO`) o quien opere el POS; el **prepago** que se anula pide **supervisor** | `pos:create` + **caja abierta** en la terminal + terminal accesible; **COD** se cobra al entregar (medios del POS); **prepago** se cobra al crear; la **anulación de la factura prepago** (no entregado o cancelar) exige `pos:supervisor` + `sale-invoices:cancel`. **Sin permiso nuevo** (§5.15) |
+| **Autorizar la anulación de la factura prepago** de un reparto (no entregado o cancelar) | **Supervisor** (`POS_SUPERVISOR`) o admin `*:*`; el cajero si tiene `pos:supervisor` | Credenciales de supervisor en `supervisor` con `pos:supervisor` + `sale-invoices:cancel`; si la anulación falla, el reparto **no** cambia de estado (§5.15) |
+| **Ver el reporte de delivery y el Comprobante de entrega** | **Cajero** o **administración** con `pos:view` | `GET /pos/delivery/report` y `GET /pos/deliveries/:id/receipt`; **no** es el Reporte de caja y **no** agrega permiso; el reporte de caja sigue siendo de `pos:supervisor` |
+| **Consultar la auditoría de delivery** (`POS_DELIVERY`, `POS_DELIVERY_CONFIG`) | Supervisor o administrador con acceso a auditoría | `audit-logs` en **Administración → Acceso → Logs de auditoría** |
 | Abrir y cerrar caja, Corte X, Cierre Z, imprimir/reimprimir ticket (por **agente ESC/POS** o **PDF**) y **«Probar impresión»** | **Cajero** (`CAJERO`) o quien opere el POS; **«Probar impresión»** desde el formulario de la terminal | `pos:create` / `pos:edit`; la impresión usa `pos:create` + terminal accesible (`POST /pos/print-jobs`); si el agente falla, **fallback al PDF** y aviso. **Sin permiso nuevo** |
 | **Abrir el cajón** (automático en cada cobro, según la terminal, y botón manual **«Abrir cajón»**) | **Cajero** (`CAJERO`) o quien opere el POS | `pos:create` + terminal accesible + **sesión abierta** (`POST /pos/drawer/open`); el POS manda el pulso al agente (`drawerPrinterName ?? printerName`). Cada apertura ordenada se audita como **`POS_DRAWER_OPEN`**. **Sin permiso nuevo** |
 | Registrar **Ingreso** u **Egreso** de caja | **Cajero** | `pos:create` + `accounts:view` (la **Caja** la pone el mapeo `INCOMING_PAYMENT / CASH`; el cajero elige la **contrapartida**) |
@@ -4435,6 +4954,24 @@ día. Es opcional y se configura por empresa.
 > Detalle operativo en §5.14 y
 > [guía de lealtad](../guides/guia-lealtad-cupones-pos.md).
 >
+> **Novedades de roles del Incremento 2.6 de Fase 2 (delivery).** **Los permisos no cambian**: no
+> hay permiso ni rol nuevos en el catálogo, el seed, el backfill ni la matriz; `CAJERO`,
+> `POS_SUPERVISOR` y el admin conservan `pos:create`/`pos:view`/`pos:edit`. **Ver** la
+> configuración, las zonas, los repartidores, el listado/detalle de repartos, el reporte y el
+> comprobante usa **`pos:view`**; **configurar** el programa y **crear/editar/eliminar** zonas y
+> repartidores usa **`pos:edit`**; **crear** el reparto, **avanzar estados**, **entregar**, **marcar
+> no entregado** y **cancelar** usan **`pos:create`** + terminal accesible + **caja abierta**
+> (409 si no). La **anulación de la factura prepago** (no entregado o cancelar) exige un
+> **supervisor** con **`pos:supervisor` + `sale-invoices:cancel`** (flujo existente); los errores de
+> supervisor son los de siempre y, si la anulación falla, el reparto **no** cambia de estado. La
+> auditoría (`POS_DELIVERY` `CREATE`/`UPDATE` y `POS_DELIVERY_CONFIG` `UPDATE`) se consulta con
+> `audit-logs`. La página **Delivery** (`/pos-delivery`) y los maestros de zonas/repartidores son
+> tarea de administración (el seed del `CAJERO` trae `pos:edit` para operar la caja, pero no debe
+> usarlo para configurar el delivery). `CAJERO` sigue sin `pos:supervisor`, `sale-invoices:cancel`,
+> `credit:override`, `discounts:authorize`, `sales:price-override`, `partners:create` ni `settings`
+> en escritura. Detalle operativo en §5.15 y
+> [guía de delivery](../guides/guia-delivery-pos.md).
+>
 > **Backfill y catálogo (1.4) — cómo verificar.** La migración de datos del 1.4 es **aditiva e
 > idempotente**: en cada tenant agrega a `POS_SUPERVISOR` (solo roles de sistema) las tres
 > autorizaciones si faltan, y a `CAJERO` `accounts:view`/`partners:view` si faltan; **no** toca
@@ -4488,6 +5025,15 @@ día. Es opcional y se configura por empresa.
    recuerde que **cupón y puntos no piden supervisor** y que el **regalo manual** sí lo pide si
    `manualGiftRequiresSupervisor` está activo. Detalle en §5.14 y la
    [guía de lealtad, cupones y regalos](../guides/guia-lealtad-cupones-pos.md).
+8. **Delivery (2.6):** configure el programa en **Ventas → Punto de venta → Delivery**
+   (`/pos-delivery`) con `pos:edit` (ver `pos:view`): active **«Habilitar delivery»**, las
+   **políticas de pago**, los **requisitos**, el **mínimo**, el **envío gratis desde**, el
+   **artículo de servicio de envío** y la **propina/minutos**; luego cargue las **zonas** y los
+   **repartidores**. No es un ajuste de Parametrización ni del terminal y no agrega permisos. Para
+   dar soporte al cajero, recuerde que **crear/despachar/entregar** exige caja abierta y que la
+   **anulación de la factura prepago** (no entregado o cancelar) exige supervisor con
+   `pos:supervisor` + `sale-invoices:cancel`. Detalle en §5.15 y la
+   [guía de delivery](../guides/guia-delivery-pos.md).
 
 > **Límite declarado del RBAC actual (Fase 0, incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b, 1.4,
 > habilitadores previos a Fase 2 y 2.1, 2.2, 2.3, 2.4 y 2.5 de Fase 2; la unión no se toca).**
@@ -4787,6 +5333,42 @@ día. Es opcional y se configura por empresa.
 | **«La lealtad no está disponible en facturas de reserva.»** / **«La lealtad no está disponible en ventas menores.»** (toast al cambiar el tipo o el carrito) | Cambió el tipo a **Factura con entrega pendiente** o la venta pasó a venta menor con lealtad aplicada | La lealtad se retira y se avisa; vuelva a factura directa/venta normal para aplicarla |
 | La **lealtad no revierte** al anular o acreditar, o el saldo de puntos no cambia | La reversión corre en el **motor** al anular la factura o emitir la NC; la **NC parcial** revierte de forma proporcional (`floor(puntos × ratio)`) y solo restaura el cupón con `ratio ≥ 1`; el saldo puede quedar negativo si el cliente ya gastó los puntos | Revise la factura/NC y el `AuditLog` **`POS_LOYALTY_REVERSAL`** (`earnedReversed`, `redeemedRestored`, `couponRestored`); detalle en §5.14 y [guía de lealtad](../guides/guia-lealtad-cupones-pos.md) §11 |
 | El **reporte de lealtad** no coincide con el Reporte de caja o no incluye una factura anulada | Son reportes distintos: el de lealtad cuenta **facturas no anuladas** del rango y redenciones `ACTIVE`; la lealtad **no es caja** y no mueve el arqueo ni el efectivo esperado | Use **Lealtad y promociones → Resumen** (o `GET /pos/loyalty/report`) para puntos/cupones/regalos y el **Reporte de caja** para la caja; ver [cap. 10 §5.7](10-tesoreria.md#57-lealtad-cupones-y-regalos-no-son-caja) |
+| No aparece el modo **Delivery** en el POS | El programa de delivery está apagado o no configurado (`enabled = false`); no es un permiso | Active **«Habilitar delivery»** en **Delivery → Configuración** (`pos:edit`), guarde y recargue el POS (§5.15) |
+| **400** `El delivery no está habilitado.` al crear un reparto | Se llamó al alta con el programa apagado (por API o con la configuración cambiada) | Active el programa en **Delivery → Configuración**; el POS oculta el modo mientras está apagado |
+| **409** `Abre la caja para registrar el delivery.` / **409** `Abre la caja para registrar la entrega.` | No hay sesión `OPEN` del usuario en la terminal al crear el reparto o al entregar | Abra caja en la terminal (§3); crear, avanzar, entregar, no entregado y cancelar exigen caja abierta (listar, ver, reportar y comprobante no) |
+| **400** `El delivery requiere un cliente identificado.` / **404** `Socio no encontrado` | Se eligió el consumidor final o no hay cliente; o el socio no existe en la empresa | Seleccione un **cliente identificado y activo**; el delivery no se ofrece al consumidor final |
+| **400** `La dirección de entrega es obligatoria.` / `El teléfono de contacto es obligatorio para el delivery.` / `La referencia de entrega es obligatoria.` / `La hora prometida no es válida.` / `La hora prometida debe ser futura.` | Falta un dato exigido por la configuración (`requireAddress`/`requirePhone`/`requireReference`) o la hora prometida no es válida/futura | Complete el dato en **«Datos de entrega»** o corrija la hora prometida; los requisitos se cambian en **Delivery → Configuración → Datos de entrega** |
+| **400** `La zona de envío no existe o no está activa.` | La zona elegida está inactiva, es de otra sucursal o de otra empresa; o se borró | Elija una zona **activa** de la sucursal del terminal (o global) o pida que la activen/creen en **Delivery → Zonas** |
+| **400** `El pedido mínimo para delivery es Bs <min>.` | La base de ítems (sin envío) no alcanza el **pedido mínimo** configurado | Agregue ítems hasta alcanzar el mínimo o pida revisar **«Pedido mínimo (Bs)»** en **Delivery → Configuración → Tarifas**; el envío no cuenta para el mínimo |
+| **400** `El envío requiere configurar el artículo de servicio de envío.` / `El artículo de envío no es el configurado para la terminal.` / `El envío no está configurado.` | El envío resultante es `> 0` y falta el artículo de servicio de envío, o se envió un `deliveryFee` con un artículo distinto | Configure un artículo **activo, vendible y no inventariable** en **«Artículo de servicio de envío»**; no envíe `deliveryFee` por API con otro artículo (§5.15, §5) |
+| **400** `El delivery solo admite artículos inventariables simples (sin lote, serie ni kit).` | El carrito tiene un artículo con lote/serie, un kit, un servicio o un artículo inactivo/no vendible | Quite la línea o use un artículo **inventariable simple**; la línea de envío es la única de servicio |
+| **400** `El delivery debe tener entre 1 y 100 líneas.` / `La línea <n>: la cantidad debe ser un número mayor a cero.` | El reparto quedó sin líneas o con más de 100, o una cantidad no es positiva | Arme el carrito con 1 a 100 líneas y cantidades mayores a cero (§5.15) |
+| **404** `Artículo <id> no encontrado` / `Reparto no encontrado` / `Zona de envío no encontrada` / `Repartidor no encontrado` | El artículo, el reparto, la zona o el repartidor no existen en la empresa (o el reparto es de otra empresa) | Recargue el POS/la lista y use registros de su empresa; no reutilice IDs de otra terminal/empresa (§5.15) |
+| **400** `El terminal (terminalId) debe ser un entero positivo.` / `La sesión de caja no corresponde a la terminal indicada.` / `El artículo del delivery no es válido.` | El alta no indicó terminal/sesión válida, la sesión es de otra terminal o una línea no trae un `itemId` positivo | Envíe `terminalId` o `posSessionId` de la terminal del reparto y líneas con artículos reales; el POS lo hace solo (§5.15) |
+| **400** `El reparto prepago ya está pagado; no se registran pagos al entregar.` / `El reparto no tiene factura asociada.` | Se enviaron pagos en la entrega de un reparto prepago, o el reparto prepago no tiene su factura | No envíe pagos al entregar un prepago (ya está pagado); si falta la factura, revise el alta del reparto y avise al supervisor (§5.15) |
+| **400** `El importe del pago debe ser un número mayor a cero con hasta 2 decimales.` / `El importe del envío debe ser un número entre 0 y 100000 con hasta 2 decimales.` | Un importe de pago o de envío no es positivo/válido o tiene más de 2 decimales | Corrija el importe (2 decimales máx.); en el POS se captura desde los campos del modal (§5.15) |
+| **400** `El repartidor no existe o no está activo.` | Se asignó un repartidor inactivo o ajeno a la empresa (alta o transición) | Elija un repartidor **activo** de la lista; si ya tiene repartos, no lo elimine: desactívelo (§5.15) |
+| **400** configuración inválida (`El campo <campo> debe ser booleano.`, `La política de pago por defecto debe ser "PREPAID" o "COD".`, `Debe habilitar al menos una política de pago (pago anticipado o contra entrega).`, `El pedido mínimo (minOrderAmount) debe ser un número mayor o igual a 0 con hasta 2 decimales.`, `El umbral de envío gratis (freeDeliveryOver) debe ser un número mayor o igual a 0 con hasta 2 decimales.`, `Los minutos prometidos por defecto (defaultPromisedMinutes) deben ser un entero entre 0 y 480.`, `El artículo de envío debe ser un artículo de servicio activo, vendible y no inventariable.`) | Un dato de la configuración o de un maestro de delivery no cumple la regla (por API; la página valida la forma antes con sus propios textos, [guía de delivery](../guides/guia-delivery-pos.md) §18.6) | Corrija el campo que nombra el mensaje en **Delivery → Configuración/Zonas/Repartidores** (§5.15, §3) |
+| **400** `El estado solicitado debe ser "PREPARING" o "ON_THE_WAY".` / `El estado del reparto no es válido.` | Se pidió una transición con un estado distinto de `PREPARING`/`ON_THE_WAY` (o un estado inexistente) | Use **Preparar** (`PREPARING`) o **En camino** (`ON_THE_WAY`); entregar/no entregado/cancelar van por sus propias acciones (§5.15) |
+| **400** `Los pagos se registran al entregar en un reparto contra entrega.` | Se enviaron `payments` en el alta de un reparto **COD** | Quite los pagos al crear (COD) y cóbrelos en **«Entregar reparto»**; o elija **prepago** si cobra al pedir |
+| **400** `Los pagos deben sumar el total de la venta (Bs <total>).` | Los pagos (prepago al crear o COD al entregar) no suman el total; en COD, si el total se recalculó al entregar, los pagos deben ajustarse | Sume exactamente el **Total** que muestra el modal; en COD, si el precio cambió, use el total recalculado |
+| **400** `El delivery solo admite pagos en efectivo, tarjeta, transferencia o QR.` | Se intentó pagar el reparto con **crédito (fiado)** o **abono/anticipo** | Use efectivo, tarjeta, transferencia o QR; el reparto no admite crédito ni anticipo |
+| **400** `El pago anticipado no está habilitado.` / `El pago contra entrega no está habilitado.` | Se pidió una política que la empresa no admite | Elija una política permitida (o pida a administración habilitarla en **Delivery → Configuración → Políticas de pago**) |
+| **400** `La propina al repartidor debe ser un número mayor o igual a cero.` / `La propina al repartidor no está habilitada.` | La propina al repartidor es negativa/no numérica, o se envió con `courierTipEnabled = false` | Escriba un importe `>= 0` con hasta 2 decimales o deje 0; si la empresa no permite propina, no la capture |
+| **409** `Transición de reparto no permitida: <actual> → <pedida>.` | Se intentó una transición fuera de la cadena (p. ej. `PENDING → ON_THE_WAY`, o reabrir un terminal) | Siga la cadena **Preparar → En camino → Entregar / No entregado**; cancele solo desde `PENDING`/`PREPARING` (§5.15) |
+| **400** `Debe asignar un repartidor antes de despachar.` | `requireCourier = true` y se intentó pasar a **En camino** sin repartidor | Asigne un repartidor **activo** en el alta o en la transición **En camino**; o desactive **«Exigir repartidor para despachar»** |
+| **400** `Solo se puede entregar un reparto en camino.` / `Solo se puede marcar no entregado un reparto en camino.` | El reparto no está en `ON_THE_WAY` | Avance a **En camino** antes de entregar/marcar no entregado; un reparto terminal no se reabre |
+| **400** `Solo se puede cancelar un reparto pendiente o en preparación.` | El reparto ya está **En camino** (o es terminal) | Un reparto en camino se marca **No entregado** con su motivo; no se cancela |
+| **400** `El motivo de no entrega es obligatorio (3 a 120 caracteres).` / `El motivo de cancelación es obligatorio (3 a 120 caracteres).` | Falta el motivo o no tiene entre 3 y 120 caracteres | Escriba un motivo de 3 a 120 caracteres; queda en el reparto y en el `AuditLog` |
+| **403** / **401** al anular la factura prepago de un reparto (no entregado o cancelar) | El supervisor no tiene `pos:supervisor` + `sale-invoices:cancel`, o las credenciales son inválidas; si la anulación falla, el reparto **no** cambia de estado | Llame a un supervisor con **`pos:supervisor` + `sale-invoices:cancel`** (o admin `*:*`) y reintente; revise el mensaje del motor de anulación (plazo, período, cobros) |
+| El reparto prepago quedó **No entregado/Cancelado** pero la factura sigue activa | La anulación no procedió: el reparto **no** debió cambiar de estado. Si quedó inconsistente, revise el `AuditLog` (`POS_DELIVERY`) y la factura | Verifique que la anulación se completó (factura `CANCELLED`); si no, anule desde **Ventas → Facturas** con las reglas de §7.3 y avise al supervisor |
+| El **efectivo esperado** no sube al crear un reparto COD o no incluye la entrega | En **COD** no hay cobro al crear: el cobro se registra **al entregar** en la sesión abierta; en **prepago** el cobro se registra **al crear** en la sesión de creación | Cobre al entregar (COD) o al crear (prepago); revise que la entrega se haya hecho con caja abierta y la sesión sea la del turno (§5.15, [cap. 10 §5.8](10-tesoreria.md#58-delivery-cobro-contra-entrega-prepago-y-arqueo)) |
+| La **propina al repartidor** no aparece en el arqueo ni en el total de la factura | Es el comportamiento esperado: es **informativa**; no integra total, pagos, factura, asiento ni arqueo (se asume efectivo para el repartidor) | Mírela en el reparto (`courierTipAmount`), en el **Comprobante de entrega** (si `> 0`) y en el **reporte de delivery** (`courierTips`); no la registre como cobro ni movimiento de caja |
+| El **reporte de delivery** no coincide con el Reporte de caja o no incluye un reparto cancelado en sus totales | Son reportes distintos: el de delivery es **por reparto**, cuenta `salesTotal`/`deliveryFees`/`courierTips` solo de los `DELIVERED` y excluye los `CANCELLED` de `byCourier`/`byZone`; el de caja es por sesión y de `pos:supervisor` | Use **Delivery → Resumen** para el reparto y el **Reporte de caja** para la caja; §5.15 y [cap. 10 §5.8](10-tesoreria.md#58-delivery-cobro-contra-entrega-prepago-y-arqueo) |
+| El **«Subtotal» del modal «Datos de entrega»** no coincide con el `subtotal` del listado/detalle o de la factura | Son **dos conceptos**: el modal muestra la **base de ítems con IVA incluido** (Σ `lineTotal`, sin envío); el API publica `subtotal` = **neto sin IVA** + `tax` + `total`; el reporte suma `total` en `salesTotal` y no publica `subtotal` | Use el modal para el **total a cobrar** y el listado/factura para el **desglose fiscal**; `(subtotal + tax) − deliveryFee` = base de ítems con IVA (con envío con IVA incluido o exento). No es un defecto (§5.15) |
+| En **COD** el stock no baja al crear el reparto o el artículo aparece sin stock al entregar | Límite declarado: en COD **no hay reserva de stock**; el stock se revalida y descuenta **al entregar**. Si no alcanza, la entrega falla y el reparto sigue `ON_THE_WAY` | Reponga stock y reintente la entrega, o marque **No entregado** con su motivo; use **prepago** si necesita descontar stock al pedir |
+| No encuentro un **pedido** ni una **entrega** del reparto en **Ventas → Pedidos / Entregas** | Es el comportamiento esperado: el reparto **vive en el POS** y **no genera `SalesOrder` ni `DeliveryOrder`** del ERP; su factura es la venta POS normal y sí aparece en **Ventas → Facturas de Venta** | Busque la **factura** en **Ventas → Facturas de Venta** y el reparto en **Delivery → Repartos** (o en el modal **«Repartos»** del POS) |
+| El **comprobante** no reemplaza la factura o no se encuentra la factura desde el reparto | El **Comprobante de entrega** es un PDF de entrega/firma y **no** sustituye la factura; con `saleInvoiceId` la referencia | Para el documento fiscal use la **factura** (`invoiceCode`/`invoiceId`); el comprobante se descarga con **«Comprobante»** (`GET /pos/deliveries/:id/receipt`) |
 
 ---
 
@@ -4821,53 +5403,61 @@ día. Es opcional y se configura por empresa.
    cap. 10 §5.3). Los **pedidos y cotizaciones del POS** (§5.11) tampoco se suman al arqueo ni al
    reporte y no se borran al cerrar; revise en **«Pedidos y cotizaciones»** los que quedaron
    pendientes de convertir a venta (el cobro y la factura se registran al convertirlos y cobrarlos).
-3. **Movimientos de caja:** confirme que todos los **ingresos, egresos, retiros y entregas de
+3. **Repartos de delivery:** revise en **Delivery → Repartos** (o en **«Repartos»** del modo
+   Delivery) los repartos del turno/terminal: los que quedaron **En camino** sin entregar, los
+   **No entregados** con su motivo y los **Cancelados**. El **prepago** ya impactó el arqueo en la
+   **sesión en que se creó**; el **COD** impacta **al entregar** en la sesión abierta (un reparto en
+   camino sin entregar **no** tiene su cobro en el arqueo). La **propina al repartidor** es
+   informativa y **no** entra al arqueo ni a la factura. Revise el **reporte de delivery** (totales,
+   por repartidor y por zona) aparte del Reporte de caja: los repartos **no** tienen `corte X/Z`
+   propio (§5.15, [cap. 10 §5.8](10-tesoreria.md#58-delivery-cobro-contra-entrega-prepago-y-arqueo)).
+4. **Movimientos de caja:** confirme que todos los **ingresos, egresos, retiros y entregas de
    turno** del turno estén registrados, con su motivo y (si corresponde) su cuenta de
    contrapartida y autorización. Revise también los **reembolsos de abono** (`REFUND`): los crea
    **Devolver abono** en efectivo con caja abierta y **no se anulan** desde caja (§4.7). Si un
    movimiento normal se registró mal, **anúlelo con supervisor antes de cerrar**: un movimiento no
    se edita ni se borra.
-4. **Ventas menores:** si usa el régimen, abra **Cerrar caja**, revise **Ventas menores del día**
+5. **Ventas menores:** si usa el régimen, abra **Cerrar caja**, revise **Ventas menores del día**
    y pulse **Consolidar** si hay pendientes; confirme que no queden ventas menores sin consolidar.
-5. **Cuente el efectivo físico** del cajón (billetes y monedas) y tenga el importe a mano. Con
+6. **Cuente el efectivo físico** del cajón (billetes y monedas) y tenga el importe a mano. Con
    **arqueo ciego** activo, cuente **sin** consultar el esperado.
-6. Abra **Sesiones POS**, localice la sesión abierta de su terminal y pulse **Cerrar caja**.
-7. Escriba el **saldo final contado**.
+7. Abra **Sesiones POS**, localice la sesión abierta de su terminal y pulse **Cerrar caja**.
+8. Escriba el **saldo final contado**.
    - Con **arqueo visible**: revise el **esperado** y la **vista previa de la diferencia** antes
      de confirmar.
    - Con **arqueo ciego**: el modal solo pide **Efectivo contado** y muestra el aviso; el
      esperado y la diferencia se publican al cerrar.
-8. Si la diferencia **no es cero**, identifique la causa antes de cerrar: vuelto mal dado,
+9. Si la diferencia **no es cero**, identifique la causa antes de cerrar: vuelto mal dado,
    movimiento de caja faltante o mal registrado, reembolso de abono en efectivo no registrado
    (debe figurar como **Reembolso de abono**), **propina en efectivo** no cobrada o cobrada por
    otro medio (la propina en efectivo debe figurar en el esperado y en **Propinas en efectivo:**
    del PDF del X/Z; la de tarjeta/transferencia/QR no entra al cajón), cobro no registrado,
    conteo. Anote la explicación para el supervisor.
-9. Confirme **Cerrar caja**. El sistema recalcula y persiste el arqueo; se abre el **detalle** de
-   la sesión cerrada.
-10. Pulse **Imprimir cierre (Z)** (primera impresión, sin sello) y guarde/archive el PDF del turno.
+10. Confirme **Cerrar caja**. El sistema recalcula y persiste el arqueo; se abre el **detalle** de
+    la sesión cerrada.
+11. Pulse **Imprimir cierre (Z)** (primera impresión, sin sello) y guarde/archive el PDF del turno.
     El Z sale en el **formato del terminal** (**Rollo**, **Carta** o **Media carta**; sin formato
     configurado, **rollo**): con **agente local** y rollo va a la impresora térmica (**«Cierre Z
     enviado a la impresora»**); si no, se abre el **PDF**; si el agente falla, se abre el PDF con el
     aviso de fallback (§5.13). Si necesita otra copia, use **Reimprimir cierre (Z)**: la copia
     lleva el sello **REIMPRESIÓN N° …** y queda trazada (§8.5).
-11. **Impresión y cajón:** confirme que el ticket y el Z salieron por el transporte configurado o,
+12. **Impresión y cajón:** confirme que el ticket y el Z salieron por el transporte configurado o,
     si falló, que quedó el **PDF equivalente** y el aviso (la caja **no** se bloquea). Si la
     terminal tiene cajón, revise en **Administración → Acceso → Logs de auditoría** las aperturas
     **`POS_DRAWER_OPEN`** del turno (**«Apertura de cajón por cobro»** automáticas y **«Apertura
     manual de cajón»** manuales, con su factura y terminal): es **trazabilidad**, no un movimiento
     de caja; **abrir el cajón no cambia el arqueo ni el esperado** (§5.13, cap. 10 §5.6).
-12. Verifique en el detalle: **ventas totales**, **efectivo esperado** (con movimientos,
+13. Verifique en el detalle: **ventas totales**, **efectivo esperado** (con movimientos,
     incluidos los **reembolsos de abono**), **contado**, **diferencia**, **movimientos de caja**
     y **desglose por método** (efectivo, tarjeta, transferencia y **QR**; el crédito y el abono no
     aparecen como método). Si hubo propina, revise en el **PDF del Z** **Propinas:** y
     **Propinas en efectivo:** y que el esperado incluya la propina en efectivo (en pantalla, el
     esperado y el **Monto** del desglose ya la incluyen; no hay una fila «Propinas» aparte).
     Revise **Impresiones**/**Reimpresiones** y la **última reimpresión**.
-13. Compruebe que la sesión figura como **Cerrada** en el listado y que no queda ninguna sesión
+14. Compruebe que la sesión figura como **Cerrada** en el listado y que no queda ninguna sesión
     abierta en la terminal. Para el siguiente turno, abra una **nueva** sesión con su saldo
     inicial.
-14. Si hay diferencia o alguna operación fuera de lo normal, entréguela al supervisor con el PDF
+15. Si hay diferencia o alguna operación fuera de lo normal, entréguela al supervisor con el PDF
     del Z y la observación escrita. Si alguien reimprimió el Z, el sello y la traza indican quién
     y cuándo.
 
@@ -4923,10 +5513,15 @@ cupones y regalos»):
 | **Lealtad en pedidos, cotizaciones, venta en espera, ventas menores o facturas de reserva** | **No**: no hay lealtad en esos casos (el POS bloquea aparcar con cupón/puntos/regalos: `Quita el cupón, los puntos y los regalos antes de aparcar la venta.`); la lealtad se aplica al vender en el POS |
 | **Lealtad fuera del POS (Ventas)** | **No se captura** cupón/puntos/regalo en **Ventas**; la **reversión** por anulación o NC sí corre en el **motor** (cubre POS y Ventas) |
 | **Cuentas, `EntryType` o mapeos nuevos por lealtad** | **No**: cupón y puntos = **menor ingreso/IVA** (asiento neto); regalo = **COGS/gasto** por costo con stock/kardex a costo; acumulación **sin asiento** (ver [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §20) |
+| **Delivery** | **Implementado en el Incremento 2.6 de Fase 2** (§5.15): programa **parametrizable por empresa** (switch maestro, políticas **prepago/COD**, requisitos, mínimo, **envío gratis desde**, **artículo de servicio de envío** con su IVA, repartidores propios y minutos prometidos), **zonas con tarifa**, **cadena de estados** `PENDING → PREPARING → ON_THE_WAY → DELIVERED / NOT_DELIVERED` y `CANCELLED`, **entrega y cobro COD** en la sesión abierta, **anulación prepago con supervisor**, **propina al repartidor informativa**, **Comprobante de entrega** y **reporte de delivery**. Límites en §5.15 y en la [guía de delivery](../guides/guia-delivery-pos.md) |
+| **Delivery: reparto propio, apps de terceros/TMS, rutas optimizadas, notificaciones y maestro de direcciones** | **No en 2.6** (límites declarados): repartidores **propios** (lista interna), direcciones **como texto**, sin notificaciones WhatsApp/SMS/email, sin TMS ni seguimiento en vivo |
+| **Delivery: reserva de stock en COD, entregas parciales, reintentos y reapertura** | **No en 2.6**: en **COD no hay reserva de stock** (se revalida al entregar); un reparto = una factura; `NOT_DELIVERED` y `CANCELLED` son terminales y no se reabren (`attempts` cuenta el intento fallido) |
+| **Delivery: artículos no simples, lealtad canjeable y propina del cajero** | **No en 2.6**: solo artículos **inventariables simples** (sin lote/serie/kit/servicio/UDF/`priceOverride`); **sin** cupón, canje de puntos ni regalos (sí **acumulación automática** de puntos); **sin** propina del cajero; propina al repartidor **informativa** |
+| **Delivery: `SalesOrder`/`DeliveryOrder` del ERP, cuentas o `EntryType` nuevos y `corte X/Z` propio** | **No**: el reparto vive en el POS y su factura es la **`SaleInvoice` POS normal** (ítems + línea de servicio de envío) que aparece en **Ventas**; **no** genera pedido ni entrega del ERP, **no** hay cuentas ni `EntryType` nuevos y **no** hay `corte X/Z` de delivery (ver [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §21 y [cap. 10 §5.8](10-tesoreria.md#58-delivery-cobro-contra-entrega-prepago-y-arqueo)) |
 | **Multi-moneda en el POS** | Fase 2 (v1 opera en BOB; la tasa del día se exige igual) |
 | **QR bancario / pasarela** | Fase 2: el QR se registra con referencia y conciliación manual |
 | **E-facturación** | Fuera de v1 |
-| **Verticales** (restaurante/mesas, talleres, delivery) | Fase 2 / fuera de v1 |
+| **Verticales** (restaurante/mesas, talleres) | Fase 2 / fuera de v1 |
 | **Pedido y cotización desde el POS** | **Implementado en el Incremento 2.2 de Fase 2** (§5.11): modos **«Vender» / «Pedido» / «Cotización»**, guardar con nota y validez, lista **«Pedidos y cotizaciones»**, convertir a pedido/venta e imprimir; **sin factura, stock, caja, numeración de factura ni asiento** hasta convertir a venta. Límites en §5.11 |
 | **Propina en el cobro** | **Implementada en el Incremento 2.3 de Fase 2** (§5.12): monto único (`tipAmount`) o botones **5 % / 10 % / 15 % / Sin propina**, **forma de pago de la propina** (**Efectivo / Tarjeta / Transferencia / QR**), **Total venta / Propina / Total a pagar**, cobrada **aparte** del total de la factura; asiento (Dr Caja/Banco / Cr Ingresos), arqueo (`tipsTotal`/`cashTips`), Corte X/Z, reporte de caja (`tips`), CSV/PDF y ticket/PDF. Límites en §5.12 |
 | **Reparto de la propina entre el personal (cuenta de pasivo)** | **No en 2.3** (límite declarado): la propina es **ingreso de la empresa** y se acredita a `SALES_REVENUE`; no se reparte ni se crea cuenta o mapeo nuevo |
@@ -5002,8 +5597,15 @@ y **regalos** (por cupón o manuales con supervisor) a precio 0 que mueven stock
 va a COGS; **anulación** y **NC** revierten la lealtad y el cupón vuelve a estar disponible,
 con **reporte** propio y **auditoría** (`POS_LOYALTY_CONFIG`, `POS_COUPON`,
 `POS_LOYALTY_MANUAL_GIFT`, `POS_LOYALTY_REVERSAL`); **sin permiso ni rol nuevos** y **sin cambios
-en el arqueo ni en el Reporte de caja** (§5.14). El resto de la Fase 2 (delivery, multi-moneda,
-QR bancario, offline y verticales) sigue planificado.
+en el arqueo ni en el Reporte de caja** (§5.14). Con el **Incremento 2.6 «Delivery»** el POS suma
+un **programa de delivery opcional y parametrizable**: **zonas** con tarifa, **pedido mínimo**,
+**envío gratis desde**, **artículo de servicio de envío** con su IVA, **repartidores propios**,
+pago **prepago** o **contra entrega**, cadena de estados, **entrega y cobro COD** en la sesión
+abierta, **no entregado/cancelación** con anulación de la factura prepago y supervisor, **propina
+al repartidor informativa**, **Comprobante de entrega** y **reporte de delivery**; **sin permiso ni
+rol nuevos**, sin `SalesOrder`/`DeliveryOrder` del ERP, sin reserva de stock en COD y sin cuentas
+ni `EntryType` nuevos (§5.15). El resto de la Fase 2 (multi-moneda, QR bancario, offline y
+verticales) sigue planificado.
 
 > El detalle de la Fase 1 y de la Fase 2 está en
 > [`docs/plans/plan-pos-estandar.md`](../plans/plan-pos-estandar.md) y
@@ -5021,14 +5623,15 @@ QR bancario, offline y verticales) sigue planificado.
 - **Propina en el cobro (Incremento 2.3 de Fase 2):** [§5.12](#512-propina-en-el-checkout-incremento-23-de-fase-2) de este capítulo, [cap. 10 §5.5](10-tesoreria.md#55-propina-en-la-caja-arqueo-corte-xz-y-reporte-de-caja) y [cap. 06 §7](06-ventas.md#7-facturas-de-venta).
 - **Impresión y cajón (Incremento 2.4 de Fase 2):** [§5.13](#513-impresión-y-cajón-incremento-24-de-fase-2) de este capítulo, [cap. 10 §5.6](10-tesoreria.md#56-impresión-y-cajón-corte-xz-y-auditoría-de-aperturas), [cap. 06 §13](06-ventas.md#13-pdf-e-impresión) y la [guía del agente de impresión](../guides/guia-agente-impresion-pos.md).
 - **Lealtad, cupones y regalos (Incremento 2.5 de Fase 2):** [§5.14](#514-lealtad-cupones-y-regalos-incremento-25-de-fase-2) de este capítulo, [guía de lealtad, cupones y regalos](../guides/guia-lealtad-cupones-pos.md) (parametrización paso a paso y ejemplos), [guía del cajero §4.11](../guides/guia-cajero-pos.md#411-puntos-cupones-y-regalos-en-el-cobro), [cap. 10 §5.7](10-tesoreria.md#57-lealtad-cupones-y-regalos-no-son-caja), [cap. 06 §7.3](06-ventas.md#73-descuentos-de-cabecera-y-de-línea) y [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §20.
+- **Delivery (Incremento 2.6 de Fase 2):** [§5.15](#515-delivery-incremento-26-de-fase-2) de este capítulo, [guía de delivery](../guides/guia-delivery-pos.md) (parametrización paso a paso, ejemplos numéricos y límites), [guía del cajero §4.12](../guides/guia-cajero-pos.md#412-delivery-crear-despachar-entregar-no-entregado-y-cancelar), [cap. 10 §5.8](10-tesoreria.md#58-delivery-cobro-contra-entrega-prepago-y-arqueo), [cap. 06 §7](06-ventas.md#7-facturas-de-venta) y [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §21.
 - **Ventas (facturas, FRV, anulación, NC, devoluciones, cobros):** [capítulo 06](06-ventas.md).
 - **Tesorería (cobros, pagos, bancos, tasa del día):** [capítulo 10](10-tesoreria.md).
 - **Usuarios, roles y permisos:** [capítulo 05](05-usuarios-roles-permisos.md).
 - **Parametrización de cuentas (qué cuenta usa el POS y dónde se configura):** [`guia-parametrizacion-cuentas.md`](../guides/guia-parametrizacion-cuentas.md) §3.
-- **Asientos contables (movimientos de caja, Reembolso de abono, NC parcial —que reutiliza el asiento de NC—, crédito/pago parcial/QR, descuento manual/precio manual autorizado, terminal con almacén/serie/formato, habilitadores previos a Fase 2, venta en espera, pedido/cotización —sin cambio de asiento—, propina —dos líneas en el asiento de la factura—, impresión/cajón —sin asiento ni cambio de importes— y lealtad/cupones/regalos —asiento neto y COGS del regalo—):** [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §12, §13, §14, §15, §16, §17, §18, §19, §20 y §2.
-- **Flujos de documentos (los movimientos de caja y el `REFUND` no son documentos comerciales; la venta en espera no es un documento: la factura nace al retomar y completar; el pedido y la cotización del POS son documentos de Ventas: la factura nace al convertir a venta por `POST /pos` con `orderId`/`orderItemId`; la propina va dentro de la factura POS, cobrada aparte y sin cambiar su total fiscal; la impresión y el cajón no son documentos ni asientos: imprimen los mismos datos y el cajón solo deja auditoría `POS_DRAWER_OPEN`; la lealtad, los cupones y los regalos van dentro de la **misma factura** del POS —descuento comercial, movimiento de puntos, redención de cupón y línea de regalo a precio 0—, sin documento ni asiento propios; la anulación/NC los revierte; cambio asistido = NC + venta nueva; crédito/pago parcial/QR = venta + cobros; alta rápida = socio en el maestro; descuento/precio = la misma venta; terminal = solo almacén del kardex, numeración de la serie configurada y salida de impresión/cajón):** [`FLUJOS_DOCUMENTOS.md`](../guides/FLUJOS_DOCUMENTOS.md).
-- **Plan del POS genérico estándar (Fase 0 e incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b y 1.4; habilitadores previos a Fase 2; Fase 2 con 2.1, 2.2, 2.3, 2.4 y 2.5 implementados):** [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md) y [`plan-pos-fase2.md`](../plans/plan-pos-fase2.md).
-- **Centro de ayuda de la aplicación:** temas del POS `pos-intro`, `pos-checkout`, `pos-customers`, `pos-discounts`, `pos-post-sale`, `pos-parked-sales` («Venta en espera»), `pos-sales-docs` («Pedidos y cotizaciones desde el POS»), `pos-tips` («Propina en el cobro»), `pos-printing` («Impresión y cajón»), `pos-loyalty` («Lealtad, cupones y regalos»), `pos-sessions-terminals`, `pos-cash-movements`, `pos-blind-count`, `pos-cash-report` y `pos-roles` («Roles y permisos del POS (quién puede qué)»), más el tema de Ajustes `pos-settings` («POS: cuentas contables y autorizaciones», que incluye el vencimiento de ventas en espera y la ayuda de pedido/cotización); la ayuda de terminales resume la precedencia, las validaciones y la sección **Impresión y cajón**, y la del reporte los filtros y su límite (sin drill-down).
+- **Asientos contables (movimientos de caja, Reembolso de abono, NC parcial —que reutiliza el asiento de NC—, crédito/pago parcial/QR, descuento manual/precio manual autorizado, terminal con almacén/serie/formato, habilitadores previos a Fase 2, venta en espera, pedido/cotización —sin cambio de asiento—, propina —dos líneas en el asiento de la factura—, impresión/cajón —sin asiento ni cambio de importes—, lealtad/cupones/regalos —asiento neto y COGS del regalo— y delivery —asiento neto de la factura con el envío como servicio, propina al repartidor informativa sin asiento—):** [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §12, §13, §14, §15, §16, §17, §18, §19, §20, §21 y §2.
+- **Flujos de documentos (los movimientos de caja y el `REFUND` no son documentos comerciales; la venta en espera no es un documento: la factura nace al retomar y completar; el pedido y la cotización del POS son documentos de Ventas: la factura nace al convertir a venta por `POST /pos` con `orderId`/`orderItemId`; la propina va dentro de la factura POS, cobrada aparte y sin cambiar su total fiscal; la impresión y el cajón no son documentos ni asientos: imprimen los mismos datos y el cajón solo deja auditoría `POS_DRAWER_OPEN`; la lealtad, los cupones y los regalos van dentro de la **misma factura** del POS —descuento comercial, movimiento de puntos, redención de cupón y línea de regalo a precio 0—, sin documento ni asiento propios; el **delivery** es un reparto del POS sin `SalesOrder`/`DeliveryOrder`: su factura es la venta POS normal con la línea de servicio de envío, prepago al crear y COD al entregar, con el comprobante de entrega como PDF de entrega/firma que no reemplaza la factura; la anulación/NC los revierte; cambio asistido = NC + venta nueva; crédito/pago parcial/QR = venta + cobros; alta rápida = socio en el maestro; descuento/precio = la misma venta; terminal = solo almacén del kardex, numeración de la serie configurada y salida de impresión/cajón):** [`FLUJOS_DOCUMENTOS.md`](../guides/FLUJOS_DOCUMENTOS.md).
+- **Plan del POS genérico estándar (Fase 0 e incrementos 1.1, 1.2-a, 1.2-b, 1.3-a, 1.3-b y 1.4; habilitadores previos a Fase 2; Fase 2 con 2.1, 2.2, 2.3, 2.4, 2.5 y 2.6 implementados):** [`plan-pos-estandar.md`](../plans/plan-pos-estandar.md) y [`plan-pos-fase2.md`](../plans/plan-pos-fase2.md).
+- **Centro de ayuda de la aplicación:** temas del POS `pos-intro`, `pos-checkout`, `pos-customers`, `pos-discounts`, `pos-post-sale`, `pos-parked-sales` («Venta en espera»), `pos-sales-docs` («Pedidos y cotizaciones desde el POS»), `pos-tips` («Propina en el cobro»), `pos-printing` («Impresión y cajón»), `pos-loyalty` («Lealtad, cupones y regalos»), `pos-delivery` («Delivery»), `pos-sessions-terminals`, `pos-cash-movements`, `pos-blind-count`, `pos-cash-report` y `pos-roles` («Roles y permisos del POS (quién puede qué)»), más el tema de Ajustes `pos-settings` («POS: cuentas contables y autorizaciones», que incluye el vencimiento de ventas en espera y la ayuda de pedido/cotización); la ayuda de terminales resume la precedencia, las validaciones y la sección **Impresión y cajón**, y la del reporte los filtros y su límite (sin drill-down).
 
 ---
 

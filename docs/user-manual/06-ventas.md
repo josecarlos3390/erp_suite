@@ -384,6 +384,41 @@ La FRV registra la parte financiera y fiscal **sin mover stock**. Se usa como **
 > pantalla, el **Efectivo** y el **Esperado** ya la incluyen. Solo se captura en el
 > **checkout del POS** (no en Ventas) y no se admite en ventas a crédito, facturas de reserva ni
 > ventas menores. Detalle en [cap. 13 §5.12](13-pos.md#512-propina-en-el-checkout-incremento-23-de-fase-2).
+>
+> **Factura del POS del reparto (Delivery, Incremento 2.6).** La factura de un reparto de delivery
+> es una **Factura de Venta (FVE) POS normal** que nace por el **mismo motor** y aparece en esta
+> lista de **Facturas de Venta** (con su estado, total, IVA y cobros). Sus líneas son los **ítems
+> del reparto** (artículos **inventariables simples**, con el precio efectivo y el descuento
+> manual permitido del POS) **más la línea de servicio de envío**: precio = tarifa de la zona,
+> cantidad 1, sin descuento, **sin stock**, marcada `SaleInvoiceItem.isDeliveryFee = true`, con el
+> nombre del **artículo de servicio de envío** configurado (p. ej. «Envío») y **su indicador de
+> IVA** (el del artículo; el envío puede quedar incluido, excluido o exento). El **envío es
+> ingreso por servicio** con su IVA, como cualquier línea de servicio; no hay cuenta ni
+> `EntryType` nuevos.
+>
+> - **Momento:** en **prepago** la factura (y su stock, asiento, cobro y arqueo) se emite **al
+>   crear** el reparto; en **contra entrega (COD)** se emite **al entregar** (al crear solo hay una
+>   **estimación** sin factura, stock ni cobro).
+> - **No genera `SalesOrder` ni `DeliveryOrder` del ERP:** el reparto vive en el POS (`PosDelivery`);
+>   no hay pedido ni entrega del ERP, no hay reserva de stock en COD y un reparto = una factura
+>   (sin entregas parciales). La factura solo se enlaza al reparto por `saleInvoiceId`.
+> - **Anulación (solo prepago):** si el reparto **no se entrega** o se **cancela** antes de salir,
+>   la factura prepago se **anula** con el flujo de anulación del POS (supervisor con
+>   `pos:supervisor` + `sale-invoices:cancel`), revirtiendo pagos, stock/kardex, asiento y lealtad;
+>   **COD** no entregado o cancelado no tiene factura que revertir. La anulación del reparto no es
+>   una NC.
+> - **Sin lealtad canjeable ni propina del cajero:** la factura del reparto no lleva cupón, canje de
+>   puntos, regalos ni propina del cajero; la **propina al repartidor** es **informativa** y no
+>   integra la factura. Si el programa de lealtad está activo y el cliente está identificado, la
+>   factura **acumula puntos** como cualquier venta POS.
+> - **Mostrador intacto:** las ventas sin envío (`POST /pos` sin `deliveryFee`) se emiten **igual
+>   que antes**; la línea de envío solo aparece cuando hay un reparto o un `deliveryFee` del
+>   artículo configurado. El **Comprobante de entrega** (`GET /pos/deliveries/:id/receipt`) es un
+>   PDF de entrega/firma que **no reemplaza la factura**.
+>
+> Detalle operativo en [cap. 13 §5.15](13-pos.md#515-delivery-incremento-26-de-fase-2),
+> contable en [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §21 y de caja en
+> [cap. 10 §5.8](10-tesoreria.md#58-delivery-cobro-contra-entrega-prepago-y-arqueo).
 
 En la cabecera encontrará **Cliente, Sucursal, Almacén, Fecha, F. Contab., Moneda, Tipo de cambio,
 Condiciones de pago, Vencimiento**, los datos de contacto/envío y el interruptor **Venta de
@@ -484,6 +519,13 @@ el pie muestra el IVA de la línea gravada (26,00) y el total 350,00.
 > El indicador se define en el **artículo** (o en el grupo de artículos) y no se digita en la línea.
 > Si necesita una exención puntual, cambie el artículo/indicador en el maestro; no fuerce la tasa a
 > mano.
+
+> **Servicio de envío del delivery (Incremento 2.6).** La línea de envío de una factura del POS es
+> una **línea de servicio** como las de esta sección: no mueve stock y su IVA sale del **indicador
+> del artículo de servicio de envío** configurado (`deliveryFeeItemId`). Con un artículo **exento**
+> (tasa 0 %), el envío no lleva IVA; con uno gravado, sigue la tasa y el método del indicador
+> (IVA incluido o excluido). El importe de la línea es la **tarifa** de la zona y no el precio de
+> lista del artículo. Ver [cap. 13 §5.15](13-pos.md#515-delivery-incremento-26-de-fase-2).
 
 ### 7.6 Estados de la factura
 
@@ -591,6 +633,15 @@ El diálogo muestra el motivo y las reglas:
   stock/COGS se revierten con el motor existente (incluidas las líneas de regalo). La reversión de
   lealtad no genera asiento ni movimiento de caja; queda en `AuditLog`
   **`POS_LOYALTY_REVERSAL`** ([cap. 13 §5.14](13-pos.md#514-lealtad-cupones-y-regalos-incremento-25-de-fase-2)).
+- **Delivery (Incremento 2.6):** la factura **prepago** de un reparto que **no se entrega** o se
+  **cancela** antes de salir se **anula desde el propio reparto** (**«No entregado»** si está en
+  camino o **«Cancelar»** si está pendiente/en preparación), con credenciales de un supervisor con
+  `pos:supervisor` + `sale-invoices:cancel`; la anulación revierte pagos, stock/kardex, asiento y
+  lealtad y saca la venta del arqueo. Si la anulación falla, el reparto **no** cambia de estado. El
+  reparto **COD** no entregado o cancelado **no** tiene factura que revertir. La anulación del
+  reparto **no** es una NC (no se emite NC desde el reparto); la factura de un reparto **entregado**
+  se corrige por esta misma vía o por NC según el plazo, como cualquier factura. Detalle en
+  [cap. 13 §5.15](13-pos.md#515-delivery-incremento-26-de-fase-2).
 
 Las anulaciones quedan visibles en **Ventas → Facturas de Venta → Cancelaciones** (documento
 **ANV-1**, con la factura que anula, cliente, fecha e importe).
@@ -660,6 +711,11 @@ Cuando el saldo llega a cero, la factura pasa a **Cerrada**.
 | El **regalo** aparece en la factura y no se ve su precio ni su IVA | Es el comportamiento esperado: la línea de regalo va a **precio 0** (`isGift`, `giftReason`, `giftSource`), no cambia el total y **no** genera ingreso; mueve stock/kardex y su costo va a COGS/gasto | Verifique la línea con `isGift`/`giftReason`; el costo y el stock están en el asiento/kardex, no en el precio de la línea ([`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §20) |
 | La **NC** no revirtió los puntos o el cupón de una factura del POS | La reversión es proporcional en la **NC parcial** (`floor(puntos × ratio)`; el cupón se libera solo con `ratio = 1`); la **NC total** revierte todo; el saldo puede quedar negativo si el cliente ya gastó los puntos | Revise la NC y el `AuditLog` `POS_LOYALTY_REVERSAL`; si corresponde revertir todo, acredite el total o anule la factura (cap. 13 §5.14) |
 | Al **anular** una factura del POS con lealtad, los puntos del cliente no vuelven o el cupón sigue usado | La anulación debe revertir todos los puntos ganados, restaurar los canjeados y liberar el cupón; si no ocurrió, revise que la factura/NC sea del POS y el `AuditLog` `POS_LOYALTY_REVERSAL` | Verifique la factura y la reversión; el detalle está en [cap. 13 §5.14](13-pos.md#514-lealtad-cupones-y-regalos-incremento-25-de-fase-2) |
+| La **factura del reparto de delivery** trae una línea **Envío** que no es un ítem del carrito | Es la **línea de servicio de envío** (`isDeliveryFee = true`): precio = tarifa de la zona, cantidad 1, sin stock ni descuento, con el artículo de servicio configurado y su indicador de IVA | Es el comportamiento esperado; su importe es ingreso por servicio y su IVA sigue al artículo de envío ([`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §21) |
+| El **envío** se facturó sin IVA o con un IVA distinto al esperado | El tratamiento fiscal del envío sale del **indicador de IVA del artículo de servicio de envío** (`deliveryFeeItemId`), no de un ajuste de la línea | Revise en **Datos Maestros → Artículos** el indicador del artículo de envío (gravado incluido/excluido, exento) y la tarifa de la zona; el motor recalcula con ese indicador (cap. 13 §5.15) |
+| No aparece un **pedido** o una **entrega** del reparto de delivery en Ventas | Es el comportamiento esperado: el reparto **vive en el POS** y **no genera `SalesOrder` ni `DeliveryOrder`** del ERP; su factura es la venta POS normal y sí aparece en **Facturas de Venta** | Busque la factura en **Facturas de Venta** y el reparto en **Delivery → Repartos** (o en **«Repartos»** del POS); el **Comprobante de entrega** no reemplaza la factura (cap. 13 §5.15) |
+| La factura **prepago** de un reparto no se puede anular desde **Ventas → Facturas** o la anulación del reparto falló | El reparto prepago se anula **desde el reparto** (No entregado / Cancelar) con el flujo de anulación del POS y supervisor; si la anulación falla (plazo, período, etc.), el reparto **no** cambia de estado | Anule desde el reparto con supervisor (`pos:supervisor` + `sale-invoices:cancel`) y lea el mensaje del motor; si la factura está fuera del plazo, corresponde la vía normal (§10) |
+| El reparto **COD** no generó factura al crearlo | Es el comportamiento esperado: en **contra entrega** la factura (y su stock, asiento y cobro) se genera **al entregar**; al crear solo hay una **estimación** | Entregue el reparto en **«Entregar reparto»**; recién entonces nace la factura; el stock se descuenta en la entrega (no hay reserva en COD) |
 
 ---
 
@@ -704,6 +760,14 @@ sesión y documentos (capítulos 13 y 10).
   descontada. En el ticket ESC/POS los acentos se transliteran a ASCII y las líneas largas se
   parten (como el resto del ticket); el PDF conserva acentos y raya. Las ventas **sin lealtad** se imprimen **igual que antes**
   ([cap. 13 §5.14](13-pos.md#514-lealtad-cupones-y-regalos-incremento-25-de-fase-2)).
+- **Factura del reparto de delivery (Incremento 2.6):** el **PDF/ticket de la factura** muestra la
+  línea de **servicio de envío** con el nombre del artículo configurado (p. ej. «Envío») y su IVA,
+  igual que cualquier línea; **no** muestra propina del cajero. El **Comprobante de entrega**
+  (`GET /pos/deliveries/:id/receipt?format=carta|rollo|media-carta`, default **carta**) es un PDF
+  **distinto** con cliente, dirección, zona, repartidor, hora prometida, ítems, envío, subtotal/IVA/
+  total, política de pago, propina al repartidor (solo si `> 0`) y nota de firma/recibido, y
+  referencia la factura cuando existe; **no reemplaza la factura** ni genera asiento, stock o caja
+  ([cap. 13 §5.15](13-pos.md#515-delivery-incremento-26-de-fase-2)).
 
 ---
 
