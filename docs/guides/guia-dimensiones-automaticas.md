@@ -153,6 +153,12 @@ crear documentos. Los documentos ya emitidos no cambian.`) y **«¿Eliminar la r
 | **Vigente desde / Vigente hasta** | Fechas `YYYY-MM-DD`, ambas opcionales (`Inclusive; vacío = sin límite inicial/final.`). | Inclusivas; si ambas, desde ≤ hasta. |
 | **Activa** | Interruptor; por defecto encendido (`Las reglas inactivas no se evalúan al crear documentos.`). | Una regla inactiva no se evalúa. |
 
+> **Ventanas bajas o con zoom alto (p. ej. 1366×768 al 125 %).** El modal es compacto: **General**
+> va en dos columnas y **Activa** está en la cabecera de **Vigencia y prioridad**. Si agregas
+> varias condiciones el contenido crece y se desplaza **dentro del modal** (barra a la derecha; la
+> rueda del ratón también baja con el puntero sobre el formulario), sin mover la página de atrás.
+> **Vigencia desde**, **Vigente hasta**, **Prioridad** y **Activa** están al final del formulario.
+
 3. Guarda con **Guardar regla** (o **Guardar cambios** al editar). La regla se audita
    (`DIMENSION_RULE`, acción `CREATE`/`UPDATE`) y aparece en la lista.
 4. Para **editar**, usa la acción de la fila: se abre el mismo modal con los valores cargados.

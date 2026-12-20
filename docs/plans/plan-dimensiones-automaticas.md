@@ -476,6 +476,16 @@ crea ruta nueva. El panel se titula **Automatización de dimensiones** y tiene l
   valor**, **Condiciones (se evalúan con Y)** y **Vigencia y prioridad**; botones **Cancelar** y
   **Guardar regla**/**Guardar cambios**. Los errores del backend se muestran en un *toast* del
   panel y el modal permanece abierto.
+  - **T1200 (fix post-entrega, 2026-12-19) — ventanas bajas:** con 1366×768 al 125 % (~1117×808
+    CSS) el formulario no cabía y el bloque **Vigencia y prioridad** quedaba cortado bajo el pie;
+    la barra de scroll del modal (6 px, color de borde) era casi invisible. Se compactó el modal
+    (**General** en 2 columnas, **Agregar condición** y **Activa** en la cabecera de su bloque,
+    huecos `space-2`, `h2` sin margen: cabecera 91→55 px) y el `.luna-modal-body` ganó barra de
+    **10 px** con `scrollbar-gutter: stable` y `overscroll-behavior: contain`. Medido a 1117×808:
+    sin condiciones `scrollHeight 548 = clientHeight 548` (todo visible, sin scroll); con 6
+    condiciones `780 > 658`, wheel `scrollTop 122` y **Prioridad** visible/configurable. Caso
+    Playwright de regresión en `e2e/dimension-automation-ui.spec.ts` (3/3). Detalle en ledger
+    **T1200**.
 - **Obligatoriedad** (`Obligatoriedad por tipo de documento`): matriz tipo documento ×
   (`Proyecto` + dimensiones habilitadas) con casillas; botón **Guardar obligatoriedad** que envía
   la matriz visible completa con `PUT /policies`; aviso `Obligatoriedad guardada`.
