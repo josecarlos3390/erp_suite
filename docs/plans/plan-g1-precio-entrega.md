@@ -426,7 +426,7 @@ Plan y detalle: [`plan-compras-importacion-fase3.md`](plan-compras-importacion-f
 ### 13.7 Estado tras la Fase 4 de importación (T1207, 2026-12-20) — informe «Importación por proyecto»
 
 Plan y detalle: [`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md) (backend
-`baac6a6f`; frontend `45094039`; raíz `PENDIENTE_HASH_ROOT`). **Resuelve el
+`baac6a6f`; frontend `45094039`; raíz `9c875f3`). **Resuelve el
 informe de F4**; el **enganche con G2** sigue pendiente. **Sin migración, sin cambio de schema y sin
 asientos nuevos.**
 

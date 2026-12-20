@@ -2,7 +2,7 @@
 
 > **Estado:** implementada, testeada y documentada el **2026-12-20** (pedido del usuario: «continuemos
 > con lo que indiques», tras recomendar F4 al cerrar la Fase 3 / T1206). **Backend
-> `baac6a6f`** · **frontend `45094039`** · **raíz `PENDIENTE_HASH_ROOT`**
+> `baac6a6f`** · **frontend `45094039`** · **raíz `9c875f3`**
 > (hashes a completar por el commit de cierre). **Sin migración ni cambio de schema; sin asientos
 > contables nuevos.** **Playwright F4:** **2 passed (10,9 min; `auth.setup` + 1 caso)** en
 > `pw-f4report-ui-1.log`, con `erp_test` restaurada (huella idéntica `326586f3efef` en 227 tablas).
@@ -343,7 +343,7 @@ PDE en BD limpia (1); el código, importe y factura se afirman siempre. Es la co
   helper `postingDay` y el fallo/arreglo medido del día contable); **frontend `45094039`** (código +
   CHANGELOG #131 + Playwright con 4 `conditional-ok` + manifiesto de rutas 332 + techo de bundle
   2325 → 2335 kB con razón en `scripts/audit-bundle-budget.mjs`; amends de
-  `c46faaad`/`72f99941`/`1439a132`); **raíz `PENDIENTE_HASH_ROOT`** (la completa el root
+  `c46faaad`/`72f99941`/`1439a132`); **raíz `9c875f3`** (la completa el root
   en `AUDIT.md` T1207).
 - **Cierre verificado:** pre-push backend **418 suites / 5.691 tests** verde (326,6 s;
   `root-be-push-t1207.log`); `baac6a6f` empujado a **origin y deploy** (ambos `ls-remote` =
@@ -353,7 +353,7 @@ PDE en BD limpia (1); el código, importe y factura se afirman siempre. Es la co
   `projectCount 1, pdeCount 1, gastos 348 = capitalizado 319 + COGS 29, landed 319, existencia
   3.197,31, 4 notas`; FE dev `:4200` (pid 26612, 200); sin migración/schema y sin tocar datos
   UAT; on-prem demo **b.24** (:4300) y TLS **b.25** (:8443) sanos con conteos de datos idénticos.
-  La raíz queda en el commit de documentación siguiente (hash en `AUDIT.md` T1207).
+  La raíz queda en `9c875f3` (documentación) y el cierre en el commit siguiente.
 
 ---
 
@@ -384,7 +384,7 @@ PDE en BD limpia (1); el código, importe y factura se afirman siempre. Es la co
    CHANGELOG backend **#116** y FE **#131**. ✅ (gates de raíz al cierre).
 
 **Hashes:** backend `baac6a6f` (commit enmendado con `postingDay` + test 22 + E2E
-aislado en árbol final) · frontend **`45094039`** · raíz `PENDIENTE_HASH_ROOT` (root los completa en
+aislado en árbol final) · frontend **`45094039`** · raíz `9c875f3` (root los completa en
 `AUDIT.md` T1207).
 
 ---
