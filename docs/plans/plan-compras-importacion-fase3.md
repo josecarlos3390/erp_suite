@@ -1,9 +1,8 @@
 # Plan — Fase 3 del flujo de compras / importación: ciclo de vida post-costeo (T1206)
 
 > **Estado:** implementada, testeada y documentada el **2026-12-20** (pedido del usuario: «vamos con
-> lo recomendado», tras la Fase 2 / T1205b). **Backend HEAD `49692adc`** (T1206, aún sin push al
-> cerrar esta documentación; el root completa UAT/on-prem/push) · **raíz `PENDIENTE_HASH_ROOT`**
-> (commit de documentación; el root lo reemplaza) · **frontend sin cambios**.
+> lo recomendado», tras la Fase 2 / T1205b). **Backend HEAD final `296f2bbe`** (código `49692adc` + cierre de CHANGELOG #115 en `296f2bbe`; push verificado en origin y deploy) · **raíz `d93919f`**
+> (commit de documentación; el cierre va en el commit siguiente) · **frontend sin cambios**.
 > **Antecedentes:** [`plan-compras-importacion-fase1.md`](plan-compras-importacion-fase1.md) (T1204) y
 > [`plan-compras-importacion-fase2.md`](plan-compras-importacion-fase2.md) (T1205/T1205b; su §7.3
 > —D11— queda resuelto aquí).
@@ -242,9 +241,10 @@ fabrica por Prisma (todas las altas por API autoconfirman, T1204): cubre la guar
 - **UAT:** build T1206 reconstruido y API `:3000` reiniciada (pid 9848, `/health` 200) sobre
   `erp_uat2`. **Sin migración/schema nuevo**; no se modificaron datos UAT (smoke de solo lectura);
   `PDE-1 APPLIED` legado con `DVC-1` sigue igual.
-- **Pendiente del root (no inventar):** suite unitaria completa y pre-push del backend (dan el total
-  final de tests); push de `49692adc`; cierre on-premise **b.22/b.23** con su resultado/hash. Este
-  plan y el ledger se actualizan con esos datos al cerrar.
+- **Cierre verificado:** suite unitaria completa **417 suites / 5.669 tests** verde en pre-push
+  (`root-be-push-t1206-2.log`); push de `296f2bbe` (código `49692adc`) verificado en origin y deploy; UAT `/health` 200
+  (pid 9848) con smoke de solo lectura (PO-4 3/3, PDE-1 7/7, FRC-1 7/7; `PDE-1` y `DVC-1` intactos);
+  on-premise demo **b.22** (:4300) y TLS **b.23** (:8443) sanos, con conteos de datos idénticos.
 - **Sin Playwright ni Karma nuevos:** no hubo cambios de frontend.
 
 ---
