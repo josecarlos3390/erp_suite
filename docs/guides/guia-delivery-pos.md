@@ -1449,6 +1449,18 @@ Centro (10,00) = **total 110,00** (`subtotal 95,70`, `tax 14,30`):
    obligatorio para el canal APP.`; si excede 60 → **400** `El nombre de la app externa debe tener
    entre 1 y 60 caracteres.`; con `channel = POS` la comisión es **0**.
 
+**Dimensiones automáticas y canal (2026-12-19).** El canal del reparto se pasa al motor de
+**Configuración de Dimensiones → Automatización** al emitir la factura POS: un reparto propio va con
+`salesChannel = POS`; un reparto con `channel = APP` va con `salesChannel = APP` y su `externalApp`
+(el mismo de la tabla anterior), más la **terminal** de la sesión de caja. Así una regla de
+`POS_SALE` con condición **Canal de venta = App de delivery** o **App externa = «PedidosYa»** se
+aplica a la factura del reparto (prepago al crear; COD al entregar), y una regla con
+`salesChannel = POS` se aplica al mostrador y a los repartos propios. La comisión de la app sigue
+siendo **informativa** y no cambia el asiento ni la factura. El reparto **no pide dimensiones** en
+su pantalla; si un objetivo obligatorio no tiene regla que lo cubra, la factura del reparto se
+rechaza con el 400 del motor (prepago al crear, COD al entregar) y no queda asiento. Detalle en
+[`guia-dimensiones-automaticas.md`](guia-dimensiones-automaticas.md).
+
 ---
 
 ## 25. Límites declarados (2.6-b)
@@ -1476,6 +1488,12 @@ Centro (10,00) = **total 110,00** (`subtotal 95,70`, `tax 14,30`):
   `externalOrderRef` es opcional (<= 60); la **comisión** (`appCommissionPct` 0..100) es
   **informativa** (no integra total, pagos, factura, asiento ni arqueo) y se conserva el snapshot al
   entregar. **Sin** API de la app, webhooks, importación automática ni sincronización de estados.
+- **Dimensiones automáticas (2026-12-19).** El reparto no pide proyecto ni dimensiones: la factura
+  POS los recibe por reglas de `POS_SALE` con el **canal** (`POS` en reparto propio, `APP` + app
+  externa en reparto con `channel = APP`), la **terminal** y la **app externa**. Si un objetivo es
+  obligatorio y ninguna regla lo cubre, la factura del reparto se rechaza (prepago al crear, COD al
+  entregar); la comisión no cambia el asiento. Ver
+  [`guia-dimensiones-automaticas.md`](guia-dimensiones-automaticas.md).
 - **Sin cuentas, `EntryType`, mapeos ni migración contable nuevos.** La propina real no
   contabiliza; la reserva no es asiento; la comisión es informativa; la factura del reparto sigue
   siendo la FVE directa POS normal con la línea de servicio de envío.

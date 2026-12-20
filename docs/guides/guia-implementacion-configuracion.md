@@ -147,6 +147,43 @@ Orden sugerido (coincide con `seedTenantData`):
    asiento no expande (la expansión es al contabilizar). El detector **R17** de
    `npm run audit:flows` avisa si un builder nuevo deja de transportar la norma al asiento.
 
+### Paso A.4c — Dimensiones automáticas: proyecto + dimensiones 1..5 (v1, 2026-12-19)
+
+Con los ejes habilitados y el maestro cargado (A.4b), automatice la asignación en la 4.ª pestaña
+**Automatización** de **Configuración de Dimensiones** (`/settings/dimensions`):
+
+1. **Reglas** (**«+ Nueva regla»**): elija **Documentos** (`Venta POS`, `Factura de venta`,
+   `Factura de compra`), **Condiciones** (ítem, grupo/categoría, almacén, sucursal, socio,
+   terminal POS, canal `POS`/`APP`, app externa; y `projectId` solo para reglas de dimensión),
+   **Objetivo** (`Proyecto` o `Dimensión N`), **Valor** (código de centro activo del eje, código
+   de proyecto activo o texto libre si el eje no tiene maestro), **Prioridad** (0..9999; **menor
+   gana**; empate → menor `id`), **Vigencia desde/hasta** y **Activa**. Todas las condiciones se
+   combinan con **Y**; gana la primera regla que casa. **Lo existente no se pisa** (capturado a
+   mano o por «Relleno automático»).
+2. **Obligatoriedad**: marque en la matriz **tipo de documento × objetivo** lo que no puede quedar
+   vacío y guarde (`PUT /policies`). Si falta, el alta/confirmación responde **400** nombrando el
+   objetivo y las líneas; no queda documento ni asiento. Deje una regla *catch-all* o un centro
+   «por asignar» como **fallback**.
+3. **Simulador**: pruebe casos reales (mostrador, APP, compra) **antes** de activar la
+   obligatoriedad. Muestra por línea `projectCode`/`dimension1..5` con su **fuente**
+   (`EXISTING`/`RULE`/`NONE`), la regla y los **faltantes** (`missing`); no escribe nada y **no**
+   evalúa «Relleno automático».
+4. **Dónde actúa**: **Venta POS** (todas sus rutas, divisa, delivery con canal `APP`/`POS`;
+   offline al **sincronizar**), **Factura de venta** al confirmar (excepción
+   `createFromMultiDelivery` con `isReserve='N'`) y **Factura de compra** al confirmar (el
+   borrador no se autodimensiona). La **NC de venta** hereda `projectCode` y `dimension1..5` de la
+   línea de la factura origen. El asiento lleva **proyecto en todas** las líneas y **dimensiones
+   solo en cuentas de resultado**; la compra ahora sí las lleva.
+5. **Auditoría**: `AuditLog` con `DIMENSION_RULE` (alta/cambio/borrado de reglas) y
+   `DIMENSION_POLICY` (obligatoriedad), en **Administración → Acceso → Logs de auditoría**.
+6. **Qué NO hace v1** (declarado): nada de pedidos, cotizaciones, entregas, recepciones,
+   devoluciones, NC de compra, stock, producción, pagos, activos, landed costs, guías, ensamblaje,
+   facturas de reserva ni consolidada; sin reparto automático, derivación entre ejes, backfill,
+   `ruleId` por línea ni automatización en `update`/borradores.
+7. **Guía completa**: [`guia-dimensiones-automaticas.md`](guia-dimensiones-automaticas.md)
+   (paso a paso, ejemplos numéricos, errores típicos); diseño y límites en
+   [`plan-dimensiones-automaticas.md`](../plans/plan-dimensiones-automaticas.md).
+
 ### Paso A.5 — Parametrización fina y usuarios
 
 > **Cuentas**: qué cuenta va en cada campo, los tres orígenes y «Fijar Cuenta de Mayor según» están
@@ -169,6 +206,8 @@ Orden sugerido (coincide con `seedTenantData`):
 - [ ] Impuestos (IVA), condiciones de pago, lista de precios, UoMs creados.
 - [ ] *(Opcional)* Eje de centros de costo marcado + su maestro cargado en Configuración de
       Dimensiones (si no se usa, no se marca y nada se valida).
+- [ ] *(Opcional)* Reglas de **Dimensiones automáticas** probadas en el **Simulador** y, si se
+      exige obligatoriedad, fallback (*catch-all* / centro «por asignar») configurado (paso A.4c).
 - [ ] Prueba E2E: documento → asiento automático POSTED sin errores de cuentas.
 
 ---

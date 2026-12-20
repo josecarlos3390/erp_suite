@@ -232,3 +232,35 @@ es lo que hace el helper) —deuda real, no se unifica en esta ronda porque el h
 formulario y el asiento quedaría descuadrado—; `lines: []` sigue siendo **válido** en el contrato (un cobro/pago
 previsualiza sin líneas de mercancía) y por eso el vacío se resuelve en la UI y no en el DTO.
 
+---
+
+## 7. T1199 — Automatización de dimensiones (proyecto + dimension1..5) — 2026-12-19
+
+> **Estado: implementado (v1) el 2026-12-19.** Cierra el hueco que quedaba abierto en C1–C4: los ejes,
+> el maestro de centros de costo y las normas de reparto existían, pero **el valor había que capturarlo a
+> mano** y los documentos automáticos nacían vacíos (medido en la UAT antes del cambio: **0 de 308**
+> líneas de asiento de ventas POS con dimensión y **0 de 44** líneas de factura POS). La automatización
+> añade **reglas por tenant** y **políticas de obligatoriedad** para **Proyecto** y los **5 ejes**, sin
+> tocar el modelo de ejes/centros descrito arriba. Plan y guía completos:
+> [`plan-dimensiones-automaticas.md`](plan-dimensiones-automaticas.md) y
+> [`guia-dimensiones-automaticas.md`](../guides/guia-dimensiones-automaticas.md).
+
+| Pieza | Qué añade |
+|---|---|
+| **Modelo** | `DimensionRule` (por tenant: `documentTypes`, `target` `PROJECT`/`DIMENSION_1..5`, `conditions` JSON, `value`, `priority`, `isActive`, `validFrom`/`validTo`) y `DimensionPolicy` (`documentType` × `target` → `required`); migración aditiva `20261219200000_dimension_automation` (132→133), tablas vacías; `Tenant` suma relaciones. |
+| **Resolución** | Un resolvedor por tenant, orden `priority asc, id asc`: **EXISTING** (lo capturado/heredado/`FieldAutomation`) no se pisa → regla que casa (todas las condiciones AND, vigencia inclusiva en fecha del tenant, valor validado contra `CostCenter` activo / `Project` activo) → si queda vacío y la política es `required`, **400** con el objetivo y las líneas y **rollback**. Objetivos: Proyecto (cabecera `projectId` + `projectCode` en líneas) y solo los ejes `enabled`. Condiciones: `itemId`, `itemGroupId`, `warehouseId`, `branchId`, `partnerId`, `posTerminalId`, `salesChannel` (POS/APP), `externalApp`, `projectId` (para reglas de dimensión). |
+| **Documentos cableados v1** | `POS_SALE` (POS estándar + divisa + offline + delivery vía contexto interno de canal), `SALE_INVOICE` (7 altas por `_executeConfirmLogic`) y `PURCHASE_INVOICE` (7 altas al confirmar + FRC manual). La **NC de venta** (incl. NC POS) hereda `projectCode`/dimensiones de la factura y los lleva al asiento. Se corrige que la **compra** no llevaba dims/proyecto al asiento (mapeo + herencia T1005) y que `sale-invoices.update` perdía `dimension3..5`/`distributionRuleId`; ambos `update` escriben `projectId` si viene. |
+| **API / permisos** | `GET /dimensions/automation/catalog`, `GET/POST /rules`, `PUT/DELETE /rules/:id`, `GET/PUT /policies`, `POST /simulate` (solo lee; `READ_ONLY_POSTS`); `dimensions:view/create/edit`; auditoría `DIMENSION_RULE`/`DIMENSION_POLICY` en `AuditLog`. |
+| **UI** | 4.ª pestaña **Automatización** en Configuración → Dimensiones: Reglas (orden por prioridad, filtros, activar/eliminar/editar), Obligatoriedad (matriz documento × objetivo), Simulador (cabecera/líneas → valores, fuente `EXISTING`/`RULE`/`NONE`, regla y faltantes; no escribe). Ruta/sidebar/migas/ayuda alineadas a `dimensions`; `canCreate`/`canEdit`. |
+| **Evidencia** | Backend `6768cf72` (origin = deploy), frontend `6da5e09e` (origin/main); E2E `test/dimension-automation.e2e-spec.ts` **11/11**; Karma **5.530/5.530**; `ci:local` y auditorías de figuras verdes; `erp_uat2` 132→133 con backup `%TEMP%\backup-erp-uat2-pre-dimension-automation.sql` (SHA-256 `D9F77698…`). Detalle en el ledger **T1199**. |
+
+**Límites declarados (v1)** — el detalle vive en el plan nuevo: la automatización corre al crear/confirmar
+(no en ediciones posteriores ni en borradores); solo los tres tipos de documento anteriores; la NC hereda
+pero no se le aplican reglas propias; **quedan para v1.1** pedidos, cotizaciones, entregas, recepciones,
+devoluciones, NC compra, stock, producción, pagos, activos, landed costs, guías, ensamblaje, reserva y
+consolidada de ventas menores; reparto automático, derivación entre ejes, cobertura/backfill histórico y
+traza fina del `ruleId` por línea. El canal `APP` solo lo fija el contexto interno de delivery (no el
+payload público de `POST /pos`); en compra inventariable las dimensiones se sanitizan fuera de cuentas de
+resultado (solo el proyecto va al asiento; sí van en compra de servicio/gasto y en el documento); offline
+resuelve al sincronizar; `FieldAutomation` («Relleno automático») no se modifica y lo existente prevalece.
+

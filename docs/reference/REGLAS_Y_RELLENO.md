@@ -243,6 +243,51 @@ guardar.
   once— pueden tener la regla creada sin que la línea se llene; un gate del repositorio
   impide que vuelva a pasar.
 
+### 2.7 Convivencia con «Dimensiones automáticas» (2026-12-19)
+
+Desde el **2026-12-19** existe otro motor, **Configuración de Dimensiones → Automatización**
+(pestaña **Automatización** de `/settings/dimensions`), que completa **Proyecto** y
+**Dimensiones 1..5** al **vender en el POS**, al **confirmar una factura de venta** y al
+**confirmar una factura de compra**. Las dos funcionalidades **conviven** y no se modifican entre
+sí (`field-automations` y `field-registry` siguen igual):
+
+| | **Relleno automático** (este capítulo) | **Dimensiones automáticas** |
+|---|---|---|
+| Dónde | Configuración → **Relleno automático** | Configuración de Dimensiones → **Automatización** |
+| Cuándo actúa | Al seleccionar/cambiar un campo, al añadir línea, al guardar por API | Al **crear la venta POS** o **confirmar** la factura (después del relleno) |
+| Cómo decide | Disparador + filtros sobre un maestro + política | Condiciones (ítem, grupo, terminal, canal, app, almacén, sucursal, socio, proyecto) **AND**, `priority` asc / `id` asc, vigencia inclusiva |
+| Qué hace con lo que ya hay | Según su **política**: solo si está vacío (por defecto), sobrescribe o se limpia al borrar | **No pisa nunca**: lo existente es `EXISTING` y prevalece; la regla solo completa lo vacío |
+| Si no hay valor | Deja vacío / avisa / valor por defecto (según la regla) | Queda `NONE`; si el objetivo es **obligatorio**, el documento responde **400** |
+
+**Orden de actuación.** El relleno corre **antes**: en pantalla al seleccionar un campo y en el
+guardado por API. El motor de dimensiones corre **después** (en el alta/confirmación). Si una regla
+de relleno ya escribió la dimensión o el proyecto, ese valor llega como `EXISTING` y la regla de
+dimensiones **no lo cambia**. Por tanto, si ambos motores apuntan al mismo campo, **gana el
+relleno** (salvo que su política no haya escrito nada).
+
+**Consecuencia para «Probar» y el Simulador.** El **Simulador de dimensiones no evalúa** reglas de
+`FieldAutomation` (ni el «Probar» del relleno evalúa reglas de dimensiones). El simulador de
+dimensiones puede mostrar `NONE` o `RULE` donde, en un documento real, el relleno habría puesto
+antes un valor `EXISTING`. Para predecir el resultado real tenga en cuenta las reglas de relleno
+activas o pruébelo en un documento de prueba.
+
+**Buenas prácticas de convivencia.**
+
+- Use **un solo motor** por caso: si el valor depende de un maestro (p. ej. «el proveedor trae su
+  centro de costo»), puede bastar el relleno; si depende de combinaciones (canal + terminal +
+  grupo) o de la fecha, use automatización de dimensiones.
+- No duplique la misma regla en los dos motores: la de relleno ganaría y la de dimensiones quedaría
+  como código muerto.
+- Al activar la **obligatoriedad**, recuerde que el relleno no cuenta para el Simulador de
+  dimensiones: compruebe que el documento real queda cubierto (por relleno o por regla de
+  dimensiones).
+- La auditoría de cada motor es independiente: el relleno deja su traza y la automatización deja
+  `DIMENSION_RULE` / `DIMENSION_POLICY`.
+
+La guía completa de dimensiones automáticas está en
+[`docs/guides/guia-dimensiones-automaticas.md`](../guides/guia-dimensiones-automaticas.md) y el
+diseño en [`docs/plans/plan-dimensiones-automaticas.md`](../plans/plan-dimensiones-automaticas.md).
+
 ---
 
 ## 3. Recetas para copiar

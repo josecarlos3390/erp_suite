@@ -110,6 +110,22 @@ Desde el asiento puede verse el documento de origen; y desde el documento, la pe
 y el **Asiento Preliminar** muestran el asiento que generará o generó. Use **Ver Mapa** para ver la
 cadena documental completa.
 
+> **Proyecto y dimensiones en el asiento (dimensiones automáticas, 2026-12-19).** Las reglas de
+> **Configuración de Dimensiones → Automatización** completan **Proyecto** (`projectId` de cabecera
+> y `projectCode` en las líneas) y **Dimensiones 1..5** de las líneas al **vender en el POS**, al
+> **confirmar una factura de venta** y al **confirmar una factura de compra**; la **NC de venta**
+> creada desde una factura hereda esas dimensiones y el proyecto de la línea origen. En el asiento:
+> las **dimensiones** (`dimension1..5`) se escriben **solo en las cuentas de resultado** (ingreso,
+> costo, gasto); el **proyecto** va en **todas** las líneas. La **factura de compra ahora sí** lleva
+> al mayor las dimensiones y el proyecto (antes contabilizaba sin ellos), y la **NC** mapea
+> `projectCode` y `dimension1..5` además de la norma de reparto. En una compra de **artículo
+> inventariable** la línea va a **INVENTARIO** (activo) y las dimensiones se sanitizan: al asiento
+> solo viaja el **proyecto**; las `dimension1..5` se ven en el asiento de compras de
+> **servicio/gasto**. Lo capturado o rellenado antes por
+> «Relleno automático» no se pisa. Paso a paso en la
+> [guía de dimensiones automáticas](../guides/guia-dimensiones-automaticas.md); alcance y límites
+> en el [plan](../plans/plan-dimensiones-automaticas.md).
+
 ---
 
 ## 3. Cierre de períodos y años fiscales
@@ -148,6 +164,9 @@ borrar».
 - Columnas: **Fecha, Usuario, Acción, Entidad, ID, Cambios**. La columna **Cambios** resume («55
   campos», «2 campos · 1 línea · con motivo»).
 - **Ver detalle** muestra el antes/después campo por campo.
+- La parametrización de **Dimensiones automáticas** deja su propia traza en la bitácora: entidades
+  **`DIMENSION_RULE`** (alta, cambio y borrado de reglas, con `before`/`after`) y
+  **`DIMENSION_POLICY`** (cambios de obligatoriedad). No es un asiento ni toca caja o libros.
 
 ![Logs de auditoría](img/11-logs-auditoria.png)
 
@@ -283,6 +302,9 @@ Dos caminos, según la pantalla:
 | Retenciones practicadas con diferencia | Retención sin asiento, compra exenta incluida o documento anulado. | Revise el indicador **Cuadra GL** por moneda/cuenta y el criterio del cuadre. |
 | No veo las opciones de contabilidad | El tenant no tiene contabilidad activa. | Es una configuración del tenant (cap. 02); consulte al administrador. |
 | El reporte queda «Sin datos» | Filtros sin rango o sin generar. | Complete **Desde/Hasta** y pulse **Generar** (en algunos reportes hay que generarlo dos veces o volver a pulsar si la pantalla quedó en blanco). |
+| **400** «El documento requiere «Dimensión 1 — Centro de costo» (líneas 1, 2)…» o «El documento requiere «Proyecto»…» al confirmar | La matriz de **Obligatoriedad** exige ese objetivo y ninguna regla ni valor capturado lo cubre; no se crea el documento ni el asiento. | Cree una regla en **Configuración de Dimensiones → Automatización** que lo cubra (o una *catch-all* / centro «por asignar») o desmarque la política ([guía de dimensiones automáticas](../guides/guia-dimensiones-automaticas.md)). |
+| **400** «La regla «X» apunta a … que ya no está activo; corríjala en Configuración de Dimensiones → Automatización» | Una regla ganadora apunta a un centro de costo o proyecto inactivo/inexistente. | Reactive el maestro o edite la regla y elija un valor activo. |
+| La factura de compra o la NC no llevan dimensiones al asiento | La compra resuelve al **confirmar** y solo con reglas de `PURCHASE_INVOICE`; la NC hereda de la factura origen (si la factura es anterior a v1 no tenía dims). | Revise la regla y el **Simulador**; confirme la compra y verifique el asiento. |
 
 ---
 

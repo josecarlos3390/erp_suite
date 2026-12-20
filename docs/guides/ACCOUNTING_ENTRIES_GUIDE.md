@@ -163,6 +163,26 @@
 > por servicio con el IVA del artículo de envío, dentro de la factura de 2.6). Sin cuentas ni
 > `EntryType` nuevos; sin asiento por diferencia de caja. Ver **§25**.
 
+> **Dimensiones automáticas (2026-12-19):** las reglas de **Configuración de Dimensiones →
+> Automatización** completan **Proyecto** y **Dimensiones 1..5** al crear la **venta POS**, al
+> **confirmar** una **factura de venta** o una **factura de compra**, y la **NC de venta** hereda
+> de la línea de la factura origen `projectCode` y `dimension1..5`. En el asiento: las
+> **dimensiones** (`dimension1..5`) se escriben **solo en las cuentas de resultado** (ingreso,
+> costo, gasto) —el motor limpia las analíticas en las demás—; el **proyecto**
+> (`projectId`/`projectCode`) va en **todas** las líneas. **La factura de compra ahora sí lleva**
+> al mayor `dimension1..5` (en las líneas de resultado: **servicio/gasto**) y
+> `projectCode`/`projectId` (en todas): antes contabilizaba sin dims ni proyecto;
+> `createPurchaseInvoiceJournalEntry` hereda el `projectId` de la cabecera como en venta. En una
+> compra de **artículo inventariable** la línea va a **INVENTARIO** (activo) y las dimensiones se
+> sanitizan por diseño: al asiento solo viaja el **proyecto** (la dimensión sí queda en la línea de
+> la factura). El **asiento de la NC de venta** mapea `projectCode` y
+> `dimension1..5` (además de la norma de reparto), no solo `distributionRuleId`, y su `projectId`
+> de cabecera (copiado de la factura origen) viaja al motor y se hereda a todas sus líneas.
+> **Sin cuentas,
+> `EntryType`, mapeos ni migración contable nuevos**; no cambia IVA/IT, libros ni caja. Ver
+> [guía de dimensiones automáticas](guia-dimensiones-automaticas.md) y
+> [plan](../plans/plan-dimensiones-automaticas.md).
+>
 > **Contingencia offline (Incremento 2.9 de Fase 2):** **no hay asientos offline**: la venta en la
 > cola local y el **comprobante de contingencia** (`CONT-…`) **no son documentos fiscales ni
 > contables**. Al **sincronizar**, el backend emite la **FVE directa POS normal** por el mismo
@@ -347,6 +367,15 @@ Línea 5:
   Crédito:  COGS                               $120
   Descripción: "Reversa COGS — NC-001"
 ```
+
+> **Dimensiones y proyecto en la NC de venta (2026-12-19).** La NC creada **desde una factura**
+> (`createFromInvoice`) **hereda** de la línea origen `projectCode` y `dimension1..5` (además de la
+> norma de reparto); si la línea del DTO de la NC trae un valor, prevalece. El `projectId` de
+> cabecera ya se copiaba y **ahora viaja también al motor**, que lo hereda a todas las líneas del
+> asiento. El asiento de la NC **mapea** `projectCode` y `dimension1..5`, así que una NC de una
+> factura/POS autodimensionada conserva el eje: las dimensiones en las cuentas de resultado y el
+> proyecto en todas las líneas. Una factura origen anterior a v1 (sin dims) no las aporta. Ver
+> [guía de dimensiones automáticas](guia-dimensiones-automaticas.md).
 
 > ⚠️ **Convención Bolivia (countryCode BO) — NC de venta (2026-08-23) — SUPERADA el 2026-12-10 (T1117):**
 > HISTÓRICO: la NC de venta **debilita IVA — Crédito Fiscal** (`TAX_INPUT`, `1.1.6.01.001`)
@@ -682,6 +711,20 @@ Línea 2:
 │  TOTALES: Débitos: $1,130 = Créditos: $1,130 ✅                   │
 └─────────────────────────────────────────────────────────────────┘
 ```
+
+> **Dimensiones y proyecto en el asiento de compra (2026-12-19).** Al confirmar la factura (FRC o
+> FCP) las reglas de **Automatización** (`PURCHASE_INVOICE`) completan `projectCode` y
+> `dimension1..5` de las líneas y el `projectId` de cabecera. El asiento **mapea** ahora
+> `dimension1..5` de cada línea en las cuentas de **resultado** (servicio/gasto) y
+> `projectCode`/`projectId` en **todas** sus líneas; la línea de IVA y la de CxP/GRIR llevan el
+> proyecto pero **no** dimensiones. Antes de v1 la factura de compra contabilizaba sin dims ni
+> proyecto. **En una compra de artículo inventariable** la contrapartida es **INVENTARIO**
+> (activo) o GRIR (pasivo): esas líneas conservan el proyecto pero **no** dimensiones (el motor
+> las sanitiza por diseño); para ver `dimension1..5` en el asiento de compra la línea debe ser de
+> **servicio/gasto**. El E2E de dimensiones mide la compra con un ítem no inventariable por esa
+> razón. El **borrador** no se autodimensiona: se resuelve al confirmar; lo capturado o
+> rellenado antes no se pisa. El detalle está en la
+> [guía de dimensiones automáticas](guia-dimensiones-automaticas.md).
 
 **Factura con descuento de cabecera (BOLIVIA_SIN, IVA por dentro):** cuando el descuento
 está en la **misma factura**, el crédito fiscal se calcula sobre el **neto facturado**
@@ -2911,6 +2954,23 @@ crear). Al **entregar**:
    inactiva, el movimiento afecta el arqueo con `journalEntryId = null`.
 ```
 
+### **Dimensiones y proyecto en el asiento automático (2026-12-19):**
+```
+1. dimension1..5 SOLO en cuentas de resultado (INCOME / COST / EXPENSE):
+   el motor limpia las analíticas en activo, pasivo, IVA y demás cuentas.
+2. projectId / projectCode en TODAS las líneas del asiento (también activo/pasivo/IVA).
+3. Los valores los completan las reglas de Configuración de Dimensiones → Automatización
+   (POS_SALE, SALE_INVOICE, PURCHASE_INVOICE) al crear/confirmar el documento;
+   lo capturado o rellenado antes por «Relleno automático» prevalece (no se pisa).
+4. La factura de compra y la NC de venta mapean projectCode y dimension1..5 al mayor
+   (desde 2026-12-19); antes la compra contabilizaba sin dims ni proyecto y la NC no
+   mapeaba esos campos. En una compra de artículo inventariable la línea va a INVENTARIO
+   (activo) y las dimensiones se sanitizan: al asiento solo viaja el proyecto; las dims se
+   ven en el asiento en compras de servicio/gasto (cuentas de resultado).
+5. El reparto por norma (DistributionRule) es otra pieza: expande la línea en N centros
+   y solo aplica a patas de resultados.
+```
+
 ### **Reglas de Referencia:**
 ```
 Cada línea de asiento DEBE incluir:
@@ -3096,8 +3156,10 @@ Bien: Purchase Receipt → Inventario, Purchase Invoice → GRIR
 
 ### **❌ ERROR 2: No incluir dimensiones**
 ```
-Mal: Asiento sin proyecto/sucursal
-Bien: Cada línea hereda dimensiones del documento
+Mal: Asiento sin proyecto/sucursal (o la compra/NC sin dims ni proyecto, como antes de v1)
+Bien: Cada línea hereda dimensiones del documento; dimension1..5 solo en cuentas de
+      resultado y el proyecto en TODAS las líneas (el motor de Automatización las
+      completa y el asiento de compra y de NC las mapea desde 2026-12-19)
 ```
 
 ### **❌ ERROR 3: No validar balance**

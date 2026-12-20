@@ -1009,6 +1009,20 @@ efectivo, `priceOverride`, **sin** asiento por la diferencia con el vigente 120,
 asiento); reasignación (asiento en la sesión 42; esperado 42 = 150,00 + 100,00 = 250,00; la 41 no
 cambia).
 
+**Dimensiones automáticas (2026-12-19).** La venta en contingencia se vende **sin** proyecto ni
+dimensiones: las reglas de **Configuración de Dimensiones → Automatización** (`POS_SALE`, canal
+`POS`) se resuelven **al sincronizar**, con la **fecha del tenant de ese momento** (la misma que
+toma la factura sincronizada), no con el `soldAt` del snapshot. La factura emitida recibe
+`projectCode`/`dimension1..5` en las líneas y `projectId` de cabecera; el asiento lleva el
+proyecto en todas las líneas y las dimensiones solo en las cuentas de resultado. Si un objetivo es
+**obligatorio** (matriz **Obligatoriedad**) y ninguna regla lo cubre al sincronizar (o una regla
+apunta a un valor inactivo), la sincronización devuelve un resultado **`ERROR`** con el mensaje del
+motor y la venta queda **pendiente** (`lastError`) para **reintentar** tras corregir la
+parametrización, o para **descartar** con supervisor; **no** es un `CONFLICT` de precio/stock y no
+se emite factura ni asiento. El **catálogo y la cola offline no cambian**: no se piden dimensiones
+al cajero. Paso a paso en
+[`guia-dimensiones-automaticas.md`](guia-dimensiones-automaticas.md).
+
 **Lo que no cambia.** Cuentas, `EntryType`, mapeos y migración contable: nada nuevo (Caja, Banco,
 CxC, Ventas, IVA, COGS e Inventario de siempre; sin cuentas de contingencia, sin asiento
 «offline», sin asiento por descarte ni por la diferencia de precio aceptada). IVA/IT y libros: la
@@ -1310,6 +1324,13 @@ auditoría** (`POS_OFFLINE_CONFIG`, `POS_OFFLINE_SYNC`, `POS_OFFLINE_DISCARD`) y
   `EntryType`, mapeos ni migración contable nuevos; el descarte no genera asiento.
 - **Sin devoluciones, NC ni anulaciones offline:** solo online y sobre la factura ya sincronizada;
   una venta en cola se sincroniza o se descarta; una descartada no tiene factura que anular.
+- **Dimensiones automáticas:** no se capturan offline; se resuelven **al sincronizar** con la fecha
+  del tenant de ese momento y el contexto (`POS_SALE`, canal `POS`). Si un objetivo obligatorio no
+  se cumple (o una regla apunta a un valor inactivo), la sincronización devuelve `ERROR` con el
+  mensaje del motor y la venta queda pendiente (`lastError`) para reintentar o descartar con
+  supervisor; no se emite factura ni asiento y no es un `CONFLICT` de precio/stock. El offline no
+  añade proyecto ni dimensiones a la cola ni al comprobante
+  ([guía de dimensiones automáticas](guia-dimensiones-automaticas.md)).
 - **Sin cifrado en reposo:** cola y catálogo en claro en `localStorage`; sin datos de tarjeta; sin
   credenciales de supervisor persistidas; anti-tamper y supervisor en el backend; la cola es del
   navegador y no se borra sola.

@@ -96,6 +96,13 @@
 > catálogo persisten en el navegador y se sincronizan al volver. No es un offline total: sin
 > lealtad, crédito/abono, QR, propina, delivery, descuentos, precio manual, kits, lote/serie,
 > moneda extranjera ni cliente identificado en contingencia (§5.17).
+> Las **dimensiones automáticas** (2026-12-19) son una capacidad transversal: las reglas de
+> **Configuración de Dimensiones → Automatización** completan **Proyecto** y **Dimensiones 1..5**
+> de la venta POS **sin que el cajero las capture** (por ítem, grupo, canal, terminal, app
+> externa, sucursal, almacén, socio o proyecto). La venta en **divisa**, el **delivery** y la
+> contingencia **offline** (al sincronizar) pasan por el mismo motor; la NC del POS hereda las
+> dimensiones de la factura. El detalle está en §5.20 y en la
+> [guía de dimensiones automáticas](../guides/guia-dimensiones-automaticas.md).
 > El **QR** se registra con referencia y cuenta de **Banco**, **sin integración bancaria**
 > (conciliación manual); el POS no cobra el saldo de una factura con crédito (se cobra en
 > Cobros), no crea anticipos nuevos y no ofrece financiación en cuotas. No use lo que todavía no
@@ -5496,6 +5503,73 @@ campos nuevos usa **`pos:edit`** (`PATCH /pos/delivery/config`, `AuditLog`
 **Para seguir con 2.6-b:** [guía de delivery](../guides/guia-delivery-pos.md) §21–§27;
 [guía del cajero](../guides/guia-cajero-pos.md) §4.16; [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md)
 §25; [cap. 10 §5.12](10-tesoreria.md); [cap. 06 §7.1](06-ventas.md); [`FLUJOS_DOCUMENTOS.md`](../guides/FLUJOS_DOCUMENTOS.md).
+
+---
+
+### 5.20 Dimensiones automáticas: proyecto y dimensiones 1..5
+
+El POS **no pide proyecto ni dimensiones al cajero**: las reglas de **Configuración de
+Dimensiones → Automatización** (pestaña **Automatización**, tipo de documento `POS_SALE` — **Venta
+POS**) completan esos valores al crear la factura. La **guía paso a paso** (reglas, condiciones,
+prioridad, vigencias, obligatoriedad, simulador y errores) está en
+[`guia-dimensiones-automaticas.md`](../guides/guia-dimensiones-automaticas.md); el diseño y los
+límites, en [`plan-dimensiones-automaticas.md`](../plans/plan-dimensiones-automaticas.md).
+
+**Qué se completa.** En cada línea: `projectCode` y `dimension1..5`; en la cabecera: `projectId`
+(proyecto). Si el objetivo es **obligatorio** (matriz **Obligatoriedad**) y queda vacío en alguna
+línea, la venta se **rechaza con 400** y no queda factura, stock, caja ni asiento. Lo capturado o
+rellenado antes por «Relleno automático» **prevalece**: la regla solo completa lo vacío.
+
+**Condiciones que entiende el POS** (todas **Y**; gana la primera regla que casa por `priority`
+ascendente y, en empate, `id` ascendente):
+
+| Condición | En el POS |
+|---|---|
+| `itemId` / `itemGroupId` | Artículo de la línea / su **grupo o categoría**. |
+| `posTerminalId` | **Terminal** de la sesión de caja. |
+| `salesChannel` | **Canal**: `POS` (mostrador) o `APP` (app de delivery). |
+| `externalApp` | **App externa** del reparto (texto). |
+| `warehouseId`, `branchId`, `partnerId`, `projectId` | Almacén, sucursal, socio y proyecto efectivo. |
+
+**Canal, terminal y delivery.** En mostrador el canal es **`POS`**. En un reparto de delivery el
+POS pasa el canal del reparto: **`APP`** con `externalApp` si es una app externa, **`POS`** si es
+reparto propio; la **terminal** sale de la sesión de caja. El cajero no elige nada de esto: lo
+resuelve el backend con el contexto real de la venta (no se lee del payload público: si se envían
+`salesChannel` o `externalApp` en el cuerpo de `POST /pos`, se ignoran y la venta se resuelve como
+mostrador `POS`). Las reglas con canal/terminal/app solo se admiten si todos sus documentos son
+`POS_SALE`.
+
+**Divisa y contingencia.** La **factura en moneda extranjera** (`invoiceCurrency`, §5.18) resuelve
+y persiste las mismas dimensiones/proyecto. La venta **offline** (§5.17) se vende sin dimensiones y
+se resuelve **al sincronizar**, cuando se emite la factura POS: la fecha que cuenta es la del
+documento en ese momento (limitación declarada). Si la obligatoriedad no se cumple o una regla
+apunta a un valor inactivo, la sincronización devuelve `ERROR` con el mensaje del motor y la venta
+queda **pendiente** (`lastError`) para reintentar tras corregir la regla o descartar con supervisor;
+no se emite factura ni asiento.
+
+**Asiento y NC.** El asiento de la venta POS lleva el **proyecto en todas** las líneas y las
+**dimensiones solo en las cuentas de resultado** (ingreso, costo, gasto). La **NC** parcial del POS
+creada desde la factura hereda `projectCode` y `dimension1..5` de la línea origen y su asiento los
+mapea.
+
+**Errores típicos en el POS.**
+
+| Situación | Qué hacer |
+|---|---|
+| **400** `El documento requiere «Dimensión 1 — Centro de costo» (líneas 1, 2). Configure una regla en Configuración de Dimensiones → Automatización o complete el valor.` (con una sola línea: `(línea 2)`) | La política de **Obligatoriedad** exige ese objetivo y ninguna regla lo cubre en esas líneas. Cree la regla o una *catch-all* / centro «por asignar», o desmarque la política. |
+| **400** `El documento requiere «Proyecto». Configure una regla en Configuración de Dimensiones → Automatización o complete el valor.` | Proyecto obligatorio sin `projectId` ni regla `PROJECT` que lo cubra. |
+| **400** `La regla «X» apunta al centro de costo «CC-Y» de «Dimensión 1», que ya no está activo; corríjala en Configuración de Dimensiones → Automatización.` (o `… al proyecto «PRY-Y»…`) | La regla ganadora apunta a un centro de costo o proyecto inactivo/inexistente. Reactive el maestro o corrija la regla. |
+| La venta no toma la dimensión esperada | Revise en **Automatización → Simulador** las condiciones (canal, terminal, grupo), la vigencia y la prioridad; recuerde que el canal en el simulador no se inventa y que lo existente no se pisa. |
+
+**Límites.** El POS **no muestra campos de proyecto/dimensiones** al cajero y no hace falta
+habilitarlos: la automatización es de parametrización. No se automatizan pedidos, cotizaciones ni
+la venta en espera (son borradores); la cobertura de otros documentos queda para v1.1. Ver
+[plan §7](../plans/plan-dimensiones-automaticas.md#7-límites-declarados-v1).
+
+**Para seguir:** [guía de dimensiones automáticas](../guides/guia-dimensiones-automaticas.md);
+[cap. 04 §5.1](04-maestros.md#51-dimensiones-y-centros-de-costo);
+[`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) (principios y §3);
+[`guia-offline-pos.md`](../guides/guia-offline-pos.md) §12; [`guia-delivery-pos.md`](../guides/guia-delivery-pos.md) §24.
 
 ---
 

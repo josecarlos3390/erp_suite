@@ -354,6 +354,17 @@ La FRV registra la parte financiera y fiscal **sin mover stock**. Se usa como **
 > libros que el resto de Ventas; no es un flujo de facturación distinto. El detalle operativo,
 > pagos, ticket PDF, Corte X y Cierre Z están en el [capítulo 13](13-pos.md).
 >
+> **Dimensiones y proyecto automáticos (2026-12-19).** Las reglas de **Configuración de
+> Dimensiones → Automatización** completan **Proyecto** (`projectId` de cabecera y `projectCode`
+> en las líneas) y **Dimensiones 1..5** al **confirmar** una factura de venta (pestaña
+> **Automatización**; ver [guía de dimensiones automáticas](../guides/guia-dimensiones-automaticas.md)).
+> El cajero del POS no las captura: se resuelven al vender, con condiciones como **canal**
+> (`POS`/`APP`), **terminal**, **grupo** o **ítem**. Lo que ya venga capturado o rellenado por
+> «Relleno automático» **prevalece**; la regla solo completa lo vacío. Las dimensiones llegan al
+> asiento solo en las **cuentas de resultado** y el proyecto en **todas** las líneas. Excepción
+> declarada: `createFromMultiDelivery` con `isReserve = 'N'` no confirma y no pasa por las reglas.
+> La **NC desde factura** hereda el proyecto y las dimensiones de la línea origen (§9.1).
+>
 > **Factura de un pedido o una cotización creados en el POS (Incremento 2.2).** La factura del
 > POS nace al **convertir a venta**: desde **«Pedidos y cotizaciones»** se carga el pedido al
 > carrito (o, en una cotización, se pulsa **«Convertir a venta»**, que primero la convierte en
@@ -678,6 +689,13 @@ corresponde ANULARLA»).
   de la factura y la propina sigue en la factura, en el arqueo y en el reporte. Si corresponde
   devolver también la propina, la vía es la **anulación** de la factura (dentro del plazo), no la
   NC ([cap. 13 §5.12](13-pos.md#512-propina-en-el-checkout-incremento-23-de-fase-2)).
+- **Dimensiones y proyecto — herencia:** la NC creada **desde una factura** hereda de la línea
+  origen `projectCode`, `dimension1..5` y la norma de reparto (además del `projectId` de cabecera,
+  que ya se copiaba). El **asiento de la NC** mapea `projectCode` y `dimension1..5`, así que una
+  NC de una factura o venta POS autodimensionada conserva el eje; el `projectId` de cabecera de la
+  NC también viaja al motor y se hereda a todas las líneas del asiento. Si la línea del DTO de la
+  NC trae un valor, **prevalece** sobre el de la línea origen. Una factura origen anterior a v1
+  (sin dims) no las aporta.
 - **Lealtad (puntos, cupones y regalos) — Incremento 2.5:** la **NC revierte la lealtad** de la
   factura del POS: en una **NC total** (o en la anulación) se revierten todos los puntos ganados,
   se restauran los canjeados y el cupón vuelve a estar disponible; en una **NC parcial** se
@@ -863,6 +881,9 @@ Cuando el saldo llega a cero, la factura pasa a **Cerrada**.
 | No se puede **anular** ni emitir **NC** de una venta de contingencia que sigue en la cola | Anulación y NC son **solo online** y sobre la **factura ya sincronizada**; una venta en la cola se sincroniza o se descarta con supervisor, y una descartada no tiene factura | Sincronice primero; luego anule o acredite con supervisor y las reglas de plazo/NC de siempre (cap. 13 §5.17, §10) |
 | La venta de contingencia **descartada** no aparece en Ventas ni tiene factura | Un descarte con supervisor (`DISCARDED`) **no crea factura** ni asiento; solo deja `PosOfflineSale` `DISCARDED` + `POS_OFFLINE_DISCARD` | No la busque en facturas: revise `/pos-offline` → **Ventas de contingencia** (estado **Descartada**, motivo y autorizador) (cap. 13 §5.17) |
 | La **numeración** de la factura sincronizada no coincide con el `CONT-…` | El `CONT-…` es un **código local de contingencia** (secuencia diaria del navegador, máx. 9999/día); **no** consume la serie de facturas. La factura se numera al sincronizar, correlativa y sin huecos/duplicados | Use el `invoiceCode` de la factura como número legal; el `offlineCode` queda mapeado en `PosOfflineSale` y en la auditoría `POS_OFFLINE_SYNC` (cap. 13 §5.17) |
+| **400** «El documento requiere «Dimensión 1 — Centro de costo» (líneas 1, 2)…» o «El documento requiere «Proyecto»…» al confirmar la factura | La matriz de **Obligatoriedad** de **Automatización** exige ese objetivo y ninguna regla ni valor capturado lo cubre; no se confirma ni se genera asiento | Cree una regla que lo cubra (o una *catch-all* / centro «por asignar») o desmarque la política; pruébelo en el **Simulador** ([guía de dimensiones automáticas](../guides/guia-dimensiones-automaticas.md)) |
+| La factura no toma la dimensión o el proyecto de una regla de Automatización | La regla está inactiva, la fecha del documento está fuera de su vigencia, no coincide alguna condición o el valor ya venía capturado/rellenado (`EXISTING`) | Revise la regla y el **Simulador**; lo existente no se pisa. La excepción `createFromMultiDelivery` con `isReserve = 'N'` no pasa por las reglas |
+| La **NC** no conserva las dimensiones de la factura | La factura origen es anterior a v1 (no tenía dims) o la NC no se creó desde la factura | Emita la NC con **Copiar a → Nota de Crédito** sobre una factura autodimensionada; la herencia copia `projectCode` y `dimension1..5` de la línea origen |
 
 ---
 

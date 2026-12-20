@@ -236,6 +236,21 @@ recepción, la factura es la **FRC**; la FCP desde recepción está **deshabilit
 - **Manual:** **Compras → Documentos → Facturas de Compra → + Nueva Factura**, con
   `entersPurchaseBooks` y `creditUse` configurables.
 
+> **Proyecto y dimensiones automáticos (2026-12-19).** Las reglas de **Configuración de
+> Dimensiones → Automatización** (tipo de documento `PURCHASE_INVOICE`) completan **Proyecto**
+> (`projectId` de cabecera y `projectCode` en las líneas) y **Dimensiones 1..5** al **confirmar**
+> la factura de compra (incluidas las altas que nacen confirmadas). El **borrador no se
+> autodimensiona**: se resuelve al confirmar, con condiciones como **proveedor** (`partnerId`),
+> **grupo/categoría** del ítem, almacén, sucursal o proyecto. Lo capturado o rellenado antes por
+> «Relleno automático» **prevalece**. El asiento de la factura de compra **ahora sí** lleva
+> `dimension1..5` en las líneas de resultado (**servicio/gasto**) y `projectCode`/`projectId` en
+> **todas** sus líneas; antes contabilizaba sin dims ni proyecto. En una compra de **artículo
+> inventariable**, la línea va a **INVENTARIO** (activo) y las dimensiones se sanitizan por diseño:
+> al asiento solo viaja el **proyecto** (la dimensión sí queda en la línea de la factura). Paso a
+> paso y ejemplos en la
+> [guía de dimensiones automáticas](../guides/guia-dimensiones-automaticas.md); qué llega al mayor
+> en [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §3.
+
 ### 7.2 Cabecera: uso del crédito fiscal
 
 En la cabecera encontrará **Uso del crédito fiscal** con tres opciones:
@@ -375,6 +390,9 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
 | La retención no se calcula | Tipo de retención sin tasa o base en cero. | Elija el tipo, cargue la base con **Usar total factura** y verifique tasa y monto. |
 | El total del pago no coincide con la factura | Moneda/tasa del pago distinta a la del documento, o retención aplicada. | Revise **Tipo de cambio** y el bloque **Retención**; el pago se valora por la **fecha del pago**. |
 | No se puede anular la factura | Fuera del plazo o con pagos aplicados. | Use **Nota de Crédito**; si hay pago, revierta la aplicación primero. |
+| **400** «El documento requiere «Dimensión 1 — Centro de costo» (líneas 1, 2)…» o «El documento requiere «Proyecto»…» al confirmar la compra | La matriz de **Obligatoriedad** de **Automatización** exige ese objetivo y ninguna regla ni valor capturado lo cubre; no se confirma ni se genera asiento | Cree una regla de `PURCHASE_INVOICE` que lo cubra (o una *catch-all* / centro «por asignar») o desmarque la política ([guía de dimensiones automáticas](../guides/guia-dimensiones-automaticas.md)) |
+| El **borrador** de la factura de compra no tiene dimensiones | Es lo esperado: la compra se autodimensiona al **confirmar** | Confirme la factura y verifique las líneas, la cabecera y el asiento |
+| La compra no lleva la dimensión o el proyecto al asiento | No hay regla que case para la línea (por proveedor/grupo), la regla está inactiva o fuera de vigencia, o el valor ya venía rellenado | Revise la regla y el **Simulador**; la compra debe llevar dims en las líneas de resultado y proyecto en todas |
 
 ---
 

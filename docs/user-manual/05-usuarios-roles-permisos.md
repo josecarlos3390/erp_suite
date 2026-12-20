@@ -118,6 +118,16 @@ Los roles de sistema **no se pueden renombrar ni borrar**; **sí se editan sus p
 | **Reasignar a la caja abierta** una venta `SESSION_CLOSED` / **descartar** una venta en conflicto | **Solo Supervisor** con `pos:supervisor` (o admin `*:*`), y **motivo** en el descarte | Reasignar: `sessionId` destino + `reassignSession: true` + `supervisor` en `POST /pos/offline/sync`. Descartar: `POST /pos/offline/sales/discard` con motivo (1..200) y `supervisor`; la venta queda `DISCARDED` (sin factura) y se audita `POS_OFFLINE_DISCARD` |
 | Ver la **auditoría de contingencia** (`POS_OFFLINE_CONFIG`, `POS_OFFLINE_SYNC`, `POS_OFFLINE_DISCARD`) | Supervisor o administrador con acceso a auditoría | `audit-logs` en **Administración → Acceso → Logs de auditoría** |
 
+> **Dimensiones automáticas (2026-12-19).** La ruta `settings/dimensions`, su opción del sidebar,
+> las migas de pan y la pestaña **Automatización** usan el permiso **`dimensions`** (ya no
+> `settings`): `dimensions:view` para ver, consultar la obligatoriedad y usar el **Simulador**;
+> `dimensions:create` para crear reglas; `dimensions:edit` para editar/activar/desactivar/eliminar
+> reglas y guardar la **Obligatoriedad**. Es el mismo permiso del CRUD de ejes, centros de costo y
+> normas de reparto. Sin `dimensions:edit` el panel queda en **solo lectura**. La auditoría de la
+> parametrización (`DIMENSION_RULE`, `DIMENSION_POLICY`) se consulta con `audit-logs` en
+> **Administración → Acceso → Logs de auditoría**. Detalle en
+> [guía de dimensiones automáticas](../guides/guia-dimensiones-automaticas.md).
+
 > **Regla de excepciones del POS (habilitadores previos a Fase 2): solo autoriza un supervisor.**
 > Toda excepción de la venta POS —**crédito sobre el cupo** (`credit:override`), **descuento manual
 > sobre el tope** (`discounts:authorize`) y **precio manual** (`sales:price-override`)— exige un

@@ -270,11 +270,12 @@ Registra el personal con sus datos laborales, **cargo**, área y **sucursal**. C
 
 **Ruta:** `Administración → Configuración → Dimensiones` (URL `/settings/dimensions`).
 
-La pantalla tiene tres pestañas: **Dimensiones**, **Centros de Costo** y **Normas de Reparto**.
+La pantalla tiene **cuatro** pestañas: **Dimensiones**, **Centros de Costo**, **Normas de Reparto** y **Automatización**.
 
 - En **Dimensiones** se habilitan y renombran hasta **5 ejes** (Dim1..Dim5) y se marca **un solo eje** como eje de centros de costo (las líneas de documentos solo aceptarán centros de costo de ese eje).
 - En **Centros de Costo** se elige la **dimensión** y se crean los centros (**Código**, **Nombre**, **Estado**). En UAT2 no hay centros de costo registrados todavía (la pestaña lo indica: «Sin centros de costo»).
 - En **Normas de Reparto** se definen normas con **líneas de distribución** (el total debe ser **100 %**) para repartir gastos/ingresos entre centros.
+- En **Automatización** se definen **reglas** que completan **Proyecto** y **Dimensiones 1..5** al crear/confirmar una **Venta POS**, una **Factura de venta** o una **Factura de compra**, la **matriz de obligatoriedad** por tipo de documento y objetivo, y un **simulador** de solo lectura. La pestaña tiene tres subvistas: **Reglas**, **Obligatoriedad** y **Simulador**; el cajero del POS **no captura dimensiones** (las resuelve el motor). La parametrización paso a paso, los ejemplos y los límites están en la [guía de dimensiones automáticas](../guides/guia-dimensiones-automaticas.md); el diseño y el alcance v1/v1.1, en el [plan](../plans/plan-dimensiones-automaticas.md).
 
 ![Dimensiones: pestaña Centros de Costo](img/76-dimensiones-centros-costo.png)
 
@@ -282,7 +283,7 @@ La pantalla tiene tres pestañas: **Dimensiones**, **Centros de Costo** y **Norm
 
 **Ruta:** `Datos Maestros → Proyectos` (URL `/projects`).
 
-Gestiona los proyectos disponibles para **asignar a documentos comerciales**. Columnas: **Código**, **Nombre**, **Descripción**, **Inicio**, **Fin**, **Estado**. En UAT2 existe `F4B-PRJ — Proyecto F4b` (activo).
+Gestiona los proyectos disponibles para **asignar a documentos comerciales**. Columnas: **Código**, **Nombre**, **Descripción**, **Inicio**, **Fin**, **Estado**. En UAT2 existe `F4B-PRJ — Proyecto F4b` (activo). Un proyecto también puede asignarse **automáticamente** al confirmar una factura o al vender en el POS (pestaña **Automatización** de Configuración de Dimensiones; el proyecto debe estar **Activo** para que una regla lo acepte como valor).
 
 **Crear un proyecto:** pulse **+ Nuevo Proyecto**, complete **Código**, **Nombre**, **Descripción**, **Fecha inicio** y **Fecha fin**, y pulse **Crear Proyecto**.
 
@@ -330,3 +331,5 @@ Gestiona los proyectos disponibles para **asignar a documentos comerciales**. Co
 | Al dar de baja: «la categoría no tiene la cuenta de ganancia/pérdida por baja» | Configurar **Cuenta de ganancia en baja** y **Cuenta de pérdida en baja** en la categoría del activo o los mapeos `FIXED_ASSET / DISPOSAL_GAIN` y `FIXED_ASSET / DISPOSAL_LOSS` (Administración §5.1). |
 | Al vender un activo: «la cuenta de efectivo/banco indicada no es válida» | Elegir una cuenta de detalle **activa y desbloqueada** de Caja o Banco en el diálogo de baja. |
 | Un activo con asientos no se puede eliminar | No se elimina: use **Dar de baja**; el borrado físico solo aplica a activos sin huella contable. |
+| Una venta POS o una factura se rechaza con «El documento requiere «Dimensión 1 — Centro de costo»…» o «… «Proyecto» …» | La matriz de **Obligatoriedad** de **Automatización** exige ese objetivo y ninguna regla ni valor capturado lo cubre. | Cree una regla que case (o una regla *catch-all* / centro «por asignar») o desmarque la política en **Configuración de Dimensiones → Automatización** ([guía de dimensiones automáticas](../guides/guia-dimensiones-automaticas.md)). |
+| Una regla de dimensiones no se aplica | Está inactiva, la fecha del documento está fuera de la vigencia, no coincide alguna condición (AND) o el valor ya venía capturado/rellenado (`EXISTING`). | Revise la regla en **Automatización → Reglas** y pruébela en el **Simulador**; lo existente no se pisa. |

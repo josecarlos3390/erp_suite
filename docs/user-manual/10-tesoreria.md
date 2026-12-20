@@ -441,6 +441,17 @@ de código de barras, carrito, unidad de medida, descuento de línea, lote/serie
 Requiere una **sesión de caja abierta** en la terminal. El POS usa las mismas reglas de stock,
 precio, impuestos, contabilidad, cobros y permisos que el resto del sistema.
 
+> **Dimensiones y proyecto automáticos (2026-12-19).** El cajero **no captura** proyecto ni
+> dimensiones: las reglas de **Configuración de Dimensiones → Automatización** completan
+> `projectId`/`projectCode` y `dimension1..5` al vender (por ítem, grupo, canal `POS`/`APP`,
+> terminal, app externa, sucursal, almacén, socio o proyecto), también en la factura en divisa y
+> en el delivery. **No cambia la caja, el arqueo, el esperado ni los pagos**; el asiento lleva el
+> proyecto en todas las líneas y las dimensiones solo en las cuentas de resultado. La NC del POS
+> hereda las dimensiones de la factura. Si un objetivo es obligatorio y falta, la venta se rechaza
+> antes de crear factura, stock, caja o asiento. Ver
+> [guía de dimensiones automáticas](../guides/guia-dimensiones-automaticas.md) y
+> [cap. 13 §5.20](13-pos.md#520-dimensiones-automáticas-proyecto-y-dimensiones-15).
+
 - **Tipo de factura:** **Factura directa** (FVE; mueve inventario y la entrega es inmediata) o
   **Factura con entrega pendiente** (FRV; no mueve inventario; se entrega después con una
   **Entrega**). La FRV es la factura final de ese circuito: no hay una FVE posterior.
@@ -1193,6 +1204,12 @@ cuéntelo en la sesión 42 y anote la reasignación.
 - **Sin PWA/service worker** (recargar sin red deja el POS sin cargar) y **sin cifrado en reposo**:
   la cola y el catálogo viven en claro en `localStorage`; sin datos de tarjeta ni credenciales de
   supervisor persistidas; la cola no se borra sola.
+- **Dimensiones automáticas:** la venta offline se vende **sin** proyecto/dimensiones y se
+  resuelven **al sincronizar**, cuando se emite la factura POS (fecha y contexto de ese momento);
+  no cambia caja ni arqueo. Si un objetivo obligatorio no se cumple o una regla apunta a un valor
+  inactivo, la sincronización devuelve `ERROR` con el mensaje del motor y la venta queda **pendiente**
+  (`lastError`) para reintentar o descartar con supervisor; no se emite factura ni asiento
+  ([guía de dimensiones automáticas](../guides/guia-dimensiones-automaticas.md)).
 - **Sin QR dinámico (2.8) ni verticales (2.10);** la facturación en moneda extranjera (2.7-b)
   está implementada pero **fuera de la contingencia**: offline se factura solo en moneda local y
   la factura en divisa no se emite sin conexión.
