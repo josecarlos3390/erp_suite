@@ -25,6 +25,7 @@
 | Devoluciones | `purchase-returns` | `view`, `create`, `edit`, `confirm`, `cancel` |
 | Notas de crédito/débito | `purchase-credit-notes` / `purchase-debit-notes` | `view`, `create`, `edit`, `confirm`, `cancel` |
 | Precios de entrega | `landed-costs` | `view`, `create`, `edit`, `delete` |
+| Tipos de gasto de importación (CSV) | `landed-costs` | `view`, `create` (importar CSV; exportar solo `view`), `edit`, `delete` |
 | Informe «Importación por proyecto» | `reports` | `view` |
 | Pagos efectuados | `outgoing-payments` | `view`, `create`, `edit`, `confirm`, `cancel` |
 | Tipos de retención | `withholding-taxes` | `view`, `create`, `edit` |
@@ -542,6 +543,68 @@ mercancía recibida.
    Precio de Entrega activo (aunque sea otro borrador) es rechazada también por el backend al
    crear, editar o aplicar, con un error que nombra la factura, la línea y el PDE que la aplicó.
 
+**Asiento contable visible (T1208).** ¿El Precio de Entrega genera asiento? **Sí**: al **aplicar** se
+genera automáticamente el asiento **Dr Inventario** (lo que queda en stock) + **Dr COGS** (lo ya
+vendido) / **Cr cuentas de gasto**; el **borrador no contabiliza**. En un PDE **guardado**, la
+sección **«Asiento contable»** muestra lo que corresponde:
+
+- **Borrador:** aviso con el asiento que se generará al aplicar (Dr Inventario + Dr COGS / Cr cuentas
+  de gasto); no hay tabla ni enlace.
+- **Aplicado:** cada asiento con su **código**, **estado** («Contabilizado»), **fecha contable**,
+  moneda y TC, **notas**, y la tabla de líneas —**Cuenta** (`código — nombre`), **Descripción**,
+  **Proyecto / dimensiones** y **Debe (Bs)** / **Haber (Bs)** en moneda base— con la fila de
+  **total**. El botón **«Ver asiento»** abre el asiento en **Contabilidad → Asientos** si tiene el
+  permiso `journal-entries:view`; sin ese permiso ve el código del asiento pero **sin enlace**.
+- **Anulado:** se ven el asiento original como **Anulado** (con su reversa enlazada) y la
+  **reversa** y la reclasificación entre Inventario y Costo de Ventas si correspondió (D8).
+- Si el detalle no trae asientos (documento antiguo o contabilidad inactiva), aparece un aviso con la
+  transacción contable (`#…`) si existe; no se rompe la pantalla.
+
+> La captura de SAP Business One con **Dr Almacén Transitorio / Cr Gastos de Importación** es un
+> **asiento manual** de tránsito/clearing, no el asiento automático del documento Landed Costs de
+> SAP. Nuestro PDE capitaliza directo contra la cuenta del gasto ya contabilizado; no hay cuenta de
+> tránsito ni provisión estimada (no implementado). La comparación completa (SAP B1, NIC 2/IAS 2,
+> ASI-000010 y qué falta) está en
+> [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §7.b (T1208).
+
+**Dimensiones contables por línea de gasto (F3.1, T1208).** Cada línea de gasto puede llevar su
+propio **Proyecto (código)** y **Dim 1..5**:
+
+- En la grilla de gastos pulse **«Dimensiones»** en la fila (se despliega el bloque «Dimensiones
+  contables del gasto»). Las filas **auto-cargadas** y las agregadas desde el selector **heredan** el
+  proyecto y las dimensiones de la línea de la factura; las **manuales** empiezan vacías.
+- El **Proyecto** se captura como código; cada dimensión usa el **selector de centro de costo** si la
+  empresa lo tiene configurado, o un campo de texto si no. Las etiquetas son las del tenant.
+- **Borrar una dimensión heredada:** deje el campo vacío y guarde — se envía un **`null` explícito**
+  que borra la herencia. (Si la clave no se envía —solo por API—, el backend hereda la de la línea
+  trazada.) Al aplicar, el asiento lleva las dimensiones del gasto en la pata de la cuenta de gasto,
+  las de la línea de recepción en el **Dr COGS** y el proyecto sin dimensiones en **Inventario**.
+- En modo ver o con el PDE **Aplicado**, las dimensiones se ven pero no se editan.
+
+**Tipos de gasto: exportar e importar CSV (F3.1, T1208).** En **Compras → Precios de Entrega → Tipos
+de Gasto**:
+
+- **Exportar CSV** descarga `tipos-gasto-importacion.csv` (BOM UTF-8, separador `;`, se abre en
+  Excel; todos los estados; ordenado por estado y código). Columnas:
+  `codigo;nombre;descripcion;cuentaCodigo;metodoReparto;estado`. La cuenta se exporta por su
+  **código**. Requiere `landed-costs:view`.
+- **Importar CSV** (solo con permiso `landed-costs:create`): elija el archivo `.csv`. Se aceptan
+  `;` o `,` como separador, BOM, CRLF/LF, comillas dobles (`""` para una comilla) y saltos dentro de
+  comillas. Cabeceras admiten alias en inglés (`code`, `name`, `description`, `accountCode`,
+  `allocationMethod`, `status`). Columnas obligatorias: `codigo`, `nombre`, `cuentaCodigo`;
+  opcionales `descripcion`, `metodoReparto` (vacío = `ROW_TOTAL`) y `estado` (vacío = `ACTIVE`;
+  `ACTIVE`/`INACTIVE`). Código ≤ 20, nombre ≤ 120, descripción ≤ 500; máximo **1000 filas** por
+  archivo; código único dentro del archivo (se compara en mayúsculas); la cuenta debe existir, no
+  estar bloqueada y estar activa.
+- **Upsert por código:** los códigos existentes se **actualizan** (conservan su `id` y si son o no de
+  sistema); los nuevos se **crean**. No se borran los tipos que no vengan en el archivo. El archivo
+  completo se valida antes de escribir: **si una fila tiene error no se importa nada**. El resumen
+  dice `Importación CSV: X creado(s), Y actualizado(s), Z en total.`; si hay errores, el banner
+  (y un toast) muestra el mensaje del backend, p. ej. `No se importó ningún tipo de gasto: el CSV
+  tiene 2 error(es). Fila 3: la cuenta "X" no existe en este tenant | Fila 5: el método de reparto
+  "ZZ" no es válido; use uno de: …` (hasta 8 filas listadas y «y N más»). Tras importar, el listado
+  se recarga.
+
 **Auto-carga de los gastos del proyecto (T1205).** En un **borrador nuevo** con Proyecto —el código
 de importación, la «REFERENCIA» de SAP B1— el formulario trae automáticamente los gastos de las
 facturas **contabilizadas** del proyecto que aún no estén aplicados y tengan cuenta:
@@ -640,20 +703,24 @@ ventas (Bs), Estado**. Ejemplo real **PDE-1**: gastos 348, a inventario 319, a c
 > Los **tipos de gasto** se administran en **Compras → Precios de Entrega → Tipos de Gasto**. Un
 > gasto mal tipificado cambia el costo: revise el tipo antes de aplicar.
 
-> **Límites vigentes del Precio de Entrega (T1205/T1205b/T1206/T1207; T1205b añade la migración de
-> datos `20261220030000_t1205b_remove_legacy_reserve_fcp_links`; T1206 y T1207 no añaden migración ni
-> cambio de schema):** no convierte UOM en consolidaciones multi; el
+> **Límites vigentes del Precio de Entrega (T1205/T1205b/T1206/T1207/T1208; T1205b añade la migración
+> de datos `20261220030000_t1205b_remove_legacy_reserve_fcp_links`; T1206, T1207 y T1208 no añaden
+> migración ni cambio de schema):** no convierte UOM en consolidaciones multi; el
 > kardex con dos líneas del mismo artículo deja el `unitCostAfter` de la última; **las guardas de
 > estado PDE ↔ recepción/FRC/FCP/devolución/NC están implementadas desde T1206** (ver arriba; no hay
 > recálculo automático de devoluciones/NC ni migración de legados); el **informe «Importación por
-> proyecto» está disponible desde T1207** (§10), sin enganche con G2; siguen sin existir el origen
-> Factura de Compra / costeo por lote-serie / dimensiones por
-> línea de gasto; la cuenta de gasto de facturas contabilizadas **antes** del fix de la traza se
+> proyecto» está disponible desde T1207** (§10), sin enganche con G2; **F3.1 quedó implementada en
+> T1208** (panel «Asiento contable», dimensiones por línea de gasto y export/import CSV de tipos —
+> ver arriba y [`plan-importacion-f3.md`](../plans/plan-importacion-f3.md) §7); **siguen sin existir**
+> el origen **Factura de Compra** (F3.2), el costeo por **lote/serie** (F3.3), la cuenta de
+> tránsito/clearing por tipo y la provisión estimada de aduana; la cuenta de gasto de facturas
+> contabilizadas **antes** del fix de la traza se
 > resuelve por (factura, artículo) solo si es único (sin backfill) y, si no, la línea no se puede
 > seleccionar; la anulación con otras recepciones del mismo artículo aplicadas después puede diferir
 > del costo puro. Detalle: `plan-compras-importacion-fase2.md` §7,
 > [`plan-compras-importacion-fase3.md`](../plans/plan-compras-importacion-fase3.md) y
-> [`plan-compras-importacion-fase4.md`](../plans/plan-compras-importacion-fase4.md) §6.
+> [`plan-compras-importacion-fase4.md`](../plans/plan-compras-importacion-fase4.md) §6 y
+> [`plan-importacion-f3.md`](../plans/plan-importacion-f3.md) §7.
 
 ---
 
@@ -811,6 +878,11 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
 | ¿Pagar la FRC con PDE aplicado está bloqueado? | **No**: es lo esperado (T1206); el pago no cambia el costeo | Registre el pago normalmente; el mapa muestra Pago + Precio de Entrega. Para anular la FRC con pago activo, anule primero el pago y el PDE |
 | El informe **«Importación por proyecto»** no muestra un PDE que sí está aplicado | El rango Desde/Hasta usa la **fecha del PDE** (día del tenant), el filtro de Proyecto puede ser otro, o el PDE no está `Aplicado` | Revise el rango y el proyecto; solo suman los PDE `Aplicado`. Los borradores y anulados se avisan como ignorados y no suman |
 | La **existencia valorizada** del informe no coincide con el costo del proyecto | Es el stock **actual** del par artículo/almacén (puede incluir otros orígenes y solaparse entre proyectos); el landed en existencia es una **estimación** | Es lo esperado (T1207): en el resumen cada par cuenta una vez; no incluye G2 ni es imputación exacta por proyecto |
+| **No veo el asiento contable** del Precio de Entrega | El **borrador no contabiliza** (se genera al aplicar) o el PDE no está aplicado; también puede faltar el permiso `journal-entries:view` para el enlace (el código se ve igual) | Abra el PDE guardado y revise la sección **«Asiento contable»**: en borrador solo hay aviso; en aplicado se ven las entradas, líneas y totales; con `journal-entries:view` use **«Ver asiento»**. Si el detalle no trae entradas (documento antiguo o contabilidad inactiva) se muestra el aviso con la transacción si existe |
+| **400** «No se importó ningún tipo de gasto: el CSV tiene N error(es). Fila X: …» (y «y N más») | El CSV de tipos tiene filas inválidas (código/nombre/cuenta vacíos, cuenta inexistente/bloqueada/inactiva, método/estado inválido, código repetido, longitudes, etc.) (T1208) | **No se importó nada** (la validación es total). Corrija las filas que indica el mensaje (se listan hasta 8 + «y N más») y vuelva a importar; use **Exportar CSV** como plantilla |
+| **400** «La cabecera del CSV no tiene las columnas obligatorias: …» / «El CSV tiene N filas de datos y el máximo es 1000…» | Falta `codigo`, `nombre` o `cuentaCodigo` en la cabecera, o el archivo supera 1000 filas | Use la cabecera `codigo;nombre;descripcion;cuentaCodigo;metodoReparto;estado` (o los alias en inglés) y divida el archivo en partes de hasta 1000 filas |
+| **No aparece «Importar CSV»** en Tipos de Gasto | Falta el permiso `landed-costs:create` (exportar solo exige `landed-costs:view`) | Pida el permiso de alta del módulo `landed-costs`; **Exportar CSV** sigue disponible con `view` |
+| **No puedo borrar una dimensión heredada** de un gasto | Hay que dejar el campo **vacío** y guardar para que el formulario envíe `null` explícito (T1208); en modo ver o con el PDE aplicado los campos son de solo lectura | Edite el PDE en borrador, abra **Dimensiones** en la fila del gasto, borre el campo y guarde; si el PDE ya está aplicado, anúlelo con motivo para corregir |
 
 ---
 

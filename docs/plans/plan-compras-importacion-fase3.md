@@ -289,8 +289,9 @@ fabrica por Prisma (todas las altas por API autoconfirman, T1204): cubre la guar
    `PURCHASE_RECEIPT`) y **NC activas de las facturas del flujo** (facturas ligadas + gastos);
    devoluciones que solo referencien facturas no bloquean `apply` por sí mismas.
 6. **Siguen pendientes de Fase 2 (no se tocaron):** UOM en multi; kardex con dos líneas del mismo
-   artículo; F3 (origen Factura de Compra, lotes/serie, dimensiones por línea de gasto, import/export
-   de tipos); **F4 (`informe «Importación por proyecto»`) → RESUELTO en Fase 4 / T1207** (informe
+   artículo; **F3.2 (origen Factura de Compra) y F3.3 (lotes/serie)** — **F3.1** (visibilidad
+   contable del PDE, dimensiones por línea de gasto, import/export CSV de tipos) quedó implementada
+   después en **T1208**, ver [`plan-importacion-f3.md`](plan-importacion-f3.md); **F4 (`informe «Importación por proyecto»`) → RESUELTO en Fase 4 / T1207** (informe
    implementado; ver [`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md); el
    **enganche con G2** sigue pendiente); legacy
    fallback de cuenta sin backfill; D8 con otras recepciones del mismo artículo tras el `apply` (H6);

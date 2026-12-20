@@ -287,6 +287,14 @@ el proyecto). El asiento del **PDE** lleva proyecto en todas las líneas, dims d
 en el crédito al gasto y dims de la **línea de recepción** en el Dr a COGS. El PDE resuelve su
 `projectCode` del maestro (`Project.code`); un proyecto ajeno responde 400.
 
+**T1208 (F3.1) — dimensiones por línea de gasto:** `GET /landed-costs/project-expenses` publica
+`projectCode`/`dimension1..5` de la línea de factura; el formulario las captura/edita por gasto
+(auto-cargadas heredan; manuales vacías; selector de centro de costo o texto; etiquetas del tenant);
+el payload manda siempre las seis claves (`null` explícito si se deja vacío) y el backend
+(`explicitOrInheritedText`) borra con `null`/`''` y solo hereda con `undefined` (antes `??`
+re-heredaba). El asiento resultante conserva la regla T1204 (dims del gasto en el crédito; dims de
+la línea de recepción en COGS; Inventario con proyecto y sin dims).
+
 **Precio de Entrega desde la recepción (T1204):** disponible en «Copiar a» aunque la recepción haya
 nacido de una FRC. «Cargar gastos del proyecto» ofrece solo líneas de **gasto** (excluye artículos
 inventariables y facturas sin gasto) y cada gasto conserva su moneda y su `amountBase` (sin doble
@@ -392,13 +400,49 @@ no duplica. Detalle: [`plan-compras-importacion-fase2.md`](plan-compras-importac
   Karma 16/16; Playwright F4 **2 passed** (`auth.setup` + 1 caso; 10,9 min). Detalle:
   [`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md).
 
+**Contabilidad visible y CSV de tipos (T1208 / F3.1):**
+
+- **Asiento visible:** el PDE **sí** genera asiento automático al aplicar (Dr Inventario + Dr COGS /
+  Cr cuentas de gasto; el borrador no; al anular, original `CANCELLED` + espejo `REVERSAL` y
+  reclasificación D8 si cambia la partición). `GET /landed-costs/:id` agrega `accountingEntries[]`
+  (aplicación + reclasificación + reversas enlazadas por `reversalJournalEntryId`; importes
+  `number`, fechas ISO, orden id asc/lineNum asc; `[]` en borrador); el formulario muestra el panel
+  **«Asiento contable»** (borrador → aviso; aplicado → entradas/líneas/totales/notas; anulado →
+  original Anulado + reversa/reclasificación; **«Ver asiento»** → `/journal-entries/:id` solo con
+  `journal-entries:view`; sin permiso, código sin enlace; degradación con aviso). La pantalla del
+  asiento muestra ahora el código `ASI-…` en la cabecera (`journal-entries-form`: `[docNumber]` +
+  `entryCode`; fix del root fuera del write scope de fe-f3a). La captura SAP del usuario es un
+  **asiento manual** de tránsito/clearing (Dr Almacén Transitorio / Cr Gastos de Importación), no el
+  asiento automático del documento Landed Costs; SAP B1 perpetuo: Dr Inventario / Cr cuenta de
+  asignación; no perpetuo: sin asiento. NIC 2/IAS 2: capitalizar y llevar a COGS lo vendido. **No
+  hay** cuenta de tránsito ni provisión estimada. Detalle:
+  [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §7.b T1208.
+- **CSV del maestro de tipos:** `GET /landed-cost-types/export` (`landed-costs:view`; BOM UTF-8, `;`,
+  cabecera `codigo;nombre;descripcion;cuentaCodigo;metodoReparto;estado`, CRLF, todos los estados,
+  hasta 5000) y `POST /landed-cost-types/import` (`landed-costs:create`; `{csv}` ≤ 200000; parser
+  BOM/CRLF/`;` o `,`/comillas/alias; valida todo; atómico; upsert `(tenantId, code)` en una sentencia
+  `INSERT … ON CONFLICT DO UPDATE` que conserva id/isSystem; ACTIVE/INACTIVE; cuentas
+  bloqueadas/inactivas rechazadas; máx. 1000 filas; 400 `Fila N: …` hasta 8 + «y N más»;
+  `{created, updated, total}`). FE: botones **Exportar CSV** / **Importar CSV** (solo con
+  `landed-costs:create`), banner resumen/errores y recarga; `tipos-gasto-importacion.csv`.
+- **Pruebas:** backend unit focal **50/50** (`landed-costs` 37/37 + CSV 13/13); E2E `landed-costs`
+  **11/11** y `landed-cost-types-csv` **5/5**; FE Karma focal **81 SUCCESS** (form 58 + servicio 9 +
+  tipos 14); `tsc`, lint, prettier, build AOT y `audit:ci` verdes; `date-class` 1731→1733
+  apariciones / 1489→1491 ambiguos (0 hallazgos). **Playwright T1208 — 3 passed (11,6 min; exit 0;
+  `pw-f3a-20261220-run4.log`; `e2e/landed-cost-f3-ui.spec.ts` + `auth.setup`; `erp_test` restaurada
+  con huella `8ca072b01bc3` en 227 tablas):** PDE-1 `IMP-F3-627737` → `ASI-000019` `POSTED` (2
+  líneas, 261,00, «Cuadrado») y enlace `/journal-entries/1336` con chip visible; CSV export 4 filas,
+  import creado y cuenta inexistente rechazada. **Suite completa/pre-push y push/UAT/on-premise:
+  root cierra.** Detalle: [`plan-importacion-f3.md`](plan-importacion-f3.md).
+
 **Límites vigentes de la cadena** (detalle en
 [`plan-compras-importacion-fase2.md`](plan-compras-importacion-fase2.md) §7): UOM en multi; kardex con
 dos líneas del mismo artículo; legacy fallback de
 cuenta sin backfill de `sourceTransactionLineId`; D8 con otras recepciones del mismo artículo (H6);
-D7 en documentos aplicados antes del fix; la FRC no aplica IVA no computable; F3 (origen Factura de
-Compra, lotes, dims por línea) y el enganche con G2 de F4 (el **informe** de F4 quedó implementado
-en T1207, §7.4); rojo preexistente
+D7 en documentos aplicados antes del fix; la FRC no aplica IVA no computable; **F3.2 (origen Factura
+de Compra) y F3.3 (lote/serie)** — F3.1 quedó implementada en T1208 (§7.5) —; la cuenta de
+tránsito/clearing y la provisión estimada no están implementadas; y el enganche con G2 de F4 (el
+**informe** de F4 quedó implementado en T1207, §7.4); rojo preexistente
 de `audit:money` FE en POS. Las guardas de estado PDE ↔ recepción/FRC/FCP/devolución/NC (D11) se
 resolvieron en Fase 3/T1206; no hay recálculo automático de devoluciones/NC.
 
@@ -504,6 +548,20 @@ fabricado (defensa en profundidad). Regresión **5 suites / 48 tests** (`landed-
 (6 suites); sin migración/schema ni cambios de frontend; UAT con build T1206 y smoke de solo lectura
 (`PDE-1` legado con `DVC-1` intacto). Detalle: `plan-compras-importacion-fase3.md` §5.
 
+**Verificado con unit/E2E (T1208, F3.1 — 2026-12-20):** unit focal **50/50** (2 suites:
+`landed-costs` 37/37 + `landed-cost-types` CSV 13/13); E2E `landed-costs` **11/11** (asiento visible
+en el detalle: borrador `[]`; aplicado `POSTED` con cuentas, importes numéricos y dims; anulado →
+original `CANCELLED` + reversa `POSTED` enlazada + reclasificación; dims del gasto trazado y `null`
+explícito que borra la herencia) y E2E `landed-cost-types-csv` **5/5** (export BOM/cabecera/orden/
+escapado; import upsert conservando id/isSystem; round-trip; CSV inválido 400 atómico; permisos
+view/create). FE Karma focal **81 SUCCESS** (form 58, servicio 9, tipos 14); `tsc`, lint, prettier,
+build AOT y `audit:ci` verdes. **Playwright T1208 — 3 passed (11,6 min; exit 0;
+`pw-f3a-20261220-run4.log`):** `e2e/landed-cost-f3-ui.spec.ts` + `auth.setup` (`erp_test` restaurada
+con huella `8ca072b01bc3` en 227 tablas): borrador → dims → aplicar → `ASI-000019` `POSTED` y
+enlace `/journal-entries/1336` con chip visible; export/import CSV (4 filas; `TIPO-F3-638598` creado)
+y rechazo de cuenta `9.9.9.999`. **Suite completa/pre-push y push: root cierra.** Detalle:
+[`plan-importacion-f3.md`](plan-importacion-f3.md) §5.
+
 **Los tres casos de anulación de la matriz están MEDIDOS** (factura con pago, reserva con entrega,
 reserva con pago) y los tres **bloquean explicando el motivo**, con el aviso **visible en pantalla**.
 
@@ -584,3 +642,12 @@ se plantearon mal y se retiran.
 | F4-2 | DRAFT/CANCELLED | **NO suman**: se cuentan en `draftsIgnored`/`cancelledIgnored` con el mismo filtro; la UI avisa | E2E caso 2; Karma |
 | F4-3 | Existencia valorizada: ¿atribuible al proyecto? | **NO**: es el stock actual del par (puede solaparse entre proyectos; el `summary` deduplica); el landed en existencia es una estimación; **sin G2** | E2E caso 1; `notes`; `plan-compras-importacion-fase4.md` §6 |
 | F4-4 | F3; enganche con G2; UOM en multi; kardex 2 líneas; legacy sin backfill; D8/D7 pre-fix | **PENDIENTE / límite declarado** | `plan-compras-importacion-fase4.md` §6; `plan-compras-importacion-fase2.md` §7 |
+
+### 7.5 Cierre de la F3.1 (T1208 — 2026-12-20)
+
+| # | Tema | Estado tras T1208 | Evidencia |
+|---|---|---|---|
+| F3.1-1 | «¿El PDE no genera asiento como SAP B1?» | **Sí lo genera** desde T1204 (Dr Inventario + Dr COGS / Cr cuentas de gasto al aplicar; el borrador no; anular revierte con reversa + reclasificación D8). **T1208 agrega la visibilidad**: `accountingEntries[]` en `GET /landed-costs/:id` + panel «Asiento contable» + «Ver asiento» (con `journal-entries:view`); la pantalla del asiento muestra ahora el código `ASI-…` (fix del root). Evidencia UAT `erp_uat2` PDE-1 → **ASI-000010**. La captura SAP es un asiento manual de tránsito/clearing; **no hay** cuenta de tránsito/provisión estimada | Unit `landed-costs` 37/37; E2E `landed-costs` 11/11; Karma form 58/58; `ACCOUNTING_ENTRIES_GUIDE.md` §7.b T1208 |
+| F3.1-2 | Dimensiones contables por línea de gasto | **RESUELTO**: captura/edición por fila; auto-cargadas heredan y manuales nacen vacías; `null` explícito borra la herencia y solo `undefined` hereda (`explicitOrInheritedText`); el asiento ya llevaba dims por gasto | Unit 2 casos nuevos; E2E caso nuevo; Karma 13 casos nuevos |
+| F3.1-3 | Import/export CSV del maestro de tipos | **RESUELTO**: `GET /landed-cost-types/export` (`view`) y `POST /landed-cost-types/import` (`create`; atómico; upsert por `(tenantId, code)`; máx. 1000 filas; 400 con fila y motivo); FE Tipos de Gasto con Exportar/Importar CSV y banners | Unit CSV 13/13; E2E CSV 5/5; Karma tipos 14/14 |
+| F3.1-4 | F3.2 (origen Factura de Compra), F3.3 (lote/serie), tránsito/provisión, enganche G2, UOM en multi, kardex 2 líneas, legacy sin backfill, D8/D7 pre-fix | **PENDIENTE / límite declarado** | `plan-importacion-f3.md` §7; `plan-compras-importacion-fase2.md` §7; `plan-compras-importacion-fase4.md` §6 |

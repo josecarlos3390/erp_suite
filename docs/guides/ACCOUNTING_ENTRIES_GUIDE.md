@@ -1230,17 +1230,117 @@ inventario y no incluye G2**; los PDE `DRAFT`/`CANCELLED` no suman (se cuentan c
 existencia valorizada puede solaparse entre proyectos (el resumen deduplica pares). Detalle:
 [`plan-compras-importacion-fase4.md`](../plans/plan-compras-importacion-fase4.md).
 
-**Límites vigentes del PDE tras T1207** (detalle en
+**T1208 (F3.1 de importación, 2026-12-20) — el PDE ya generaba asiento; ahora se ve.** La pregunta
+del usuario («¿por qué nuestro Precio de Entrega no genera asiento contable como SAP Business One?»)
+se responde abajo: **el PDE sí genera asiento automático al aplicar** desde T1204; lo que faltaba era
+**verlo en el formulario**. T1208 agrega `accountingEntries` al detalle y el panel **«Asiento
+contable»** (con «Ver asiento» si hay `journal-entries:view`), las **dimensiones contables por línea
+de gasto** (herencia/borrado explícito) y el **export/import CSV del maestro de tipos**. Sin
+migración/schema, sin cuentas ni mapeos nuevos y sin tocar el motor contable. Detalle:
+[`plan-importacion-f3.md`](../plans/plan-importacion-f3.md).
+
+#### **T1208 — ¿Genera asiento el PDE? Comparación con SAP B1 y buenas prácticas**
+
+**Respuesta corta (a la pregunta del usuario: «¿por qué nuestro Precio de Entrega no genera asiento
+contable como SAP Business One?»).** **Sí lo genera**, desde la Fase 1 de importación (T1204): al
+**aplicar** el PDE se crea un asiento automático y balanceado (`LandedCostsService.apply` →
+`AccountingEngineService.createLandedCostJournalEntry`; `LandedCost.transactionId`):
+
+```
+Dr  INVENTORY  (lo que queda en stock)
+Dr  COGS       (lo ya vendido)
+    Cr  cuentas de gasto (las de las líneas de gasto; la FCP ya las había debitado)
+```
+
+El **borrador no contabiliza**. Al **anular** se revierte (original `CANCELLED` + espejo `REVERSAL`
+enlazado por `reversalJournalEntryId` del original) y, si cambia la partición inventario/COGS, se
+emite la reclasificación **D8** `POSTED`. Si el usuario no veía el asiento, era porque **el
+formulario del PDE no lo mostraba**: el asiento existía en el módulo de asientos. **T1208 resuelve
+la visibilidad**, no crea un asiento nuevo ni cambia cuentas, mapeos o el motor.
+
+**Evidencia real UAT `erp_uat2`, PDE-1 → ASI-000010.** `POSTED`, 2026-12-12, USD, TC 1:
+
+| Línea | Cuenta | Debe USD | Haber USD | Base Bs |
+|---|---|---|---|---|
+| Dr | Inventario General `1.1.3.01.001` | 45,83 | — | 318,98 (debe) |
+| Dr | Costos de Mercaderías Vendidas `5.1.1.01.001` | 4,17 | — | 29,02 (debe) |
+| Cr | Otros Gastos de Administración `6.1.1.01.011` | — | 50,00 | 348,00 (haber) |
+
+Cuadra el documento (45,83 + 4,17 = 50,00 USD) y la base (318,98 + 29,02 = 348,00 Bs); notas del
+asiento: «Asiento automático — PDE-1».
+
+**Qué hace SAP Business One (y qué es la captura del usuario).**
+
+- **SAP B1 con inventario perpetuo:** al añadir el documento de **Landed Costs** se genera
+  automáticamente el asiento: **debe la cuenta de inventario / haber la cuenta de asignación de
+  landed costs** (*Landed Costs Allocation Account*, una cuenta de *clearing*). Cuando llega la
+  factura del broker (A/P invoice basada en el landed costs), se **debita la cuenta de asignación /
+  se acredita el proveedor** y la cuenta de asignación queda en cero. La cuenta de asignación se
+  exige **solo** a empresas con inventario perpetuo.
+- **SAP B1 con inventario no perpetuo:** **no** se genera asiento al añadir el landed cost.
+- **La captura del usuario** es un **asiento manual** (Registro en el diario, origen **DI**, con la
+  nota «se agregó manual la comisión»): **Dr Almacén Transitorio 190.198,23 Bs / Cr Gastos de
+  Importación 190.198,23 Bs**. No es el asiento automático del documento Landed Costs de SAP: es un
+  paso **manual** de un circuito de importación (tránsito/clearing) que reclasifica una comisión
+  entre cuentas. En nuestro ERP **no** existe una cuenta de tránsito/clearing por tipo ni una
+  provisión estimada: el PDE capitaliza directamente **Dr Inventario + Dr COGS / Cr la cuenta del
+  gasto ya contabilizado** (la FCP del gasto debitó esa cuenta; el PDE la acredita para que el gasto
+  netee a cero y el costo quede en inventario/COGS, sin doble gasto).
+
+**Qué dicen las buenas prácticas (NIC 2 / IAS 2).** El costo de adquisición de los inventarios
+incluye el precio de compra, los aranceles y otros impuestos no recuperables, el transporte, la
+manipulación y los seguros, y otros costos directamente atribuibles a la adquisición (fletes,
+despacho, comisiones del broker); se **capitaliza** en el inventario y se reconoce como **COGS**
+cuando la mercadería se vende. No se duplica el gasto; la trazabilidad y la reversa son parte de la
+buena práctica. Nuestro asiento cumple ese criterio: capitaliza lo que queda en stock, manda a COGS
+lo vendido, acredita el gasto ya reconocido, cuadra en documento y en base y revierte con espejo +
+reclasificación.
+
+**Qué falta (no implementado; no prometer).**
+
+| Pieza | Estado |
+|---|---|
+| Asiento automático al aplicar el PDE | Implementado desde T1204 (y visible desde T1208). |
+| Visibilidad en el PDE (`accountingEntries` + panel) | Implementado en T1208. |
+| Cuenta de **tránsito/clearing** («Almacén Transitorio» / *Landed Costs Allocation*) por tipo | **No implementado**: decisión de mapeo/circuito contable; siguiente mejora. |
+| **Provisión estimada** de aduana/landed costs y ajuste posterior | **No implementado**. |
+| Limpieza automática de tránsito con la factura del broker | **No aplica hoy**: no hay cuenta de tránsito. |
+| Origen Factura de Compra (F3.2) y lote/serie (F3.3) | **Pendientes** (ver [`plan-importacion-f3.md`](../plans/plan-importacion-f3.md)). |
+
+**Cómo verlo en la UI (T1208).** En el PDE guardado, sección **«Asiento contable»**: borrador →
+aviso de lo que se generará; aplicado → código, estado («Contabilizado»), fecha contable, moneda/TC,
+líneas (cuenta `código — nombre`, descripción, proyecto/dimensiones, debe/haber en moneda base),
+totales y notas; anulado → original **Anulado** + reversa/reclasificación; **«Ver asiento»** abre
+`/journal-entries/:id` solo con `journal-entries:view` (sin permiso, el código se ve sin enlace).
+La API: `GET /landed-costs/:id` agrega `accountingEntries[]` (aplicación + reclasificación
+`(LANDED_COST, sourceDocumentId=doc.id)` + reversas enlazadas por `reversalJournalEntryId`; cabecera
+`id/code/status/date/postingDate/currency/exchangeRate/notes/reversalJournalEntryId`, líneas con
+`accountId/accountCode/accountName/description/debit/credit/debitLocal/creditLocal/currency/projectCode/dimension1..5/partnerCode`;
+importes siempre `number` —`0` en la pata sin importe—, fechas ISO, orden id asc/lineNum asc; `[]` en
+borrador). La reversa **no** lleva `sourceDocumentId` del PDE: se encuentra por el enlace
+`reversalJournalEntryId` del original.
+
+**Dimensiones por línea (F3.1).** Además, `project-expenses` publica `projectCode`/`dimension1..5`
+de la línea de factura y el formulario las captura/edita por gasto: las auto-cargadas heredan; las
+manuales nacen vacías; el payload manda siempre las seis claves con `null` explícito al borrar. El
+backend (`explicitOrInheritedText`) respeta `null`/`''` como borrado y solo hereda si la clave viene
+`undefined` (antes `??` re-heredaba). El asiento ya llevaba dims por gasto desde T1204 (crédito al
+gasto con las del gasto; Dr COGS con las de la línea de recepción; Dr Inventario con proyecto y sin
+dims). Detalle y pruebas: [`plan-importacion-f3.md`](../plans/plan-importacion-f3.md).
+
+**Límites vigentes del PDE tras T1208** (detalle en
 [`plan-compras-importacion-fase2.md`](../plans/plan-compras-importacion-fase2.md) §7 y
 [`plan-compras-importacion-fase3.md`](../plans/plan-compras-importacion-fase3.md) §7 y
-[`plan-compras-importacion-fase4.md`](../plans/plan-compras-importacion-fase4.md) §6): kardex con 2
-líneas del mismo artículo (`unitCostAfter`); sin recálculo automático de devoluciones/NC ni migración
-de legados; F3
-(origen Factura de Compra, lotes, dims por línea) y el enganche con G2 de F4 (el **informe** de F4
-quedó implementado en T1207); la FRC no
-aplica IVA no computable; legacy fallback de cuenta sin backfill; D8 con otras recepciones del mismo
-artículo tras el `apply` (H6); D7 en documentos aplicados antes del fix; UOM en multi; el bypass de
-T865 quedó cerrado en `/manual` (revisar si aparece otra puerta de alta directa).
+[`plan-compras-importacion-fase4.md`](../plans/plan-compras-importacion-fase4.md) §6 y
+[`plan-importacion-f3.md`](../plans/plan-importacion-f3.md) §7): kardex con 2 líneas del mismo
+artículo (`unitCostAfter`); sin recálculo automático de devoluciones/NC ni migración de legados;
+**F3.1 (visibilidad contable, dims por línea, CSV de tipos) implementada en T1208**; **siguen
+pendientes F3.2 (origen Factura de Compra) y F3.3 (costeo por lote/serie)**; el enganche con G2 de
+F4 (el **informe** de F4 quedó implementado en T1207); la FRC no aplica IVA no computable; legacy
+fallback de cuenta sin backfill; D8 con otras recepciones del mismo artículo tras el `apply` (H6);
+D7 en documentos aplicados antes del fix; UOM en multi; el bypass de T865 quedó cerrado en
+`/manual` (revisar si aparece otra puerta de alta directa). **No hay cuenta de tránsito/clearing ni
+provisión estimada** (ver T1208 arriba).
 
 ## 📦 Documentos de Stock
 
@@ -3347,7 +3447,7 @@ Cada línea de asiento DEBE incluir:
 | **Purchase Credit Note** | ✅ Sí | CxP ↔ Inventario reversa + IVA | CxP, Inventario, IVA |
 | **Purchase Receipt desde FRC** (flujo A, T1204) | ✅ Sí | Inventario ↔ ALLOCATION (a tasa histórica de la FRC; diferencia → FX) | Inventario, Mercaderías en Tránsito, `EXCHANGE_GAIN`/`EXCHANGE_LOSS` |
 | **Purchase Invoice = FRC desde recepción** (flujo B, T1204) | ✅ Sí | GRIR (costo recibido) + IVA + `PRICE_VARIANCE` + FX / CxP | GRIR, IVA, CxP M/N o M/E, `PRICE_VARIANCE`, `EXCHANGE_GAIN`/`EXCHANGE_LOSS` |
-| **Precio de Entrega (LANDED_COST / PDE)** | ✅ Sí (al aplicar); ❌ en borrador | Dr Inventario + Dr COGS / Cr cuenta de gasto (reparto por mayor residuo; proyecto y dims) | Inventario, COGS, cuenta de gasto del proyecto, proyecto/dimensiones |
+| **Precio de Entrega (LANDED_COST / PDE)** | ✅ Sí (al aplicar); ❌ en borrador | Dr Inventario + Dr COGS / Cr cuenta de gasto (reparto por mayor residuo; proyecto y dims). **Asiento visible en el PDE desde T1208** (`accountingEntries` + panel «Asiento contable»; ver §7.b T1208 y la comparación con SAP B1) | Inventario, COGS, cuenta de gasto del proyecto, proyecto/dimensiones |
 | **Stock Transfer** | ✅ Sí | Inv. destino ↔ Inv. origen | Inventario (x2) |
 | **Stock Adjustment** | ✅ Sí | Inventario ↔ Compensación | Inventario, Compensación |
 | **Incoming Payment** | ✅ Sí | Banco ↔ CxC | Banco, CxC |
