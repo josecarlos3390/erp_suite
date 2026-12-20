@@ -23,7 +23,9 @@ Regla de oro:
 
 > **La factura de reserva es la factura final del flujo logístico** (FRV con entrega, FRC con
 > recepción): no se emite una FV/FCP posterior. El flujo «factura final desde reserva» se retiró el
-> 2026-12-16; los documentos legados que lo usaron siguen legibles y no duplican stock/asiento/libros.
+> 2026-12-16; los documentos legados que lo usaron siguen legibles y no duplican stock/asiento/libros,
+> pero **no pertenecen al flujo**: **FRC y FCP son alternativas y nunca se relacionan**, el pago va
+> sobre la **FRC** y **T1205b excluye los FCP legados del mapa** (su página directa queda aislada).
 
 > **POS (Fase 0, incrementos 1.1 «caja completa», 1.2-a «post-venta financiera», 1.2-b «post-venta
 > física y reembolsos» y 1.3-a «cobro con pago parcial, crédito/fiado y QR»).** El POS no agrega
@@ -889,18 +891,26 @@ PO → FRC (DRAFT → Confirmar; Dr ALLOCATION + IVA / Cr CxP; no mueve stock)
 ### C4 — Precio de Entrega (PDE) encadenado
 
 ```
-REC (flujo A o B) → [Copiar a → Precio de Entrega] → PDE DRAFT → Cargar gastos del proyecto
+REC (A o B) → [Copiar a → Precio de Entrega] → PDE DRAFT → auto-carga de gastos del Proyecto
    → preview/reparto → Guardar → Aplicar → costo/kardex/asiento → [Anular con motivo]
+   → mapa: OC → Recepción → FRC → PDE (+ factura de gasto)
 ```
 
 - **Origen:** la **Recepción** (`PDE.purchaseReceiptId`), sea del flujo A o B. Hereda proyecto,
   proveedor, almacén, moneda y fecha; `projectCode` se resuelve del maestro (`Project.code`).
-- **Gastos:** «Cargar gastos del proyecto» lista **solo líneas de gasto** de facturas del proyecto no
-  anuladas (FCP y FRC de servicios con cuenta); **excluye artículos inventariables** (no se
-  capitaliza dos veces la mercadería) y facturas sin gasto. Cada gasto se muestra/edita en **su
-  moneda** con su `amountBase` real: recepción USD TC 6,96 + gasto BOB 300 ⇒ **300 Bs** (antes 2 088
-  por doble conversión); gasto manual USD 100 ⇒ 696 Bs (una sola conversión). El pie/resumen va en
-  moneda base.
+- **Gastos (auto-carga T1205):** al abrir el borrador desde la recepción con proyecto (o al cambiar
+  el proyecto en un documento nuevo), el formulario llama a `project-expenses` y **agrega solas** las
+  líneas de gasto de facturas del proyecto **contabilizadas** (`OPEN`/`CLOSED`, no `DRAFT`/
+  `CANCELLED`; FCP y FRC de servicios con cuenta), no aplicadas y no inventariables; la cuenta sale
+  de la línea o del asiento POSTED (fallback legacy `(factura, artículo)` único). Checkbox «Cargar
+  automáticamente los gastos del proyecto» (default ON), resumen con total en base, dedupe por
+  `purchaseInvoiceItemId`; el criterio de reparto es el del `LandedCostType` por cuenta y, sin match,
+  `ROW_TOTAL` («Por valor de la línea»). Al cambiar de proyecto se quitan solo las auto-cargadas
+  (manuales y picker se conservan); un PDE guardado **no** auto-carga y el picker manual sigue
+  disponible sin duplicar. **Excluye artículos inventariables** (no se capitaliza dos veces la
+  mercadería) y facturas sin gasto. Cada gasto se muestra/edita en **su moneda** con su `amountBase`
+  real: recepción USD TC 6,96 + gasto BOB 300 ⇒ **300 Bs** (antes 2 088 por doble conversión); gasto
+  manual USD 100 ⇒ 696 Bs (una sola conversión). El pie/resumen va en moneda base.
 - **Reparto y asiento:** 5 criterios (IGUAL/CANTIDAD/PESO/VOLUMEN/VALOR); partición inventario/COGS
   por existencia; **Dr INVENTORY + Dr COGS / Cr cuenta de gasto**; proyecto en todas las líneas;
   dims del **gasto trazado** en el crédito (p. ej. `CC-AUD`) y de la **línea de recepción** en el
@@ -913,10 +923,41 @@ REC (flujo A o B) → [Copiar a → Precio de Entrega] → PDE DRAFT → Cargar 
 - **Cierre:** al aplicar se actualiza el costo de la recepción (`cost`/`totalCost` por línea),
   `Stock.avgCost`, kardex `LANDED_COST`, **`PurchaseReceipt.totalCost` = Σ líneas** y el asiento; al
   anular se revierte todo y `totalCost` vuelve a la suma de las líneas.
-- **Límites vigentes:** anular con stock vendido; TC recepción vs TC PDE; kardex con 2 líneas del
-  mismo artículo; IVA capitalizado (`entersPurchaseBooks=false`) vs kardex; guardas de estado;
-  facturas DRAFT como candidatas; F4 (informe «Importación por proyecto») y F3 (origen Factura de
-  Compra, lotes, dims por línea). Detalle: [`plan-compras-importacion-fase1.md`](../plans/plan-compras-importacion-fase1.md).
+- **Trazabilidad (T1205):** el PDE es el nodo `LANDED_COST` del mapa («Precio de Entrega»; `total` =
+  `expenseTotalBase`, no el reparto). Aristas: **Recepción→PDE «costea»** y **factura de gasto
+  (FCP/FRC)→PDE «gasto»**; `getChain` del PDE = 200 con cadena mínima. Los links nuevos
+  recepción→PDE y factura→PDE se crean/sincronizan en `create`/`update` y se **conservan al anular**
+  (el PDE anulado sigue en el mapa como `CANCELLED`). Los PDE existentes sin `DocumentLink` se
+  alcanzan por **vecinos dinámicos por FK** (sin backfill); los links viejos
+  `PURCHASE_INVOICE→PURCHASE_RECEIPT` de multi-FRC se canonizan al leer por `isReserve`. La **FRC** se
+  rotula «Factura de Reserva» y la **FCP** siempre «Factura de Compra». Panel del PDE: solo pestaña
+  Trazabilidad + «Ver mapa». Detalle:
+  [`plan-compras-importacion-fase2.md`](../plans/plan-compras-importacion-fase2.md) §2.1.
+- **T1205b — FRC y FCP son alternativas; el FCP legado se excluye del mapa:** un `PURCHASE_INVOICE`
+  con líneas `baseDocType='PURCHASE_RESERVE_INVOICE'` (FCP histórico derivado de una FRC, sin asiento)
+  **no aparece** en `getGraph`, `getFlow` ni `getChain` (FRC/OC/Recepción/PDE/pagos nunca lo
+  alcanzan); su página directa queda aislada (`1 nodo / 0 aristas`; `legacyFromReserve:true` solo como
+  dato API de diagnóstico). La UI no tiene rótulo/chip/alto extra/arista «legado». La migración
+  `20261220030000_t1205b_remove_legacy_reserve_fcp_links` (datos, sin cambio de schema, idempotente)
+  re-apunta los pagos de FCP legados a su FRC (PAG-1→FRC-1 link 196; PAG-4→FRC-2 link 197) y borra
+  los 12 `DocumentLink` inválidos de los 5 FCP legados; no toca facturas ni pagos; `legacy_links_left=0`
+  en UAT (135 migraciones aplicadas; 136 filas `_prisma_migrations` por 1 rolled-back histórico).
+- **D7 — TC de la recepción (T1205):** `apply`/`cancel` convierten el costo de la recepción con
+  `PurchaseReceipt.exchangeRate` (su tasa histórica), no con la del PDE; el asiento del PDE sigue con
+  la suya. `preview` alinea moneda/tasa con `create`.
+- **D8 — anular con stock vendido (T1205):** la reversa se parte con la **existencia actual** vs lo
+  recibido (`splitInventoryAndCogs` por artículo+almacén, prorrateo por línea); si difiere de la
+  histórica se emite, en la misma transacción, un asiento de **reclasificación** Dr Inventario / Cr
+  COGS (o inverso) por Δ, con dims de la línea de recepción **solo en COGS** y proyecto en ambas.
+  Ejemplo: 10@100 + PDE 400, vender 6, anular → avg 100, Inv 400, COGS 600, Flete 0.
+- **IVA no computable (T1205):** con `entersPurchaseBooks=false` el IVA que el builder debita a
+  INVENTORY/ALLOCATION suma a `cost`/`totalCost` (manual/orden/cotización/multi/PATCH) ⇒ **GL =
+  kardex** (N07: 200,00 vs 175,30 fiscal). La FRC no aplica.
+- **Límites vigentes tras T1205/T1205b:** UOM en multi; kardex con 2 líneas del mismo artículo; guardas de
+  estado entre PDE y recepción/FRC/NC; F4 (informe «Importación por proyecto») y F3 (origen Factura de
+  Compra, lotes, dims por línea); legacy fallback de cuenta sin backfill; D8 con otras recepciones
+  del mismo artículo (H6); D7 en documentos aplicados antes del fix; la FRC no aplica IVA no
+  computable. Detalle: [`plan-compras-importacion-fase2.md`](../plans/plan-compras-importacion-fase2.md) §7.
 
 ### NC y Devolución de compra
 
@@ -961,6 +1002,9 @@ REC (flujo A o B) → [Copiar a → Precio de Entrega] → PDE DRAFT → Cargar 
    **Precio de Entrega** lleva proyecto en todas las líneas, dims del **gasto trazado** en el crédito
    al gasto y dims de la **línea de recepción** en el Dr a COGS. No son reglas de automatización:
    son herencia de lo que ya traen la OC/FRC/recepción y el gasto trazado (ver §3 C4).
+   **T1205 (2026-12-20):** la **reclasificación por anulación del PDE** (D8) lleva las dims de la
+   línea de recepción **solo en la pata de COGS** y proyecto en ambas; las cuentas del PDE no cambian
+   de mapeo. El PDE anulado conserva sus vínculos en el mapa (§3 C4).
 
 ---
 
@@ -982,6 +1026,7 @@ REC (flujo A o B) → [Copiar a → Precio de Entrega] → PDE DRAFT → Cargar 
 - [x] **Delivery avanzado del POS (Incremento 2.6-b, 2026-12-19)**: cuatro funciones **opcionales y apagadas por defecto** en `PosDeliveryConfig`: **propina real al repartidor** (`courierTipReal`: efectivo directo al entregar; `PENDING` → `PAID`/`VOID`; fuera de total, pagos, factura, asiento y arqueo), **reserva de stock en COD** (`reserveStockOnCod`: `PosDeliveryStockReservation` `ACTIVE` → `CONSUMED`/`RELEASED`; baja `stockAvailable`; no es asiento ni caja), **tarifa por distancia** (`distanceFeeEnabled`/`distanceBaseKm`/`distanceFeePerKm`: `deliveryFee = zona + max(0, km − base) × Bs/km`; envío gratis ⇒ 0; re-precio al entregar con la distancia guardada) y **canal externo / apps** (`externalChannelsEnabled`/`appCommissionPct`: `channel = APP`, `externalApp`, `externalOrderRef` y comisión informativa; registro manual, sin integración automática). La factura del reparto sigue siendo la FVE directa POS de 2.6; sin cuentas, `EntryType`, mapeos ni migración contable nuevos; sin permisos ni roles nuevos; con los interruptores en `false`, idéntico a 2.6. Ver «POS → delivery avanzado» en §2, `ACCOUNTING_ENTRIES_GUIDE.md` §25 y [guía de delivery](guia-delivery-pos.md) §21–§27.
 - [x] **Facturación en moneda extranjera del POS (Incremento 2.7-b, 2026-12-19)**: con `foreignInvoicing = true` (apagado por defecto) el POS emite la **factura en una divisa habilitada** (`SaleInvoice.currency = divisa`, `exchangeRate = tasa` congelada), con importes e IVA en la divisa y columnas base en Bs (`buildDocumentHeaderData`); el precio local se convierte por unidad (`precioUnitDivisa = round2((brutoLocal / quantity) / tasa)` + `calcLineWithIndicator` en la divisa). Los pagos son **solo en la divisa** (efectivo con vuelto en USD, tarjeta, transferencia, QR, mixto en USD); el **crédito en divisa** (`foreignInvoiceCredit`, cliente identificado, un solo pago) deja `balanceDue` en la divisa y **CxC en moneda extranjera** con el cupo medido en Bs (`totalInBaseCurrency`); la **anulación total** revierte en Bs y crea `isRefund` en la divisa; la **NC** se emite en la divisa (motor de copia, tasa de la fecha de la NC) con abono en la divisa y `REFUND` en la divisa; la **CxC ME** se revalúa con el módulo existente (`exchange-rate-adjustments`, `EXCHANGE_RATE_REVALUATION` contra `EXCHANGE_GAIN`/`EXCHANGE_LOSS`, `fiscal-years:edit`); la caja lleva el saldo por moneda (`totalSales` suma el equivalente base). Solo venta en línea con artículos simples (sin lealtad, propina, delivery, reserva, pedido, kit, lote/serie, UDF ni precio/descuento manual; los descuentos automáticos sí aplican); sin listas de precios en divisa; sin cuentas, `EntryType`, mapeos ni migración contable nuevos; sin reembolso en Bs; offline no factura en divisa. Sin permisos ni roles nuevos. Ver «POS → factura en moneda extranjera» en §2, `ACCOUNTING_ENTRIES_GUIDE.md` §24 y [guía de moneda extranjera](guia-multimoneda-pos.md).
 - [x] **Flujo de compras/importación — Fase 1 (T1204, 2026-12-20)**: se corrigen los bloqueantes medidos en la auditoría de la cadena OC → FRC → Recepción (A) y OC → Recepción → FRC (B), FCP directa y Precio de Entrega: FRC `DRAFT` con botón **Confirmar** (permiso `purchase-invoices:confirm`); precio editable en DRAFT/OPEN no contabilizado con recálculo de `cost`/`totalCost`/`totalCost` de cabecera (FCP = kardex; FRC desde recepción conserva el costo de la recepción); FRC desde recepción con GRIR por **costo recibido**, **`PRICE_VARIANCE`** y **diferencia de cambio** (`EXCHANGE_GAIN`/`EXCHANGE_LOSS`, mapeos nuevos + migración `20261220010000_t1204_exchange_mappings_purchase`); recepción desde FRC a tasa distinta con ALLOCATION a la tasa histórica + FX; guardas de la cadena OC (`openQty` canónico, herencia de orden/proyecto en la recepción manual, 2.ª multi rechazada, `from-multi-order` bloqueado con FRC de avance, FRC emitida); PDE con «Cargar gastos» sin inventariables, anti-duplicado real en `create`/`update`/`apply`, `projectCode` del maestro, proyecto/dims en el asiento, reparto por mayor residuo con TC ≠ 1 y `PurchaseReceipt.totalCost` sincronizado; UI de «Copiar a → Precio de Entrega» en recepción nacida de FRC y gastos del proyecto en su moneda sin doble conversión. Pruebas: E2E nuevo `test/purchase-import-fase1.e2e-spec.ts`, unitarios de builder/engine/PDE, Karma 168/168. **Límites (Fase 2)**: anulación PDE con stock vendido, TC recepción vs TC PDE, kardex con 2 líneas del mismo artículo, `entersPurchaseBooks=false` vs kardex, bypass T865 por manual, defaults `isReserve`, UOM en multi, facturas DRAFT en `project-expenses`, F4 (informe de importación por proyecto) y F3 (origen FCP/dims por línea). Ver [`plan-compras-importacion-fase1.md`](../plans/plan-compras-importacion-fase1.md).
+- [x] **Flujo de compras/importación — Fase 2 (T1205, 2026-12-20)**: trazabilidad del Precio de Entrega en el mapa (`LANDED_COST`; vecinos dinámicos por FK para PDE existentes sin backfill; links recepción→PDE y factura→PDE sincronizados y conservados al anular; canonización por `isReserve`; FRC «Factura de Reserva»; **T1205b:** FRC y FCP son alternativas, FCP legado **excluido** del mapa —sin etiqueta/chip; página directa aislada, `legacyFromReserve` solo diagnóstico— y aristas «costea»/«gasto»; panel PDE solo Trazabilidad + «Ver mapa»; `getChain` mínimo 200; **migración T1205b** `20261220030000_t1205b_remove_legacy_reserve_fcp_links` que re-apunta pagos a la FRC y borra 12 links inválidos, `legacy_links_left=0`); **auto-carga** de gastos del Proyecto en borradores nuevos (checkbox default ON; solo facturas OPEN/CLOSED, no inventariables, no aplicadas; cuenta de línea o del asiento POSTED con `id: line.id` → `sourceTransactionLineId`; fallback legacy `(factura, artículo)` único; resumen; dedupe; criterio del tipo de gasto con fallback `ROW_TOTAL` = «Por valor de la línea»; cambio de proyecto quita solo auto-cargadas; PDE guardado no auto-carga; picker manual sin duplicar); **D7** (TC histórico de la recepción al aplicar/anular; `preview` alineado); **D8** (anulación con stock vendido: reversa proporcional a la existencia actual + asiento de reclasificación Inventario↔COGS con dims solo en COGS; ejemplo avg 100 / Inv 400 / COGS 600 / Flete 0); **IVA no computable** (`entersPurchaseBooks=false`) capitalizado en `cost`/`totalCost`/kardex/`avgCost` (GL = kardex; N07 200,00 vs 175,30 fiscal; manual/orden/cotización/multi/PATCH; la FRC no aplica); **defaults `isReserve='N'`** en `from-quotation`/`from-multi-quotation`/`from-multi-order` (FRC explícita o wrapper); **guard T865** en `/purchase-invoices/manual` (400 accionable con referencias a recepción/FRC; FRC manual permitida); link multi-FRC→Recepción con `PURCHASE_RESERVE_INVOICE`. Pruebas: E2E `test/purchase-import-fase2.e2e-spec.ts` 4/4; regresión 6 suites/61; N07+T289c+T276 14/14; unit `landed-costs` 20/20, `document-flow` 73/73 tras T1205b, `purchase-invoices` 34/34; Karma `document-flow` 34/34 tras T1205b, form 45/45, suite landed 59/59; E2E Fase 2 4/4 re-corrido tras T1205b (migración aplicada en `erp_test`). **Límites**: UOM en multi; kardex con 2 líneas del mismo artículo; guardas de estado PDE vs recepción/FRC/NC; F3/F4; legacy fallback sin backfill; D8 con otras recepciones (H6); D7 pre-fix; la FRC no aplica IVA no computable; Playwright (root) Fase 2 **3/3** + regresión **4/4** (`root-pw-fase2-4.log` / `root-pw-regression-1.log`; corrida previa a T1205b — tras T1205b no se re-corrió: la corrección se validó por unit 73/73, Karma 34/34, E2E 4/4 y smoke UAT post-fix). Ver [`plan-compras-importacion-fase2.md`](../plans/plan-compras-importacion-fase2.md).
 - [ ] **Regla de negocio para elegir V1 vs V2 / C1 vs C2**: ¿configurable por tipo de venta (mostrador → directa, crédito/logística → con entrega) o decisión del usuario al facturar? Recomendado: decisión del usuario con defaults inteligentes.
 - [x] **Contingencia offline del POS (Incremento 2.9, 2026-12-19)**: un POS ya abierto puede vender **sin red** desde la pestaña cargada, con **catálogo cacheado** (artículos simples, hasta 500), **cliente de contingencia**, **moneda local** y **un solo pago** (efectivo con vuelto, tarjeta o transferencia). La venta queda en una **cola local** (`localStorage`, por tenant/terminal) con un **comprobante de contingencia** `CONT-…` (**no es factura ni documento de Ventas**; numeración local `CONT-<terminal>-<YYYYMMDD>-<seq4>`, máx. 9999/día) y `clientUuid` (idempotencia). Al **sincronizar** (`POST /pos/offline/sync`, lotes 1..50), el backend emite la **FVE directa POS normal** por el mismo motor (`createInvoice`) a nombre del cliente de contingencia, en la sesión destino, con su **stock/kardex, cobro `IncomingPayment`, asiento y auditoría**, y crea `PosOfflineSale` `SYNCED` + `POS_OFFLINE_SYNC` **en la misma transacción**; reenviar es idempotente (`SYNCED` `idempotent: true`). Los **conflictos** no abortan el lote y se resuelven por venta: `PRICE_CHANGED`/`TAX_CHANGED` → **aceptar el snapshot** con supervisor (`pos:supervisor` + `sales:price-override`; factura al precio/tasa declarados con `priceOverride`) o descartar; `STOCK_INSUFFICIENT` → reponer/ajustar stock y reintentar o descartar; `SESSION_CLOSED` → **reasignar a la caja abierta** con supervisor (`pos:supervisor`) o descartar; `ITEM_UNAVAILABLE`, `LIMIT_EXCEEDED`, `EXPIRED`, `TOTALS_MISMATCH`, `PAYMENT_MISMATCH`, `INVALID_SOLD_AT`, `INVALID_OFFLINE_CODE`, `OFFLINE_CODE_DUPLICATED`, `DISCARDED` → descartar con supervisor; `ERROR`/red → `PENDING` y reintento. El **descarte** (`POST /pos/offline/sales/discard`, supervisor + motivo 1..200) deja `PosOfflineSale` `DISCARDED` + `POS_OFFLINE_DISCARD` y **no** crea factura/stock/caja/asiento; si ya estaba `SYNCED` → 409. **Caja:** la venta pertenece a la sesión abierta cacheada; offline no se mueve caja; el esperado **solo sube al sincronizar**; **no se cierra caja con pendientes** (bloqueo en el POS de este navegador); si se cierra desde otra pantalla/terminal → `SESSION_CLOSED` (reasignar/descartar). **Stock:** no se reserva offline (sobreventa posible; sin stock negativo). **Sin PWA/service worker** (recargar sin red deja el POS sin cargar), **sin asientos offline**, sin cuentas/`EntryType`/mapeos nuevos, sin anulación/NC offline (solo online sobre la factura sincronizada), sin lealtad/crédito/abono/QR/propina/delivery/descuentos/precio manual ni divisa, sin cifrado en reposo (sin datos de tarjeta ni credenciales de supervisor persistidas). Sin permisos ni roles nuevos (`pos:view`/`pos:edit`/`pos:create`; supervisor `pos:supervisor` + `sales:price-override`; auditorías `POS_OFFLINE_CONFIG`/`POS_OFFLINE_SYNC`/`POS_OFFLINE_DISCARD`). Ver «POS → comprobante de contingencia → sincronización → factura POS» en §2, `ACCOUNTING_ENTRIES_GUIDE.md` §23 y [guía de contingencia offline](guia-offline-pos.md).
 - [ ] **Estado de trazabilidad**: unificar el mapa visual por flujo (qué documentos quedan OPEN/PARTIAL/CLOSED en cada eslabón).

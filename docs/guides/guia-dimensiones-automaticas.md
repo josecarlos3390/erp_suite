@@ -637,6 +637,13 @@ las dimensiones que ya traen viajan al asiento**:
   PDE acreditaba esos 200 con `dim1=null` y `project=null`: el centro de costo no neteaba. El
   ejemplo del E2E (T1204) fija ahora: crédito al gasto con `CC-AUD`, Dr COGS con `CC-REC`, Dr
   inventario sin dims y con proyecto; proyecto y código en las tres líneas.
+- **T1205 (2026-12-20) — auto-carga y reclasificación.** El PDE auto-carga los gastos del Proyecto
+  (= código de importación) desde facturas contabilizadas; el proyecto y las dimensiones del **gasto
+  trazado** siguen llegando al crédito de la cuenta de gasto por herencia (la auto-carga no cambia
+  las reglas). Al **anular** un PDE con stock vendido (D8), el asiento de reclasificación
+  Inventario↔COGS lleva las dimensiones de la **línea de recepción solo en la pata de COGS** y el
+  proyecto en ambas; inventario sigue sin dimensiones (cuenta de balance). No hay reglas nuevas ni
+  objetivos nuevos.
 
 ---
 
@@ -737,6 +744,8 @@ La lista completa está en el [plan §4](../plans/plan-dimensiones-automaticas.m
   **v1.1**. **Matiz T1204 (2026-12-20):** la **recepción** y el **Precio de Entrega** no tienen
   reglas propias, pero **sí heredan** proyecto/dims de la OC/FRC/recepción y del gasto trazado y los
   llevan al asiento (§9.6); las reglas de automatización no los llenan por sí solas.
+  **Matiz T1205 (2026-12-20):** la auto-carga de gastos del proyecto del PDE y el asiento de
+  reclasificación de su anulación (D8) siguen la misma herencia; no agregan reglas ni objetivos.
 - **Sin reparto automático** (no asigna una `DistributionRule`) ni **derivación entre ejes**
   (proyecto → dimensión, o dimensión → dimensión): cada objetivo se resuelve con sus reglas.
 - **Sin backfill histórico**: una regla nueva no rellena documentos ya emitidos.

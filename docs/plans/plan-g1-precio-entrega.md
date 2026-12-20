@@ -6,6 +6,16 @@
 > balanceado con TC ≠ 1 y ≥ 2 líneas; proyecto/dimensiones; anti-duplicado real; filtro de líneas
 > inventariables; `PurchaseReceipt.totalCost`). Ver **§13**. **F3 (P1) y F4 (P2) siguen pendientes**
 > (§7 y §13.3).
+> **Fase 2 de importación (T1205 + T1205b) aplicada el 2026-12-20**: trazabilidad del PDE en el mapa
+> (`LANDED_COST`, vecinos dinámicos por FK), auto-carga de gastos del Proyecto al abrir el borrador,
+> D7 (TC histórico de la recepción), D8 (anulación con stock vendido + reclasificación), IVA no
+> computable capitalizado en `cost`/kardex, defaults `isReserve='N'` y guard T865 en
+> `/purchase-invoices/manual`. **T1205b (corrección del usuario):** FRC y FCP son alternativas; el
+> FCP legado derivado de una FRC **se excluye del mapa** (página directa aislada) y la migración
+> `20261220030000_t1205b_remove_legacy_reserve_fcp_links` re-apunta sus pagos a la FRC y borra los
+> links inválidos. Ver **§13.5** y
+> [`plan-compras-importacion-fase2.md`](plan-compras-importacion-fase2.md). **F3 y F4 siguen
+> pendientes.**
 > **Origen:** `docs/plans/plan-gaps-deuda-2026-09.md` §G1 (prioridad ALTA) y petición del usuario:
 > el documento se relaciona con la **Recepción de Mercadería** («Copiar a → Precio de Entrega»),
 > **consolida los gastos adicionales de importación** (normalmente facturas de compra de gastos) y
@@ -44,6 +54,10 @@ exige el costeo de importación.
    ese proyecto (importe de la línea y su **importe en moneda base**, que es el que se contabilizó),
    evitando las que ya están aplicadas en otro Precio de Entrega. También se pueden **agregar líneas
    manuales** (un gasto aún sin factura).
+   **Desde T1205** la carga es **automática**: al abrir el borrador desde la recepción con proyecto
+   (o al cambiarlo en un documento nuevo) el formulario trae los gastos del proyecto ya
+   contabilizados sin abrir el picker (checkbox «Cargar automáticamente los gastos del proyecto»,
+   default ON; resumen con total en base). El picker manual sigue disponible.
 6. Cada **línea de gasto** lleva: **tipo de gasto** (maestro, con cuenta y criterio por defecto),
    **cuenta de gasto**, importe, y **criterio de reparto**: `IGUAL` / `CANTIDAD` / `PESO` /
    `VOLUMEN` / `VALOR` (SAP B1: *Equally / Quantity / Weight / Volume / Row Total*).
@@ -52,6 +66,15 @@ exige el costeo de importación.
 8. **Aplicar** (una sola transacción): actualiza el costo de las líneas de la recepción, el
    `avgCost` del artículo+almacén, deja el rastro en el kardex y **contabiliza** el asiento.
 9. **Anular**: reversa el asiento y devuelve el costo, con motivo obligatorio.
+
+**Trazabilidad (T1205 + T1205b).** El PDE es un nodo del **mapa de flujo** (`LANDED_COST`, «Precio de
+Entrega»): desde la OC se llega a Recepción → FRC → PDE y a la factura de gasto; el panel del PDE
+muestra la pestaña **Trazabilidad** y **Ver mapa**. Los PDE existentes sin `DocumentLink` se
+alcanzan igual por **vecinos dinámicos por FK** (sin backfill). **T1205b:** FRC y FCP son alternativas
+y nunca se relacionan; los FCP históricos derivados de una FRC **no aparecen** en el mapa (se excluyen
+de `getGraph`/`getFlow`/`getChain`; su página directa queda aislada, `legacyFromReserve:true` solo como
+dato API de diagnóstico) y el pago va sobre la **FRC**. Detalle en
+[`plan-compras-importacion-fase2.md`](plan-compras-importacion-fase2.md) §2.1/§2.11.
 
 ## 3. Decisiones de diseño (y por qué)
 
@@ -275,17 +298,25 @@ F4 siguen pendientes**.
 | **Filtro de gastos** | `project-expenses` devolvía la FRC de mercadería (ART-001 inventariable) y el front la preseleccionaba | Solo líneas de **gasto**: excluye `item.canBeInventoried === true` y facturas sin líneas de gasto; conserva FCP y FRC de servicios; `alreadyApplied` con el PDE activo | `landed-costs.service.ts:321-333`; E2E PDE pasos 3 y 9 |
 | **`PurchaseReceipt.totalCost`** | 1 000 con líneas sumando 1 200 tras aplicar | Sincronizado = Σ `PurchaseReceiptItem.totalCost` tras **apply** (1 200) y **cancel** (1 000) | `syncReceiptTotalCost`; E2E PDE pasos 7 y 14 |
 
-### 13.2 Lo que sigue vigente como límite (Fase 2)
+### 13.2 Lo que seguía vigente como límite tras la Fase 1 (resuelto en Fase 2 se marca)
+
+> Estado tras la **Fase 2 (T1205, 2026-12-20)**: ver §13.5. Se conserva el diagnóstico de la Fase 1.
 
 - **Anulación del PDE con stock vendido** (D8): reversa por el importe aplicado y devolución sobre la
-  existencia actual; no restaura la partición histórica inventario/COGS.
+  existencia actual; no restaura la partición histórica inventario/COGS. → **RESUELTO en Fase 2**:
+  reversa proporcional a la existencia actual + asiento de reclasificación Inventario↔COGS (§13.5).
 - **TC de la recepción vs TC del PDE** (D7): `apply` convierte el costo de la recepción con el TC del
-  PDE; si difiere, kardex/`avgCost` quedan con otro TC y al anular no restauran igual.
-- **Kardex con 2 líneas del mismo artículo** (D10): `unitCostAfter` de la última línea.
-- **`entersPurchaseBooks=false`** (N07/H8): IVA capitalizado en GL pero no en kardex/`cost`.
-- **Guardas de estado** entre PDE y recepción/FRC/NC (D11).
+  PDE; si difiere, kardex/`avgCost` quedan con otro TC y al anular no restauran igual. → **RESUELTO en
+  Fase 2**: tasa histórica `PurchaseReceipt.exchangeRate` al aplicar/anular (§13.5).
+- **Kardex con 2 líneas del mismo artículo** (D10): `unitCostAfter` de la última línea. → **sigue
+  vigente** (no se tocó).
+- **`entersPurchaseBooks=false`** (N07/H8): IVA capitalizado en GL pero no en kardex/`cost`. →
+  **RESUELTO en Fase 2**: el IVA no computable suma a `cost`/`totalCost` (GL = kardex; N07 200,00) en
+  manual/orden/cotización/multi/PATCH; la FRC no aplica (§13.5).
+- **Guardas de estado** entre PDE y recepción/FRC/NC (D11). → **sigue vigente** (no se tocó).
 - **Facturas `DRAFT` como candidatas** en `project-expenses` (D9): el anti-duplicado sí rechaza
-  anuladas y de otro proyecto.
+  anuladas y de otro proyecto. → **RESUELTO en Fase 2**: `findProjectExpenses` solo `OPEN`/`CLOSED`
+  (excluye `DRAFT`/`CANCELLED`) y resuelve la cuenta desde el asiento POSTED.
 - **Informe de importación por proyecto (F4):** el `totalCost` de la recepción ya se sincroniza y
   los gastos del proyecto se listan sin inventariables, pero el desglose gastos vs capitalizado vs
   COGS vs existencia valorizada sigue sin informe propio.
@@ -307,3 +338,41 @@ F4 siguen pendientes**.
   (`createLandedCostJournalEntry` con TC 6,96/6,90 y proyecto).
 - Karma `landed-costs-form.component.spec.ts` (7 casos USD), `purchase-receipts-form.component.spec.ts`
   (matriz «Copiar a» de recepción de FRC).
+
+### 13.5 Estado tras la Fase 2 de importación (T1205 + T1205b, 2026-12-20)
+
+Plan y detalle: [`plan-compras-importacion-fase2.md`](plan-compras-importacion-fase2.md). T1205 no
+tocó el schema; **T1205b agrega una migración de datos** (sin cambio de schema):
+`20261220030000_t1205b_remove_legacy_reserve_fcp_links` (re-apunta pagos de FCP legados a la FRC y
+borra los 12 `DocumentLink` inválidos de los 5 FCP legados; UAT: **135** migraciones aplicadas, 136
+filas `_prisma_migrations` por 1 rolled-back histórico; `legacy_links_left=0`).
+
+| Tema | Antes (medido) | Después (T1205 + T1205b) | Evidencia |
+|---|---|---|---|
+| **Mapa del PDE** | El PDE no aparecía en el mapa; los PDE existentes sin `DocumentLink` quedaban fuera; la FRC y el FCP legado se confundían | Nodo `LANDED_COST` (`total = expenseTotalBase`); vecinos dinámicos por FK (recepción↔PDE↔facturas de gasto) **sin backfill**; links nuevos recepción→PDE y factura→PDE sincronizados y conservados al anular; FRC «Factura de Reserva», FCP «Factura de Compra», aristas «costea»/«gasto»; panel PDE: solo Trazabilidad + «Ver mapa». **T1205b:** FRC y FCP son alternativas; el FCP legado derivado de una FRC **se excluye** de `getGraph`/`getFlow`/`getChain` (página directa aislada, `legacyFromReserve:true` solo diagnóstico); sin etiqueta/chip ni arista «legado» | E2E Fase 2 (b) 4/4 tras T1205b; unit `document-flow` 73/73; Karma 34/34; smoke UAT post-fix: PO 4 → 3/3, `LANDED_COST/1` → 7/7, FRC-1 → 7/7, FCP-1 directo → 1/0 |
+| **Auto-carga de gastos** | «Cargar gastos» a mano; `project-expenses` ofrecía `DRAFT` y líneas sin cuenta | Borrador nuevo con proyecto: auto-carga de gastos **contabilizados** (OPEN/CLOSED), no inventariables, no aplicados, con cuenta de línea o del asiento POSTED (fallback legacy `(factura, artículo)` único); checkbox default ON; resumen/toast; dedupe; criterio del tipo de gasto por cuenta (fallback `ROW_TOTAL` = «Por valor de la línea»); al cambiar proyecto se quitan solo auto-cargadas; PDE guardado no auto-carga; picker sin duplicar | E2E Fase 2 (a); Karma form 45/45; suite landed 59/59 |
+| **D7 — TC de recepción** | `apply`/`cancel` convertían el costo de la recepción con el TC del PDE | Se usa `PurchaseReceipt.exchangeRate`; el asiento del PDE sigue a su tasa; `preview` alinea moneda/tasa con `create` | E2E Fase 2 (c); unit `landed-costs` 20/20 |
+| **D8 — anulación con stock vendido** | Reversa por el importe aplicado sobre la existencia actual: avg y GL negativos (con 9 de 10 vendidas avg 0 y GL −35) | Reversa proporcional a la existencia actual y lo recibido (`splitInventoryAndCogs` por artículo+almacén, prorrateo por línea) + asiento de **reclasificación** Dr Inv/Cr COGS (o inverso) en la misma tx, dims de la línea de recepción **solo en COGS** y proyecto en ambas; ejemplo 10@100 + 400, vender 6, anular → avg 100, Inv 400, COGS 600, Flete 0; links conservados | E2E Fase 2 (d); unit `landed-costs` 20/20 |
+| **IVA no computable** | N07: GL 200 vs kardex 175,30 (IVA en el débito pero no en `cost`) | `cost`/`totalCost` = base + IVA no computable (200,00 en N07; fiscal de control 175,30) en manual/orden/cotización/multi/PATCH (también al cambiar solo la bandera en DRAFT); la FRC no aplica | E2E N07; unit `purchase-invoices` 34/34 |
+| **Defaults `isReserve`** | `from-quotation`/`from-multi-quotation`/`from-multi-order` nacían `Y` (FRC) sin pedirlo | Nacen **FCP (`N`)**; la FRC es explícita (`isReserve:'Y'`) o el wrapper de reserva | E2E T276 |
+| **Guard T865 `/manual`** | FCP directa con referencias a recepción/FRC pasaba y posteaba GRIR/IVA/CxP | **400 accionable** (cabecera/línea/alias); FRC manual (`isReserve:'Y'`) permitida | E2E T276/T289c |
+| **Traza del asiento** | `JournalEntryLine.sourceTransactionLineId` nula en compras | `id: line.id` en `items.map` del asiento → traza por línea y cuenta del gasto desde el asiento | unit `purchase-invoices` 34/34; E2E (a) |
+| **Link multi-FRC→Recepción** | `PURCHASE_INVOICE` (la FRC no llegaba al mapa) | `PURCHASE_RESERVE_INVOICE`; los viejos se canonizan al leer | E2E Fase 2 (b); unit `document-flow` |
+
+**Sigue vigente como límite** (detalle en `plan-compras-importacion-fase2.md` §7): UOM en multi; kardex
+con 2 líneas del mismo artículo; guardas de estado PDE vs recepción/FRC/NC; F3 (origen FCP, lotes,
+dims por línea) y F4 (informe «Importación por proyecto»); legacy fallback de cuenta sin backfill;
+D8 con otras recepciones del mismo artículo tras el `apply` (H6); D7 en documentos aplicados antes
+del fix; la FRC no aplica IVA no computable; el bypass de T865 se cerró en `/manual`.
+
+**Pruebas de la Fase 2/T1205b**: E2E `backend-erp/test/purchase-import-fase2.e2e-spec.ts` **4/4**
+(re-corrido tras T1205b con la migración en `erp_test`, `root-be-e2e-fase2-b.log`); regresión **6
+suites / 61 tests** y N07+T289c+T276 **14/14** (corridas previas a T1205b); unitarios `landed-costs`
+**20/20**, `document-flow` **73/73** tras T1205b, `purchase-invoices` **34/34**; Karma `document-flow`
+**34/34** tras T1205b (antes 35; se quitó el caso de legado), form **45/45**, suite landed **59/59**.
+**Playwright (root, 2026-12-20):** Fase 2 **3/3** (`landed-cost-ui` 2/2 + `purchase-import-fase2-ui`
+1/1 nuevo; con `auth.setup` **4 passed**, 14.3m, `root-pw-fase2-4.log`) y regresión **4/4**
+(`document-flow-map-ui` 1/1 + `purchase-import-frc-ui` 2/2 + `purchase-reserve-invoice-from-order-ui`
+1/1; con setup **5 passed**, 8.1m, `root-pw-regression-1.log`), `erp_test` restaurada con huella
+idéntica. Esas corridas son **previas a T1205b**; tras T1205b **no se re-corrió Playwright**: la
+corrección se validó con Karma 34/34, unit 73/73, E2E 4/4 y smoke UAT post-fix.

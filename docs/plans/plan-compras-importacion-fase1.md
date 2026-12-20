@@ -61,6 +61,14 @@ defaults `isReserve` inconsistentes (cotización/multi-pedido); UOM en multi; fa
 candidatas en `project-expenses`; informe «Importación por proyecto» (F4) y origen Factura de Compra /
 dims por línea (F3); el rojo preexistente de `audit:money` en POS (2 R1, ajeno).
 
+> **Estado tras la Fase 2 (T1205, 2026-12-20):** la
+> [`Fase 2`](plan-compras-importacion-fase2.md) resolvió la anulación con stock vendido (D8), el TC de
+> la recepción (D7), el IVA no computable en `cost`/kardex, el bypass de T865 en `/manual`, los
+> defaults `isReserve` y las facturas DRAFT en `project-expenses` (solo OPEN/CLOSED), y añadió el
+> mapa de trazabilidad del PDE y la auto-carga de gastos por Proyecto. Siguen abiertos: UOM en multi,
+> kardex con 2 líneas, guardas de estado PDE vs recepción/FRC/NC, F3, F4 y el rojo ajeno de
+> `audit:money` FE. El detalle está en §8 (anotado por ítem).
+
 ---
 
 ## 1. Auditoría que lo originó (2026-12-19)
@@ -656,47 +664,61 @@ stderr; el veredicto es el resumen de Jest.
 
 ## 8. Límites y Fase 2 pendiente (lo que NO corrigió la Fase 1)
 
-La Fase 1 cierra los bloqueantes medidos de importación/costo. Quedan **declarados** (no se tocaron):
+La Fase 1 cierra los bloqueantes medidos de importación/costo. Quedan **declarados** (no se tocaron).
+**Estado tras la Fase 2 (T1205, 2026-12-20):** el plan
+[`plan-compras-importacion-fase2.md`](plan-compras-importacion-fase2.md) resolvió los puntos 1–6 y 9
+(anotados abajo con «→ **Resuelto en Fase 2**»); siguen abiertos 7 (UOM en multi), 8 (guardas de
+estado), 10 (F4), 11 (F3), 12 (rojo ajeno de `audit:money` FE), 13 (edición fuera de DRAFT/OPEN) y 14
+(precio editable en FRC desde recepción, por diseño). Se conserva el texto original de la Fase 1.
 
 1. **Anulación del PDE con stock vendido** (D8 de `landed-cost.md`): anular devuelve el capitalizado
    sobre la existencia actual; con 9 de 10 vendidas el avg queda en 0 y GL −35; con 6 vendidas, avg
    77,5 y GL 310 (lo correcto sería 100/400). Reversa por el importe aplicado, no por la partición
-   histórica.
+   histórica. → **Resuelto en Fase 2 (T1205)**: reversa proporcional a la existencia actual + asiento
+   de reclasificación Inventario↔COGS (avg 100, Inv 400, COGS 600, Flete 0 en el caso 6/10).
 2. **TC de la recepción vs TC del PDE al aplicar/anular** (D7): `apply` convierte el costo de la
    recepción con el TC del PDE; si difiere, el kardex y `Stock.avgCost` quedan con otro TC y al
-   anular no restauran igual. La Fase 1 no toca el TC del PDE.
+   anular no restauran igual. La Fase 1 no toca el TC del PDE. → **Resuelto en Fase 2 (T1205)**: la
+   recepción se convierte con su tasa histórica (`PurchaseReceipt.exchangeRate`); el asiento del PDE
+   sigue a la suya.
 3. **Kardex con dos líneas del mismo artículo** (D10): `StockMovement.updateMany` deja
-   `unitCostAfter` de la última línea (120 vs avg 113,333).
+   `unitCostAfter` de la última línea (120 vs avg 113,333). → **sigue abierto** (no se tocó en Fase 2).
 4. **`entersPurchaseBooks=false`** (N07/H8): el IVA se capitaliza en el débito de GRIR/INVENTORY,
    pero `cost`/kardex no lo incluyen → GL > kardex. El builder ya capitaliza el IVA en GRIR y calcula
-   el PV desde el costo recibido; el kardex sigue sin IVA.
+   el PV desde el costo recibido; el kardex sigue sin IVA. → **Resuelto en Fase 2 (T1205)**: el IVA no
+   computable suma a `cost`/`totalCost` (GL = kardex; N07 200,00 vs 175,30 fiscal) en
+   manual/orden/cotización/multi/PATCH; la FRC no aplica.
 5. **Bypass de T865 por `/purchase-invoices/manual`** con `purchaseReceiptItemId`/`purchaseReceiptId`
    e `isReserve='N'`: sigue aceptado; no mueve stock pero postea GRIR/IVA/CxP y puede duplicar
    CxP/IVA/sobre-facturar. Endpoints dedicados (`from-receipt`, `from-multi-receipt`) sí responden
-   400.
+   400. → **Resuelto en Fase 2 (T1205)**: `/manual` responde 400 accionable cuando la compra directa
+   referencia recepción/FRC (cabecera, línea o alias); la FRC manual (`isReserve:'Y'`) sigue permitida.
 6. **Defaults `isReserve` inconsistentes**: `from-quotation`, `from-multi-quotation` y
    `from-multi-order` por defecto `Y` (FRC); `from-order` simple `N` (FCP); el formulario genérico
-   no envía `isReserve`. La matriz de flujos documenta el comportamiento real.
+   no envía `isReserve`. La matriz de flujos documenta el comportamiento real. → **Resuelto en Fase 2
+   (T1205)**: los tres nacen `N` (FCP directa); la FRC se pide explícita o por el wrapper.
 7. **UOM en multi** (`from-multi-reserve-invoice`/`from-multi-order` no convierten
-   `resolveQty`/`resolveUnitCost`; D9 de `import-flow.md`).
+   `resolveQty`/`resolveUnitCost`; D9 de `import-flow.md`). → **sigue abierto**.
 8. **Guardas de estado entre PDE y recepción/FRC/NC** (D11): no hay guarda al anular la recepción o
    la FRC después de aplicar el PDE, ni al anular el PDE si se anuló la recepción; `apply` de una
    FRC/FCP DRAFT también podía costear un documento sin asiento (D9 de `landed-cost.md`).
+   → **sigue abierto**.
 9. **Facturas `DRAFT` como candidatas** en `project-expenses` (D9 de `landed-cost.md`): se excluyen
    anuladas, pero no se filtra por `OPEN/CLOSED`; el anti-duplicado sí rechaza anuladas y de otro
-   proyecto.
+   proyecto. → **Resuelto en Fase 2 (T1205)**: solo `OPEN`/`CLOSED`, no anuladas; cuenta de la línea o
+   del asiento POSTED.
 10. **F4 (P2) — informe «Importación por proyecto»** (gastos vs capitalizado vs COGS vs existencia
-    valorizada) y enganche con G2, sin empezar (ver `plan-g1-precio-entrega.md`).
+    valorizada) y enganche con G2, sin empezar (ver `plan-g1-precio-entrega.md`). → **sigue abierto**.
 11. **F3 (P1) — origen Factura de Compra** en el PDE, costeo por lote/serie, **dimensiones por línea
     de gasto** (hoy se heredan de la línea trazada/de recepción y se capturan; no hay matriz por
-    línea), import/export del maestro de tipos. El plan G1 los declara vigentes.
+    línea), import/export del maestro de tipos. El plan G1 los declara vigentes. → **sigue abierto**.
 12. **Rojo preexistente de `audit:money` FE** (2 R1 en POS, ajeno a T1204): no se tocó; su corrección
-    es de otro frente.
+    es de otro frente. → **sigue igual** (también ajeno a T1205).
 13. **Edición de precio fuera de DRAFT/OPEN no contabilizado:** una factura ya contabilizada no se
-    edita por esta vía (T718); la corrección es NC/anulación.
+    edita por esta vía (T718); la corrección es NC/anulación. → **sigue igual**.
 14. **Precio editable en FRC desde recepción** no cambia el costo de inventario (por diseño): el
     costo lo fijó la recepción; el precio de la factura va a CxP/IVA y la diferencia a
-    `PRICE_VARIANCE`.
+    `PRICE_VARIANCE`. → **sigue igual** (es diseño).
 
 ---
 
@@ -729,9 +751,11 @@ La Fase 1 cierra los bloqueantes medidos de importación/costo. Quedan **declara
 - Evidencia de esta fase: `%TEMP%\purchase-audit-fase1\` (logs E2E, Karma, tsc, eslint, prettier,
   `fe-resumen.md`) y `%TEMP%\purchase-audit-fase1\e2e-fase1-*.log`.
 - Plan G1: [`plan-g1-precio-entrega.md`](plan-g1-precio-entrega.md).
+- Fase 2: [`plan-compras-importacion-fase2.md`](plan-compras-importacion-fase2.md) (T1205).
 - Matriz de flujos: [`matriz-flujos.md`](matriz-flujos.md).
 - Manual de compras: [`07-compras.md`](../user-manual/07-compras.md).
 - Asientos: [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §5, §6, §6.b, §7.b.
 - Flujos: [`FLUJOS_DOCUMENTOS.md`](../guides/FLUJOS_DOCUMENTOS.md) §3.
 - Dimensiones: [`guia-dimensiones-automaticas.md`](../guides/guia-dimensiones-automaticas.md) §9.3, §9.6.
-- Ledger: `AUDIT.md` **T1204**; CHANGELOGs backend **#113** y frontend **#129**.
+- Ledger: `AUDIT.md` **T1204** y **T1205**; CHANGELOGs backend **#113** y **#114**, frontend **#129**
+  y **#130**.

@@ -329,11 +329,17 @@ compra; **no existe una FCP posterior**. La FRC:
 > **Para no duplicar:** si su proveedor entrega factura fiscal y usted ya emitió la FRC, **no cargue
 > otra factura** por el mismo hecho: la FRC es la factura.
 >
-> **Legado.** Los documentos de UAT2 que nacieron del flujo retirado «factura final desde la FRC» (por
-> ejemplo **FCP-1** y **FCP-4**, creados desde su FRC) siguen siendo **legibles y cancelables**; no se
-> borran y **no duplican stock, asiento ni libros**. El mapa de trazabilidad de esos documentos
-> históricos sigue mostrando su cadena, pero ese flujo **ya no se emite** (retirado el 2026-12-16).
-> Las instalaciones nuevas y la producción nacen limpias.
+> **Legado (artefacto histórico, no un flujo).** Los documentos de UAT2 que nacieron del flujo retirado
+> «factura final desde la FRC» (por ejemplo **FCP-10** de la UAT —creado el 2026-12-13, antes de T865—,
+> **FCP-1** y **FCP-4**) siguen siendo **legibles y cancelables**; no se borran y **no duplican stock,
+> asiento ni libros**, pero **no tienen asiento** y no pertenecen al flujo. **La FRC es la factura final
+> desde T865 (2026-12-16)**: hoy **ninguna ruta vigente** crea un FCP desde una FRC o una recepción.
+> **Una FRC y una FCP son alternativas, nunca se relacionan**, y el **cobro/pago se hace sobre la FRC**,
+> no sobre una FCP normal. Desde **T1205b** el mapa **excluye** estos FCP históricos (no aparecen en la
+> cadena de la OC, la FRC, la recepción ni el Precio de Entrega; su página directa queda aislada, solo
+> su nodo) y los vínculos de pagos históricos que apuntaban a ellos se re-apuntaron a su FRC. Si intenta
+> crear una FCP directa manual con referencias a una recepción o FRC, el sistema responde **400** y pide
+> usar la FRC (T1205). Las instalaciones nuevas y la producción nacen limpias.
 
 ### 6.5 Confirmar una FRC en borrador
 
@@ -456,7 +462,8 @@ en el **libro de retenciones practicadas** (capítulo 11).
 ![Lista de facturas de compra](img/07-facturas-lista.png)
 
 > La lista incluye **FCP-1** y **FCP-4**, documentos legados de UAT2 creados por el flujo retirado
-> «factura final desde la FRC»; siguen legibles y cancelables y no duplican stock, asiento ni libros.
+> «factura final desde la FRC»; siguen legibles y cancelables, no duplican stock, asiento ni libros y
+> **no se muestran en el mapa de trazabilidad** (T1205b: son alternativas a la FRC, no parte del flujo).
 
 ### 7.4 Copiar a desde la factura
 
@@ -493,12 +500,17 @@ mercancía recibida.
    o **«Agregar gasto»** para una línea manual (aún sin factura). Cada línea lleva tipo de gasto,
    cuenta contable, descripción, importe, **moneda del gasto**, criterio de reparto
    (`IGUAL`/`CANTIDAD`/`PESO`/`VOLUMEN`/`VALOR`), y origen (factura + línea o manual).
+   **Desde T1205 la carga es automática** en los borradores nuevos: al abrir el PDE desde la
+   recepción con proyecto (o al cambiar el proyecto) se traen solos los gastos del proyecto, con el
+   checkbox **«Cargar automáticamente los gastos del proyecto»** marcado por defecto (ver más abajo).
 3. **Qué gastos se listan y por qué:** el selector ofrece **solo líneas de gasto** de facturas del
-   proyecto no anuladas — fletes, seguros, aduana, servicios — tanto de **Facturas de Compra** como de
-   **FRC de servicios** con cuenta contable. **No** ofrece artículos **inventariables**: la mercadería
-   ya se capitalizó al recibirla y volver a cargarla la capitalizaría dos veces. Una factura cuyas
-   líneas son todas inventariables no aparece. Las líneas ya aplicadas en otro Precio de Entrega se
-   ven como aplicadas y no se pueden volver a capitalizar.
+   proyecto **contabilizadas** (`Abierta`/`Cerrada`; no **Borrador** ni anulada) — fletes, seguros,
+   aduana, servicios — tanto de **Facturas de Compra** como de **FRC de servicios** con cuenta
+   contable. La cuenta de la línea sale de la línea (`acctCode`) o, si no la capturó, del **asiento
+   contable** de la factura. **No** ofrece artículos **inventariables**: la mercadería ya se capitalizó
+   al recibirla y volver a cargarla la capitalizaría dos veces. Una factura cuyas líneas son todas
+   inventariables no aparece. Las líneas ya aplicadas en otro Precio de Entrega se ven como aplicadas
+   y no se pueden volver a capitalizar. Una línea sin cuenta resoluble no es seleccionable.
 4. **Moneda e importe (USD):** cada gasto se muestra y edita en **su moneda** (la de su factura; la
    del documento si es manual). La columna **Moneda** lo indica y el selector muestra el importe en
    su moneda y, si difiere, su equivalente en moneda base. El **pie** y el **resumen** se expresan en
@@ -524,6 +536,61 @@ mercancía recibida.
    Precio de Entrega activo (aunque sea otro borrador) es rechazada también por el backend al
    crear, editar o aplicar, con un error que nombra la factura, la línea y el PDE que la aplicó.
 
+**Auto-carga de los gastos del proyecto (T1205).** En un **borrador nuevo** con Proyecto —el código
+de importación, la «REFERENCIA» de SAP B1— el formulario trae automáticamente los gastos de las
+facturas **contabilizadas** del proyecto que aún no estén aplicados y tengan cuenta:
+
+- **Cuándo se dispara:** al abrir el PDE desde una recepción con proyecto y al **cambiar el
+  Proyecto** en el encabezado de un documento nuevo. **No** se dispara al abrir un PDE **guardado**
+  (editar/ver): ése conserva sus gastos y el botón «Cargar gastos del proyecto» sigue disponible.
+- **Checkbox «Cargar automáticamente los gastos del proyecto»**: viene **marcado** por defecto. Si lo
+  apaga antes de abrir/cambiar el proyecto, no se llama al API ni se agregan filas; si lo apaga
+  después, **las filas ya cargadas se quedan**; al volver a encenderlo con el mismo proyecto no
+  duplica ni repite la consulta.
+- **Resumen:** debajo del checkbox muestra `Se cargaron automáticamente N gasto(s) del proyecto por
+  Bs X` (total en moneda base) y un aviso breve; si no hay gastos pendientes, `Sin gastos pendientes
+  del proyecto`. Si falla la carga, un error legible lo dice y el borrador sigue usable.
+- **Reparto:** cada línea auto-cargada toma el **criterio del tipo de gasto** cuya cuenta coincide con
+  la de la línea (por ejemplo `CANTIDAD`, `PESO`…); si ningún tipo coincide, usa **«Por valor de la
+  línea»** (`ROW_TOTAL`, el *Row Total* de B1). Si el catálogo de tipos termina de cargar después, el
+  criterio se aplica a las filas auto-cargadas que sigan en «Por valor de la línea» y sin editar; no
+  pisa las manuales.
+- **Cambiar de proyecto:** se quitan **solo** las filas que agregó la auto-carga y se conservan las
+  manuales y las que agregó el selector; luego se cargan los gastos del proyecto nuevo. Quitar una
+  fila a mano no hace que vuelva sola (el selector permite re-agregarla).
+- **Selector manual:** sigue disponible; las líneas que ya están en el documento aparecen marcadas
+  pero deshabilitadas con la nota «Ya está en este documento» y no se duplican.
+
+**Trazabilidad y mapa (T1205).** El Precio de Entrega guardado muestra el panel **Trazabilidad** con
+la pestaña del mismo nombre y el botón **Ver mapa** (no tiene pestañas Flujo ni Historial). El mapa
+parte de la **Orden de Compra** y muestra la cadena **OC → Recepción → FRC → Precio de Entrega**, más
+la **factura de gasto** que alimentó el PDE; las flechas se rotulan **«costea»** (Recepción → PDE) y
+**«gasto»** (factura → PDE). La **FRC** se rotula «Factura de Reserva» y la **FCP** siempre «Factura de
+Compra». **Una FRC y una FCP son alternativas y nunca se relacionan**: los FCP históricos derivados de
+una FRC (p. ej. FCP-10/FCP-1 de la UAT, anteriores a T865) **no se muestran en el mapa** (T1205b); su
+página directa queda aislada y el cobro/pago va sobre la FRC. Los PDE creados **antes** de T1205
+también aparecen en el mapa: se enlazan por sus claves (recepción y facturas de gasto) sin necesidad
+de migración. El PDE anulado sigue visible como **Anulado**.
+
+**Anular con mercadería ya vendida (D8, T1205).** Si al anular el PDE una parte de lo recibido ya se
+vendió, la devolución del costo se reparte entre lo que sigue en existencia y lo vendido: se revierte
+el capitalizado que corresponde a la existencia actual y se emite un **asiento de reclasificación**
+entre *Inventario* y *Costo de Ventas* (Dr Inventario/Cr Costo de Ventas o al revés) por la
+diferencia con la partición original; el costo promedio y los saldos quedan correctos (ejemplo: 10 u
+a 100 + PDE 400, vender 6, anular → promedio 100, Inventario 400, Costo de Ventas 600, gasto 0). El
+asiento original se revierte con su espejo; las dimensiones de la línea de recepción van solo en la
+pata de Costo de Ventas y el proyecto en ambas.
+
+**Tasa de la recepción vs tasa del PDE (D7, T1205).** Al aplicar o anular el PDE, el costo de
+inventario de la recepción se convierte con la **tasa histórica de la recepción** (la de su
+documento), no con la del PDE; el asiento del PDE sigue usando la tasa del PDE. La vista previa
+valora con la misma moneda y tasa que guardará el PDE.
+
+**IVA no computable.** Si la factura de compra directa no entra al libro de compras
+(`Entra al libro de compras` desactivado), el IVA se capitaliza en el costo: el costo de la línea, el
+kardex y el débito a Inventario valen lo mismo (base + IVA; en N-07, 200,00). En una **FRC** el IVA
+no computable no aplica: la FRC siempre entra al libro.
+
 > **Asiento con TC ≠ 1 y varias líneas.** Aunque el documento esté en moneda extranjera y el gasto
 > se reparta entre varias líneas (inventario/COGS), el asiento **cuadra** en la moneda del documento
 > y en moneda base: el reparto se hace en moneda del documento por **mayor residuo** contra el total
@@ -540,6 +607,16 @@ ventas (Bs), Estado**. Ejemplo real **PDE-1**: gastos 348, a inventario 319, a c
 
 > Los **tipos de gasto** se administran en **Compras → Precios de Entrega → Tipos de Gasto**. Un
 > gasto mal tipificado cambia el costo: revise el tipo antes de aplicar.
+
+> **Límites vigentes del Precio de Entrega (T1205/T1205b; T1205b añade la migración de datos
+> `20261220030000_t1205b_remove_legacy_reserve_fcp_links`, sin cambio de schema):** no convierte UOM en consolidaciones multi; el
+> kardex con dos líneas del mismo artículo deja el `unitCostAfter` de la última; no hay guardas de
+> estado entre el PDE y la anulación posterior de la recepción/FRC/NC; no existe aún el informe
+> «Importación por proyecto» ni el origen Factura de Compra / costeo por lote-serie / dimensiones por
+> línea de gasto; la cuenta de gasto de facturas contabilizadas **antes** del fix de la traza se
+> resuelve por (factura, artículo) solo si es único (sin backfill) y, si no, la línea no se puede
+> seleccionar; la anulación con otras recepciones del mismo artículo aplicadas después puede diferir
+> del costo puro. Detalle: `plan-compras-importacion-fase2.md` §7.
 
 ---
 
@@ -587,7 +664,7 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
 | No deja confirmar la recepción de un artículo con lote/serie | Falta asignar lote/serie. | **Asignar lotes/series** en la línea y cubrir la cantidad. |
 | «La recepción ya movió el inventario: emita una FACTURA DE RESERVA…» (400, T865) | Se intentó emitir una FCP normal desde una recepción. | Emita la **F. Reserva de Compra (FRC)** desde la recepción: es la factura del circuito con recepción. |
 | La compra movió stock o duplicó el asiento | Se cargó una factura manual/FCP para un hecho que ya tenía recepción y FRC. | Con recepción, la factura es la **FRC** (no se emite FCP posterior); no cree otra factura por el mismo hecho. |
-| No aparece «factura final» en la FRC | El flujo «factura final desde reserva» **se retiró** (2026-12-16): la FRC **es** la factura final. | Use la FRC para pagos y notas; los documentos legados siguen legibles y cancelables. |
+| No aparece «factura final» en la FRC | El flujo «factura final desde reserva» **se retiró** (2026-12-16): la FRC **es** la factura final. | Use la FRC para pagos y notas; los documentos legados siguen legibles y cancelables, pero **no aparecen en el mapa** (T1205b: son alternativas, no un eslabón del flujo). |
 | «El costo de la salida debe ser el promedio» (400 `STOCK_EXIT_COST_MUST_BE_AVG`) | Se intentó fijar un costo distinto en una salida de stock. | No edite el costo de la salida: use **Revalorización** (cap. 08). |
 | El IVA no aparece en el libro de compras | El interruptor **Entra al libro de compras** está desactivado o la factura está anulada. | Actívelo en la cabecera o revise el estado. |
 | La retención no se calcula | Tipo de retención sin tasa o base en cero. | Elija el tipo, cargue la base con **Usar total factura** y verifique tasa y monto. |
@@ -610,6 +687,13 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
 | El pie del Precio de Entrega en USD muestra los totales en **Bs** | El pie y el resumen se expresan en **moneda base** (lo que se reparte/capitaliza); cada gasto se ve en su moneda | Es lo esperado: revise la columna **Moneda** de cada gasto y el equivalente base |
 | «No se pudo recuperar la cuenta de EXCHANGE…» al confirmar una FRC/FC con tasa distinta o una recepción desde FRC a otra tasa | El documento y el artículo no tienen cuenta de diferencia de cambio configurada | Configure el mapeo `PURCHASE_INVOICE`/`PURCHASE_RECEIPT` → `EXCHANGE_GAIN`/`EXCHANGE_LOSS` (la migración T1204 los crea si el plan tiene 4.2.1.01.007 y 6.2.1.01.009) o la cuenta de cambio del artículo |
 | Al recibir desde FRC, la OC queda en `Pendiente`/`Recibido 0` | Recepción de una versión anterior o FRC en borrador | Verifique que la FRC esté **confirmada** y que la recepción nazca de la FRC (no una recepción manual suelta); la recepción hereda orden, proyecto y líneas |
+| **400** «La factura de compra directa no puede referenciar una recepción/FRC; use la Factura de Reserva de Compra como factura final del circuito (T865).» | Se intentó crear una FCP directa manual (o con el formulario genérico) referenciando una recepción o una FRC | Con recepción, la factura es la **FRC**; cree/confirme la **Factura de Reserva de Compra** desde la recepción. Una FRC manual (`isReserve='Y'`) sí puede llevar su recepción |
+| La auto-carga no trae un gasto del proyecto | La factura de gasto sigue en **Borrador**, está anulada, es de otro proyecto, ya se aplicó en otro PDE, es inventariable o la línea no tiene cuenta resoluble | Confirme la factura de gasto (la auto-carga solo lee `Abierta`/`Cerrada`), revise el proyecto, la cuenta de la línea y que no esté aplicada en otro PDE; el selector manual muestra el detalle |
+| Al abrir un PDE guardado **no** se cargan gastos nuevos | Es lo esperado: la auto-carga es para borradores nuevos; un PDE guardado conserva sus gastos | Use «Cargar gastos del proyecto» (selector manual) o cree un PDE nuevo; si enciende el checkbox explícitamente, trae los faltantes del proyecto |
+| Al anular un PDE con mercadería vendida aparece un asiento de **reclasificación** | Lo vendido se revirtió contra Costo de Ventas y hay que pasar la diferencia a Inventario (D8, T1205) | Es lo esperado: revise el asiento de reclasificación (Dr Inventario/Cr Costo de Ventas, o inverso); el promedio y los saldos quedan correctos |
+| El costo de inventario del PDE no usa la tasa del PDE | Con D7 la recepción conserva la **tasa histórica** de su documento; el asiento del PDE sí usa la suya | Es lo esperado: compare el costo de la recepción a la tasa de la recepción |
+| Un FCP histórico (p. ej. FCP-10/FCP-1) **no aparece** en el mapa | Es un artefacto de UAT anterior a T865 (un FCP derivado de una FRC, sin asiento): T1205b lo excluye porque **FRC y FCP son alternativas** | Es lo esperado; su página directa queda aislada. Use la **FRC** (la factura final) para pagos y notas; no cree una FCP para un hecho que ya tiene FRC |
+| El pago de una FRC aparecía ligado a un FCP histórico | Antes de T1205b los vínculos de pagos de la UAT apuntaban al FCP legado | La migración `20261220030000_t1205b_remove_legacy_reserve_fcp_links` re-apunta el pago a su **FRC** (PAG-1→FRC-1; PAG-4→FRC-2) y borra los vínculos inválidos; no toca el pago ni la factura |
 
 ---
 
@@ -624,8 +708,10 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
    Precio** y la **Diferencia de Cambio**. Es la **factura final**: la cadena termina aquí.
 5. Retenciones IT/RC-IVA cargadas en la factura: **FRC** si hubo recepción; **FCP** si la compra fue
    directa.
-6. Precio de entrega aplicado si hubo gastos de importación (desde la recepción, también si nació de
-   una FRC; gastos del proyecto en su moneda; proyecto y dimensiones en el asiento).
+6. Precio de entrega: al abrir el borrador desde la recepción con proyecto, los gastos del proyecto
+   ya contabilizados se **auto-cargan** (revise el resumen y el criterio de reparto; puede agregar
+   gastos manuales o quitarlos). Aplíquelo si hubo gastos de importación (también si la recepción
+   nació de una FRC). Luego consulte el mapa en el panel **Trazabilidad → Ver mapa**.
 7. Pago registrado y aplicado; anticipo si pagó antes de factura.
 8. Verifique en **Informes → Reportes → Compras**, **Aging CxP**, **Libro IVA** y **Retenciones
    Practicadas** (capítulo 11).

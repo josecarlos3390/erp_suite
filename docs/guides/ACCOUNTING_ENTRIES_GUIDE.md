@@ -212,6 +212,18 @@
 > `EXCHANGE_GAIN` (`4.2.1.01.007`), `EXCHANGE_LOSS` (`6.2.1.01.009`) y `EXCHANGE_DIFFERENCE`
 > (`4.2.1.01.007`) para `PURCHASE_INVOICE` y `PURCHASE_RECEIPT`.
 
+> **Flujo de compras/importación — Fase 2 (T1205, 2026-12-20):** (1) **D7:** al aplicar o anular un
+> Precio de Entrega, el costo de la **recepción** se convierte con su **tasa histórica**
+> (`PurchaseReceipt.exchangeRate`); el asiento del PDE sigue a la tasa del PDE. (2) **D8:** anular
+> un PDE con stock vendido revierte el capitalizado proporcional a la **existencia actual** y, si
+> difiere de la partición histórica, emite un **asiento de reclasificación** Inventario↔COGS por la
+> diferencia (misma transacción; dimensiones solo en la pata de COGS). (3) **IVA no computable**
+> (`entersPurchaseBooks=false`): el IVA que capitaliza el builder suma a `cost`/`totalCost` (GL =
+> kardex; N07 200,00 vs 175,30 fiscal). (4) La traza por línea del asiento de compras
+> (`JournalEntryLine.sourceTransactionLineId`) recibe `id: line.id`. Las cuentas del PDE y su
+> reclasificación no cambian de mapeo. Ver **§7.b** y
+> [`plan-compras-importacion-fase2.md`](../plans/plan-compras-importacion-fase2.md).
+
 ---
 
 > **¿Dónde se carga cada cuenta?** Esta guía dice **cómo** se arma el asiento. Para
@@ -446,10 +458,13 @@ Línea 5:
 > se emite una FCP posterior). Los endpoints `sale-invoices/from-reserve-invoice/:id` y
 > `purchase-invoices/from-reserve-invoice/:id` (y la rama `?reserveInvoiceId=`) se
 > retiraron. Los documentos **legados** de UAT2 creados por ese flujo siguen siendo
-> legibles y cancelables y **no duplican stock, asiento ni libros**: el backend conserva
-> `notFinalFromReserve` y las ramas de lectura del legado; el mapa de trazabilidad de esos
-> documentos históricos sigue mostrando su cadena, pero el flujo no está disponible.
-> Producción nace limpia.
+> legibles y cancelables y **no duplican stock, asiento ni libros** (el backend conserva
+> `notFinalFromReserve` y las ramas de lectura del legado), pero **no tienen asiento** y **no
+> pertenecen al flujo**: **FRC y FCP son alternativas y nunca se relacionan**, y el pago va sobre la
+> **FRC**. Desde **T1205b** el mapa **excluye** esos FCP históricos (no muestra su cadena; la página
+> directa del FCP queda aislada) y la migración `20261220030000_t1205b_remove_legacy_reserve_fcp_links`
+> re-apunta sus vínculos de pagos a la FRC y borra los `DocumentLink` inválidos. Producción nace
+> limpia.
 
 > **POS (Fase 0, incrementos 1.1, 1.2-a, 1.2-b y 1.3-a).** El POS no tiene un asiento propio
 > distinto del de ventas, cobros y notas de crédito: emite **FVE directa** (factura normal, mueve
@@ -696,6 +711,15 @@ nace de una FRC (`fromReserveInvoice = true`), la contrapartida del inventario n
 > el documento no tiene mapeo, cae a `EXCHANGE_DIFFERENCE` **por línea** con la cuenta del artículo
 > (`exchangeDiffAccountId`); si no hay ninguna, el 400 del documento se propaga.
 
+**IVA no computable y costo capitalizable (T1205).** En una **FCP directa** con
+`entersPurchaseBooks = false`, el builder debita el **bruto + IVA no computable** a
+INVENTORY/ALLOCATION. Desde T1205 el `cost`/`totalCost` de la línea suma ese mismo IVA
+(`_capitalizedUnitCost`/`_capitalizedTotalCost` en `purchase-invoices.service.ts`), de modo que
+**GL = kardex = `Stock.avgCost`**: caso N-07, base 175,30 + IVA 24,70 ⇒ costo **200,00** (antes el
+kardex quedaba en 175,30 y el mayor debitaba 200). Aplica a manual, desde orden/cotización, multi y
+PATCH de borrador (incluido cambiar solo la bandera fiscal de un DRAFT, que recalcula el costo de las
+líneas que no vienen de recepción). **La FRC no aplica IVA no computable**: siempre entra al libro.
+
 ---
 
 ### **6. PURCHASE INVOICE (Factura de Compra)**
@@ -824,10 +848,22 @@ Cr  CxP Proveedores M/N                     1,350.00   (bruto − descuento)
 > deshabilitada (T865).
 >
 > **La «factura final desde reserva» ya no se emite (flujo retirado el 2026-12-16).** Los
-> documentos legados de UAT2 creados por ese flujo (p. ej. `FCP-1` y `FCP-4` desde su FRC) siguen
-> siendo legibles y cancelables y **no duplican stock, asiento ni libros** (se conservan
-> `notFinalFromReserve` y las ramas de legado); el mapa de trazabilidad histórico sigue mostrando su
-> cadena, pero el flujo no está disponible. Producción nace limpia.
+> documentos legados de UAT2 creados por ese flujo (p. ej. `FCP-10`, `FCP-1` y `FCP-4` desde su FRC)
+> siguen siendo legibles y cancelables y **no duplican stock, asiento ni libros** (se conservan
+> `notFinalFromReserve` y las ramas de legado), pero **no tienen asiento** y **no pertenecen al
+> flujo**: **FRC y FCP son alternativas y nunca se relacionan**; el **cobro/pago va sobre la FRC**.
+> Producción nace limpia.
+>
+> **T1205b (2026-12-20, corrección del usuario al primer T1205):** el mapa **ya no muestra** el FCP
+> histórico ni lo rotula «legado»: el backend lo **excluye** de `getGraph`/`getFlow`/`getChain`
+> (FRC/OC/Recepción/PDE/pagos nunca lo alcanzan) y su página directa queda aislada (`1 nodo / 0
+> aristas`; `legacyFromReserve: true` solo como dato API de diagnóstico). La migración
+> `20261220030000_t1205b_remove_legacy_reserve_fcp_links` (datos, sin cambio de schema, idempotente)
+> re-apunta los pagos históricos de FCP legados a su FRC (PAG-1→FRC-1 link 196; PAG-4→FRC-2 link 197)
+> y borra los 12 `DocumentLink` inválidos de los 5 FCP legados (FRC→FCP, OC→FCP, FCP→PAG); no toca
+> facturas ni pagos; `legacy_links_left=0` en UAT. La compra directa manual que referencia una
+> recepción/FRC responde **400** (guard T865 en `/purchase-invoices/manual`); la FRC manual
+> (`isReserve='Y'`) sigue permitida. La FRC es la factura final del circuito con recepción.
 
 ---
 
@@ -1099,12 +1135,90 @@ la segunda aplicación duplicaba costos: 100 → 120 → 140, `totalCost` 1 000 
 **Anulación:** `cancel` (motivo obligatorio) reversa el asiento (`CANCELLED` + espejo `REVERSAL`),
 devuelve el costo de los ítems/`avgCost` y resincroniza `PurchaseReceipt.totalCost`.
 
-**Límites vigentes del PDE (Fase 2):** anular con stock vendido (reversa sobre la existencia actual);
-TC de la recepción vs TC del PDE; kardex con 2 líneas del mismo artículo (`unitCostAfter`);
-`entersPurchaseBooks=false` (IVA capitalizado en GL pero no en kardex); guardas de estado entre PDE y
-recepción/FRC/NC; facturas `DRAFT` como candidatas; informe «Importación por proyecto» (F4) y origen
-Factura de Compra / dims por línea (F3). Ver
-[`plan-compras-importacion-fase1.md`](../plans/plan-compras-importacion-fase1.md) §8.
+#### **T1205 (Fase 2) — D7, D8, IVA y traza**
+
+**D7 — TC histórico de la recepción (`apply`/`cancel`/`preview`).** El costo de entrada de la
+recepción se convirtió con la tasa de **su** documento (`PurchaseReceipt.exchangeRate`), no con la del
+PDE:
+
+- `apply`: `unitCostBefore = round6(toBaseCurrency(receiptItem.unitCost ?? cost, receiptRate))`;
+  la recepción (`unitCost`/`cost`/`totalCost`) y `StockMovement.unitCost` base usan esa tasa; el
+  **asiento del PDE sigue con `doc.exchangeRate`** (su fecha/moneda).
+- `cancel`: restaura `PurchaseReceiptItem` y `StockMovement.unitCost` con la misma tasa histórica
+  (`backDoc = toDocumentCurrency(unitCostBefore, receiptRate)`).
+- `preview` resuelve moneda/tasa igual que `create` (`resolveCopyDocumentDate` + `resolveCopyCurrency`;
+  ignora `dto.exchangeRate`). El reparto no cambia (se hace sobre `baseValue`).
+- **Límite:** los PDE aplicados **antes** de este fix guardaron `unitCostBefore` convertido con la tasa
+  del PDE; al anular se restaura el valor guardado (no se recalcula). Documentos nuevos quedan exactos.
+
+**D8 — anulación con stock vendido: reversa por existencia actual + reclasificación.** Antes, con 9 de
+10 vendidas el `avgCost` quedaba en 0 y el mayor en −35; con 6 vendidas, avg 77,5 y GL 310 (lo
+correcto es 100/400). La regla nueva, en `cancel` (`landed-costs.service.ts:1574-1870`):
+
+1. Agrupa por `itemId + warehouseId` (`qtyReceived = Σ item.quantity`, `allocated = Σ
+   item.allocatedAmount`) y parte con `splitInventoryAndCogs(allocated, qtyReceived, onHand actual)`:
+   lo que sigue en existencia vuelve a **INVENTORY**; lo ya vendido se revierte contra **COGS**.
+   `proratePartByLine` reparte cada parte por línea y **valida** que la suma por línea sea exactamente
+   la del grupo (si no, error: no se pierden céntimos).
+2. `Stock.avgCost = clamp0((currentAvg×onHand − reverseInvGroup)/onHand)` (6 dec.); lotes con
+   `batchCostingEnabled` vía `syncBatchCostsOnRevaluation` (signo inverso).
+3. `reverseJournalEntry(tx,'LANDED_COST',doc.id,tenantId,reason,userId,postingDate, doc.transactionId)`
+   reversa el **asiento original** indicando su id (la reclasificación comparte `(LANDED_COST,
+   doc.id)`; `doc.transactionId` sigue siendo el original). Se conservan los `DocumentLink` del PDE.
+4. Si `Δ = Σ(reverseCogsLine − allocatedToCogsLine) ≠ 0`, en la **misma transacción** se emite el
+   asiento de **reclasificación** con `createLandedCostCancellationReclassEntry`
+   (`landed-costs.service.ts:1935-2150`) vía `accountingEngine.persistManualJournalEntry` (punto único
+   `_persist`: código de secuencia canónica con `generateCode`, validación de período y de cuadre):
+
+| Δ | Asiento de reclasificación |
+|---|---|
+| **Δ > 0** (se revirtió a COGS más de lo que se había partido) | **Dr INVENTORY / Cr COGS** por Δ |
+| **Δ < 0** | **Dr COGS / Cr INVENTORY** por el valor absoluto de Δ |
+
+   Las cuentas se resuelven con el mismo contexto `LANDED_COST` (artículo/almacén):
+   `det.resolveAccount(... 'INVENTORY'|'COGS', {documentType:'LANDED_COST', itemId, warehouseId})`.
+   Las líneas van en moneda documento con `debitLocalPreset`/`creditLocalPreset` = Δ base exacto; la
+   pata **COGS** lleva el **proyecto y las dimensiones de la línea de recepción** (como el Dr COGS
+   original) y la de **Inventario** lleva el **proyecto sin dimensiones** (cuenta de balance, como el
+   saneo del builder). `sourceDocumentType='LANDED_COST'` (no `REVERSAL`), `sourceTransactionType:
+   'LANDED_COST'`, `sourceTransactionId: doc.id`; fecha del asiento = la de la reversa. Si la
+   contabilidad está apagada o `reverseJournalEntry` no devuelve asiento (no había original), no se
+   emite. Consultar el asiento del PDE debe usar `doc.transactionId` o filtrar `status='POSTED'`; el
+   espejo `REVERSAL` se sigue encontrando por `reversalJournalEntryId`.
+
+   **Ejemplo E2E (d):** 10 u @ 100 + PDE 400 (avg 140) → venta de 6: Inv 560 / COGS 840 / Flete −400.
+   Anular: reversa espejo Cr Inv 400 + reclasificación **Dr Inv 240 / Cr COGS 240** ⇒ **avg 100, Inv
+   400, COGS 600, Flete 0**; `transactionId` original intacto; `StockMovement` de recepción vuelve a
+   100; recepción 100/1000. No se bloquea la anulación: la reversa correcta se implementó.
+
+**IVA no computable en el PDE.** El PDE no cambia por sí: el IVA no computable se capitaliza en el
+**costo de la factura de gasto** (`cost`/`totalCost` = base + IVA, GL = kardex) y el PDE capitaliza
+ese gasto ya contabilizado (`amountBase`). Ver §6.b.
+
+**Cuenta del gasto desde el asiento (`findProjectExpenses`, D9).** `GET /landed-costs/project-expenses`
+ofrece solo facturas **contabilizadas** (`OPEN`/`CLOSED`; excluye `DRAFT`/`CANCELLED`) del proyecto,
+no inventariables y no aplicadas. La cuenta de la línea es `line.acctCode` o, si falta, el **débito
+principal** de su línea en el asiento POSTED de la factura, atribuido por
+`JournalEntryLine.sourceTransactionLineId = line.id` (que el asiento de compras ahora recibe vía
+`id: line.id` en `items.map`; antes nacía nulo). Respuesta con `accountSource: 'LINE'|'JOURNAL'|null`.
+**Legacy:** las facturas contabilizadas antes del fix tienen `sourceTransactionLineId = null`; se
+empareja el débito principal por `(factura, artículo)` **solo si es único** (excluye «Diferencia de
+precio»); si es ambiguo o el asiento agrupó líneas, `accountId: null` y la línea no es seleccionable.
+**Sin backfill.**
+
+**Trazabilidad contable.** El PDE anulado conserva sus `DocumentLink` (sigue en el mapa como
+`CANCELLED`). La reclasificación es un `JournalEntry` POSTED con `sourceDocumentType='LANDED_COST'` y
+`sourceDocumentId=doc.id`, igual que el original CANCELLED; los reportes excluyen el CANCELLED y el
+espejo REVERSAL por `reportableJournalEntryWhere`, así que el asiento de reclasificación **sí** cuenta
+en saldos y mayor.
+
+**Límites vigentes del PDE tras T1205** (detalle en
+[`plan-compras-importacion-fase2.md`](../plans/plan-compras-importacion-fase2.md) §7): kardex con 2
+líneas del mismo artículo (`unitCostAfter`); guardas de estado entre PDE y recepción/FRC/NC; F3
+(origen Factura de Compra, lotes, dims por línea) y F4 (informe «Importación por proyecto»); la FRC no
+aplica IVA no computable; legacy fallback de cuenta sin backfill; D8 con otras recepciones del mismo
+artículo tras el `apply` (H6); D7 en documentos aplicados antes del fix; UOM en multi; el bypass de
+T865 quedó cerrado en `/manual` (revisar si aparece otra puerta de alta directa).
 
 ## 📦 Documentos de Stock
 
