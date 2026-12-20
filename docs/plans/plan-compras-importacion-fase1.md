@@ -339,7 +339,10 @@ cuenta que sí existe: inactiva, agrupadora, de otra naturaleza).
    pisa filas existentes. Es aditiva y solo toca `AccountMapping`.
 
 **Estado de aplicación (2026-12-20):** `erp_test` ya está en **134** migraciones (la nueva se aplicó
-para las corridas); `erp_uat2` la aplica el root para la UAT (134); `erp_db` se deja intacta. La
+para las corridas); `erp_uat2` **aplicada** por root para la UAT (**134**; 48 mapeos en 8 tenants;
+backup previo `%TEMP%\backup-erp-uat2-pre-t1204.sql`, SHA-256 `D8014D86…B5C8B35C`); `erp_db` se deja
+intacta. On-prem: demo **b.16** (:4300) y TLS **b.17** (:8443) actualizados con `update.sh`, **134**
+migraciones y **6** mapeos nuevos en cada stack, ambos `healthy`. La
 migración es **necesaria** para tenants cuyo plan ya tiene 4.2.1.01.007 / 6.2.1.01.009: sin ella una
 FRC desde recepción con diferencia de cambio responde `No se pudo recuperar la cuenta de
 EXCHANGE_DIFFERENCE del documento` (medido en `e2e-resto-1.log` con `erp_test` en 133).
