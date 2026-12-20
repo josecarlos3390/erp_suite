@@ -12,6 +12,8 @@
 > Fase 1: backend `eecc6b7f`, frontend `a4da864c`, raíz `abf06cd`).
 > **Plan de la Fase 1:** [`plan-compras-importacion-fase1.md`](plan-compras-importacion-fase1.md)
 > (T1204; su §8 lista lo que quedó pendiente y esta fase resuelve en parte).
+> **Continuación:** [`plan-compras-importacion-fase3.md`](plan-compras-importacion-fase3.md)
+> (T1206, 2026-12-20: guardas de estado del ciclo de vida post-costeo; resuelve **D11** de §7).
 > **Referencia funcional:** SAP Business One — *Landed Costs + Expense Codes* (capturas del usuario:
 > mapa Solicitud → Pedido → Factura reserva → Entrada mercancías → Precio de entrega + Pagos; PDE con
 > costos fijos, imputación, importe, factor, referencia = código de importación).
@@ -30,7 +32,8 @@
 | «Flujos sólidos» / deuda declarada de la Fase 1 | **D7** (TC histórico de la recepción al aplicar/anular el PDE), **D8** (anulación con stock vendido: reversa proporcional + asiento de reclasificación), **IVA no computable** capitalizado en `cost`/`totalCost`/kardex/`avgCost` (GL = kardex), **defaults `isReserve`** (`N` en cotización/multi; la FRC es explícita), **guard T865** en `/purchase-invoices/manual`, **`sourceTransactionLineId`** en las líneas del asiento, link multi-FRC→Recepción corregido | E2E Fase 2 (c)(d); N07/T276/T289c 14/14; §2.3–§2.9 |
 
 **Lo que NO se hizo (declarado, §7):** UOM en multi; kardex con dos líneas del mismo artículo;
-guardas de estado PDE vs recepción/FRC/NC; F3 (origen FCP, lotes, dims por línea) y F4 (informe
+guardas de estado PDE vs recepción/FRC/NC (**resueltas en Fase 3 / T1206**, ver
+[`plan-compras-importacion-fase3.md`](plan-compras-importacion-fase3.md)); F3 (origen FCP, lotes, dims por línea) y F4 (informe
 «Importación por proyecto»); backfill de `sourceTransactionLineId` (fallback legacy por
 (factura, artículo) único); D8 con otras recepciones del mismo artículo aplicadas después (H6); D7 en
 documentos ya aplicados antes del fix; la FRC no aplica IVA no computable; el bypass de T865 se cerró
@@ -587,13 +590,21 @@ se re-corrió Playwright** (decisión de tiempo): la corrección T1205b se valid
 
 ## 7. Límites honestos y pendientes
 
+> **Actualización T1206 (Fase 3, 2026-12-20):** el ítem 3 (**D11**, guardas de estado) quedó
+> **RESUELTO** en [`plan-compras-importacion-fase3.md`](plan-compras-importacion-fase3.md). El resto
+> de los ítems sigue vigente; los números de §5 son los medidos en la Fase 2 y no se reescriben.
+
 1. **UOM en multi** (`from-multi-reserve-invoice`/`from-multi-order` no convierten
    `resolveQty`/`resolveUnitCost`; D9 de `import-flow.md`).
 2. **Kardex con dos líneas del mismo artículo** (`unitCostAfter` con `StockMovement.updateMany` deja el
    de la última línea: 120 vs avg 113,333; D10).
-3. **Guardas de estado entre PDE y recepción/FRC/NC** (D11): no hay guarda al anular la recepción o la
-   FRC después de aplicar el PDE, ni al anular el PDE si se anuló la recepción; `apply` de una FRC/FCP
-   DRAFT podía costear un documento sin asiento. No se tocaron en esta fase.
+3. **Guardas de estado entre PDE y recepción/FRC/FCP/devolución/NC** (D11): **RESUELTO en Fase 3
+   (T1206, backend `49692adc`)**. Regla conservadora: con un PDE `APPLIED` no se anula la recepción,
+   ni las facturas vinculadas (gasto o mercadería), ni se crean/anulan devoluciones o NC del flujo;
+   primero se anula el PDE. `apply` exige recepción `CLOSED`, facturas de gasto `OPEN`/`CLOSED` y sin
+   devolución/NC activas. **Pagos sobre la FRC siguen permitidos** con PDE aplicado (y el mapa los
+   muestra). Sin recálculo automático ni migración de legados. Detalle, mensajes exactos, pruebas y
+   límites en [`plan-compras-importacion-fase3.md`](plan-compras-importacion-fase3.md).
 4. **F3 (P1)** — origen **Factura de Compra** para el PDE, costeo por **lote/serie**, **dimensiones
    por línea de gasto**, import/export del maestro de tipos: **sin hacer**.
 5. **F4 (P2)** — informe **«Importación por proyecto»** (gastos vs capitalizado vs COGS vs existencia
@@ -689,6 +700,7 @@ se re-corrió Playwright** (decisión de tiempo): la corrección T1205b se valid
 ## 9. Referencias
 
 - Fase 1: [`plan-compras-importacion-fase1.md`](plan-compras-importacion-fase1.md) (T1204).
+- Fase 3 (T1206): [`plan-compras-importacion-fase3.md`](plan-compras-importacion-fase3.md).
 - Mapa de flujos: [`matriz-flujos.md`](matriz-flujos.md) (§4.1, §7.1).
 - Plan G1: [`plan-g1-precio-entrega.md`](plan-g1-precio-entrega.md) (§13.5).
 - Manual: [`07-compras.md`](../user-manual/07-compras.md) (§6.4, §9, §12).

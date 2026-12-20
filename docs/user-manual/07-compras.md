@@ -485,6 +485,11 @@ los tooltips explican cuándo cada uno está disponible (p. ej. «anular o acred
 Las tres listas tienen el mismo patrón: filtros por estado/sucursal, columnas de documento, moneda,
 total y estado, y consulta del detalle en solo lectura.
 
+> **Con un Precio de Entrega aplicado (T1206):** mientras el PDE esté **Aplicado**, no se crean ni
+> anulan devoluciones ni notas de crédito que afecten su flujo (ni se anulan la recepción o las
+> facturas vinculadas). **Primero anule el Precio de Entrega** (revierte costo, kardex y asiento) y
+> luego opere la devolución/NC; si corresponde, vuelva a aplicar el PDE. Detalle en §9.
+
 ---
 
 ## 9. Precios de entrega (landed cost)
@@ -586,6 +591,32 @@ inventario de la recepción se convierte con la **tasa histórica de la recepci�
 documento), no con la del PDE; el asiento del PDE sigue usando la tasa del PDE. La vista previa
 valora con la misma moneda y tasa que guardará el PDE.
 
+**Qué se puede y qué no con el PDE aplicado (T1206).** Mientras el Precio de Entrega esté
+**Aplicado**, su flujo queda congelado: primero se anula el PDE y después se corrige. Los rechazos
+son **400** y nombran el PDE.
+
+| Acción | ¿Se puede con el PDE aplicado? | Mensaje / qué hacer |
+|---|---|---|
+| Anular la **recepción** | **No** | `No se puede cancelar la recepción porque tiene el Precio de Entrega {PDE} aplicado. Anule primero el Precio de Entrega.` |
+| Anular la **FRC de mercadería** o la **FCP/FRC de gasto** vinculada | **No** | `No se puede anular la factura porque está vinculada al Precio de Entrega {PDE} aplicado. Anule primero el Precio de Entrega.` Si la factura tiene un **pago activo**, primero aparece el aviso de pagos (anule el pago) |
+| Crear o anular una **devolución** del flujo | **No** | `No se puede {crear/anular} la devolución de compra: el documento está vinculado al Precio de Entrega {PDE} aplicado. Anule primero el Precio de Entrega.` |
+| Crear o anular una **nota de crédito** del flujo | **No** | `No se puede {crear/anular} la nota de crédito: el documento está vinculado al Precio de Entrega {PDE} aplicado. Anule primero el Precio de Entrega.` |
+| **Pagar la FRC** o anular el pago | **Sí** | El pago queda `POSTED`, baja el saldo y **no toca** el costo promedio ni el asiento del PDE; el mapa muestra **Pago** junto al **Precio de Entrega**. Anular el pago también se permite |
+| Anular el **PDE** | **Sí**, con motivo | Restaura stock/costo/asiento; luego recepción, facturas, devoluciones y NC vuelven a operarse. No se bloquea por devoluciones/NC existentes (es el camino de regularización) |
+| **Aplicar** el PDE | Solo si cumple los requisitos | Recepción **Cerrada**, facturas de gasto **Abierta/Cerrada** (confirme el borrador), **sin devolución ni NC activas** en el flujo; la recepción debe existir y no estar anulada |
+
+**Al aplicar, el sistema valida:** recepción existente y `CLOSED` (si faltó o está anulada/abierta:
+400 con `…la recepción vinculada ya no existe.` / `…está anulada.` / `…está en estado {ESTADO}; solo se
+costea una recepción cerrada.`); facturas de gasto existentes y **contabilizadas** (`OPEN`/`CLOSED`;
+si están en `DRAFT`/`CANCELLED`: `…la factura de gasto {FACTURA} está en estado {ESTADO}; solo se
+capitalizan facturas contabilizadas (OPEN/CLOSED).`); **devolución activa** sobre la recepción
+(`…existe la devolución de compra {DEV} activa sobre la recepción. Anule primero la devolución.`); y
+**NC activa** en una factura del flujo —facturas ligadas a la recepción o gastos del PDE—
+(`…existe la nota de crédito {NC} activa vinculada a una factura del flujo. Anule primero la nota de
+crédito.`). **No hay recálculo automático** de devoluciones/NC: el flujo normal impide llegar a ese
+estado y los documentos históricos inconsistentes de UAT (p. ej. `PDE-1` aplicado con `DVC-1`) no se
+tocaron.
+
 **IVA no computable.** Si la factura de compra directa no entra al libro de compras
 (`Entra al libro de compras` desactivado), el IVA se capitaliza en el costo: el costo de la línea, el
 kardex y el débito a Inventario valen lo mismo (base + IVA; en N-07, 200,00). En una **FRC** el IVA
@@ -608,15 +639,18 @@ ventas (Bs), Estado**. Ejemplo real **PDE-1**: gastos 348, a inventario 319, a c
 > Los **tipos de gasto** se administran en **Compras → Precios de Entrega → Tipos de Gasto**. Un
 > gasto mal tipificado cambia el costo: revise el tipo antes de aplicar.
 
-> **Límites vigentes del Precio de Entrega (T1205/T1205b; T1205b añade la migración de datos
-> `20261220030000_t1205b_remove_legacy_reserve_fcp_links`, sin cambio de schema):** no convierte UOM en consolidaciones multi; el
-> kardex con dos líneas del mismo artículo deja el `unitCostAfter` de la última; no hay guardas de
-> estado entre el PDE y la anulación posterior de la recepción/FRC/NC; no existe aún el informe
+> **Límites vigentes del Precio de Entrega (T1205/T1205b/T1206; T1205b añade la migración de datos
+> `20261220030000_t1205b_remove_legacy_reserve_fcp_links` y T1206 no añade migración ni cambio de
+> schema):** no convierte UOM en consolidaciones multi; el
+> kardex con dos líneas del mismo artículo deja el `unitCostAfter` de la última; **las guardas de
+> estado PDE ↔ recepción/FRC/FCP/devolución/NC están implementadas desde T1206** (ver arriba; no hay
+> recálculo automático de devoluciones/NC ni migración de legados); no existe aún el informe
 > «Importación por proyecto» ni el origen Factura de Compra / costeo por lote-serie / dimensiones por
 > línea de gasto; la cuenta de gasto de facturas contabilizadas **antes** del fix de la traza se
 > resuelve por (factura, artículo) solo si es único (sin backfill) y, si no, la línea no se puede
 > seleccionar; la anulación con otras recepciones del mismo artículo aplicadas después puede diferir
-> del costo puro. Detalle: `plan-compras-importacion-fase2.md` §7.
+> del costo puro. Detalle: `plan-compras-importacion-fase2.md` §7 y
+> [`plan-compras-importacion-fase3.md`](../plans/plan-compras-importacion-fase3.md).
 
 ---
 
@@ -635,6 +669,11 @@ Los pagos se registran en **Tesorería → Pagos Efectuados** (el detalle comple
 4. **Retención:** en la cabecera del pago hay un bloque **Retención** (monto y tipo) para registrar la
    retención fiscal al pagar.
 
+> **Con PDE aplicado (T1206):** pagar la FRC sigue **permitido**; el pago queda `POSTED`, baja el
+> saldo y no altera el costo promedio ni el asiento del Precio de Entrega. El mapa muestra el pago y
+> el PDE juntos, y anular el pago también se permite. Para anular la FRC con pago activo primero
+> anule el pago (y, si hay PDE aplicado, también el PDE).
+
 ![Lista de pagos efectuados](img/07-pagos-lista.png)
 
 ![Detalle del pago y sus aplicaciones](img/07-pago-lineas.png)
@@ -646,6 +685,10 @@ Los pagos se registran en **Tesorería → Pagos Efectuados** (el detalle comple
 Igual que en ventas, la anulación es un **documento propio** de cancelación. Se hace desde la factura
 (**⋯ → Anular factura**) dentro del plazo y sin pagos aplicados; fuera de plazo o con pagos, se
 corrige con **Nota de Crédito**.
+
+> **Con PDE aplicado (T1206):** si la factura está vinculada a un Precio de Entrega **Aplicado**
+> (como factura de gasto o por su recepción), la anulación responde **400** y nombra el PDE: anule
+> primero el Precio de Entrega. Si además hay un pago activo, el primer aviso es el de pagos.
 
 Las facturas anuladas quedan en **Compras → Facturas de Compra → Cancelaciones** con su documento de
 cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
@@ -694,6 +737,12 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
 | El costo de inventario del PDE no usa la tasa del PDE | Con D7 la recepción conserva la **tasa histórica** de su documento; el asiento del PDE sí usa la suya | Es lo esperado: compare el costo de la recepción a la tasa de la recepción |
 | Un FCP histórico (p. ej. FCP-10/FCP-1) **no aparece** en el mapa | Es un artefacto de UAT anterior a T865 (un FCP derivado de una FRC, sin asiento): T1205b lo excluye porque **FRC y FCP son alternativas** | Es lo esperado; su página directa queda aislada. Use la **FRC** (la factura final) para pagos y notas; no cree una FCP para un hecho que ya tiene FRC |
 | El pago de una FRC aparecía ligado a un FCP histórico | Antes de T1205b los vínculos de pagos de la UAT apuntaban al FCP legado | La migración `20261220030000_t1205b_remove_legacy_reserve_fcp_links` re-apunta el pago a su **FRC** (PAG-1→FRC-1; PAG-4→FRC-2) y borra los vínculos inválidos; no toca el pago ni la factura |
+| **400** «No se puede cancelar la recepción porque tiene el Precio de Entrega PDE-… aplicado. Anule primero el Precio de Entrega.» | Se intentó anular una recepción con PDE **Aplicado** (T1206) | Anule primero el **Precio de Entrega** (con motivo) y luego la recepción; si corresponde, vuelva a aplicar el PDE |
+| **400** «No se puede anular la factura porque está vinculada al Precio de Entrega PDE-… aplicado. Anule primero el Precio de Entrega.» | Se intentó anular una FRC/FCP vinculada a un PDE **Aplicado** (como gasto o por su recepción) (T1206) | Anule primero el PDE; si la factura tiene pago activo, anule primero el pago (aviso T411) y el PDE |
+| **400** «No se puede crear/anular la devolución de compra / la nota de crédito: el documento está vinculado al Precio de Entrega PDE-… aplicado. Anule primero el Precio de Entrega.» | Devolución o NC sobre un flujo con PDE **Aplicado** (T1206) | Anule primero el PDE, opere la devolución/NC y, si corresponde, vuelva a aplicar el PDE. No hay recálculo automático |
+| **400** al aplicar: «…solo se costea una recepción cerrada.» / «…la recepción X está anulada.» / «…la factura de gasto X está en estado DRAFT; solo se capitalizan facturas contabilizadas (OPEN/CLOSED).» / «…existe la devolución de compra … activa…» / «…existe la nota de crédito … activa…» | El PDE intenta aplicarse con recepción no cerrada/anulada, gasto en borrador/anulado, o devolución/NC activas (T1206) | Cierre la recepción, confirme la factura de gasto, o anule primero la devolución/NC; luego aplique el PDE. El PDE sigue en Borrador y sin asiento |
+| **400** «No se puede anular el Precio de Entrega: la recepción X está en estado CANCELLED; no se puede restaurar su costo.» | Se intentó anular un PDE cuya recepción ya no está cerrada (p. ej. anulada) (T1206) | Regularice la recepción; la anulación del PDE necesita una recepción `CLOSED` para restaurar su costo |
+| ¿Pagar la FRC con PDE aplicado está bloqueado? | **No**: es lo esperado (T1206); el pago no cambia el costeo | Registre el pago normalmente; el mapa muestra Pago + Precio de Entrega. Para anular la FRC con pago activo, anule primero el pago y el PDE |
 
 ---
 
@@ -712,7 +761,9 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
    ya contabilizados se **auto-cargan** (revise el resumen y el criterio de reparto; puede agregar
    gastos manuales o quitarlos). Aplíquelo si hubo gastos de importación (también si la recepción
    nació de una FRC). Luego consulte el mapa en el panel **Trazabilidad → Ver mapa**.
-7. Pago registrado y aplicado; anticipo si pagó antes de factura.
+7. Pago registrado y aplicado; anticipo si pagó antes de factura. El pago de la FRC **se permite con
+   el PDE aplicado** (no altera el costo). Si necesita anular la recepción, una factura vinculada, o
+   crear/anular una devolución/NC de un flujo con PDE aplicado, **anule primero el PDE** (T1206).
 8. Verifique en **Informes → Reportes → Compras**, **Aging CxP**, **Libro IVA** y **Retenciones
    Practicadas** (capítulo 11).
 

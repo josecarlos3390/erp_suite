@@ -1212,9 +1212,20 @@ precio»); si es ambiguo o el asiento agrupó líneas, `accountId: null` y la l�
 espejo REVERSAL por `reportableJournalEntryWhere`, así que el asiento de reclasificación **sí** cuenta
 en saldos y mayor.
 
-**Límites vigentes del PDE tras T1205** (detalle en
-[`plan-compras-importacion-fase2.md`](../plans/plan-compras-importacion-fase2.md) §7): kardex con 2
-líneas del mismo artículo (`unitCostAfter`); guardas de estado entre PDE y recepción/FRC/NC; F3
+**T1206 (Fase 3 de importación, 2026-12-20) — sin cambios contables.** Las guardas de estado
+post-costeo (PDE ↔ recepción / FRC / FCP / devolución / NC) solo agregan rechazos **400**: con un PDE
+`APPLIED` no se anula la recepción ni las facturas vinculadas ni se crean/anulan devoluciones o NC del
+flujo (primero se anula el PDE, cuya reversa contable no cambia: D7/D8 y, si hay stock vendido, la
+reclasificación Inv↔COGS); `apply` exige recepción `CLOSED`, gastos `OPEN`/`CLOSED` y sin
+devolución/NC activas. Los **pagos sobre la FRC** con PDE aplicado siguen permitidos y no tocan el
+asiento del PDE. No hay asientos, cuentas ni mapeos nuevos; sin migración/schema. Detalle:
+[`plan-compras-importacion-fase3.md`](../plans/plan-compras-importacion-fase3.md).
+
+**Límites vigentes del PDE tras T1206** (detalle en
+[`plan-compras-importacion-fase2.md`](../plans/plan-compras-importacion-fase2.md) §7 y
+[`plan-compras-importacion-fase3.md`](../plans/plan-compras-importacion-fase3.md) §7): kardex con 2
+líneas del mismo artículo (`unitCostAfter`); sin recálculo automático de devoluciones/NC ni migración
+de legados; F3
 (origen Factura de Compra, lotes, dims por línea) y F4 (informe «Importación por proyecto»); la FRC no
 aplica IVA no computable; legacy fallback de cuenta sin backfill; D8 con otras recepciones del mismo
 artículo tras el `apply` (H6); D7 en documentos aplicados antes del fix; UOM en multi; el bypass de

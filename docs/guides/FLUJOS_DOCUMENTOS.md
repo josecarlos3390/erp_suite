@@ -950,14 +950,32 @@ REC (A o B) → [Copiar a → Precio de Entrega] → PDE DRAFT → auto-carga de
   histórica se emite, en la misma transacción, un asiento de **reclasificación** Dr Inventario / Cr
   COGS (o inverso) por Δ, con dims de la línea de recepción **solo en COGS** y proyecto en ambas.
   Ejemplo: 10@100 + PDE 400, vender 6, anular → avg 100, Inv 400, COGS 600, Flete 0.
+- **Guardas de estado post-costeo (T1206):** mientras el PDE esté **`APPLIED`**, su flujo queda
+  congelado: **no se anula la recepción**, ni las **facturas vinculadas** (de mercadería o de gasto),
+  ni se **crean/anulan devoluciones o NC** que lo afecten; todas responden **400** nombrando el PDE y
+  «Anule primero el Precio de Entrega.» (en la anulación de factura con **pago activo**, el guardia
+  previo T411 de pagos gana con su mensaje). **`apply` exige** recepción **`CLOSED`**, facturas de
+  gasto **`OPEN`/`CLOSED`** y **sin devolución ni NC activas** en el flujo (la recepción se lee una
+  vez y su `exchangeRate` alimenta D7); `cancel` del PDE exige recepción existente y `CLOSED` (no se
+  bloquea por devoluciones/NC existentes, para poder regularizar). **Los pagos sobre la FRC siguen
+  permitidos** con PDE `APPLIED` (el mapa muestra `OUTGOING_PAYMENT` + `LANDED_COST`; costo/avg y
+  asiento intactos; anular el pago también se permite). Helper solo de lectura
+  `src/common/landed-cost-lifecycle.util.ts` (`tenantId`, `LIFECYCLE_LINK_CAP=200`): vínculos por
+  cabecera, líneas, `DocumentLink` en ambos sentidos y gastos del PDE. **No hay recálculo automático**
+  de devoluciones/NC ni migración de legados (`PDE-1 APPLIED` con `DVC-1` en UAT queda intacto).
+  Sin schema/migración ni cambios FE. Detalle y tabla de mensajes:
+  [`plan-compras-importacion-fase3.md`](../plans/plan-compras-importacion-fase3.md).
 - **IVA no computable (T1205):** con `entersPurchaseBooks=false` el IVA que el builder debita a
   INVENTORY/ALLOCATION suma a `cost`/`totalCost` (manual/orden/cotización/multi/PATCH) ⇒ **GL =
   kardex** (N07: 200,00 vs 175,30 fiscal). La FRC no aplica.
-- **Límites vigentes tras T1205/T1205b:** UOM en multi; kardex con 2 líneas del mismo artículo; guardas de
-  estado entre PDE y recepción/FRC/NC; F4 (informe «Importación por proyecto») y F3 (origen Factura de
-  Compra, lotes, dims por línea); legacy fallback de cuenta sin backfill; D8 con otras recepciones
-  del mismo artículo (H6); D7 en documentos aplicados antes del fix; la FRC no aplica IVA no
-  computable. Detalle: [`plan-compras-importacion-fase2.md`](../plans/plan-compras-importacion-fase2.md) §7.
+- **Límites vigentes tras T1206 (Fase 3):** UOM en multi; kardex con 2 líneas del mismo artículo; F4
+  (informe «Importación por proyecto») y F3 (origen Factura de Compra, lotes, dims por línea); legacy
+  fallback de cuenta sin backfill; D8 con otras recepciones del mismo artículo (H6); D7 en documentos
+  aplicados antes del fix; la FRC no aplica IVA no computable. Las guardas de estado PDE ↔
+  recepción/FRC/FCP/devolución/NC (D11) quedaron implementadas en T1206; **no hay recálculo
+  automático** de devoluciones/NC ni migración de legados. Detalle:
+  [`plan-compras-importacion-fase2.md`](../plans/plan-compras-importacion-fase2.md) §7 y
+  [`plan-compras-importacion-fase3.md`](../plans/plan-compras-importacion-fase3.md) §7.
 
 ### NC y Devolución de compra
 
@@ -965,6 +983,10 @@ REC (A o B) → [Copiar a → Precio de Entrega] → PDE DRAFT → auto-carga de
   de compra **ADICIONA al débito fiscal** del comprador.
 - **Devolución compra** = física: la mercadería vuelve al proveedor (revierte
   stock / GRIR).
+- **Con PDE aplicado (T1206):** no se crea ni anula una NC o devolución que afecte el flujo del PDE
+  (400 con el código del PDE); primero se anula el Precio de Entrega. Tampoco se anula la recepción
+  ni las facturas vinculadas. Los **pagos sobre la FRC** no se bloquean. Una devolución o NC activa
+  **antes** de aplicar impide `apply` hasta anularla.
 
 ---
 
@@ -1005,6 +1027,9 @@ REC (A o B) → [Copiar a → Precio de Entrega] → PDE DRAFT → auto-carga de
    **T1205 (2026-12-20):** la **reclasificación por anulación del PDE** (D8) lleva las dims de la
    línea de recepción **solo en la pata de COGS** y proyecto en ambas; las cuentas del PDE no cambian
    de mapeo. El PDE anulado conserva sus vínculos en el mapa (§3 C4).
+   **T1206 (2026-12-20):** sin cambios contables: las guardas de estado solo agregan rechazos 400
+   (no asientos nuevos); anular el PDE sigue revirtiendo costo/kardex/asiento y D8 la reclasificación.
+   Pagar la FRC con PDE aplicado no altera el asiento del PDE (§3 C4).
 
 ---
 

@@ -47,6 +47,14 @@
 > reclasificación Inventario/COGS), el **IVA no computable** capitalizado en `cost`/kardex y los
 > **defaults `isReserve`**. Detalle en
 > [`plan-compras-importacion-fase2.md`](plan-compras-importacion-fase2.md).
+>
+> **Fase 3 de importación (T1206, 2026-12-20): guardas de estado post-costeo.** Mientras haya un
+> **PDE `APPLIED`** sobre una recepción no se anula la recepción, ni las facturas vinculadas (gasto o
+> mercadería), ni se crean/anulan devoluciones o NC del flujo: **primero se anula el PDE**. `apply`
+> exige recepción `CLOSED`, facturas de gasto `OPEN`/`CLOSED` y sin devolución/NC activas. **Los
+> pagos sobre la FRC siguen permitidos** con PDE aplicado (mapa con `OUTGOING_PAYMENT` + `LANDED_COST`).
+> Sin recálculo automático ni migración de legados. Detalle en
+> [`plan-compras-importacion-fase3.md`](plan-compras-importacion-fase3.md).
 
 ---
 
@@ -327,13 +335,41 @@ no duplica. Detalle: [`plan-compras-importacion-fase2.md`](plan-compras-importac
 - **`sourceTransactionLineId`:** el asiento de compras recibe `id: line.id` (antes nacía con la traza
   nula); habilita la cuenta del gasto desde el asiento en `project-expenses`.
 
+**Guardas de estado post-costeo (T1206):**
+
+- **Regla:** con un PDE `APPLIED` sobre la recepción no se cancela la recepción, ni las facturas
+  vinculadas (gasto o mercadería), ni se crean/anulan devoluciones o NC del flujo; **primero se anula
+  el PDE** (restaura costo, kardex y asiento). Todas responden **400** nombrando el PDE y «Anule
+  primero el Precio de Entrega.».
+- **Mensajes:** recepción `cancel` → `No se puede cancelar la recepción porque tiene el Precio de
+  Entrega {PDE} aplicado…`; factura `cancel` (FCP/FRC) → `No se puede anular la factura porque está
+  vinculada al Precio de Entrega {PDE} aplicado…`; devolución `create`/`from-receipt`/`cancel` y NC
+  `create`/`from-invoice`/`cancel` → `No se puede {crear/anular} la devolución de compra / la nota de
+  crédito: el documento está vinculado al Precio de Entrega {PDE} aplicado…`. Con **pago activo**,
+  en la anulación de factura gana el guardia previo de pagos (T411).
+- **`apply`:** exige recepción **`CLOSED`** (ausente → «…la recepción vinculada ya no existe.»;
+  `CANCELLED` → «…está anulada.»; otro estado → «…está en estado {STATUS}; solo se costea una recepción
+  cerrada.»), gastos **`OPEN`/`CLOSED`** (ausente o en `DRAFT`/`CANCELLED` → 400), **sin devolución
+  activa** sobre la recepción y **sin NC activa** en las facturas del flujo. La recepción se lee una
+  vez y su `exchangeRate` alimenta D7. `cancel` del PDE exige recepción existente y `CLOSED`; no se
+  bloquea por devoluciones/NC existentes (para poder regularizar).
+- **Helper:** `src/common/landed-cost-lifecycle.util.ts` (solo lectura, `tenantId`,
+  `LIFECYCLE_LINK_CAP=200`) reúne los vínculos por cabecera, líneas (`purchaseReceiptItemId`,
+  `baseDocType/baseDocId`), `DocumentLink` en ambos sentidos y gastos del PDE.
+- **Pagos:** `outgoing-payments` sin cambios; con PDE `APPLIED` el pago contra la FRC queda `POSTED`,
+  baja el saldo, no toca `avgCost`/asiento y el grafo muestra `OUTGOING_PAYMENT` + `LANDED_COST`;
+  anular el pago se permite. Sin recálculo automático de devoluciones/NC; los legados de UAT
+  (`PDE-1 APPLIED` con `DVC-1`) no se tocan. Detalle y tabla completa de mensajes:
+  [`plan-compras-importacion-fase3.md`](plan-compras-importacion-fase3.md).
+
 **Límites vigentes de la cadena** (detalle en
 [`plan-compras-importacion-fase2.md`](plan-compras-importacion-fase2.md) §7): UOM en multi; kardex con
-dos líneas del mismo artículo; guardas de estado entre PDE y recepción/FRC/NC; legacy fallback de
+dos líneas del mismo artículo; legacy fallback de
 cuenta sin backfill de `sourceTransactionLineId`; D8 con otras recepciones del mismo artículo (H6);
 D7 en documentos aplicados antes del fix; la FRC no aplica IVA no computable; F4 (informe
 «Importación por proyecto») y F3 (origen Factura de Compra, lotes, dims por línea); rojo preexistente
-de `audit:money` FE en POS.
+de `audit:money` FE en POS. Las guardas de estado PDE ↔ recepción/FRC/FCP/devolución/NC (D11) se
+resolvieron en Fase 3/T1206; no hay recálculo automático de devoluciones/NC.
 
 ---
 
@@ -423,6 +459,20 @@ suites; 6 casos T1205b). **Playwright (root, 2026-12-20):** Fase 2 **3/3** — `
 corrección se validó por Karma 34/34, unit 73/73, E2E 4/4 y smoke UAT post-fix (PO 4 → 3/3;
 `LANDED_COST/1` → 7/7; FRC-1 → 7/7; FCP-1 directo → 1/0).
 
+**Verificado con E2E de backend (T1206, Fase 3 — 2026-12-20):** `backend-erp/test/purchase-import-lifecycle.e2e-spec.ts`
+**9/9** en tres corridas (51.1 s, 45.1 s y 55.2 s finales; `be-lifecycle-e2e-spec-1/2/3.log`):
+guardas de cancelación de recepción/FRC de mercadería/FCP de gasto y de creación de devolución/NC con
+PDE `APPLIED` (400, 0 filas, grafo del PO completo); control positivo (anular el PDE restaura
+stock/costo/asiento y luego devolución, FRC y recepción se operan); **pago contra la FRC con PDE
+aplicado permitido** (`POSTED`, saldo 0, mapa con `OUTGOING_PAYMENT` + `LANDED_COST`, costo intacto;
+anular el pago permitido; con pago activo la FRC no se anula); `apply` vs recepción `OPEN`/`CANCELLED`,
+gasto `DRAFT`/`CANCELLED`, devolución activa y NC activa; anular devolución/NC con PDE `APPLIED`
+fabricado (defensa en profundidad). Regresión **5 suites / 48 tests** (`landed-costs`,
+`purchase-import-fase2`, `purchase-flow`, `f2-reserva-factura-final`, `returns-and-credit-notes`) +
+**2 suites / 17 tests** (`purchase-import-fase1`, `batch-cost-revaluation`); unit focales **155/155**
+(6 suites); sin migración/schema ni cambios de frontend; UAT con build T1206 y smoke de solo lectura
+(`PDE-1` legado con `DVC-1` intacto). Detalle: `plan-compras-importacion-fase3.md` §5.
+
 **Los tres casos de anulación de la matriz están MEDIDOS** (factura con pago, reserva con entrega,
 reserva con pago) y los tres **bloquean explicando el motivo**, con el aviso **visible en pantalla**.
 
@@ -483,4 +533,13 @@ se plantearon mal y se retiran.
 | T-6 | Defaults `isReserve` inconsistentes | **RESUELTO**: `from-quotation`/`from-multi-quotation`/`from-multi-order` → `N`; FRC explícita o wrapper | E2E T276 |
 | T-7 | Bypass de T865 por `/purchase-invoices/manual` | **RESUELTO**: 400 accionable con referencia a recepción/FRC (cabecera/línea/alias); FRC manual permitida | E2E T276/T289c |
 | T-8 | UOM en multi | **PENDIENTE** (declarado; Fase 2 no lo tocó) | `plan-compras-importacion-fase2.md` §7 |
-| T-9 | Guardas de estado PDE vs recepción/FRC/NC; kardex 2 líneas; F3/F4; legacy sin backfill; D8 con otras recepciones (H6); D7 pre-fix | **PENDIENTE / límite declarado** | `plan-compras-importacion-fase2.md` §7 |
+| T-9 | Guardas de estado PDE vs recepción/FRC/FCP/devolución/NC; kardex 2 líneas; F3/F4; legacy sin backfill; D8 con otras recepciones (H6); D7 pre-fix | **Guardas de estado RESUELTAS en Fase 3 (T1206)**; el resto sigue **PENDIENTE / límite declarado** | `plan-compras-importacion-fase3.md`; `plan-compras-importacion-fase2.md` §7 |
+
+### 7.3 Cierre de la Fase 3 (T1206 — 2026-12-20)
+
+| # | Tema | Estado tras T1206 | Evidencia |
+|---|---|---|---|
+| F3-1 | D11 — sin guardas al anular recepción/FRC/NC después de aplicar el PDE; `apply` podía costear gasto `DRAFT` o recepción no `CLOSED` | **RESUELTO**: PDE `APPLIED` congela recepción, facturas vinculadas (gasto/mercadería), devoluciones y NC; `apply` exige recepción `CLOSED`, gastos `OPEN`/`CLOSED`, sin devolución/NC activas; mensajes 400 accionables con el código del PDE | E2E lifecycle 9/9; unit focales 155/155 |
+| F3-2 | ¿Pagos bloqueados con PDE aplicado? | **NO**: pagos sobre la FRC permitidos y anulables; mapa con `OUTGOING_PAYMENT` + `LANDED_COST`; costo/avg/asiento intactos; sin cambios en `outgoing-payments` | E2E lifecycle caso 3 |
+| F3-3 | ¿Recálculo automático de devoluciones/NC o limpieza de legados? | **NO se implementó** (decisión conservadora): primero se anula el PDE; `PDE-1 APPLIED` con `DVC-1` en UAT queda intacto | `plan-compras-importacion-fase3.md` §4.4/§7 |
+| F3-4 | UOM en multi; kardex 2 líneas; F3; F4; legacy sin backfill; D8 con otras recepciones (H6); D7 pre-fix | **PENDIENTE / límite declarado** (siguen como en Fase 2) | `plan-compras-importacion-fase2.md` §7; `plan-compras-importacion-fase3.md` §7 |

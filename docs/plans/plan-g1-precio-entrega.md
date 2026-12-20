@@ -313,7 +313,11 @@ F4 siguen pendientes**.
 - **`entersPurchaseBooks=false`** (N07/H8): IVA capitalizado en GL pero no en kardex/`cost`. →
   **RESUELTO en Fase 2**: el IVA no computable suma a `cost`/`totalCost` (GL = kardex; N07 200,00) en
   manual/orden/cotización/multi/PATCH; la FRC no aplica (§13.5).
-- **Guardas de estado** entre PDE y recepción/FRC/NC (D11). → **sigue vigente** (no se tocó).
+- **Guardas de estado** entre PDE y recepción/FRC/NC (D11). → **RESUELTO en Fase 3 (T1206,
+  2026-12-20)**: PDE `APPLIED` congela recepción, facturas vinculadas (gasto/mercadería),
+  devoluciones y NC; `apply` exige recepción `CLOSED`, gastos `OPEN`/`CLOSED` y sin devolución/NC
+  activas; pagos sobre la FRC permitidos. Ver §13.6 y
+  [`plan-compras-importacion-fase3.md`](plan-compras-importacion-fase3.md).
 - **Facturas `DRAFT` como candidatas** en `project-expenses` (D9): el anti-duplicado sí rechaza
   anuladas y de otro proyecto. → **RESUELTO en Fase 2**: `findProjectExpenses` solo `OPEN`/`CLOSED`
   (excluye `DRAFT`/`CANCELLED`) y resuelve la cuenta desde el asiento POSTED.
@@ -360,7 +364,7 @@ filas `_prisma_migrations` por 1 rolled-back histórico; `legacy_links_left=0`).
 | **Link multi-FRC→Recepción** | `PURCHASE_INVOICE` (la FRC no llegaba al mapa) | `PURCHASE_RESERVE_INVOICE`; los viejos se canonizan al leer | E2E Fase 2 (b); unit `document-flow` |
 
 **Sigue vigente como límite** (detalle en `plan-compras-importacion-fase2.md` §7): UOM en multi; kardex
-con 2 líneas del mismo artículo; guardas de estado PDE vs recepción/FRC/NC; F3 (origen FCP, lotes,
+con 2 líneas del mismo artículo; F3 (origen FCP, lotes,
 dims por línea) y F4 (informe «Importación por proyecto»); legacy fallback de cuenta sin backfill;
 D8 con otras recepciones del mismo artículo tras el `apply` (H6); D7 en documentos aplicados antes
 del fix; la FRC no aplica IVA no computable; el bypass de T865 se cerró en `/manual`.
@@ -376,3 +380,26 @@ suites / 61 tests** y N07+T289c+T276 **14/14** (corridas previas a T1205b); unit
 1/1; con setup **5 passed**, 8.1m, `root-pw-regression-1.log`), `erp_test` restaurada con huella
 idéntica. Esas corridas son **previas a T1205b**; tras T1205b **no se re-corrió Playwright**: la
 corrección se validó con Karma 34/34, unit 73/73, E2E 4/4 y smoke UAT post-fix.
+
+### 13.6 Estado tras la Fase 3 de importación (T1206, 2026-12-20)
+
+Plan y detalle: [`plan-compras-importacion-fase3.md`](plan-compras-importacion-fase3.md) (backend
+`49692adc`; raíz `PENDIENTE_HASH_ROOT`). Resuelve el límite **D11** de §13.2:
+
+- **Regla conservadora:** con un PDE `APPLIED` sobre una recepción no se cancela la recepción, ni las
+  facturas vinculadas (gasto o mercadería), ni se crean/anulan devoluciones o NC del flujo: **primero
+  se anula el PDE**. `apply` exige recepción `CLOSED`, facturas de gasto `OPEN`/`CLOSED` y sin
+  devolución/NC activas; los rechazos son **400** y nombran el PDE.
+- **Pagos:** siguen permitidos sobre la FRC con PDE aplicado (y anulables); el mapa muestra
+  `OUTGOING_PAYMENT` + `LANDED_COST`; costo/avg/asiento del PDE intactos. Sin cambios en
+  `outgoing-payments`.
+- **Sin recálculo automático** de devoluciones/NC ni migración de legados (`PDE-1 APPLIED` con `DVC-1`
+  en UAT queda intacto). Sin schema/migración ni cambios FE. Helper solo de lectura
+  `src/common/landed-cost-lifecycle.util.ts`.
+- **Pruebas:** E2E `purchase-import-lifecycle` **9/9** (tres corridas); regresión **5 suites/48 tests +
+  2 suites/17 tests**; unit focales **155/155** (6 suites). Suite completa/pre-push, push y on-premise
+  b.22/b.23: cierre del root.
+- **Sigue vigente:** UOM en multi; kardex con 2 líneas del mismo artículo; F3 (origen Factura de
+  Compra, lotes, dims por línea) y **F4** (informe «Importación por proyecto», siguiente entregable
+  visible); legacy fallback de cuenta sin backfill; D8 con otras recepciones del mismo artículo tras
+  el `apply` (H6); D7 en documentos aplicados antes del fix; la FRC no aplica IVA no computable.
