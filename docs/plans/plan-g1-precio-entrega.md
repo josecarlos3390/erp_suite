@@ -500,7 +500,7 @@ asientos nuevos.**
 ### 13.8 Estado tras la F3.1 de importación (T1208, 2026-12-20) — contabilidad visible del PDE, dimensiones por línea de gasto y CSV de tipos
 
 Plan y detalle: [`plan-importacion-f3.md`](plan-importacion-f3.md) (backend
-`2e1c0776`; frontend `25a9d850`; raíz `PENDIENTE_HASH_ROOT`). **F3 queda
+`2e1c0776`; frontend `25a9d850`; raíz `9b61f41`). **F3 queda
 partida:** F3.1 implementada; **F3.2 (origen Factura de Compra) y F3.3 (costeo por lote/serie) siguen
 pendientes**. **Sin migración, sin cambio de schema, sin cuentas ni motores nuevos.**
 

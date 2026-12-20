@@ -4,7 +4,7 @@
 > «continuemos con lo que sigue» + pregunta contable «¿por qué nuestro Precio de Entrega no genera
 > asiento contable como SAP Business One? ¿no debería tener asiento? ¿qué dicen las buenas
 > prácticas?» y captura SAP B1 de un asiento manual de comisión). **Backend
-> `2e1c0776`** · **frontend `25a9d850`** · **raíz `PENDIENTE_HASH_ROOT`**
+> `2e1c0776`** · **frontend `25a9d850`** · **raíz `9b61f41`**
 > (backend y frontend ya commiteados; el hash de la raíz lo completa el root en el commit de cierre;
 > ver `AUDIT.md` T1208).
 > **Sin migración ni cambio de schema.**
@@ -423,10 +423,10 @@ del backend se muestra y no recarga; CSV vacío no llama al backend. Servicio (2
   `GET /landed-costs/1` → `accountingEntries` 1 = `ASI-000010` POSTED, 3 líneas (Inv 318,98 + COGS
   29,02 / gasto 348,00), `GET /landed-cost-types/export` 200 `text/csv; charset=utf-8`, cabecera
   correcta; FE dev `:4200` (pid 14496, 200); sin migración/schema ni datos UAT modificados; on-prem
-  demo **b.26** (:4300) y TLS **b.27** (:8443) sanos con conteos idénticos; raíz **`PENDIENTE_HASH_ROOT`**
+  demo **b.26** (:4300) y TLS **b.27** (:8443) sanos con conteos idénticos; raíz **`9b61f41`**
   (docs) y cierre siguiente.
 - **Hashes:** backend **`2e1c0776`** y frontend **`25a9d850`** ya commiteados (cada uno con su
-  CHANGELOG #117/#132); raíz **`PENDIENTE_HASH_ROOT`** (commit de documentación; el cierre va en el
+  CHANGELOG #117/#132); raíz **`9b61f41`** (commit de documentación; el cierre va en el
   commit siguiente). Los CHANGELOGs anidados citan su propio commit y remiten a `AUDIT.md` T1208.
 
 ---
