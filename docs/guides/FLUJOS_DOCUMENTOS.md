@@ -965,17 +965,33 @@ REC (A o B) → [Copiar a → Precio de Entrega] → PDE DRAFT → auto-carga de
   de devoluciones/NC ni migración de legados (`PDE-1 APPLIED` con `DVC-1` en UAT queda intacto).
   Sin schema/migración ni cambios FE. Detalle y tabla de mensajes:
   [`plan-compras-importacion-fase3.md`](../plans/plan-compras-importacion-fase3.md).
+- **Informe «Importación por proyecto» (T1207 / F4, 2026-12-20):** lectura agregada de los PDE
+  **`APPLIED`** por proyecto / código de importación — `GET /reports/purchase-imports-by-project`
+  (`reports:view`; filtros `from?`, `to?`, `projectId?`, `branchId?`) y pantalla
+  `/reports/purchase-imports` (card en Informes entre Compras y Rentabilidad; Generar sin autoload;
+  CSV): gastos (`expenseTotalBase`), capitalizado (`capitalizedTotal`), COGS (`cogsTotal`), **landed
+  en existencia** estimado (`allocatedToInventory × min(1, max(0, stockPhysical)/quantity)` por
+  línea) y **existencia valorizada** (`stockPhysical × avgCost` del par actual; el `summary`
+  deduplica pares entre proyectos). `DRAFT`/`CANCELLED` no suman: se cuentan en
+  `draftsIgnored`/`cancelledIgnored` con el mismo filtro; el `postingDate` se publica con
+  `postingDay` (medianoche UTC exacta = día escrito; otro instante = zona del tenant). **No genera
+  asientos, no revaloriza y no
+  incluye G2**; la existencia valorizada es el stock actual del par y puede solaparse entre
+  proyectos. Detalle:
+  [`plan-compras-importacion-fase4.md`](../plans/plan-compras-importacion-fase4.md).
 - **IVA no computable (T1205):** con `entersPurchaseBooks=false` el IVA que el builder debita a
   INVENTORY/ALLOCATION suma a `cost`/`totalCost` (manual/orden/cotización/multi/PATCH) ⇒ **GL =
   kardex** (N07: 200,00 vs 175,30 fiscal). La FRC no aplica.
-- **Límites vigentes tras T1206 (Fase 3):** UOM en multi; kardex con 2 líneas del mismo artículo; F4
-  (informe «Importación por proyecto») y F3 (origen Factura de Compra, lotes, dims por línea); legacy
+- **Límites vigentes tras T1207 (Fase 4):** UOM en multi; kardex con 2 líneas del mismo artículo; F3
+  (origen Factura de Compra, lotes, dims por línea) y el **enganche con G2** de F4 (el **informe**
+  de F4 quedó implementado en T1207); legacy
   fallback de cuenta sin backfill; D8 con otras recepciones del mismo artículo (H6); D7 en documentos
   aplicados antes del fix; la FRC no aplica IVA no computable. Las guardas de estado PDE ↔
   recepción/FRC/FCP/devolución/NC (D11) quedaron implementadas en T1206; **no hay recálculo
   automático** de devoluciones/NC ni migración de legados. Detalle:
-  [`plan-compras-importacion-fase2.md`](../plans/plan-compras-importacion-fase2.md) §7 y
-  [`plan-compras-importacion-fase3.md`](../plans/plan-compras-importacion-fase3.md) §7.
+  [`plan-compras-importacion-fase2.md`](../plans/plan-compras-importacion-fase2.md) §7,
+  [`plan-compras-importacion-fase3.md`](../plans/plan-compras-importacion-fase3.md) §7 y
+  [`plan-compras-importacion-fase4.md`](../plans/plan-compras-importacion-fase4.md) §6.
 
 ### NC y Devolución de compra
 

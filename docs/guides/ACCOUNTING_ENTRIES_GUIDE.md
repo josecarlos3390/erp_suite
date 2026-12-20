@@ -1221,12 +1221,23 @@ devolución/NC activas. Los **pagos sobre la FRC** con PDE aplicado siguen permi
 asiento del PDE. No hay asientos, cuentas ni mapeos nuevos; sin migración/schema. Detalle:
 [`plan-compras-importacion-fase3.md`](../plans/plan-compras-importacion-fase3.md).
 
-**Límites vigentes del PDE tras T1206** (detalle en
+**T1207 (F4 de importación, 2026-12-20) — informe de solo lectura, sin asientos nuevos.** El
+informe «Importación por proyecto» (`GET /reports/purchase-imports-by-project`; pantalla
+`/reports/purchase-imports`) agrega importes ya contabilizados: `expenseTotalBase`,
+`capitalizedTotal` y `cogsTotal` de los PDE `APPLIED` (moneda base) y, como referencia de stock,
+`stockPhysical × avgCost` actual del par artículo/almacén. **No crea asientos, no revaloriza
+inventario y no incluye G2**; los PDE `DRAFT`/`CANCELLED` no suman (se cuentan como ignorados) y la
+existencia valorizada puede solaparse entre proyectos (el resumen deduplica pares). Detalle:
+[`plan-compras-importacion-fase4.md`](../plans/plan-compras-importacion-fase4.md).
+
+**Límites vigentes del PDE tras T1207** (detalle en
 [`plan-compras-importacion-fase2.md`](../plans/plan-compras-importacion-fase2.md) §7 y
-[`plan-compras-importacion-fase3.md`](../plans/plan-compras-importacion-fase3.md) §7): kardex con 2
+[`plan-compras-importacion-fase3.md`](../plans/plan-compras-importacion-fase3.md) §7 y
+[`plan-compras-importacion-fase4.md`](../plans/plan-compras-importacion-fase4.md) §6): kardex con 2
 líneas del mismo artículo (`unitCostAfter`); sin recálculo automático de devoluciones/NC ni migración
 de legados; F3
-(origen Factura de Compra, lotes, dims por línea) y F4 (informe «Importación por proyecto»); la FRC no
+(origen Factura de Compra, lotes, dims por línea) y el enganche con G2 de F4 (el **informe** de F4
+quedó implementado en T1207); la FRC no
 aplica IVA no computable; legacy fallback de cuenta sin backfill; D8 con otras recepciones del mismo
 artículo tras el `apply` (H6); D7 en documentos aplicados antes del fix; UOM en multi; el bypass de
 T865 quedó cerrado en `/manual` (revisar si aparece otra puerta de alta directa).

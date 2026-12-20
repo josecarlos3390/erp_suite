@@ -55,6 +55,15 @@
 > pagos sobre la FRC siguen permitidos** con PDE aplicado (mapa con `OUTGOING_PAYMENT` + `LANDED_COST`).
 > Sin recálculo automático ni migración de legados. Detalle en
 > [`plan-compras-importacion-fase3.md`](plan-compras-importacion-fase3.md).
+>
+> **Fase 4 de importación (T1207, 2026-12-20): informe «Importación por proyecto».** Endpoint
+> `GET /reports/purchase-imports-by-project` (`reports:view`; filtros `from?`, `to?`, `projectId?`,
+> `branchId?`) y pantalla `/reports/purchase-imports` (card en Informes entre Compras y Rentabilidad;
+> Generar sin autoload; CSV). Solo PDE `APPLIED` (`DRAFT`/`CANCELLED` se cuentan como ignorados);
+> gastos, capitalizado, COGS, landed en existencia estimado y existencia valorizada por proyecto. La
+> existencia valorizada es el stock actual del par artículo/almacén (puede solaparse entre proyectos;
+> el resumen deduplica) y **no incluye G2**. Detalle en
+> [`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md).
 
 ---
 
@@ -362,12 +371,34 @@ no duplica. Detalle: [`plan-compras-importacion-fase2.md`](plan-compras-importac
   (`PDE-1 APPLIED` con `DVC-1`) no se tocan. Detalle y tabla completa de mensajes:
   [`plan-compras-importacion-fase3.md`](plan-compras-importacion-fase3.md).
 
+**Informe «Importación por proyecto» (T1207 / F4):**
+
+- **Endpoint:** `GET /reports/purchase-imports-by-project` (`reports:view`): filtros `from?`, `to?`
+  (días del tenant), `projectId?`, `branchId?`; respuesta `{filters, generatedAt, summary,
+  projects[], notes[]}`. Solo suma PDE `APPLIED`; `DRAFT`/`CANCELLED` se cuentan en
+  `draftsIgnored`/`cancelledIgnored` (mismo filtro) y no aparecen en `projects`.
+- **Métricas:** gastos `expenseTotalBase`; capitalizado `capitalizedTotal`; COGS `cogsTotal`;
+  **landed en existencia** = estimación por línea `allocatedToInventory × min(1, max(0,
+  stockPhysical)/quantity)`; **existencia valorizada** = stock actual del par `(itemId, warehouseId)`
+  × `avgCost` (el `summary` deduplica pares entre proyectos; la fila de proyecto puede solaparse).
+  `expenseTotalBase = capitalizedTotal + cogsTotal` por PDE; **sin G2**.
+- **UI:** card **«Importación por Proyecto»** en Informes (entre Compras y Rentabilidad) →
+  `/reports/purchase-imports`; filtros Desde/Hasta/Proyecto; **Generar** (sin autoload); resumen,
+  tabla por proyecto con detalle seleccionable (PDEs, gastos, artículos/existencia), notas y aviso de
+  ignorados; CSV `importacion-por-proyecto-AAAA-MM-DD.csv` (BOM, `;`, resumen + detalle + notas).
+- **Pruebas:** backend unit 22/22, E2E 4/4 en el árbol final (`purchase-import-report.e2e-spec.ts`;
+  `be-f4report-e2e-final-20261220-162028.log`, 78,8 s; antes `be-f4report-e2e-20261220-154546.log`,
+  70,2 s, y la aislada previa `be-f4report-e2e-final-20261220-160721.log`, 66,2 s),
+  Karma 16/16; Playwright F4 **2 passed** (`auth.setup` + 1 caso; 10,9 min). Detalle:
+  [`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md).
+
 **Límites vigentes de la cadena** (detalle en
 [`plan-compras-importacion-fase2.md`](plan-compras-importacion-fase2.md) §7): UOM en multi; kardex con
 dos líneas del mismo artículo; legacy fallback de
 cuenta sin backfill de `sourceTransactionLineId`; D8 con otras recepciones del mismo artículo (H6);
-D7 en documentos aplicados antes del fix; la FRC no aplica IVA no computable; F4 (informe
-«Importación por proyecto») y F3 (origen Factura de Compra, lotes, dims por línea); rojo preexistente
+D7 en documentos aplicados antes del fix; la FRC no aplica IVA no computable; F3 (origen Factura de
+Compra, lotes, dims por línea) y el enganche con G2 de F4 (el **informe** de F4 quedó implementado
+en T1207, §7.4); rojo preexistente
 de `audit:money` FE en POS. Las guardas de estado PDE ↔ recepción/FRC/FCP/devolución/NC (D11) se
 resolvieron en Fase 3/T1206; no hay recálculo automático de devoluciones/NC.
 
@@ -533,7 +564,7 @@ se plantearon mal y se retiran.
 | T-6 | Defaults `isReserve` inconsistentes | **RESUELTO**: `from-quotation`/`from-multi-quotation`/`from-multi-order` → `N`; FRC explícita o wrapper | E2E T276 |
 | T-7 | Bypass de T865 por `/purchase-invoices/manual` | **RESUELTO**: 400 accionable con referencia a recepción/FRC (cabecera/línea/alias); FRC manual permitida | E2E T276/T289c |
 | T-8 | UOM en multi | **PENDIENTE** (declarado; Fase 2 no lo tocó) | `plan-compras-importacion-fase2.md` §7 |
-| T-9 | Guardas de estado PDE vs recepción/FRC/FCP/devolución/NC; kardex 2 líneas; F3/F4; legacy sin backfill; D8 con otras recepciones (H6); D7 pre-fix | **Guardas de estado RESUELTAS en Fase 3 (T1206)**; el resto sigue **PENDIENTE / límite declarado** | `plan-compras-importacion-fase3.md`; `plan-compras-importacion-fase2.md` §7 |
+| T-9 | Guardas de estado PDE vs recepción/FRC/FCP/devolución/NC; kardex 2 líneas; F3/F4; legacy sin backfill; D8 con otras recepciones (H6); D7 pre-fix | **Guardas de estado RESUELTAS en Fase 3 (T1206)**; **informe F4 RESUELTO en Fase 4 (T1207, §7.4)** (el enganche con G2 sigue pendiente); el resto sigue **PENDIENTE / límite declarado** | `plan-compras-importacion-fase3.md`; `plan-compras-importacion-fase4.md`; `plan-compras-importacion-fase2.md` §7 |
 
 ### 7.3 Cierre de la Fase 3 (T1206 — 2026-12-20)
 
@@ -542,4 +573,14 @@ se plantearon mal y se retiran.
 | F3-1 | D11 — sin guardas al anular recepción/FRC/NC después de aplicar el PDE; `apply` podía costear gasto `DRAFT` o recepción no `CLOSED` | **RESUELTO**: PDE `APPLIED` congela recepción, facturas vinculadas (gasto/mercadería), devoluciones y NC; `apply` exige recepción `CLOSED`, gastos `OPEN`/`CLOSED`, sin devolución/NC activas; mensajes 400 accionables con el código del PDE | E2E lifecycle 9/9; unit focales 155/155 |
 | F3-2 | ¿Pagos bloqueados con PDE aplicado? | **NO**: pagos sobre la FRC permitidos y anulables; mapa con `OUTGOING_PAYMENT` + `LANDED_COST`; costo/avg/asiento intactos; sin cambios en `outgoing-payments` | E2E lifecycle caso 3 |
 | F3-3 | ¿Recálculo automático de devoluciones/NC o limpieza de legados? | **NO se implementó** (decisión conservadora): primero se anula el PDE; `PDE-1 APPLIED` con `DVC-1` en UAT queda intacto | `plan-compras-importacion-fase3.md` §4.4/§7 |
-| F3-4 | UOM en multi; kardex 2 líneas; F3; F4; legacy sin backfill; D8 con otras recepciones (H6); D7 pre-fix | **PENDIENTE / límite declarado** (siguen como en Fase 2) | `plan-compras-importacion-fase2.md` §7; `plan-compras-importacion-fase3.md` §7 |
+| F3-4 | UOM en multi; kardex 2 líneas; F3; legacy sin backfill; D8 con otras recepciones (H6); D7 pre-fix | **PENDIENTE / límite declarado** (siguen como en Fase 2) | `plan-compras-importacion-fase2.md` §7; `plan-compras-importacion-fase3.md` §7 |
+| F3-5 | F4 — informe «Importación por proyecto» | **RESUELTO en Fase 4 (T1207)**: ver §7.4 | `plan-compras-importacion-fase4.md` |
+
+### 7.4 Cierre de la Fase 4 (T1207 — 2026-12-20)
+
+| # | Tema | Estado tras T1207 | Evidencia |
+|---|---|---|---|
+| F4-1 | Informe de importación por proyecto (F4 del plan G1) | **RESUELTO**: `GET /reports/purchase-imports-by-project` (`reports:view`) + pantalla `/reports/purchase-imports` + CSV; agrupa por proyecto, solo `APPLIED`, con gastos, capitalizado, COGS, landed en existencia estimado, existencia valorizada y `notes` | E2E 4/4 (árbol final `be-f4report-e2e-final-20261220-162028.log`); unit 22/22; Karma 16/16; Playwright 2 passed (`auth.setup` + 1 caso) |
+| F4-2 | DRAFT/CANCELLED | **NO suman**: se cuentan en `draftsIgnored`/`cancelledIgnored` con el mismo filtro; la UI avisa | E2E caso 2; Karma |
+| F4-3 | Existencia valorizada: ¿atribuible al proyecto? | **NO**: es el stock actual del par (puede solaparse entre proyectos; el `summary` deduplica); el landed en existencia es una estimación; **sin G2** | E2E caso 1; `notes`; `plan-compras-importacion-fase4.md` §6 |
+| F4-4 | F3; enganche con G2; UOM en multi; kardex 2 líneas; legacy sin backfill; D8/D7 pre-fix | **PENDIENTE / límite declarado** | `plan-compras-importacion-fase4.md` §6; `plan-compras-importacion-fase2.md` §7 |

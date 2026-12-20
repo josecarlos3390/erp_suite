@@ -6,6 +6,9 @@
 > **Antecedentes:** [`plan-compras-importacion-fase1.md`](plan-compras-importacion-fase1.md) (T1204) y
 > [`plan-compras-importacion-fase2.md`](plan-compras-importacion-fase2.md) (T1205/T1205b; su §7.3
 > —D11— queda resuelto aquí).
+> **Continuación:** el límite **F4** (informe «Importación por proyecto») que esta fase dejó pendiente
+> se implementó después en **T1207** — ver
+> [`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md).
 > **Evidencia:** `%TEMP%\purchase-audit-fase2\` (`be-lifecycle-e2e-spec-1/2/3.log`,
 > `be-lifecycle-e2e-regression-1/2.log`, `be-lifecycle-gates-1.log`, `be-lifecycle-INFORME.md`).
 
@@ -22,7 +25,10 @@
 
 **Lo que NO se hizo:** recálculo automático de devoluciones/NC; migración de datos legados; cambios
 de frontend (la UI ya muestra el 400 del backend); cambios de schema; UOM en multi; kardex con dos
-líneas del mismo artículo; F3 y F4 (siguen como en la Fase 2, §7).
+líneas del mismo artículo; F3 (sigue como en la Fase 2, §7) y **F4** (informe «Importación por
+proyecto»: **resuelto después en T1207**, ver
+[`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md); su enganche con G2 sigue
+pendiente).
 
 ---
 
@@ -284,7 +290,9 @@ fabrica por Prisma (todas las altas por API autoconfirman, T1204): cubre la guar
    devoluciones que solo referencien facturas no bloquean `apply` por sí mismas.
 6. **Siguen pendientes de Fase 2 (no se tocaron):** UOM en multi; kardex con dos líneas del mismo
    artículo; F3 (origen Factura de Compra, lotes/serie, dimensiones por línea de gasto, import/export
-   de tipos); F4 (**informe «Importación por proyecto»**, siguiente entregable visible); legacy
+   de tipos); **F4 (`informe «Importación por proyecto»`) → RESUELTO en Fase 4 / T1207** (informe
+   implementado; ver [`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md); el
+   **enganche con G2** sigue pendiente); legacy
    fallback de cuenta sin backfill; D8 con otras recepciones del mismo artículo tras el `apply` (H6);
    D7 en documentos aplicados antes del fix; la FRC no aplica IVA no computable; T865 cerrado en
    `/manual` (revisar otra puerta de alta directa).
@@ -324,6 +332,8 @@ fabrica por Prisma (todas las altas por API autoconfirman, T1204): cubre la guar
 - Fase 1: [`plan-compras-importacion-fase1.md`](plan-compras-importacion-fase1.md) (T1204).
 - Fase 2: [`plan-compras-importacion-fase2.md`](plan-compras-importacion-fase2.md) (T1205/T1205b; §7
   ítem 3, D11, actualizado a resuelto).
+- Fase 4: [`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md) (T1207; resuelve
+  el límite F4 —informe «Importación por proyecto»— y deja declarado el enganche con G2).
 - Plan G1: [`plan-g1-precio-entrega.md`](plan-g1-precio-entrega.md) (§13.5–§13.6).
 - Matriz de flujos: [`matriz-flujos.md`](matriz-flujos.md) (§4.1, §6, §7.3).
 - Manual: [`07-compras.md`](../user-manual/07-compras.md) (§8–§12).

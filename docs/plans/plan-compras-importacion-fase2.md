@@ -14,6 +14,9 @@
 > (T1204; su §8 lista lo que quedó pendiente y esta fase resuelve en parte).
 > **Continuación:** [`plan-compras-importacion-fase3.md`](plan-compras-importacion-fase3.md)
 > (T1206, 2026-12-20: guardas de estado del ciclo de vida post-costeo; resuelve **D11** de §7).
+> **Fase 4:** [`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md)
+> (T1207, 2026-12-20: informe «Importación por proyecto»; resuelve el informe de F4 de §7 y deja
+> declarado que el enganche con G2 sigue pendiente).
 > **Referencia funcional:** SAP Business One — *Landed Costs + Expense Codes* (capturas del usuario:
 > mapa Solicitud → Pedido → Factura reserva → Entrada mercancías → Precio de entrega + Pagos; PDE con
 > costos fijos, imputación, importe, factor, referencia = código de importación).
@@ -33,8 +36,10 @@
 
 **Lo que NO se hizo (declarado, §7):** UOM en multi; kardex con dos líneas del mismo artículo;
 guardas de estado PDE vs recepción/FRC/NC (**resueltas en Fase 3 / T1206**, ver
-[`plan-compras-importacion-fase3.md`](plan-compras-importacion-fase3.md)); F3 (origen FCP, lotes, dims por línea) y F4 (informe
-«Importación por proyecto»); backfill de `sourceTransactionLineId` (fallback legacy por
+[`plan-compras-importacion-fase3.md`](plan-compras-importacion-fase3.md)); F3 (origen FCP, lotes, dims por línea) y **F4**
+(informe «Importación por proyecto», **resuelto en Fase 4 / T1207**:
+[`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md); el enganche con G2 sigue
+pendiente); backfill de `sourceTransactionLineId` (fallback legacy por
 (factura, artículo) único); D8 con otras recepciones del mismo artículo aplicadas después (H6); D7 en
 documentos ya aplicados antes del fix; la FRC no aplica IVA no computable; el bypass de T865 se cerró
 en `/manual` (revisar si queda otra puerta).
@@ -103,9 +108,10 @@ recibida sin mover stock y podía duplicar deuda/IVA. Ahora responde **400 accio
   link multi-FRC→Recepción, **T1205b** (exclusión de los FCP legados del mapa + migración de limpieza
   de vínculos y re-apuntado de pagos a la FRC), pruebas y documentación.
 - **Fuera** (F3/F4 y límites de §7): origen Factura de Compra para el PDE, costeo por lote/serie,
-  dimensiones por línea de gasto, informe «Importación por proyecto», UOM en multi, guardas de estado
-  entre documentos, kardex con dos líneas del mismo artículo, D8 con otras recepciones (H6), D7 en
-  documentos ya aplicados, IVA no computable en FRC.
+  dimensiones por línea de gasto, informe «Importación por proyecto» (**implementado después en Fase 4
+  / T1207**: ver [`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md)), UOM en
+  multi, guardas de estado (resueltas en Fase 3 / T1206), kardex con dos líneas del mismo artículo,
+  D8 con otras recepciones (H6), D7 en documentos ya aplicados, IVA no computable en FRC.
 
 ---
 
@@ -608,7 +614,10 @@ se re-corrió Playwright** (decisión de tiempo): la corrección T1205b se valid
 4. **F3 (P1)** — origen **Factura de Compra** para el PDE, costeo por **lote/serie**, **dimensiones
    por línea de gasto**, import/export del maestro de tipos: **sin hacer**.
 5. **F4 (P2)** — informe **«Importación por proyecto»** (gastos vs capitalizado vs COGS vs existencia
-   valorizada) y enganche con G2: **sin hacer**.
+   valorizada) → **RESUELTO en Fase 4 / T1207** (2026-12-20: backend
+   `GET /reports/purchase-imports-by-project`, pantalla `/reports/purchase-imports` y CSV; ver
+   [`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md)). El **enganche con G2**
+   (revalorización) **sigue pendiente** y el informe lo declara en `notes`.
 6. **Legacy fallback de cuenta** (desde el asiento): facturas contabilizadas antes del fix de
    `id: line.id` no tienen `sourceTransactionLineId`. Se empareja el débito principal por
    `(factura, artículo)` **solo si es único**; si el asiento agrupó varias líneas o hay dos débitos del

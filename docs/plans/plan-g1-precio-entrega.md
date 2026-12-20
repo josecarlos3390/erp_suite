@@ -4,8 +4,7 @@
 > **Fase 1 de importación (T1204) aplicada el 2026-12-20**: corrige los bloqueantes del PDE en la
 > cadena OC → FRC → Recepción / OC → Recepción → FRC (gastos USD sin doble conversión; asiento
 > balanceado con TC ≠ 1 y ≥ 2 líneas; proyecto/dimensiones; anti-duplicado real; filtro de líneas
-> inventariables; `PurchaseReceipt.totalCost`). Ver **§13**. **F3 (P1) y F4 (P2) siguen pendientes**
-> (§7 y §13.3).
+> inventariables; `PurchaseReceipt.totalCost`). Ver **§13**.
 > **Fase 2 de importación (T1205 + T1205b) aplicada el 2026-12-20**: trazabilidad del PDE en el mapa
 > (`LANDED_COST`, vecinos dinámicos por FK), auto-carga de gastos del Proyecto al abrir el borrador,
 > D7 (TC histórico de la recepción), D8 (anulación con stock vendido + reclasificación), IVA no
@@ -14,8 +13,16 @@
 > FCP legado derivado de una FRC **se excluye del mapa** (página directa aislada) y la migración
 > `20261220030000_t1205b_remove_legacy_reserve_fcp_links` re-apunta sus pagos a la FRC y borra los
 > links inválidos. Ver **§13.5** y
-> [`plan-compras-importacion-fase2.md`](plan-compras-importacion-fase2.md). **F3 y F4 siguen
-> pendientes.**
+> [`plan-compras-importacion-fase2.md`](plan-compras-importacion-fase2.md).
+> **Fase 3 de importación (T1206) aplicada el 2026-12-20**: guardas de estado del ciclo de vida
+> post-costeo (PDE `APPLIED` congela recepción, facturas vinculadas, devoluciones y NC; pagos sobre
+> la FRC permitidos; sin recálculo automático ni migración de legados). Ver **§13.6** y
+> [`plan-compras-importacion-fase3.md`](plan-compras-importacion-fase3.md).
+> **Fase 4 de importación (T1207) aplicada el 2026-12-20**: informe **«Importación por proyecto»**
+> (`GET /reports/purchase-imports-by-project`, pantalla `/reports/purchase-imports`, CSV) — resuelve
+> el **informe** de F4 con sus límites declarados; **el enganche con G2 sigue pendiente**. Ver
+> **§13.7** y [`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md).
+> **F3 (P1) sigue pendiente** (§7 y §13.3).
 > **Origen:** `docs/plans/plan-gaps-deuda-2026-09.md` §G1 (prioridad ALTA) y petición del usuario:
 > el documento se relaciona con la **Recepción de Mercadería** («Copiar a → Precio de Entrega»),
 > **consolida los gastos adicionales de importación** (normalmente facturas de compra de gastos) y
@@ -180,8 +187,11 @@ criterio + el redondeo exacto y el cálculo del nuevo `avgCost`; la persistencia
   asiento → anular).
 - **F3 (P1)**: origen **Factura de Compra** (además de recepción), costeo por **lote/serie**,
   dimensiones contables por línea de gasto, import/export del maestro de tipos.
-- **F4 (P2)**: informe **«Importación por proyecto»** (gastos vs capitalizado vs COGS vs existencia
-  valorizada) y enganche con **G2 (revalorización)** reutilizando el mismo motor de costos.
+- **F4 (P2) — informe IMPLEMENTADO en T1207 (2026-12-20); enganche con G2 PENDIENTE:** el informe
+  **«Importación por proyecto»** está entregado (backend + frontend + CSV; ver §13.7 y
+  [`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md)). El **enganche con G2
+  (revalorización)** reutilizando el mismo motor de costos **no** se hizo: el informe advierte que no
+  incluye G2.
 
 ## 8. Criterios de aceptación (medibles)
 
@@ -274,7 +284,7 @@ criterio + el redondeo exacto y el cálculo del nuevo `avgCost`; la persistencia
 
 **Declarado (no tocado)**: el listado pinta la moneda con `Intl` y el boliviano no trae decimales por defecto en CLDR, así que el mismo importe se ve `261` en el listado y `261,00` en el formulario — es del formateador compartido de `luna-data-table` (afecta a todos los listados) y no de G1.
 
-**F3 (P1) y F4 (P2)**: pendientes, sin empezar (origen Factura de Compra, costeo por lote/serie, dimensiones por línea de gasto, informe «Importación por proyecto»).
+**F3 (P1) y F4 (P2)**: pendientes, sin empezar **al 2026-09-17** (origen Factura de Compra, costeo por lote/serie, dimensiones por línea de gasto, informe «Importación por proyecto»). **Estado actual:** F3 sigue pendiente; el **informe de F4 quedó implementado en T1207** (§13.7) y el enganche con G2 sigue pendiente.
 
 ---
 
@@ -282,8 +292,9 @@ criterio + el redondeo exacto y el cálculo del nuevo `avgCost`; la persistencia
 
 La auditoría del flujo de compras/importación (`%TEMP%\purchase-audit\INFORME-VALIDACION-COMPRAS-IMPORTACION.md`,
 `landed-cost.md`) midió defectos del PDE que impedían usarlo en importaciones reales. La **Fase 1**
-(plan [`plan-compras-importacion-fase1.md`](plan-compras-importacion-fase1.md)) los corrigió; **F3 y
-F4 siguen pendientes**.
+(plan [`plan-compras-importacion-fase1.md`](plan-compras-importacion-fase1.md)) los corrigió.
+**Estado vigente:** Fase 3 (T1206) en §13.6; Fase 4 (T1207) en §13.7; **F3 (P1) sigue pendiente**
+(§13.3).
 
 ### 13.1 Lo que quedó corregido
 
@@ -323,15 +334,21 @@ F4 siguen pendientes**.
   (excluye `DRAFT`/`CANCELLED`) y resuelve la cuenta desde el asiento POSTED.
 - **Informe de importación por proyecto (F4):** el `totalCost` de la recepción ya se sincroniza y
   los gastos del proyecto se listan sin inventariables, pero el desglose gastos vs capitalizado vs
-  COGS vs existencia valorizada sigue sin informe propio.
+  COGS vs existencia valorizada sigue sin informe propio. → **RESUELTO en Fase 4 (T1207)**:
+  informe **«Importación por proyecto»** (gastos, capitalizado, COGS, landed en existencia estimado y
+  existencia valorizada, por proyecto), endpoint `GET /reports/purchase-imports-by-project` y
+  pantalla `/reports/purchase-imports`; ver §13.7. El **enganche con G2** sigue pendiente.
 
-### 13.3 F3 y F4 (sin empezar)
+### 13.3 F3 (sin empezar) y F4 (informe implementado en T1207; G2 pendiente)
 
 - **F3 (P1):** origen **Factura de Compra** en el PDE, costeo por **lote/serie**, dimensiones por
   **línea de gasto** (matriz propia), import/export del maestro de tipos. Las dimensiones que hoy
   llegan al PDE son las heredadas de la línea de gasto trazada y de la recepción (T1204).
-- **F4 (P2):** informe **«Importación por proyecto»** (gastos vs capitalizado vs COGS vs existencia
-  valorizada) y enganche con G2.
+- **F4 (P2):** **informe «Importación por proyecto»** (gastos vs capitalizado vs COGS vs existencia
+  valorizada) → **IMPLEMENTADO en T1207 (2026-12-20)**: ver §13.7 y
+  [`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md). El **enganche con G2**
+  (revalorización) **sigue pendiente** y el informe lo declara (`notes`: «No incluye enganche con
+  G2»).
 
 ### 13.4 Pruebas del PDE tras T1204
 
@@ -365,7 +382,8 @@ filas `_prisma_migrations` por 1 rolled-back histórico; `legacy_links_left=0`).
 
 **Sigue vigente como límite** (detalle en `plan-compras-importacion-fase2.md` §7): UOM en multi; kardex
 con 2 líneas del mismo artículo; F3 (origen FCP, lotes,
-dims por línea) y F4 (informe «Importación por proyecto»); legacy fallback de cuenta sin backfill;
+dims por línea) y el enganche con G2 de F4 (el **informe** de F4 quedó implementado en T1207, §13.7);
+legacy fallback de cuenta sin backfill;
 D8 con otras recepciones del mismo artículo tras el `apply` (H6); D7 en documentos aplicados antes
 del fix; la FRC no aplica IVA no computable; el bypass de T865 se cerró en `/manual`.
 
@@ -384,7 +402,7 @@ corrección se validó con Karma 34/34, unit 73/73, E2E 4/4 y smoke UAT post-fix
 ### 13.6 Estado tras la Fase 3 de importación (T1206, 2026-12-20)
 
 Plan y detalle: [`plan-compras-importacion-fase3.md`](plan-compras-importacion-fase3.md) (backend
-`49692adc`; raíz `PENDIENTE_HASH_ROOT`). Resuelve el límite **D11** de §13.2:
+`49692adc`; raíz `d93919f`). Resuelve el límite **D11** de §13.2:
 
 - **Regla conservadora:** con un PDE `APPLIED` sobre una recepción no se cancela la recepción, ni las
   facturas vinculadas (gasto o mercadería), ni se crean/anulan devoluciones o NC del flujo: **primero
@@ -400,6 +418,61 @@ Plan y detalle: [`plan-compras-importacion-fase3.md`](plan-compras-importacion-f
   2 suites/17 tests**; unit focales **155/155** (6 suites). Suite completa/pre-push, push y on-premise
   b.22/b.23: cierre del root.
 - **Sigue vigente:** UOM en multi; kardex con 2 líneas del mismo artículo; F3 (origen Factura de
-  Compra, lotes, dims por línea) y **F4** (informe «Importación por proyecto», siguiente entregable
-  visible); legacy fallback de cuenta sin backfill; D8 con otras recepciones del mismo artículo tras
-  el `apply` (H6); D7 en documentos aplicados antes del fix; la FRC no aplica IVA no computable.
+  Compra, lotes, dims por línea) y el enganche con G2 de F4 (el **informe** de F4 quedó implementado
+  en T1207, §13.7); legacy fallback de cuenta sin backfill; D8 con otras recepciones del mismo
+  artículo tras el `apply` (H6); D7 en documentos aplicados antes del fix; la FRC no aplica IVA no
+  computable.
+
+### 13.7 Estado tras la Fase 4 de importación (T1207, 2026-12-20) — informe «Importación por proyecto»
+
+Plan y detalle: [`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md) (backend
+`baac6a6f`; frontend `45094039`; raíz `PENDIENTE_HASH_ROOT`). **Resuelve el
+informe de F4**; el **enganche con G2** sigue pendiente. **Sin migración, sin cambio de schema y sin
+asientos nuevos.**
+
+- **Backend:** `GET /reports/purchase-imports-by-project` (`reports:view`; filtros `from?`, `to?`,
+  `projectId?`, `branchId?`; respuesta `{filters, generatedAt, summary, projects[], notes[]}`).
+  **Solo PDE `APPLIED`**: `DRAFT`/`CANCELLED` se cuentan en `draftsIgnored`/`cancelledIgnored` y no
+  suman. `summary`: `projectCount`, `pdeCount`, `expenseTotalBase`, `capitalizedTotal`, `cogsTotal`,
+  `landedInInventory`, `inventoryValue`, `draftsIgnored`, `cancelledIgnored`. Por proyecto:
+  `projectId`/`projectCode`/`projectName`, `pdeCount`, `pdeCodes`, totales, `landedInInventory`,
+  `inventoryValue`, `items[]` y `pdes[]` (con `expenses[]`: cuenta, tipo, factura, reparto, importe
+  base). Fechas del tenant (`from`/`to` como días `AAAA-MM-DD`); `date`/`postingDate` date-only; el
+  `postingDate` usa `postingDay` (medianoche UTC exacta = día escrito; otro instante = zona del
+  tenant); importes en moneda base.
+- **Definiciones publicadas (y en `notes`):** gastos = `expenseTotalBase`; capitalizado =
+  `capitalizedTotal`; COGS = `cogsTotal`; **landed en existencia** = estimación por línea de costo
+  `allocatedToInventory × min(1, max(0, stockPhysical) / quantity)` (redondeada por línea; 0 si
+  `quantity <= 0`); **existencia valorizada** = `Stock.stockPhysical × Stock.avgCost` de los pares
+  únicos `(itemId, warehouseId)` del proyecto (stock actual: puede solaparse entre proyectos; el
+  `summary.inventoryValue` **deduplica** los pares). `expenseTotalBase = capitalizedTotal + cogsTotal`
+  por PDE. **No incluye G2 / revalorización** ni imputación exacta por proyecto.
+- **Frontend:** card **«Importación por Proyecto»** en **Informes** (entre Compras y Rentabilidad) →
+  `/reports/purchase-imports`; filtros Desde/Hasta/Proyecto; **Generar** (no autoload); **Exportar
+  CSV** `importacion-por-proyecto-AAAA-MM-DD.csv` (BOM, `;`, resumen + detalle del proyecto
+  seleccionado + notas); tarjetas de resumen; tabla por proyecto con detalle seleccionable (PDEs,
+  gastos, artículos/existencia); notas; aviso de borradores/anulados ignorados; estados
+  loading/empty/error; todo en base «Bs» y formato es-BO.
+- **Presupuesto de bundle y E2E:** `audit:bundle:check` medía **2325,8 kB** sobre el techo 2325
+  (base `d594c948`: 2318,1 → **+7,7 kB**; arranque 158,6/163 sin cambio) ⇒ se **subió el techo
+  2325 → 2335 kB** con la razón en `scripts/audit-bundle-budget.mjs` y en el cuerpo del commit: es
+  **producto**, no una dependencia nueva; no se recorta la feature (precedente de las subidas
+  anteriores del script; ~9 kB de margen). El E2E Playwright lleva **4 `conditional-ok`** (nombre de
+  cuenta ×2, almacén y total exacto en BD limpia; código, importe y factura se afirman siempre).
+- **Pruebas:** backend unit `purchase-import-report.service.spec.ts` **22/22** (incluye el test 22 de
+  `postingDate`/`postingDay`; `be-f4report-unit-final-20261220-1615.log`); E2E
+  `purchase-import-report.e2e-spec.ts` **4/4 PASS** en el árbol final (**78,8 s**;
+  `be-f4report-e2e-final-20261220-162028.log`; antes 70,2 s en `be-f4report-e2e-20261220-154546.log`
+  y 66,2 s en la aislada previa `be-f4report-e2e-final-20261220-160721.log`);
+  FE Karma focal **16/16** (`fe-f4-karma-3.log`), `tsc` app/spec 0, `ng build`, `ng lint` y
+  `audit:ci` verdes. **Playwright F4** (`e2e/purchase-import-report-ui.spec.ts`, lane `pw-f4report`):
+  **2 passed** (`auth.setup` + 1 caso; 10,9 min; `pw-f4report-ui-1.log`; `erp_test` restaurada con
+  huella idéntica `326586f3efef`). La re-corrida E2E de las 15:55 falló por colisión con
+  Playwright sobre `erp_test` (regla 1 de `AGENTS.md`), no por el producto. El commit FE (`45094039`)
+  incluye el manifiesto `e2e/smoke-routes.manifest.json` actualizado a **332 pantallas** (no es
+  cambio funcional), los 4 `conditional-ok` y el ajuste de techo de bundle 2325 → 2335 kB.
+- **Sigue vigente:** F3 (origen Factura de Compra, lotes/serie, dims por línea, import/export de
+  tipos), el **enganche con G2**, y los límites heredados de Fases 2–3 (UOM en multi; kardex con 2
+  líneas del mismo artículo; D8 con otras recepciones del mismo artículo tras el `apply`; D7 en
+  documentos aplicados antes del fix; legacy fallback de cuenta sin backfill; la FRC no aplica IVA no
+  computable).

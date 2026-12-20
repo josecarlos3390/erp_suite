@@ -25,6 +25,7 @@
 | Devoluciones | `purchase-returns` | `view`, `create`, `edit`, `confirm`, `cancel` |
 | Notas de crédito/débito | `purchase-credit-notes` / `purchase-debit-notes` | `view`, `create`, `edit`, `confirm`, `cancel` |
 | Precios de entrega | `landed-costs` | `view`, `create`, `edit`, `delete` |
+| Informe «Importación por proyecto» | `reports` | `view` |
 | Pagos efectuados | `outgoing-payments` | `view`, `create`, `edit`, `confirm`, `cancel` |
 | Tipos de retención | `withholding-taxes` | `view`, `create`, `edit` |
 
@@ -639,22 +640,87 @@ ventas (Bs), Estado**. Ejemplo real **PDE-1**: gastos 348, a inventario 319, a c
 > Los **tipos de gasto** se administran en **Compras → Precios de Entrega → Tipos de Gasto**. Un
 > gasto mal tipificado cambia el costo: revise el tipo antes de aplicar.
 
-> **Límites vigentes del Precio de Entrega (T1205/T1205b/T1206; T1205b añade la migración de datos
-> `20261220030000_t1205b_remove_legacy_reserve_fcp_links` y T1206 no añade migración ni cambio de
-> schema):** no convierte UOM en consolidaciones multi; el
+> **Límites vigentes del Precio de Entrega (T1205/T1205b/T1206/T1207; T1205b añade la migración de
+> datos `20261220030000_t1205b_remove_legacy_reserve_fcp_links`; T1206 y T1207 no añaden migración ni
+> cambio de schema):** no convierte UOM en consolidaciones multi; el
 > kardex con dos líneas del mismo artículo deja el `unitCostAfter` de la última; **las guardas de
 > estado PDE ↔ recepción/FRC/FCP/devolución/NC están implementadas desde T1206** (ver arriba; no hay
-> recálculo automático de devoluciones/NC ni migración de legados); no existe aún el informe
-> «Importación por proyecto» ni el origen Factura de Compra / costeo por lote-serie / dimensiones por
+> recálculo automático de devoluciones/NC ni migración de legados); el **informe «Importación por
+> proyecto» está disponible desde T1207** (§10), sin enganche con G2; siguen sin existir el origen
+> Factura de Compra / costeo por lote-serie / dimensiones por
 > línea de gasto; la cuenta de gasto de facturas contabilizadas **antes** del fix de la traza se
 > resuelve por (factura, artículo) solo si es único (sin backfill) y, si no, la línea no se puede
 > seleccionar; la anulación con otras recepciones del mismo artículo aplicadas después puede diferir
-> del costo puro. Detalle: `plan-compras-importacion-fase2.md` §7 y
-> [`plan-compras-importacion-fase3.md`](../plans/plan-compras-importacion-fase3.md).
+> del costo puro. Detalle: `plan-compras-importacion-fase2.md` §7,
+> [`plan-compras-importacion-fase3.md`](../plans/plan-compras-importacion-fase3.md) y
+> [`plan-compras-importacion-fase4.md`](../plans/plan-compras-importacion-fase4.md) §6.
 
 ---
 
-## 10. Pagos y anticipos a proveedores
+## 10. Informe «Importación por proyecto» (T1207)
+
+> **Dónde:** **Informes → «Importación por Proyecto»** (la tarjeta está entre **Compras** y
+> **Rentabilidad**), o directamente `/reports/purchase-imports`. Requiere el permiso `reports:view`.
+
+El informe responde, por **Proyecto** (código de importación) y para el período elegido: **cuánto se
+gastó** en la importación, **cuánto se capitalizó** al inventario, **cuánto fue a COGS** (lo ya
+vendido), **cuánto queda en existencia** (estimado) y **cuánto vale esa existencia**. Es una lectura
+agregada de los **Precios de Entrega (PDE) Aplicados**: no crea documentos ni asientos, no revaloriza
+y **no incluye G2**.
+
+### 10.1 Cómo se usa
+
+1. Abra **Informes → Importación por Proyecto**. La pantalla **no consulta sola**: al entrar solo se
+   carga la lista de proyectos.
+2. Elija **Desde** y **Hasta** (días del tenant, inclusivos; vacío = sin límite) y, si quiere, un
+   **Proyecto**. Pulse **Generar**.
+3. Lea las **tarjetas del resumen**: **Gastos de importación**, **Capitalizado a inventario**,
+   **COGS**, **Landed en existencia (est.)** y **Existencia valorizada**, más los PDEs aplicados, la
+   cantidad de proyectos y el momento de generación. Si hay borradores o anulados en el filtro,
+   aparece un **aviso** con su cantidad.
+4. La **tabla por proyecto** muestra: Proyecto / Código importación, PDEs, Gastos (Bs), Capitalizado
+   (Bs), COGS (Bs), Landed en existencia (est., Bs) y Existencia valorizada (Bs). Se selecciona la
+   primera fila al generar; haga click en otra fila o en **Ver detalle** para cambiarla.
+5. El **detalle** del proyecto seleccionado muestra: **PDEs del proyecto** (código, fecha —con la
+   fecha contable si difiere—, recepción, proveedor, gastos, capitalizado, COGS, landed en existencia
+   estimado, estado **Aplicado** y momento de aplicación), **Gastos del proyecto** (código PDE,
+   fecha, cuenta, descripción, tipo de gasto, factura de origen, reparto e importe base) y
+   **Artículos y existencia** (artículo, almacén, recibido, en existencia, costo promedio, valor de
+   la existencia y landed en existencia estimado).
+6. **Exportar CSV** descarga `importacion-por-proyecto-AAAA-MM-DD.csv` (UTF-8 con BOM, separador `;`,
+   se abre directo en Excel): **Resumen por proyecto** (con fila TOTAL), el **detalle del proyecto
+   seleccionado** (PDEs, gastos, artículos) y las **Notas del informe**. Si no hay datos, el botón
+   está deshabilitado.
+7. Al pie, **Notas del informe** repite las advertencias de lectura (ver §10.2).
+
+### 10.2 Qué significa cada número (y qué no promete)
+
+| Concepto | Cómo se calcula | Advertencia |
+|---|---|---|
+| **Gastos de importación** | Σ `expenseTotalBase` de los PDE **Aplicados** (moneda base) | Por PDE: `expenseTotalBase = capitalizado + COGS` |
+| **Capitalizado a inventario** | Σ `capitalizedTotal` de los PDE aplicados (lo que fue al costo del inventario) | moneda base |
+| **COGS** | Σ `cogsTotal` de los PDE aplicados (lo ya vendido) | moneda base |
+| **Landed en existencia (est.)** | **Estimación** por cada línea de costo del PDE: `allocatedToInventory × min(1, max(0, stockPhysical) / quantity)`; es 0 si `quantity <= 0` o no hay existencia. Se redondea por línea y se suma | Depende de la existencia **actual** del artículo/almacén; con otras recepciones del mismo par es aproximada. **No** es el costo exacto atribuible al proyecto |
+| **Existencia valorizada** | Stock **actual** de los pares artículo/almacén tocados por los PDE aplicados del proyecto: `Stock.stockPhysical × Stock.avgCost` | Puede incluir existencias de otros orígenes y **solaparse entre proyectos**: en el **resumen** cada par se cuenta **una vez**; en la fila del proyecto se repite si otro proyecto toca el mismo par |
+| **PDEs aplicados** / **Proyectos** | Conteo de PDE `Aplicado` agrupados y de filas (incluye «Sin proyecto») | — |
+| **Borradores / anulados ignorados** | PDE `DRAFT` / `CANCELLED` bajo el mismo filtro, contados aparte | **No suman** en ningún total y no aparecen en las tablas; el aviso solo sale si hay alguno |
+
+- **Solo entran PDE `Aplicado`**: un borrador o un PDE anulado no informa importes; se cuenta en el
+  aviso como ignorado.
+- **Filtros:** **Desde**/**Hasta** comparan con la **fecha del PDE** (día del tenant, inclusivo); si
+  el rango está invertido no se consulta y se avisa. **Proyecto** acota los PDE y también los
+  ignorados. La **sucursal** se puede acotar por API (`branchId`), pero la pantalla no tiene selector
+  de sucursal: filtra por Desde/Hasta/Proyecto.
+- **Fecha contable:** la fecha contable (`Contab.`) del PDE se muestra con el día que se escribió
+  (una medianoche UTC no se corre al día anterior); si el PDE guardó un instante, se lee en la zona
+  del tenant.
+- **Límites:** no incluye **G2 / revalorización** de inventario, no revalúa ni contabiliza nada, y la
+  existencia valorizada no es una imputación exacta por proyecto. El CSV incluye el detalle del
+  proyecto **seleccionado**, no el de todos.
+
+---
+
+## 11. Pagos y anticipos a proveedores
 
 Los pagos se registran en **Tesorería → Pagos Efectuados** (el detalle completo está en el capítulo
 10). Para el ciclo de compras:
@@ -680,7 +746,7 @@ Los pagos se registran en **Tesorería → Pagos Efectuados** (el detalle comple
 
 ---
 
-## 11. Anulación de facturas de compra
+## 12. Anulación de facturas de compra
 
 Igual que en ventas, la anulación es un **documento propio** de cancelación. Se hace desde la factura
 (**⋯ → Anular factura**) dentro del plazo y sin pagos aplicados; fuera de plazo o con pagos, se
@@ -697,7 +763,7 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
 
 ---
 
-## 12. Errores típicos y qué hacer
+## 13. Errores típicos y qué hacer
 
 | Mensaje / síntoma | Causa | Qué hacer |
 |-------------------|-------|-----------|
@@ -743,10 +809,12 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
 | **400** al aplicar: «…solo se costea una recepción cerrada.» / «…la recepción X está anulada.» / «…la factura de gasto X está en estado DRAFT; solo se capitalizan facturas contabilizadas (OPEN/CLOSED).» / «…existe la devolución de compra … activa…» / «…existe la nota de crédito … activa…» | El PDE intenta aplicarse con recepción no cerrada/anulada, gasto en borrador/anulado, o devolución/NC activas (T1206) | Cierre la recepción, confirme la factura de gasto, o anule primero la devolución/NC; luego aplique el PDE. El PDE sigue en Borrador y sin asiento |
 | **400** «No se puede anular el Precio de Entrega: la recepción X está en estado CANCELLED; no se puede restaurar su costo.» | Se intentó anular un PDE cuya recepción ya no está cerrada (p. ej. anulada) (T1206) | Regularice la recepción; la anulación del PDE necesita una recepción `CLOSED` para restaurar su costo |
 | ¿Pagar la FRC con PDE aplicado está bloqueado? | **No**: es lo esperado (T1206); el pago no cambia el costeo | Registre el pago normalmente; el mapa muestra Pago + Precio de Entrega. Para anular la FRC con pago activo, anule primero el pago y el PDE |
+| El informe **«Importación por proyecto»** no muestra un PDE que sí está aplicado | El rango Desde/Hasta usa la **fecha del PDE** (día del tenant), el filtro de Proyecto puede ser otro, o el PDE no está `Aplicado` | Revise el rango y el proyecto; solo suman los PDE `Aplicado`. Los borradores y anulados se avisan como ignorados y no suman |
+| La **existencia valorizada** del informe no coincide con el costo del proyecto | Es el stock **actual** del par artículo/almacén (puede incluir otros orígenes y solaparse entre proyectos); el landed en existencia es una **estimación** | Es lo esperado (T1207): en el resumen cada par cuenta una vez; no incluye G2 ni es imputación exacta por proyecto |
 
 ---
 
-## 13. Checklist rápido de una compra completa
+## 14. Checklist rápido de una compra completa
 
 1. Solicitud aprobada (si el proceso la exige).
 2. Cotización/orden con proveedor y precios.
@@ -764,8 +832,8 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
 7. Pago registrado y aplicado; anticipo si pagó antes de factura. El pago de la FRC **se permite con
    el PDE aplicado** (no altera el costo). Si necesita anular la recepción, una factura vinculada, o
    crear/anular una devolución/NC de un flujo con PDE aplicado, **anule primero el PDE** (T1206).
-8. Verifique en **Informes → Reportes → Compras**, **Aging CxP**, **Libro IVA** y **Retenciones
-   Practicadas** (capítulo 11).
+8. Verifique en **Informes → Importación por Proyecto** (§10), **Compras**, **Aging CxP**, **Libro
+   IVA** y **Retenciones Practicadas** (capítulo 11).
 
 > **Compra directa (sin recepción):** no hay recepción ni FRC; la **FCP** mueve el stock y contabiliza,
 > y la cadena termina en ella.
