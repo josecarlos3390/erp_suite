@@ -6,7 +6,9 @@
 > **Hashes:** backend HEAD final `f5d30d73` (código `2bca6f23`: Fase 2 `aeaf68c1` + T1205b
 > `badb41d6` + ajuste de sucursal `2bca6f23`; CHANGELOG #114 en `f5d30d73`) · frontend HEAD final
 > `aa9155c0` (código `d9397759`: Fase 2 `abc6d67b` + T1205b `d9397759`; CHANGELOG #130 en
-> `aa9155c0`) · raíz `PENDIENTE_HASH_ROOT` (commit de documentación de esta entrega; bases de la
+> `aa9155c0`) · raíz `2fd8de9` (commit de documentación raíz; cierre operativo: UAT :3000 con build
+> Fase 2 + T1205b y migración T1205b aplicada; on-prem demo b.20 y TLS b.21 sanos con la migración
+> T1205b aplicada y 0 links legados; bases de la
 > Fase 1: backend `eecc6b7f`, frontend `a4da864c`, raíz `abf06cd`).
 > **Plan de la Fase 1:** [`plan-compras-importacion-fase1.md`](plan-compras-importacion-fase1.md)
 > (T1204; su §8 lista lo que quedó pendiente y esta fase resuelve en parte).
