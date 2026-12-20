@@ -195,6 +195,23 @@
 > (correlativa, sin huecos); el `CONT-…` es local. **Sin cuentas, `EntryType`, mapeos ni migración
 > contable nuevos**, sin anulación/NC offline y sin asiento por diferencia de caja. Ver **§23**.
 
+> **Flujo de compras/importación — Fase 1 (T1204, 2026-12-20):** correcciones de asiento en la
+> cadena **OC → FRC → Recepción** (A) y **OC → Recepción → FRC** (B) y en el **Precio de Entrega**.
+> (1) La **FRC desde recepción** limpia **GRIR por el costo recibido** (prorrateado por la cantidad
+> facturada), no por el neto facturado; la diferencia va a **`PRICE_VARIANCE`** (débito si la factura
+> supera lo recibido, crédito si es menor) y la diferencia de tasa entre recepción y FRC a
+> **`EXCHANGE_GAIN`/`EXCHANGE_LOSS`**; GRIR queda en 0 en documento y base para lo facturado.
+> (2) La **recepción desde FRC a tasa distinta** debita INVENTORY a la tasa de la recepción, acredita
+> **ALLOCATION** a la **tasa histórica de la FRC** y reconoce la diferencia en
+> `EXCHANGE_GAIN`/`EXCHANGE_LOSS` (línea con `debit=0`/`credit=0` y solo importe local).
+> (3) Los asientos de **Recepción** y **Precio de Entrega** llevan el **proyecto en todas las
+> líneas** y las **dimensiones** en las cuentas de resultado (el inventario conserva el proyecto).
+> (4) El asiento del **PDE** se reparte en moneda del documento por **mayor residuo** con
+> `debitLocal`/`creditLocal` exactos: cuadra con TC ≠ 1 y ≥ 2 líneas. Ver **§5**, **§6.b** y **§7.b**.
+> **Mapeos nuevos** (defaults + migración aditiva `20261220010000_t1204_exchange_mappings_purchase`):
+> `EXCHANGE_GAIN` (`4.2.1.01.007`), `EXCHANGE_LOSS` (`6.2.1.01.009`) y `EXCHANGE_DIFFERENCE`
+> (`4.2.1.01.007`) para `PURCHASE_INVOICE` y `PURCHASE_RECEIPT`.
+
 ---
 
 > **¿Dónde se carga cada cuenta?** Esta guía dice **cómo** se arma el asiento. Para
@@ -644,6 +661,41 @@ Línea 2:
   Referencia: PURCHASE_INVOICE #FC-001
 ```
 
+**Recepción con proyecto y dimensiones (T1204, 2026-12-20).** El asiento de la recepción lleva el
+**proyecto de la cabecera** (`projectId`) en **todas** las líneas —el motor lo hereda a las que no lo
+traigan (`_inheritProjectToJournalLines`)— y el `projectCode`/`dimension1..5` de la **línea de la
+recepción**. Las dimensiones solo sobreviven en cuentas de resultado (el motor las sanea en
+inventario/GRIR/ALLOCATION); el proyecto queda en todas. **Antes** los callers omitían
+`projectCode`, `dimension1..5` y `projectId`: el asiento de la recepción salía **sin proyecto ni
+direcciones**. Ejemplo (E2E B1, 10 × 100 BOB, proyecto `IMP-F1-…`): Dr INVENTORY 1 000 / Cr GRIR
+1 000, **las 2 líneas con `projectId` + `projectCode`**.
+
+**Recepción desde FRC (flujo A) — ALLOCATION y diferencia de cambio (T1204).** Cuando la recepción
+nace de una FRC (`fromReserveInvoice = true`), la contrapartida del inventario no es GRIR sino
+**ALLOCATION `1.1.3.02.001`** (*Mercaderías en Tránsito*), que la FRC debitó al confirmarse:
+
+| Caso | Asiento |
+|---|---|
+| Misma tasa (BOB o USD igual) | **Dr INVENTORY 1.000 / Cr ALLOCATION 1.000** por el costo de la FRC (`totalCost`); proyecto en todas las líneas; dims de la línea de recepción solo en resultado (el inventario las sanea). `StockMovement.unitCost = cost` de la FRC. |
+| **FRC 6,96 → recepción 7,25** (500 USD) | **Dr INVENTORY 3.625** (500 × 7,25; `debitLocal`) **/ Cr ALLOCATION 3.480** (500 × 6,96; `creditLocal`, la tasa histórica que debitó la FRC) **/ Cr EXCHANGE_GAIN 145** (línea con `debit=0`, `credit=0`, `creditLocal=145`). Documento y base cuadran. |
+| **FRC 7,25 → recepción 6,96** (500 USD) | **Dr INVENTORY 3.480 / Cr ALLOCATION 3.625 / Dr EXCHANGE_LOSS 145** (solo `debitLocal`). |
+| **Dos líneas de 1,01 USD** (6,96 → 7,25) | Base **por línea**: INVENTORY 7,32 + 7,32 = **14,64** (no `round(2,02 × 7,25) = 14,65`); ALLOCATION 7,03 + 7,03 = 14,06; **ganancia 0,58**. La base de cada línea del documento es exacta; no se redondea el total. |
+| Misma tasa o sin `reserveExchangeRate` | Sin línea FX ni presets: el asiento es el de siempre (ALLOCATION a la tasa de la recepción). |
+
+> **E2E FX-A (1 000 USD, 10 × 100):** FRC a 6,96 (ALLOCATION `debitLocal` 6 960) → recepción a 7,25:
+> **Dr INVENTORY 1 000 USD / `debitLocal` 7 250 / Cr ALLOCATION 1 000 USD / `creditLocal` 6 960 / Cr
+> EXCHANGE_GAIN 290** (solo `creditLocal`); ALLOCATION netea **0** en documento y base; el asiento
+> cuadra en base 7 250; proyecto/código en las tres líneas; OC 10/10 con `openQty` 0.
+
+> **Antes (P0-05/FX):** con tasas distintas la recepción acreditaba ALLOCATION a **su** tasa y dejaba
+> un residual permanente en ALLOCATION (145 BOB en el ejemplo) sin línea de cambio. Ahora el tránsito
+> netea en **base** y la diferencia es resultado (`EXCHANGE_GAIN`/`EXCHANGE_LOSS`).
+>
+> **Cuenta de cambio:** `EXCHANGE_GAIN` = mapeo `PURCHASE_RECEIPT / EXCHANGE_GAIN` (default
+> `4.2.1.01.007`) y `EXCHANGE_LOSS` = `PURCHASE_RECEIPT / EXCHANGE_LOSS` (default `6.2.1.01.009`); si
+> el documento no tiene mapeo, cae a `EXCHANGE_DIFFERENCE` **por línea** con la cuenta del artículo
+> (`exchangeDiffAccountId`); si no hay ninguna, el 400 del documento se propaga.
+
 ---
 
 ### **6. PURCHASE INVOICE (Factura de Compra)**
@@ -779,6 +831,80 @@ Cr  CxP Proveedores M/N                     1,350.00   (bruto − descuento)
 
 ---
 
+### **6.b FLUJO DE IMPORTACIÓN — FRC desde recepción (B), diferencia de precio y de cambio (T1204)**
+
+**Momento:** al confirmar la **FRC que nace de una recepción** (`isReserve='Y'` y línea con
+`purchaseReceiptItemId`). La FRC es la factura final del circuito B: la recepción ya acreditó
+**GRIR** por el costo recibido y la FRC lo limpia por ese mismo costo, no por el neto facturado.
+
+**Regla (builder `purchases.journal-builder.ts`, `fromReceiptCost`):**
+
+1. **GRIR (o ALLOCATION si es avance):** se debita por el **costo recibido** prorrateado por la
+   cantidad facturada: `GRIR = round(PurchaseReceiptItem.totalCost × cantidad facturada ÷ cantidad
+   recibida)` (para líneas **inventariables**; las de servicio siguen a `PURCHASES` por el neto).
+2. **`PRICE_VARIANCE`:** `Δ = (neto/gross facturado) − GRIR`. Si `Δ > 0` (la factura supera lo
+   recibido: precio mayor o más cantidad) → **débito**; si `Δ < 0` (descuento de línea o precio
+   menor) → **crédito**. Se valúa a la **tasa de la recepción** (igual que GRIR). Cuenta: matriz del
+   ítem (`priceVarianceAccountId`); si no hay, mapeo `PURCHASE_INVOICE / PRICE_VARIANCE`
+   (`5.1.2.01.002` por defecto). En el fixture E2E el ítem apunta a `5.1.2.01.004`.
+3. **Diferencia de cambio:** `ΔFX = (gross + IVA no computable) × (tasa factura − tasa recepción)`,
+   acumulada por línea. `ΔFX > 0` → **pérdida** (`EXCHANGE_LOSS`, débito local); `ΔFX < 0` →
+   **ganancia** (`EXCHANGE_GAIN`, crédito local). La línea de cambio lleva `debit = 0`, `credit = 0`
+   y **solo** `debitLocal`/`creditLocal` preestablecidos (el motor los respeta). GRIR y PV se valúan
+   a la tasa de la recepción; IVA, CxP y descuento de cabecera a la tasa de la factura.
+4. **Descuento de cabecera (modo `header`, BO 87/13):** GRIR se debita por el **bruto recibido**; el
+   descuento de cabecera va a su cuenta (87/13) y **no** genera PV (`grossAmount = GRIR`). Si además
+   la tasa difiere, el plug de cambio usa el **bruto** (no el neto) para que la base cuadre.
+5. **Proyecto y dimensiones:** proyecto en **todas** las líneas (el motor lo hereda; incluye PV y
+   FX); `projectCode`/`dimension1..5` de la línea de la FRC en las cuentas de resultado (PV incluida).
+
+**Casos medidos (10 × 100 BOB, IVA 13 %, salvo indicación):**
+
+| Caso | Antes | Después (T1204) |
+|---|---|---|
+| Importes iguales | Dr GRIR 1 000 + Dr IVA 130 / Cr CxP 1 130; GRIR 0; PV 0 | **Igual**; GRIR 0, PV 0, INV 1 000; proyecto en todas las líneas |
+| **Descuento de línea 10 %** (neto 900, IVA 117) | Dr GRIR **900** + Dr IVA 117 / Cr CxP 1 017 ⇒ **GRIR Cr 100**, PV 0 | **Dr GRIR 1 000 + Dr IVA 117 / Cr CxP 1 017 / Cr PRICE_VARIANCE 100**; GRIR 0; PV −100 (crédito); INV 1 000; débitos = créditos = 1 117 |
+| **Descuento de cabecera 10 %** (BO 87/13) | GRIR por el neto; descuento 87/13 | **Dr GRIR por el bruto recibido (1 000)**; descuento de cabecera en su cuenta (87 + IVA 13); **sin PV**; base cuadra |
+| **Parcial 4 → 5 de 10, precio 120** (neto 600) | Sin PV; GRIR por el neto | **Dr GRIR 500** (1 000 × 5/10) **+ Dr PRICE_VARIANCE 100** + Dr IVA 78 / Cr CxP 678; **GRIR Cr 500** por las 5 unidades aún no facturadas; PV +100 (débito); INV 1 000 |
+| **Precio menor que lo recibido** (cabecera 10 %, bruto 900 < recibido 1 000) | — | PV **crédito** 100; descuento 90; el descuento no se infla con el PV; la base cuadra |
+| **Tasa recepción 6,96 → FRC 7,10** (1 000 USD, IVA 130) | GRIR a tasa FRC; **GRIR residual 140 BOB en base**; sin FX | Dr GRIR **1 000 USD / `debitLocal` 6 960**; Dr IVA **`debitLocal` 923**; Cr CxP M/E **1 130 USD / `creditLocal` 8 023**; **Dr EXCHANGE_LOSS 140** (`debitLocal`); GRIR 0 en documento y base; PV 0; INV base 6 960; **base D = C = 8 023**; documento D = C = 1 130 |
+| **Tasa a la inversa 7,25 → 6,96** (500 USD) | — | **Cr EXCHANGE_GAIN 145** (`creditLocal`); la base cuadra |
+| **Tasa distinta + cabecera 10 %** (6,96 → 7,25) | — | El plug de cambio usa el **bruto** (290); base exacta **8 098,25**; PV no se infla |
+| **Cuenta de cambio sin configurar en el documento** | 400 `No se pudo recuperar la cuenta de EXCHANGE…` | Cae a `EXCHANGE_DIFFERENCE` **por línea** con la cuenta del artículo (`exchangeDiffAccountId`); si ninguna línea la tiene, propaga el 400 |
+| **FRC sin recepción** (avance) | Dr ALLOCATION + IVA / CxP | **Igual**; no genera PV ni FX |
+
+> **Antes (sonda E, `probe1.log`):** el mismo caso de descuento 10 % dejaba **GRIR Cr 100** y
+> `PRICE_VARIANCE` en 0; con tasas distintas quedaban **145 BOB residuales en GRIR** (o en
+> ALLOCATION en el flujo A). La causa era que `fromReceipt` exigía `!isReserveDoc`; ahora
+> `fromReceiptCost = fromReceipt && (!isReserveDoc || isInventoried)` cubre también la FRC.
+>
+> **Asiento de la FRC en USD:** la CxP de una compra en moneda extranjera va a la variante **M/E**
+> (`2.1.1.01.002`), no a la M/N (`2.1.1.01.001`). El E2E FX lo afirma.
+
+#### Cuentas de diferencia de cambio de compras
+
+Defaults nuevos (`account-mappings.util.ts`) y migración aditiva
+`20261220010000_t1204_exchange_mappings_purchase` (idempotente; respeta los Ajustes heredados
+`exchangeRateGainAccountId`/`exchangeRateLossAccountId` y solo crea los defaults si el plan del
+tenant tiene las cuentas):
+
+| Documento | `entryType` | Cuenta por defecto | Uso |
+|---|---|---|---|
+| `PURCHASE_INVOICE` | `EXCHANGE_GAIN` | `4.2.1.01.007` | FRC/FC desde recepción: tasa factura < tasa recepción ⇒ ganancia (crédito local) |
+| `PURCHASE_INVOICE` | `EXCHANGE_LOSS` | `6.2.1.01.009` | Tasa factura > tasa recepción ⇒ pérdida (débito local) |
+| `PURCHASE_INVOICE` | `EXCHANGE_DIFFERENCE` | `4.2.1.01.007` | Respaldo histórico de ganancia |
+| `PURCHASE_RECEIPT` | `EXCHANGE_GAIN` | `4.2.1.01.007` | Recepción desde FRC: tasa recepción > tasa histórica ⇒ ganancia |
+| `PURCHASE_RECEIPT` | `EXCHANGE_LOSS` | `6.2.1.01.009` | Tasa recepción < tasa histórica ⇒ pérdida |
+| `PURCHASE_RECEIPT` | `EXCHANGE_DIFFERENCE` | `4.2.1.01.007` | Respaldo histórico de ganancia |
+
+**Orden de resolución:** (1) `resolveExchangeDifferenceAccount` (mapeo del signo → claves legacy de
+Ajustes → mapeo histórico `EXCHANGE_DIFFERENCE`); (2) si el documento no tiene ninguna cuenta, la
+cuenta de cambio del **artículo** (`EXCHANGE_DIFFERENCE` por línea, primero las líneas que nacen de
+recepción en una factura); (3) si no hay, se propaga el 400 del documento (un error de una cuenta
+que sí existe —inactiva, agrupadora, de otra naturaleza— no se tapa).
+
+---
+
 ### **7. PURCHASE CREDIT NOTE (Nota de Crédito de Compra)**
 
 **Momento:** Al confirmar la nota de crédito
@@ -908,6 +1034,77 @@ cuentas es idéntico.
 > al crear el abono, `−amount` al aplicarlo. **Stock:** la devolución de mercadería sale al
 > **costo de la compra original** (la NC pasa `incomingUnitCost` al `upsertStock` con delta
 > negativo) para que el avgCost cuadre con el asiento (Cr INVENTORY por `lineCost`).
+
+### **7.b PRECIO DE ENTREGA (LANDED COST / PDE) — Fase 1 de importación (T1204)**
+
+**Momento:** al **aplicar** el Precio de Entrega (`POST /landed-costs/:id/apply`). El borrador no
+contabiliza. Nace de una **recepción** (también si la recepción nació de una FRC: flujo A) y su
+encabezado se agrupa por **Proyecto** (el «código de importación»).
+
+```
+Dr  INVENTORY  (parte de la mercadería aún en stock; por línea de costo)
+Dr  COGS       (parte ya vendida; por línea de costo)
+    Cr  cuenta de gasto (por cada línea de gasto: flete, seguro, aduana, servicio…)
+```
+
+El importe que se capitaliza es el **`amountBase`** de cada gasto (en moneda base); el crédito se
+valora con `toDocument(amountBase)` a la tasa del PDE. La partición inventario/COGS sale de la
+existencia al aplicar.
+
+**Proyecto y dimensiones en el asiento (T1204):**
+
+| Línea del asiento | Proyecto | `dimension1..5` | Origen |
+|---|---|---|---|
+| Crédito a la **cuenta de gasto** | `projectCode`/`projectId` del PDE (o del gasto) | Las del **gasto trazado** a la línea de factura (`PurchaseInvoiceItem`), o las capturadas en el gasto; si el payload no las trae, se heredan del ítem trazado | `persistExpenses` + `landed-costs.service.ts` apply |
+| Débito a **COGS** | Proyecto del PDE / de la línea de recepción | Las de la **línea de recepción** (`PurchaseReceiptItem`, primera del grupo) | `apply` → `journalCostLines` |
+| Débito a **INVENTORY** | Proyecto del PDE | **Ninguna**: el motor sanea las dims en cuentas de activo | `landed-cost.journal-builder` |
+
+**Proyecto en TODAS las líneas:** `createLandedCostJournalEntry` acepta `projectId` y el motor lo
+hereda a las líneas que no lo tengan con su código (`_inheritProjectToJournalLines`); además el PDE
+resuelve su `projectCode` del maestro (`Project.code`). **Antes** la cabecera tenía `projectId` pero
+`projectCode = null` (la UI solo manda `projectId`), y el asiento salía **sin proyecto ni
+dimensiones**: el crédito a Fletes de una FCP con `dimension1 = CC-AUD` quedaba con `dim1=null` en el
+PDE y el centro de costo no neteaba. **Ahora** (E2E PDE, gasto FCP 200 con `CC-AUD`, línea de
+recepción con `CC-REC`, 5 de 10 en stock): **Dr COGS 100 con `CC-REC` + Dr INVENTORY 100 (sin dims,
+con proyecto) / Cr Fletes 200 con `CC-AUD`**; proyecto y código en las tres líneas.
+
+**Redondeo con TC ≠ 1 y ≥ 2 líneas (P0-4):** el total en moneda del documento de los créditos es
+`Σ toDocument(amountBase)` (un redondeo por gasto). Los débitos (inventario y COGS) se reparten ese
+total **por mayor residuo** (método de Hamilton): cada fila recibe la parte entera de su cuota
+proporcional y los céntimos sobrantes van a las mayores fracciones (empate: orden de emisión). Cada
+débito lleva su **base exacta** (`debitLocal` = importe de reparto) y cada crédito la suya
+(`creditLocal = amountBase`), de modo que cuadran **documento y base**.
+
+| Caso | Antes (por línea, con `_assertBalanced` a 0,001) | Después (T1204) |
+|---|---|---|
+| 100 BOB @ **6,96** en 2 líneas 50/50 | Débitos 7,18 + 7,18 = **14,36** vs crédito 14,37 → **500 «Asiento desbalanceado»**, rollback | Débitos **7,19 + 7,18 = 14,37**; base exacta 50 + 50 = **100** |
+| 100 BOB @ **6,90** en 2 líneas 50/50 | 7,25 + 7,25 = 14,50 vs 14,49 | **7,25 + 7,24 = 14,49**; base 100 |
+| 100 BOB @ 6,96 en 3 líneas (54,37 / 24,58 / 21,05) | Deriva de céntimos en base | **7,81 + 3,53 + 3,03 = 14,37**; base exacta por línea |
+| 100 BOB @ 6,90 en 3 líneas (50,61 / 39,36 / 10,03) | 14,48 vs 14,49 | **7,34 + 5,70 + 1,45 = 14,49** |
+| Inventario + COGS, TC 6,96 | — | El reparto cruza **todas** las filas de débito; cada base es la suya |
+| Documento en BOB (TC 1) | Igual que antes | Mismos importes; base exacta |
+
+**`PurchaseReceipt.totalCost`:** al aplicar, la cabecera de la recepción se sincroniza con
+`Σ PurchaseReceiptItem.totalCost` (`syncReceiptTotalCost`); al anular vuelve a la suma de sus líneas.
+**Antes** quedaba obsoleta (1 000 con líneas sumando 1 200). Ejemplo E2E: recepción de 10 × 100 con
+gasto 200 → `cost` 120/u, `totalCost` 1 200 (líneas y cabecera); al anular → 1 000.
+
+**Anti-duplicado de gastos (M-1):** una misma línea de factura (`purchaseInvoiceItemId`) no puede
+capitalizarse en dos PDE activos (no `CANCELLED`). Se valida en `create`, `update` y `apply`
+(también si la línea se repite en el payload); rechaza factura anulada y de otro proyecto. **Antes**
+la segunda aplicación duplicaba costos: 100 → 120 → 140, `totalCost` 1 000 → 1 400, Fletes 400, avg
+12,727. **Ahora:** 400 nombrando factura/línea y PDE que la aplicó; el gasto ya aplicado se marca
+`alreadyApplied` en `GET /landed-costs/project-expenses`.
+
+**Anulación:** `cancel` (motivo obligatorio) reversa el asiento (`CANCELLED` + espejo `REVERSAL`),
+devuelve el costo de los ítems/`avgCost` y resincroniza `PurchaseReceipt.totalCost`.
+
+**Límites vigentes del PDE (Fase 2):** anular con stock vendido (reversa sobre la existencia actual);
+TC de la recepción vs TC del PDE; kardex con 2 líneas del mismo artículo (`unitCostAfter`);
+`entersPurchaseBooks=false` (IVA capitalizado en GL pero no en kardex); guardas de estado entre PDE y
+recepción/FRC/NC; facturas `DRAFT` como candidatas; informe «Importación por proyecto» (F4) y origen
+Factura de Compra / dims por línea (F3). Ver
+[`plan-compras-importacion-fase1.md`](../plans/plan-compras-importacion-fase1.md) §8.
 
 ## 📦 Documentos de Stock
 
@@ -2952,6 +3149,15 @@ crear). Al **entregar**:
    (`ADVANCE_REFUND`: Dr Anticipo de clientes / Cr Caja o Banco). El movimiento
    de caja solo enlaza ese asiento (`journalEntryId`). Si la contabilidad está
    inactiva, el movimiento afecta el arqueo con `journalEntryId = null`.
+
+7. DIFERENCIA DE CAMBIO DE COMPRAS (T1204):
+   `PURCHASE_INVOICE`/`PURCHASE_RECEIPT` → `EXCHANGE_GAIN`/`EXCHANGE_LOSS`
+   (mapping del signo; defaults 4.2.1.01.007 / 6.2.1.01.009; la migración
+   T1204 los crea) → claves legacy de Ajustes (`exchangeRateGainAccountId` /
+   `exchangeRateLossAccountId`) → `EXCHANGE_DIFFERENCE` del documento → cuenta
+   de cambio del ARTÍCULO (`exchangeDiffAccountId`, por línea) → 400 del
+   documento. Un error de una cuenta que sí existe no se tapa con la del
+   artículo. La línea de FX lleva importe documental 0 y solo base local.
 ```
 
 ### **Dimensiones y proyecto en el asiento automático (2026-12-19):**
@@ -2969,6 +3175,17 @@ crear). Al **entregar**:
    ven en el asiento en compras de servicio/gasto (cuentas de resultado).
 5. El reparto por norma (DistributionRule) es otra pieza: expande la línea en N centros
    y solo aplica a patas de resultados.
+6. RECEPCIÓN (T1204, 2026-12-20): el asiento lleva el projectId de la cabecera en TODAS las
+   líneas (el motor lo hereda y resuelve el código) y projectCode/dimension1..5 de la LÍNEA
+   de recepción; las dims se sanean en inventario/GRIR/ALLOCATION y sobreviven en resultado.
+   Antes el asiento de la recepción salía sin proyecto ni dims.
+7. PRECIO DE ENTREGA (T1204): projectId de cabecera heredado a TODAS las líneas + projectCode
+   resuelto del maestro (Project.code); el crédito al gasto lleva las dims del gasto trazado
+   (PurchaseInvoiceItem), el Dr a COGS las de la línea de recepción (PurchaseReceiptItem) y el
+   Dr a INVENTORY conserva el proyecto sin dims. Antes el PDE perdía proyecto y dims.
+8. La automatización de reglas sigue siendo solo de POS_SALE, SALE_INVOICE y PURCHASE_INVOICE:
+   recepción y PDE NO se autodimensionan por reglas; heredan/copian lo que ya traen la OC/FRC/
+   recepción o el gasto trazado (y lo capturado en el PDE). Ver guia-dimensiones-automaticas §9.6.
 ```
 
 ### **Reglas de Referencia:**
@@ -2989,9 +3206,12 @@ Cada línea de asiento DEBE incluir:
 | **Sales Credit Note** | ✅ Sí | Ingreso reversa ↔ CxC | Ingreso crédito, IVA, CxC |
 | **Delivery Order** | ✅ Sí* | COGS ↔ Inventario | COGS, Inventario |
 | **Sales Return** | ✅ Sí | Ingreso/Inv reversa ↔ CxC | Ingreso retorno, IVA, Inventario, COGS, CxC |
-| **Purchase Receipt** | ✅ Sí | Inventario ↔ GRIR | Inventario, GRIR |
-| **Purchase Invoice** | ✅ Sí | GRIR/Gastos ↔ CxP + IVA | GRIR/Gastos, IVA, CxP |
+| **Purchase Receipt** | ✅ Sí | Inventario ↔ GRIR (o **ALLOCATION** si nace de FRC; + FX si la tasa cambia) | Inventario, GRIR / Mercaderías en Tránsito, `EXCHANGE_GAIN`/`EXCHANGE_LOSS` (T1204) |
+| **Purchase Invoice** | ✅ Sí | GRIR/Gastos ↔ CxP + IVA; desde recepción: **GRIR por costo recibido + `PRICE_VARIANCE` + FX** (T1204) | GRIR/Gastos, IVA, CxP, `PRICE_VARIANCE`, `EXCHANGE_GAIN`/`EXCHANGE_LOSS` |
 | **Purchase Credit Note** | ✅ Sí | CxP ↔ Inventario reversa + IVA | CxP, Inventario, IVA |
+| **Purchase Receipt desde FRC** (flujo A, T1204) | ✅ Sí | Inventario ↔ ALLOCATION (a tasa histórica de la FRC; diferencia → FX) | Inventario, Mercaderías en Tránsito, `EXCHANGE_GAIN`/`EXCHANGE_LOSS` |
+| **Purchase Invoice = FRC desde recepción** (flujo B, T1204) | ✅ Sí | GRIR (costo recibido) + IVA + `PRICE_VARIANCE` + FX / CxP | GRIR, IVA, CxP M/N o M/E, `PRICE_VARIANCE`, `EXCHANGE_GAIN`/`EXCHANGE_LOSS` |
+| **Precio de Entrega (LANDED_COST / PDE)** | ✅ Sí (al aplicar); ❌ en borrador | Dr Inventario + Dr COGS / Cr cuenta de gasto (reparto por mayor residuo; proyecto y dims) | Inventario, COGS, cuenta de gasto del proyecto, proyecto/dimensiones |
 | **Stock Transfer** | ✅ Sí | Inv. destino ↔ Inv. origen | Inventario (x2) |
 | **Stock Adjustment** | ✅ Sí | Inventario ↔ Compensación | Inventario, Compensación |
 | **Incoming Payment** | ✅ Sí | Banco ↔ CxC | Banco, CxC |

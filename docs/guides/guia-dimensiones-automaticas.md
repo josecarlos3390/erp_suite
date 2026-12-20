@@ -46,7 +46,9 @@ en el alta/confirmación de un documento, sin depender de que el cajero o el usu
   (Configuración → Relleno automático), que convive con este motor (§10).
 - En documentos fuera de v1: pedidos, cotizaciones, entregas, recepciones, devoluciones, NC de
   compra, stock, producción, pagos, activos, landed costs, guías, ensamblaje, facturas de reserva
-  y consolidada de ventas menores. Ver §13.
+  y consolidada de ventas menores. Ver §13. **Matiz T1204 (2026-12-20):** la **recepción** y el
+  **Precio de Entrega** no se autodimensionan por reglas, pero **sí heredan** el proyecto/dims que
+  ya traen la OC/FRC/recepción y el gasto trazado, y los llevan al asiento (§9.6).
 
 ---
 
@@ -582,6 +584,10 @@ valor quedaría `CC-VENTAS` (la regla no lo pisa), aunque la regla de prioridad 
   **artículo inventariable** la línea va a **INVENTARIO** (activo) y las dimensiones se sanitizan:
   al asiento solo viaja el **proyecto**; la dimensión sí queda en la línea de la factura. Antes de
   v1 la compra no llevaba ni dims ni proyecto al mayor.
+- **Editar precio/costo en el borrador (T1204):** la FCP/FRC en `DRAFT` admite editar precio,
+  cantidad, descuento e indicador; el `PATCH` recalcula `cost`/`totalCost` y el `totalCost` de
+  cabecera. En una FRC desde recepción el costo unitario se conserva (el de la recepción) y la
+  diferencia va a `PRICE_VARIANCE`. Las reglas de automatización siguen sin reevaluarse en `update`.
 
 ### 9.4 Nota de crédito de venta (herencia factura → NC)
 
@@ -602,6 +608,35 @@ valor quedaría `CC-VENTAS` (la regla no lo pisa), aunque la regla de prioridad 
 - `purchase-invoices.update` actualiza `projectId` de cabecera si viene en el DTO.
 - Las reglas **no** se reevalúan en un `update`: si cambia el proveedor o el grupo de una línea ya
   guardada, el valor no se recalcula solo. Para cambiar una dimensión, edítela a mano.
+
+### 9.6 Recepción y Precio de Entrega — herencia (T1204, 2026-12-20; no son reglas)
+
+Estos dos documentos **no** están en el catálogo v1 (`POS_SALE`, `SALE_INVOICE`, `PURCHASE_INVOICE`):
+no se autodimensionan por reglas. Lo que cambió con la Fase 1 de importación es que **el proyecto y
+las dimensiones que ya traen viajan al asiento**:
+
+- **Recepción** (`PURCHASE_RECEIPT`): el asiento lleva el **proyecto de cabecera** en **todas** las
+  líneas (el motor lo hereda y resuelve el código con `Project.code`) y el `projectCode` /
+  `dimension1..5` de la **línea de recepción**. Las dimensiones se sanean en inventario, GRIR y
+  ALLOCATION (activo/pasivo): solo sobreviven en cuentas de resultado. **Antes** el asiento de la
+  recepción salía sin proyecto ni dimensiones. La recepción manual desde FRC hereda el `projectId`
+  de la FRC si el payload no lo trae; la origen OC ya lo traía en la cabecera.
+- **Precio de Entrega** (`LANDED_COST`): lleva el **proyecto en todas las líneas** (hereda el
+  `projectId` de cabecera y resuelve su `projectCode` del maestro `Project.code`; un proyecto ajeno
+  responde 400). El **crédito a la cuenta de gasto** usa el `projectCode` y las `dimension1..5` del
+  **gasto trazado** a una línea de factura (`PurchaseInvoiceItem`), heredadas al guardar el gasto si
+  el payload no las trae (las capturadas mandan); el **Dr a COGS** lleva las dimensiones de la
+  **línea de recepción** (`PurchaseReceiptItem`, la primera del grupo); el **Dr a INVENTORY**
+  conserva el proyecto y **no** lleva dimensiones (se sanean en activo).
+- **Cómo se capturan:** en la OC/FRC/recepción/factura de gasto a mano o por **Automatización** de
+  `PURCHASE_INVOICE` (para la factura de gasto) y `SALE_INVOICE`/`POS_SALE` (no aplica); en el gasto
+  del PDE, por herencia de la línea trazada o capturadas en la línea del gasto. Si desea que la
+  factura de gasto traiga la dimensión, use una regla de `PURCHASE_INVOICE` (v1) o captúrela en la
+  línea; el PDE la hereda.
+- **Antes (medido):** la FCP de flete con `dimension1=CC-AUD` debitaba 200 a Fletes con CC-AUD, y el
+  PDE acreditaba esos 200 con `dim1=null` y `project=null`: el centro de costo no neteaba. El
+  ejemplo del E2E (T1204) fija ahora: crédito al gasto con `CC-AUD`, Dr COGS con `CC-REC`, Dr
+  inventario sin dims y con proyecto; proyecto y código en las tres líneas.
 
 ---
 
@@ -699,7 +734,9 @@ La lista completa está en el [plan §4](../plans/plan-dimensiones-automaticas.m
 - **Documentos**: solo `POS_SALE`, `SALE_INVOICE` y `PURCHASE_INVOICE`. Pedidos, cotizaciones,
   entregas, recepciones, devoluciones, NC de compra, stock, producción, pagos, activos fijos,
   landed costs, guías, ensamblaje, facturas de reserva y consolidada de ventas menores quedan para
-  **v1.1**.
+  **v1.1**. **Matiz T1204 (2026-12-20):** la **recepción** y el **Precio de Entrega** no tienen
+  reglas propias, pero **sí heredan** proyecto/dims de la OC/FRC/recepción y del gasto trazado y los
+  llevan al asiento (§9.6); las reglas de automatización no los llenan por sí solas.
 - **Sin reparto automático** (no asigna una `DistributionRule`) ni **derivación entre ejes**
   (proyecto → dimensión, o dimensión → dimensión): cada objetivo se resuelve con sus reglas.
 - **Sin backfill histórico**: una regla nueva no rellena documentos ya emitidos.

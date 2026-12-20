@@ -1,11 +1,17 @@
 # Plan — G1 «Precio de Entrega» (Landed Cost / costeo de importación)
 
-> **Estado:** **F1 (backend) IMPLEMENTADA Y VERIFICADA (2026-09-17)** — F2 (frontend) en curso.
+> **Estado:** **F1 (backend) y F2 (frontend) IMPLEMENTADAS Y VERIFICADAS (2026-09-17)**.
+> **Fase 1 de importación (T1204) aplicada el 2026-12-20**: corrige los bloqueantes del PDE en la
+> cadena OC → FRC → Recepción / OC → Recepción → FRC (gastos USD sin doble conversión; asiento
+> balanceado con TC ≠ 1 y ≥ 2 líneas; proyecto/dimensiones; anti-duplicado real; filtro de líneas
+> inventariables; `PurchaseReceipt.totalCost`). Ver **§13**. **F3 (P1) y F4 (P2) siguen pendientes**
+> (§7 y §13.3).
 > **Origen:** `docs/plans/plan-gaps-deuda-2026-09.md` §G1 (prioridad ALTA) y petición del usuario:
 > el documento se relaciona con la **Recepción de Mercadería** («Copiar a → Precio de Entrega»),
 > **consolida los gastos adicionales de importación** (normalmente facturas de compra de gastos) y
 > los **aplica al costo del producto**, agrupados por **Proyecto** (código de importación).
 > **Referencia funcional:** SAP Business One (Landed Costs + Expense Codes), adaptado a este ERP.
+> **Plan de la Fase 1 de importación:** [`plan-compras-importacion-fase1.md`](plan-compras-importacion-fase1.md).
 
 ---
 
@@ -53,15 +59,15 @@ exige el costeo de importación.
 |---|---|---|
 | Origen del documento | **Recepción** (`PURCHASE_RECEIPT`) | El usuario lo pidió así y es lo correcto: el inventario ya existe a un costo conocido. (P1: permitir también Factura de Compra como origen, como SAP B1.) |
 | Agrupación | **Proyecto** (`projectId`) en cabecera y en la búsqueda de gastos | Es el «código de importación» del usuario; el ERP ya tiene `Project` y las recepciones/facturas ya lo llevan. |
-| Gastos | **Líneas propias** del documento, con **traza opcional** a `PurchaseInvoiceItem` | Permite consolidar varias facturas **y** gastos manuales; la traza evita aplicar dos veces la misma línea de factura (`@@unique(tenantId, purchaseInvoiceItemId)`), igual que la idempotencia de la integración SAP. |
+| Gastos | **Líneas propias** del documento, con **traza opcional** a `PurchaseInvoiceItem` | Permite consolidar varias facturas **y** gastos manuales; la traza evita aplicar dos veces la misma línea de factura. El esquema tiene un **índice** no único (`@@index([tenantId, purchaseInvoiceItemId])`); la unicidad la garantiza la validación de backend de **T1204** (`assertExpenseTraceUnique` en `create`/`update`/`apply`, también dentro del payload y excluyendo PDE anulados), igual que la idempotencia de la integración SAP. |
 | Criterios de reparto | Los **5 de SAP B1**, por **línea de gasto** (no por línea de costo) | Es como funciona B1 (cada gasto se reparte con su criterio sobre todas las líneas). `PESO`/`VOLUMEN` usan `Item.purchaseWeight`/`purchaseVolume` (con `weight`/`volume` como respaldo), que ya existen en el maestro. |
 | Reparto exacto | El residuo del redondeo va a la línea de **mayor base** y la suma de asignaciones **igualará al céntimo** el importe del gasto | Regla del dinero del proyecto (§8.4 `BACKEND_GUIDE`): nada de céntimos perdidos; se prueba con números. |
-| Tipo de cambio | Se usa el **importe en moneda base de la línea de factura** (el que se contabilizó) para los gastos con traza; el **TC del documento** para las líneas manuales | Capitalizar exactamente lo que se contabilizó como gasto; evita diferencias artificiales. |
-| Contabilización | `Dr INVENTORY (por línea de costo) / Cr cuenta de gasto (por línea de gasto)` | Mueve el gasto ya registrado al inventario. `INVENTORY` se determina con la **misma jerarquía** que la recepción (`AccountDeterminationService`). |
+| Tipo de cambio | Se usa el **importe en moneda base de la línea de factura** (el que se contabilizó) para los gastos con traza; el **TC del documento** para las líneas manuales. Cada gasto se muestra/edita en **su moneda** y viaja con `amount` + `currency` + `amountBase` (solo si viene de factura) | Capitalizar exactamente lo que se contabilizó como gasto; evita diferencias artificiales y la **doble conversión** en USD (T1204: 300 Bs ya no se convierten a 2 088). El pie y el resumen se expresan en **moneda base** (lo que se reparte/capitaliza). |
+| Contabilización | `Dr INVENTORY` + `Dr COGS` (parte ya vendida) `/ Cr cuenta de gasto`; el reparto en moneda del documento se hace por **mayor residuo** contra el total de créditos y cada fila lleva su base exacta (`debitLocal`/`creditLocal`) | Mueve el gasto ya registrado al inventario/COGS. Con **TC ≠ 1 y ≥ 2 líneas** el asiento cuadra siempre en documento y base (T1204; antes fallaba con «Asiento desbalanceado»). `INVENTORY` se determina con la **misma jerarquía** que la recepción (`AccountDeterminationService`). |
 | Mercadería ya vendida | El importe asignado se parte entre **INVENTORY** (lo que queda en stock) y **COGS** (lo ya consumido) según la existencia al aplicar | Es el tratamiento correcto: el flete de las unidades vendidas es costo de ventas. Alternativa más simple: **bloquear** la aplicación si no está todo en stock (§11.2). |
 | Estado | `DRAFT` → `APPLIED` → `CANCELLED` | El reparto se revisa antes de capitalizar; aplicar es irreversible salvo anulación. |
 | Código | `PDE-000001` (`DocumentSeries` con `docType = LANDED_COST`) | Coherente con el resto de documentos; el usuario puede renombrar la serie. |
-| Costo actualizado | `Stock.avgCost` (promedio ponderado sobre la existencia actual) + `PurchaseReceiptItem.unitCost/cost/totalCost` + `StockMovement` del movimiento origen | El documento de recepción pasa a mostrar su **costo final** (como B1) y el kardex queda consistente. |
+| Costo actualizado | `Stock.avgCost` (promedio ponderado sobre la existencia actual) + `PurchaseReceiptItem.unitCost/cost/totalCost` + `StockMovement` del movimiento origen + **`PurchaseReceipt.totalCost` = Σ líneas** (T1204, tras apply y cancel) | El documento de recepción pasa a mostrar su **costo final** (como B1) y el kardex/cabecera quedan consistentes. |
 
 ## 4. Modelo de datos (Prisma)
 
@@ -183,6 +189,11 @@ criterio + el redondeo exacto y el cálculo del nuevo `avgCost`; la persistencia
 - **Dimensiones contables** en las líneas de gasto: P0 copia el proyecto; las 5 dimensiones por
   línea son F3.
 
+> **Actualización T1204 (2026-12-20):** el proyecto ya llega al asiento (todas las líneas), el gasto
+> trazado hereda `projectCode`/`dimension1..5` de su línea de factura, el Dr a COGS lleva las
+> dimensiones de la línea de recepción y el crédito al gasto las del gasto trazado. Las
+> dimensiones **por línea de gasto** (matriz propia del PDE) siguen declaradas como F3.
+
 ## 10. Estado del arte en el ERP (lo que ya existe y se reutiliza)
 
 `Project` y `projectId` en recepciones/facturas/asientos · `Item.purchaseWeight`/`purchaseVolume` ·
@@ -241,3 +252,58 @@ criterio + el redondeo exacto y el cálculo del nuevo `avgCost`; la persistencia
 **Declarado (no tocado)**: el listado pinta la moneda con `Intl` y el boliviano no trae decimales por defecto en CLDR, así que el mismo importe se ve `261` en el listado y `261,00` en el formulario — es del formateador compartido de `luna-data-table` (afecta a todos los listados) y no de G1.
 
 **F3 (P1) y F4 (P2)**: pendientes, sin empezar (origen Factura de Compra, costeo por lote/serie, dimensiones por línea de gasto, informe «Importación por proyecto»).
+
+---
+
+## 13. Estado tras la Fase 1 de importación (T1204, 2026-12-20)
+
+La auditoría del flujo de compras/importación (`%TEMP%\purchase-audit\INFORME-VALIDACION-COMPRAS-IMPORTACION.md`,
+`landed-cost.md`) midió defectos del PDE que impedían usarlo en importaciones reales. La **Fase 1**
+(plan [`plan-compras-importacion-fase1.md`](plan-compras-importacion-fase1.md)) los corrigió; **F3 y
+F4 siguen pendientes**.
+
+### 13.1 Lo que quedó corregido
+
+| Tema | Antes (medido) | Después (T1204) | Evidencia |
+|---|---|---|---|
+| **Recepción nacida de FRC → PDE** | «Copiar a» desaparecía (`canCopyTo = … && !esRecepcionDeFrc`): sin entrada de UI al PDE | Menú visible; **Precio de Entrega** habilitado en recepción `CLOSED` nacida de FRC; FRC y FCP deshabilitadas con motivo | `purchase-receipts-form.component.ts:519-608`; E2E PDE; Karma |
+| **Gastos USD** | «Cargar gastos» mandaba `amount = amountBase` con moneda del documento y sin `amountBase` → 300 Bs → **2 088 Bs** | Cada gasto en **su moneda** (`amount` + `currency`) con su `amountBase` real; totales en **moneda base**; 300 Bs → **300 Bs**; gasto manual USD 100 → 696 Bs (una conversión); TC de factura manda su `amountBase`; resumen con `baseCurrencySymbol` (`BOB → Bs`, otras monedas su código; `landed-costs-form.component.ts:463-465`) | `landed-costs-form.component.ts:454-508, 667-730, 866-892, 1015-1058`; Karma 7 casos USD; Playwright `landed-cost-ui` 2/2 |
+| **Asiento TC ≠ 1 y ≥ 2 líneas** | 100 Bs @ 6,96 en 2 líneas: 7,18 + 7,18 = 14,36 vs 14,37 → **500 «Asiento desbalanceado»**, rollback | Reparto por **mayor residuo** (Hamilton) contra el total de créditos; **7,19 + 7,18 = 14,37**; base exacta 50 + 50 = 100; a 6,90: 7,25 + 7,24 = 14,49; débitos y créditos con `debitLocal`/`creditLocal` | `landed-cost.journal-builder.ts:88-265`; 7 unitarios nuevos |
+| **Proyecto** | Cabecera `projectId` con `projectCode=null` (la UI solo manda `projectId`); asiento sin proyecto | `projectCode` resuelto de `Project.code` (validado del tenant); `projectId`/`projectCode` en **todas** las líneas del asiento; proyecto ajeno → 400 | `landed-costs.service.ts:476-495, 623-650, 961-979, 1289, 1916-1932`; `accounting-engine.service.ts:460-476, 598-606`; E2E PDE |
+| **Dimensiones** | Gasto trazado con `CC-AUD` debitado en la FCP; PDE acreditaba con `dim1=null`; sin dims del COGS | Gasto trazado hereda `projectCode` + `dimension1..5` de `PurchaseInvoiceItem`; crédito al gasto con `CC-AUD`; **Dr COGS** con las dims de la línea de recepción (`CC-REC`); Dr inventario con proyecto y **sin** dims (saneado) | `landed-costs.service.ts:1750-1845, 1236-1318`; E2E PDE |
+| **Doble capitalización** | 2.º PDE con la misma línea: 201; `cost` 120 → 140, `totalCost` 1 200 → 1 400, Fletes 400, avg 12,727 | **400** en `create`, `update` y `apply` (y dentro del payload) nombrando factura/línea y PDE que la aplicó; ignora PDE `CANCELLED` y el propio documento; rechaza factura anulada y de otro proyecto | `landed-costs.service.ts:1958-2126`; E2E PDE pasos 10–13 |
+| **Filtro de gastos** | `project-expenses` devolvía la FRC de mercadería (ART-001 inventariable) y el front la preseleccionaba | Solo líneas de **gasto**: excluye `item.canBeInventoried === true` y facturas sin líneas de gasto; conserva FCP y FRC de servicios; `alreadyApplied` con el PDE activo | `landed-costs.service.ts:321-333`; E2E PDE pasos 3 y 9 |
+| **`PurchaseReceipt.totalCost`** | 1 000 con líneas sumando 1 200 tras aplicar | Sincronizado = Σ `PurchaseReceiptItem.totalCost` tras **apply** (1 200) y **cancel** (1 000) | `syncReceiptTotalCost`; E2E PDE pasos 7 y 14 |
+
+### 13.2 Lo que sigue vigente como límite (Fase 2)
+
+- **Anulación del PDE con stock vendido** (D8): reversa por el importe aplicado y devolución sobre la
+  existencia actual; no restaura la partición histórica inventario/COGS.
+- **TC de la recepción vs TC del PDE** (D7): `apply` convierte el costo de la recepción con el TC del
+  PDE; si difiere, kardex/`avgCost` quedan con otro TC y al anular no restauran igual.
+- **Kardex con 2 líneas del mismo artículo** (D10): `unitCostAfter` de la última línea.
+- **`entersPurchaseBooks=false`** (N07/H8): IVA capitalizado en GL pero no en kardex/`cost`.
+- **Guardas de estado** entre PDE y recepción/FRC/NC (D11).
+- **Facturas `DRAFT` como candidatas** en `project-expenses` (D9): el anti-duplicado sí rechaza
+  anuladas y de otro proyecto.
+- **Informe de importación por proyecto (F4):** el `totalCost` de la recepción ya se sincroniza y
+  los gastos del proyecto se listan sin inventariables, pero el desglose gastos vs capitalizado vs
+  COGS vs existencia valorizada sigue sin informe propio.
+
+### 13.3 F3 y F4 (sin empezar)
+
+- **F3 (P1):** origen **Factura de Compra** en el PDE, costeo por **lote/serie**, dimensiones por
+  **línea de gasto** (matriz propia), import/export del maestro de tipos. Las dimensiones que hoy
+  llegan al PDE son las heredadas de la línea de gasto trazada y de la recepción (T1204).
+- **F4 (P2):** informe **«Importación por proyecto»** (gastos vs capitalizado vs COGS vs existencia
+  valorizada) y enganche con G2.
+
+### 13.4 Pruebas del PDE tras T1204
+
+- E2E `backend-erp/test/purchase-import-fase1.e2e-spec.ts` — caso «Precio de Entrega» (proyecto,
+  dims, filtro, `totalCost`, anti-duplicado en create/update/apply, cancelación) y caso FX del
+  flujo B.
+- Unitarios `landed-cost.journal-builder.spec.ts` (+7), `accounting-engine.service.spec.ts`
+  (`createLandedCostJournalEntry` con TC 6,96/6,90 y proyecto).
+- Karma `landed-costs-form.component.spec.ts` (7 casos USD), `purchase-receipts-form.component.spec.ts`
+  (matriz «Copiar a» de recepción de FRC).

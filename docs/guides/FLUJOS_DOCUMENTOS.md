@@ -820,6 +820,31 @@ PREQ → PCOT → PO → REC (mueve stock ↑ + GRIR) → FRC (no mueve stock, l
 - **Devolución de compra** sobre una REC aún no facturada **cierra el GRIR**
   (devuelve mercadería antes de que llegue la factura).
 
+**T1204 (2026-12-20) — FRC desde recepción (flujo B):**
+
+- La FRC creada desde la recepción nace **`DRAFT`**: se contabiliza recién al pulsar **Confirmar**
+  (permiso `purchase-invoices:confirm`, `POST /purchase-invoices/:id/confirm`).
+- **GRIR se limpia por el costo recibido** (`PurchaseReceiptItem.totalCost` prorrateado por la
+  cantidad facturada), no por el neto facturado. La diferencia va a **`PRICE_VARIANCE`**: débito si
+  la factura supera lo recibido (precio mayor / más cantidad), crédito si es menor (descuento de
+  línea / precio menor). Con descuento de **cabecera** (BO 87/13) GRIR va por el bruto recibido, el
+  descuento a su cuenta y no hay PV.
+- **Diferencia de cambio:** si la tasa de la recepción y la de la FRC difieren (fechas distintas), la
+  diferencia entre la base histórica de GRIR/PV (tasa recepción) y CxP/IVA (tasa FRC) se reconoce en
+  **`EXCHANGE_GAIN`/`EXCHANGE_LOSS`**; GRIR queda en 0 en documento y base.
+- **Parcial:** si la FRC factura menos cantidad que la recibida (4 de 10), el GRIR que queda
+  corresponde a las unidades **no facturadas** y se limpia cuando se facturen. `cost` de la línea =
+  costo unitario de la recepción; `totalCost` = `cost × cantidad facturada` (no el total de la
+  recepción).
+- **Editar precio/descuento en DRAFT:** el costo de inventario **no se mueve**; la diferencia va a
+  `PRICE_VARIANCE`. `cost`/`totalCost`/`totalCost` de cabecera se recalculan al guardar.
+- **Proyecto/dimensiones:** la FRC (y su asiento) llevan el proyecto en todas las líneas y las dims
+  de la línea en cuentas de resultado; el asiento de la **recepción** también lleva proyecto en todas
+  las líneas (antes salía sin proyecto ni dims).
+- **Contadores:** la recepción suma `receivedQty` y deja `openQty`; la FRC suma `invoicedQty`.
+  Ejemplo E2E: OC 10 × 100 → recepción → FRC: OC `FULL/FULL`, `openQty` 0; FRC con descuento 10 % ⇒
+  Dr GRIR 1 000 + Dr IVA 117 / Cr CxP 1 017 / Cr PV 100, GRIR 0, PV −100, INV 1 000.
+
 ### C2 — Flujo directo (sin recepción)
 
 ```
@@ -828,6 +853,70 @@ PREQ → PCOT → PO → FCP (mueve stock ↑) → [NC] + [Devolución]
 
 - **Cuándo:** la factura del proveedor llega junto con la mercadería (compra de
   contado / mostrador) — no hay GRIR, la FCP capitaliza inventario directo.
+- **T1204:** la FCP vinculada nace **`DRAFT`** y su **precio es editable** en el borrador (también
+  `items[].price` al crear desde la orden). Al guardar se recalculan `cost`/`totalCost`/`totalCost` de
+  cabecera, de modo que **Dr INVENTORY = kardex = `totalCost`** (antes el kardex quedaba al costo
+  viejo y el asiento al neto nuevo). Ejemplo E2E: 10 × 100 → PATCH 120 → confirmar: Dr INV 1 200 +
+  Dr IVA 156 / Cr CxP 1 356; kardex `unitCost` 120 × 10 = 1 200.
+
+### C3 — Flujo de importación A: OC → FRC (avance) → Recepción
+
+```
+PO → FRC (DRAFT → Confirmar; Dr ALLOCATION + IVA / Cr CxP; no mueve stock)
+   → REC (Dr INVENTORY / Cr ALLOCATION, al costo de la FRC) → [PDE] → PAGO
+```
+
+- **Cuándo:** la factura del proveedor (FRC) llega **antes** que la mercadería.
+- **FRC:** nace `DRAFT`; al **Confirmar** debita **Mercaderías en Tránsito** (`ALLOCATION
+  1.1.3.02.001`) + IVA y acredita CxP. No mueve stock. Si es en USD, CxP **M/E** (`2.1.1.01.002`).
+- **Recepción desde la FRC** (multi o manual): acredita **ALLOCATION** por el costo de la FRC (no
+  GRIR) y debita INVENTORY; hereda de la FRC la orden, el proyecto y las líneas (`orderItemId`,
+  `purchaseOrderId`). La OC mueve `receivedQty`/`openQty`/estado; `openQty = cantidad −
+  max(recibido, facturado)` (nunca negativo).
+- **Guardas:** una FRC `DRAFT` o `CANCELLED` no se puede recibir; la **misma FRC no se recibe dos veces**; con una
+  **FRC de avance pendiente** de recibir, `from-multi-order` y la multi de FRC se bloquean (400 que
+  nombra la FRC); una FRC nacida de recepción no bloquea.
+- **Tasa distinta (FX-A):** INVENTORY a la tasa de la recepción; ALLOCATION a la **tasa histórica de
+  la FRC**; diferencia → `EXCHANGE_GAIN`/`EXCHANGE_LOSS` (línea solo local). A la misma tasa, el
+  tránsito netea a 0. Ejemplo (unitario): FRC 6,96 → recepción 7,25, 500 USD: Dr INV 3 625 / Cr
+  ALLOCATION 3 480 / Cr FX ganancia 145.
+- **Precio editable en la FRC DRAFT:** si la factura del proveedor difiere de la OC, el precio (y el
+  costo de la FRC/recepción) sigue el precio editado: ALLOCATION se debita por el nuevo costo y la
+  recepción lo netea. Ejemplo E2E A2: 100 → 120: ALLOC 1 200 + IVA 156 / CxP 1 356; recepción a 120.
+- **Precio de Entrega:** está disponible desde la recepción aunque haya nacido de FRC (**Copiar a →
+  Precio de Entrega**); ver C4.
+
+### C4 — Precio de Entrega (PDE) encadenado
+
+```
+REC (flujo A o B) → [Copiar a → Precio de Entrega] → PDE DRAFT → Cargar gastos del proyecto
+   → preview/reparto → Guardar → Aplicar → costo/kardex/asiento → [Anular con motivo]
+```
+
+- **Origen:** la **Recepción** (`PDE.purchaseReceiptId`), sea del flujo A o B. Hereda proyecto,
+  proveedor, almacén, moneda y fecha; `projectCode` se resuelve del maestro (`Project.code`).
+- **Gastos:** «Cargar gastos del proyecto» lista **solo líneas de gasto** de facturas del proyecto no
+  anuladas (FCP y FRC de servicios con cuenta); **excluye artículos inventariables** (no se
+  capitaliza dos veces la mercadería) y facturas sin gasto. Cada gasto se muestra/edita en **su
+  moneda** con su `amountBase` real: recepción USD TC 6,96 + gasto BOB 300 ⇒ **300 Bs** (antes 2 088
+  por doble conversión); gasto manual USD 100 ⇒ 696 Bs (una sola conversión). El pie/resumen va en
+  moneda base.
+- **Reparto y asiento:** 5 criterios (IGUAL/CANTIDAD/PESO/VOLUMEN/VALOR); partición inventario/COGS
+  por existencia; **Dr INVENTORY + Dr COGS / Cr cuenta de gasto**; proyecto en todas las líneas;
+  dims del **gasto trazado** en el crédito (p. ej. `CC-AUD`) y de la **línea de recepción** en el
+  Dr a COGS (`CC-REC`); inventario con proyecto y sin dims.
+- **TC ≠ 1 y ≥ 2 líneas:** reparto en moneda del documento por **mayor residuo** con
+  `debitLocal`/`creditLocal` exactos: 100 Bs @ 6,96 en 2 líneas 50/50 ⇒ **7,19 + 7,18 = 14,37**
+  (antes 14,36 vs 14,37 ⇒ 500 «Asiento desbalanceado»); base 50 + 50 = 100.
+- **Anti-duplicado:** una línea de factura de gasto no puede estar en dos PDE activos: 400 en
+  `create`/`update`/`apply` y dentro del payload; rechaza factura anulada y de otro proyecto.
+- **Cierre:** al aplicar se actualiza el costo de la recepción (`cost`/`totalCost` por línea),
+  `Stock.avgCost`, kardex `LANDED_COST`, **`PurchaseReceipt.totalCost` = Σ líneas** y el asiento; al
+  anular se revierte todo y `totalCost` vuelve a la suma de las líneas.
+- **Límites vigentes:** anular con stock vendido; TC recepción vs TC PDE; kardex con 2 líneas del
+  mismo artículo; IVA capitalizado (`entersPurchaseBooks=false`) vs kardex; guardas de estado;
+  facturas DRAFT como candidatas; F4 (informe «Importación por proyecto») y F3 (origen Factura de
+  Compra, lotes, dims por línea). Detalle: [`plan-compras-importacion-fase1.md`](../plans/plan-compras-importacion-fase1.md).
 
 ### NC y Devolución de compra
 
@@ -849,8 +938,10 @@ PREQ → PCOT → PO → FCP (mueve stock ↑) → [NC] + [Devolución]
 4. **NC ≤ saldo facturado**; **devolución ≤ entregado − ya devuelto**
    (`returnStatus`).
 5. **La devolución libera cantidades del pedido** (PO/SO se reabren — DT.43).
-6. **GRIR = 0 al cierre del flujo C1** (la FRC liquida lo recibido; la
-   devolución cierra lo pendiente).
+6. **GRIR = 0 al cierre del flujo C1** (la FRC liquida lo **recibido** por el costo de la
+   recepción; en una FRC **parcial** queda el GRIR de lo aún no facturado y se limpia al
+   facturarlo; la devolución cierra lo pendiente). En un flujo con FRC y **tasa distinta**
+   la diferencia de cambio va a resultado (`EXCHANGE_GAIN`/`EXCHANGE_LOSS`), no a GRIR.
 7. **Formulario 200 / Libros**: el IVA se calcula sobre la base neta (Ley 843
    Art. 8 inc. a: descuento de la misma factura en la base).
 8. **Dimensiones automáticas (2026-12-19)**: al **vender en el POS** y al **confirmar** una
@@ -865,6 +956,11 @@ PREQ → PCOT → PO → FCP (mueve stock ↑) → [NC] + [Devolución]
    resuelve al **sincronizar**; `createFromMultiDelivery` con `isReserve='N'` no confirma y no
    pasa por las reglas. Detalle en
    [`guia-dimensiones-automaticas.md`](guia-dimensiones-automaticas.md).
+   **T1204 (2026-12-20):** además, el asiento de la **Recepción** lleva el proyecto de cabecera en
+   todas las líneas y las dims de la línea de recepción (saneadas en inventario); el asiento del
+   **Precio de Entrega** lleva proyecto en todas las líneas, dims del **gasto trazado** en el crédito
+   al gasto y dims de la **línea de recepción** en el Dr a COGS. No son reglas de automatización:
+   son herencia de lo que ya traen la OC/FRC/recepción y el gasto trazado (ver §3 C4).
 
 ---
 
@@ -885,7 +981,7 @@ PREQ → PCOT → PO → FCP (mueve stock ↑) → [NC] + [Devolución]
 - [x] **Cobro en moneda extranjera y caja por moneda del POS (Incremento 2.7, 2026-12-19)**: la **divisa es medio de cobro**; la **factura sigue en moneda local** (`SaleInvoice.currency = local`, `exchangeRate = 1`) y **no** se emite en divisa (**2.7-b**). Cada pago en divisa es un **`IncomingPayment` en base Bs** por su equivalente (`baseAmount`) y el detalle (moneda, importe, tasa congelada, recibido y vuelto) vive en **`PosPayment`** (tesorería/POS, no asiento en divisa). La caja se lleva **por moneda** (`PosSessionCurrency`, `currencyBalances`, `expectedTotalBase`, `totalDifferenceBase`), con **tolerancia a sesiones abiertas al migrar** (fallback legacy de efectivo local). Los **movimientos en divisa** se asientan en Bs por `baseAmount`; la **anulación total** revierte en Bs y crea filas `isRefund` en local (la divisa permanece en caja); la **NC** reembolsa con el `REFUND` local. **Sin revaluación de caja**, **sin asiento por diferencia de caja**, sin cuentas ni `EntryType` nuevos; sin crédito/abono en divisa; delivery y propina en local; sin reembolso en divisa; X/Z, ticket, PDF y reporte con bloques por moneda solo si hay divisas (sin divisa, idénticos a 2.6). Sin permisos ni roles nuevos (`exchange-rates:create`/`edit`/`view` para el **responsable de tasas**). Ver «POS → pago en divisa» en §2, `ACCOUNTING_ENTRIES_GUIDE.md` §22 y [guía de cobro multi-moneda](guia-multimoneda-pos.md).
 - [x] **Delivery avanzado del POS (Incremento 2.6-b, 2026-12-19)**: cuatro funciones **opcionales y apagadas por defecto** en `PosDeliveryConfig`: **propina real al repartidor** (`courierTipReal`: efectivo directo al entregar; `PENDING` → `PAID`/`VOID`; fuera de total, pagos, factura, asiento y arqueo), **reserva de stock en COD** (`reserveStockOnCod`: `PosDeliveryStockReservation` `ACTIVE` → `CONSUMED`/`RELEASED`; baja `stockAvailable`; no es asiento ni caja), **tarifa por distancia** (`distanceFeeEnabled`/`distanceBaseKm`/`distanceFeePerKm`: `deliveryFee = zona + max(0, km − base) × Bs/km`; envío gratis ⇒ 0; re-precio al entregar con la distancia guardada) y **canal externo / apps** (`externalChannelsEnabled`/`appCommissionPct`: `channel = APP`, `externalApp`, `externalOrderRef` y comisión informativa; registro manual, sin integración automática). La factura del reparto sigue siendo la FVE directa POS de 2.6; sin cuentas, `EntryType`, mapeos ni migración contable nuevos; sin permisos ni roles nuevos; con los interruptores en `false`, idéntico a 2.6. Ver «POS → delivery avanzado» en §2, `ACCOUNTING_ENTRIES_GUIDE.md` §25 y [guía de delivery](guia-delivery-pos.md) §21–§27.
 - [x] **Facturación en moneda extranjera del POS (Incremento 2.7-b, 2026-12-19)**: con `foreignInvoicing = true` (apagado por defecto) el POS emite la **factura en una divisa habilitada** (`SaleInvoice.currency = divisa`, `exchangeRate = tasa` congelada), con importes e IVA en la divisa y columnas base en Bs (`buildDocumentHeaderData`); el precio local se convierte por unidad (`precioUnitDivisa = round2((brutoLocal / quantity) / tasa)` + `calcLineWithIndicator` en la divisa). Los pagos son **solo en la divisa** (efectivo con vuelto en USD, tarjeta, transferencia, QR, mixto en USD); el **crédito en divisa** (`foreignInvoiceCredit`, cliente identificado, un solo pago) deja `balanceDue` en la divisa y **CxC en moneda extranjera** con el cupo medido en Bs (`totalInBaseCurrency`); la **anulación total** revierte en Bs y crea `isRefund` en la divisa; la **NC** se emite en la divisa (motor de copia, tasa de la fecha de la NC) con abono en la divisa y `REFUND` en la divisa; la **CxC ME** se revalúa con el módulo existente (`exchange-rate-adjustments`, `EXCHANGE_RATE_REVALUATION` contra `EXCHANGE_GAIN`/`EXCHANGE_LOSS`, `fiscal-years:edit`); la caja lleva el saldo por moneda (`totalSales` suma el equivalente base). Solo venta en línea con artículos simples (sin lealtad, propina, delivery, reserva, pedido, kit, lote/serie, UDF ni precio/descuento manual; los descuentos automáticos sí aplican); sin listas de precios en divisa; sin cuentas, `EntryType`, mapeos ni migración contable nuevos; sin reembolso en Bs; offline no factura en divisa. Sin permisos ni roles nuevos. Ver «POS → factura en moneda extranjera» en §2, `ACCOUNTING_ENTRIES_GUIDE.md` §24 y [guía de moneda extranjera](guia-multimoneda-pos.md).
-- [x] **Dimensiones automáticas (v1, 2026-12-19)**: reglas por tenant (`DimensionRule`) + obligatoriedad (`DimensionPolicy`) que completan **Proyecto** y **Dimensiones 1..5** en **Venta POS** (`POS_SALE`, incluye divisa, delivery con canal `APP`/`POS` y offline al sincronizar), **Factura de venta** (`SALE_INVOICE`, al confirmar; excepción `createFromMultiDelivery` con `isReserve='N'`) y **Factura de compra** (`PURCHASE_INVOICE`, al confirmar; el borrador no). Condiciones AND (ítem, grupo, almacén, sucursal, socio, terminal POS, canal `POS`/`APP`, app externa, proyecto), orden `priority` asc / `id` asc, vigencias inclusivas en fecha local del tenant y **lo existente no se pisa** (convive con «Relleno automático», que corre antes). El asiento de compra y el de NC ahora mapean `projectCode`/`dimension1..5`; la **NC** hereda de la línea de la factura origen. Auditoría `DIMENSION_RULE`/`DIMENSION_POLICY`; UI en la 4.ª pestaña **Automatización** con Reglas/Obligatoriedad/Simulador; permiso `dimensions`. Quedan para v1.1: pedidos, cotizaciones, entregas, recepciones, devoluciones, NC de compra, stock, producción, pagos, activos, landed costs, guías, ensamblaje, facturas de reserva, consolidada, reparto automático, derivación entre ejes, backfill, `ruleId` por línea y automatización en `update`/borradores. Ver [`guia-dimensiones-automaticas.md`](guia-dimensiones-automaticas.md) y [`plan-dimensiones-automaticas.md`](../plans/plan-dimensiones-automaticas.md).
+- [x] **Flujo de compras/importación — Fase 1 (T1204, 2026-12-20)**: se corrigen los bloqueantes medidos en la auditoría de la cadena OC → FRC → Recepción (A) y OC → Recepción → FRC (B), FCP directa y Precio de Entrega: FRC `DRAFT` con botón **Confirmar** (permiso `purchase-invoices:confirm`); precio editable en DRAFT/OPEN no contabilizado con recálculo de `cost`/`totalCost`/`totalCost` de cabecera (FCP = kardex; FRC desde recepción conserva el costo de la recepción); FRC desde recepción con GRIR por **costo recibido**, **`PRICE_VARIANCE`** y **diferencia de cambio** (`EXCHANGE_GAIN`/`EXCHANGE_LOSS`, mapeos nuevos + migración `20261220010000_t1204_exchange_mappings_purchase`); recepción desde FRC a tasa distinta con ALLOCATION a la tasa histórica + FX; guardas de la cadena OC (`openQty` canónico, herencia de orden/proyecto en la recepción manual, 2.ª multi rechazada, `from-multi-order` bloqueado con FRC de avance, FRC emitida); PDE con «Cargar gastos» sin inventariables, anti-duplicado real en `create`/`update`/`apply`, `projectCode` del maestro, proyecto/dims en el asiento, reparto por mayor residuo con TC ≠ 1 y `PurchaseReceipt.totalCost` sincronizado; UI de «Copiar a → Precio de Entrega» en recepción nacida de FRC y gastos del proyecto en su moneda sin doble conversión. Pruebas: E2E nuevo `test/purchase-import-fase1.e2e-spec.ts`, unitarios de builder/engine/PDE, Karma 168/168. **Límites (Fase 2)**: anulación PDE con stock vendido, TC recepción vs TC PDE, kardex con 2 líneas del mismo artículo, `entersPurchaseBooks=false` vs kardex, bypass T865 por manual, defaults `isReserve`, UOM en multi, facturas DRAFT en `project-expenses`, F4 (informe de importación por proyecto) y F3 (origen FCP/dims por línea). Ver [`plan-compras-importacion-fase1.md`](../plans/plan-compras-importacion-fase1.md).
 - [ ] **Regla de negocio para elegir V1 vs V2 / C1 vs C2**: ¿configurable por tipo de venta (mostrador → directa, crédito/logística → con entrega) o decisión del usuario al facturar? Recomendado: decisión del usuario con defaults inteligentes.
 - [x] **Contingencia offline del POS (Incremento 2.9, 2026-12-19)**: un POS ya abierto puede vender **sin red** desde la pestaña cargada, con **catálogo cacheado** (artículos simples, hasta 500), **cliente de contingencia**, **moneda local** y **un solo pago** (efectivo con vuelto, tarjeta o transferencia). La venta queda en una **cola local** (`localStorage`, por tenant/terminal) con un **comprobante de contingencia** `CONT-…` (**no es factura ni documento de Ventas**; numeración local `CONT-<terminal>-<YYYYMMDD>-<seq4>`, máx. 9999/día) y `clientUuid` (idempotencia). Al **sincronizar** (`POST /pos/offline/sync`, lotes 1..50), el backend emite la **FVE directa POS normal** por el mismo motor (`createInvoice`) a nombre del cliente de contingencia, en la sesión destino, con su **stock/kardex, cobro `IncomingPayment`, asiento y auditoría**, y crea `PosOfflineSale` `SYNCED` + `POS_OFFLINE_SYNC` **en la misma transacción**; reenviar es idempotente (`SYNCED` `idempotent: true`). Los **conflictos** no abortan el lote y se resuelven por venta: `PRICE_CHANGED`/`TAX_CHANGED` → **aceptar el snapshot** con supervisor (`pos:supervisor` + `sales:price-override`; factura al precio/tasa declarados con `priceOverride`) o descartar; `STOCK_INSUFFICIENT` → reponer/ajustar stock y reintentar o descartar; `SESSION_CLOSED` → **reasignar a la caja abierta** con supervisor (`pos:supervisor`) o descartar; `ITEM_UNAVAILABLE`, `LIMIT_EXCEEDED`, `EXPIRED`, `TOTALS_MISMATCH`, `PAYMENT_MISMATCH`, `INVALID_SOLD_AT`, `INVALID_OFFLINE_CODE`, `OFFLINE_CODE_DUPLICATED`, `DISCARDED` → descartar con supervisor; `ERROR`/red → `PENDING` y reintento. El **descarte** (`POST /pos/offline/sales/discard`, supervisor + motivo 1..200) deja `PosOfflineSale` `DISCARDED` + `POS_OFFLINE_DISCARD` y **no** crea factura/stock/caja/asiento; si ya estaba `SYNCED` → 409. **Caja:** la venta pertenece a la sesión abierta cacheada; offline no se mueve caja; el esperado **solo sube al sincronizar**; **no se cierra caja con pendientes** (bloqueo en el POS de este navegador); si se cierra desde otra pantalla/terminal → `SESSION_CLOSED` (reasignar/descartar). **Stock:** no se reserva offline (sobreventa posible; sin stock negativo). **Sin PWA/service worker** (recargar sin red deja el POS sin cargar), **sin asientos offline**, sin cuentas/`EntryType`/mapeos nuevos, sin anulación/NC offline (solo online sobre la factura sincronizada), sin lealtad/crédito/abono/QR/propina/delivery/descuentos/precio manual ni divisa, sin cifrado en reposo (sin datos de tarjeta ni credenciales de supervisor persistidas). Sin permisos ni roles nuevos (`pos:view`/`pos:edit`/`pos:create`; supervisor `pos:supervisor` + `sales:price-override`; auditorías `POS_OFFLINE_CONFIG`/`POS_OFFLINE_SYNC`/`POS_OFFLINE_DISCARD`). Ver «POS → comprobante de contingencia → sincronización → factura POS» en §2, `ACCOUNTING_ENTRIES_GUIDE.md` §23 y [guía de contingencia offline](guia-offline-pos.md).
 - [ ] **Estado de trazabilidad**: unificar el mapa visual por flujo (qué documentos quedan OPEN/PARTIAL/CLOSED en cada eslabón).

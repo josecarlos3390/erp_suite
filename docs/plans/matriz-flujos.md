@@ -15,6 +15,17 @@
 > flujo siguen siendo legibles y cancelables y no duplican stock/asiento/libros; producción nace
 > limpia. Se conservan las aristas logísticas `delivery-orders/from-reserve-invoice` y
 > `purchase-receipts/from-reserve-invoice|multi`.
+>
+> **Cadena de importación corregida (Fase 1, T1204, 2026-12-20).** La FRC vinculada (OC / Recepción /
+> Cotización) nace **`DRAFT`** y se **confirma desde su pantalla** (botón **Confirmar**, permiso
+> `purchase-invoices:confirm`); un borrador no se anula ni se copia. La recepción nacida de FRC
+> ofrece **«Copiar a → Precio de Entrega»**; la recepción exige FRC **emitida**, mueve los
+> contadores de la OC y no se puede recibir dos veces la misma FRC; `from-multi-order` bloquea con
+> una FRC de avance pendiente. La FRC desde recepción limpia **GRIR por el costo recibido** y
+> reconoce **`PRICE_VARIANCE`** y **diferencia de cambio**; la recepción desde FRC a otra tasa
+> acredita **ALLOCATION a la tasa histórica** y reconoce la diferencia de cambio; el PDE cuadra con
+> TC ≠ 1, lleva proyecto/dimensiones y tiene anti-duplicado real. Detalle en
+> [`plan-compras-importacion-fase1.md`](plan-compras-importacion-fase1.md).
 
 ---
 
@@ -81,6 +92,7 @@ Cada fila es una arista real: el documento destino **se genera desde** el origen
 | Orden | **FCP** | `purchase-invoices/from-order/:id` | `from-multi-order` |
 | **FPR** | **Recepción** | `purchase-receipts/from-reserve-invoice/:id` | `from-multi-reserve-invoice` |
 | **Recepción** | **FPR** | `purchase-reserve-invoices/from-receipt/:id` | — |
+| **Recepción** | **Precio de Entrega** | `POST /landed-costs/from-receipt/:receiptId` (pantalla: **Copiar a → Precio de Entrega**; también en recepción nacida de FRC desde T1204) | — |
 | **FCP** | **Pago** | `POST /outgoing-payments` con la factura **asignada** en el cuerpo | — |
 | **FCP** | **NC** | `POST /purchase-credit-notes/from-invoice/:invoiceId` | — |
 | **FCP** | **ND** | `POST /purchase-debit-notes` con la factura referenciada | — |
@@ -89,6 +101,17 @@ Cada fila es una arista real: el documento destino **se genera desde** el origen
 > `purchase-invoices/from-receipt/:id` (y `/from-multi-receipt`) responde **400** desde **T865**; la
 > arista `FPR → FCP` se retiró (2026-12-16). La compra **directa sin recepción** sigue yendo
 > `Cotización/Orden → FCP` (`from-quotation`/`from-order`).
+>
+> **T1204 — guardas de la cadena OC (compras).** (1) La FRC creada desde OC/Recepción/Cotización
+> nace `DRAFT`: hay que **Confirmar** (`POST /purchase-invoices/:id/confirm`) antes de recibirla;
+> una FRC `DRAFT` responde 400 «no está emitida… confírmela antes de recibir la mercadería».
+> (2) Una FRC `CANCELLED` tampoco se recibe (mismo 400). Si la OC tiene una **FRC de avance activa** (`isReserve='Y'`, `OPEN`/`CLOSED`, línea con
+> `openQty > 0` y `purchaseReceiptItemId = null`), `from-multi-order` y `from-multi-reserve-invoice`
+> responden 400 nombrando la FRC; una FRC nacida de recepción (con `purchaseReceiptItemId`) no
+> bloquea. (3) Un **parcial** de FRC (p. ej. 4/10) deja la OC `PARTIAL` con `openQty = 6`; el resto
+> se puede recibir desde la OC. (4) La recepción —manual o multi— normaliza `openQty` de la OC a
+> `cantidad − max(recibido, facturado)` (nunca negativo) y mueve `receivedQty`/estado/progreso de
+> la OC.
 
 **Sobre el método de cada arista** (medido, para que no se confunda con un hueco): unas tienen
 endpoint propio de origen (`from-order/:id`, `from-delivery/:id`, `from-receipt/:id`,
@@ -123,9 +146,9 @@ inventar ninguna: están en el controlador.
 | **SOL** (solicitud) | Orden de compra · Cerrar · Cancelar |
 | **CCP** (cotización) | Orden de compra · Recepción de compra · Fact. Reserva Compra · Factura de compra (compra directa) |
 | **OCP** (orden) | Recepción de compra · Fact. Reserva Compra · Factura de compra (compra directa) · Cerrar orden |
-| **RCP** (recepción) | Factura de Compra (**deshabilitada**: use Fact. Reserva Compra) · **Precio de Entrega** · Fact. Reserva Compra · Devolución de Compra |
+| **RCP** (recepción) | Factura de Compra (**deshabilitada**: use Fact. Reserva Compra) · **Precio de Entrega** (también si la recepción **nace de una FRC**, T1204) · Fact. Reserva Compra (deshabilitada si la recepción nace de FRC) · Devolución de Compra |
 | **FCP** (factura) | Pago · Nota de Crédito · Nota de Débito · Cancelar factura |
-| **FPR** (reserva) | **Recepción de Mercadería** · Pago · Nota de Crédito · Cancelar factura |
+| **FPR** (reserva) | **En borrador (`DRAFT`): Confirmar** (contabiliza y cierra) · Editar; ya emitida: **Recepción de Mercadería** · Pago · Nota de Crédito · Cancelar factura (el borrador no ofrece Anular ni Copiar a) |
 
 **Tres ausencias que son correctas, no huecos:**
 1. **La FVE no ofrece «Entrega»** — ya movió el stock.
@@ -174,6 +197,67 @@ inventar ninguna: están en el controlador.
 | 11 | FPR → RCP → PAGO | **sí** (FPR→Recepción de Mercadería) |
 | 12 | RCP → FPR → PAGO | **sí** (RCP→Fact. Reserva Compra) |
 
+### 4.1 La cadena de importación paso a paso (Fase 1, T1204)
+
+Notación: **OC** orden de compra · **FRC** Factura de Reserva de Compra (`isReserve='Y'`) · **RCP**
+recepción · **FCP** Factura de Compra directa (`isReserve='N'`) · **PDE** Precio de Entrega.
+Las dos cadenas de importación comparten la **OC** y el **PDE**, y se diferencian en el orden de la
+FRC y la recepción:
+
+| | **A — factura antes de la mercadería** | **B — mercadería antes de la factura** |
+|---|---|---|
+| Secuencia | OC → FRC (avance) → Recepción | OC → Recepción → FRC |
+| Alta del paso 2 | `purchase-reserve-invoices/from-order/:id` (o multi) | `purchase-receipts/from-order/:id` (o multi) |
+| Estado inicial | FRC **`DRAFT`** (sin asiento ni stock) | Recepción `CLOSED` (stock + asiento) |
+| Confirmación | Botón **Confirmar** de la FRC (`POST /purchase-invoices/:id/confirm`) | La recepción se confirma al crearse; la FRC se confirma con el botón **Confirmar** |
+| Asiento de la FRC | **Dr ALLOCATION `1.1.3.02.001` + Dr IVA / Cr CxP** (a la tasa de la FRC) | **Dr GRIR `2.1.4.02.001` (costo recibido) + Dr IVA / Cr CxP**; Δ → **`PRICE_VARIANCE`**; tasa distinta → **`EXCHANGE_GAIN`/`EXCHANGE_LOSS`** |
+| Asiento de la Recepción | **Dr INVENTORY `1.1.3.01.001` / Cr ALLOCATION `1.1.3.02.001`** (costo de la FRC; a tasa distinta, ALLOCATION a la tasa histórica + FX) | **Dr INVENTORY `1.1.3.01.001` / Cr GRIR `2.1.4.02.001`** (a la tasa de la recepción) |
+| Cuándo mueve stock | Recepción | Recepción |
+| Contadores de la OC | La FRC de avance descuenta `openQty` al crearse; la recepción suma `receivedQty` y normaliza `openQty = cantidad − max(recibido, facturado)` | La recepción suma `receivedQty` y deja `openQty`; la FRC suma `invoicedQty` |
+| Costo de la recepción | El de la FRC (precio editable en DRAFT) | El de la recepción (`PurchaseReceiptItem.cost`); la FRC lo **conserva** (`totalCost = costo unitario × cantidad facturada`) |
+| Cierre | `ALLOCATION` netea 0 a la misma tasa; `GRIR` 0; `INVENTORY` = costo + PDE | `GRIR` 0 para lo facturado; `PRICE_VARIANCE` por la diferencia; `INVENTORY` = costo + PDE |
+
+**Vínculos que deja cada paso** (columnas reales, no solo `DocumentLink`):
+
+- FRC desde OC: `PurchaseInvoice.orderId`; la línea `PurchaseInvoiceItem.orderItemId`; la OC mueve
+  `openQty` (y `invoicedQty`).
+- Recepción desde FRC: `PurchaseReceipt.purchaseOrderId`, `PurchaseReceipt.projectId`; línea
+  `PurchaseReceiptItem.orderItemId`, `baseDocType` (`PURCHASE_RESERVE_INVOICE` en la manual,
+  `PURCHASE_INVOICE` en la multi) y `baseDocId`/`baseLineId` (FRC y línea); vínculo con la FRC
+  (`purchaseReserveInvoiceId`/`purchaseReceiptId`).
+- Recepción desde OC: `PurchaseReceipt.purchaseOrderId`; línea `orderItemId`; kardex con
+  `purchaseOrderId`.
+- FRC desde recepción: `PurchaseInvoice.purchaseReceiptId`; línea `purchaseReceiptItemId`,
+  `orderId`/`orderItemId` heredados; `invoicedQty`.
+- PDE: `LandedCost.purchaseReceiptId`; `LandedCostItem.purchaseReceiptItemId`; gastos con
+  `purchaseInvoiceId`/`purchaseInvoiceItemId`/`purchaseInvoiceCode` (traza opcional).
+
+**Precio y costo editables en DRAFT (T1204):** el precio de una FCP/FRC en `DRAFT` (u `OPEN` no
+contabilizado) se edita; `cost`/`totalCost` se recalculan. En la **FRC desde recepción** el costo
+unitario se conserva (viene de la recepción) y el precio facturado distinto va a `PRICE_VARIANCE`.
+En la **FCP directa** y en la **FRC desde orden** el costo sigue al precio (GL = kardex = ALLOCATION).
+
+**Proyecto y dimensiones (T1204):** la OC lleva `projectId` y `dimension1..5` por línea; FRC,
+recepción y PDE lo heredan. El asiento de la **recepción** lleva el proyecto en **todas** las líneas
+y las dims de la línea de recepción (solo sobreviven en cuentas de resultado; el inventario conserva
+el proyecto). El asiento del **PDE** lleva proyecto en todas las líneas, dims del **gasto trazado**
+en el crédito al gasto y dims de la **línea de recepción** en el Dr a COGS. El PDE resuelve su
+`projectCode` del maestro (`Project.code`); un proyecto ajeno responde 400.
+
+**Precio de Entrega desde la recepción (T1204):** disponible en «Copiar a» aunque la recepción haya
+nacido de una FRC. «Cargar gastos del proyecto» ofrece solo líneas de **gasto** (excluye artículos
+inventariables y facturas sin gasto) y cada gasto conserva su moneda y su `amountBase` (sin doble
+conversión en USD); el anti-duplicado de la línea trazada es real en backend (`create`/`update`/
+`apply`). El asiento del PDE cuadra con TC ≠ 1 y ≥ 2 líneas (mayor residuo), y `PurchaseReceipt.totalCost`
+se sincroniza con la suma de sus líneas al aplicar y al anular.
+
+**Límites vigentes de la cadena** (detalle en
+[`plan-compras-importacion-fase1.md`](plan-compras-importacion-fase1.md) §8): anulación del PDE con
+stock vendido; TC de la recepción vs TC del PDE al aplicar/anular; kardex con dos líneas del mismo
+artículo; IVA capitalizado con `entersPurchaseBooks=false` vs kardex; bypass de T865 por
+`/purchase-invoices/manual`; defaults `isReserve` inconsistentes; UOM en multi; facturas DRAFT como
+candidatas del PDE; informe «Importación por proyecto» (F4) y origen Factura de Compra (F3).
+
 ---
 
 ## 5. Multi: la consolidación
@@ -194,6 +278,22 @@ orígenes**. El destino es un documento único que agrupa las líneas de todos.
 consolidada sigue moviendo **CxC + ingreso + IVA + IT y el stock una vez**; una FRV consolidada mueve
 **CxC + ingreso + IVA + IT sin stock**, y su consolidación **descuenta de las entregas** lo ya
 facturado; con entrega, la FRV es la factura final (no hay FVE posterior).
+
+**Guardas de la consolidación de compras (T1204):**
+
+- `from-multi-reserve-invoice` no permite **dos recepciones sobre la misma FRC**: el pendiente es
+  `min(cantidad − consumido, openQty de la línea de la FRC)` y se cuentan como consumo **ambos**
+  `baseDocType` (`PURCHASE_INVOICE` de la ruta multi y `PURCHASE_RESERVE_INVOICE` de la manual).
+  Una FRC nacida de recepción tiene `openQty = 0` y no se vuelve a recibir.
+- `from-multi-order` y `from-multi-reserve-invoice` **bloquean** (400 nombrando la FRC) si alguna
+  orden tiene una **FRC de avance activa** con cantidades pendientes por recibir; la recepción debe
+  generarse desde la FRC. Una FRC nacida de recepción no bloquea.
+- La recepción **manual** desde FRC (la de pantalla para una sola FRC) hereda el pedido (`orderItemId`,
+  `purchaseOrderId`) y el proyecto, y mueve los contadores/estado de la OC igual que la multi.
+- La **multi** desde FRC no vuelve a decrementar `openQty` (la FRC de avance ya lo descontó al
+  crearse): normaliza `openQty = cantidad − max(recibido, facturado)` y refresca `lineStatus`.
+- El **PDE** también admite varias recepciones consolidadas en una (o varias) facturas de gasto del
+  proyecto, con la traza anti-duplicado por línea de factura.
 
 ---
 
@@ -218,6 +318,16 @@ facturado; con entrega, la FRV es la factura final (no hay FVE posterior).
 
 **Verificado en el CÓDIGO (no ejecutado en pantalla)**: la tabla de aristas de §1 y los «Copiar a» de
 §2 — es lectura exhaustiva de controladores y plantillas.
+
+**Verificado con E2E de backend (T1204, 2026-12-20)**: la cadena completa OC → FRC → Recepción y OC →
+Recepción → FRC (incluidos FRC parcial, descuento de línea/cabecera, precio editado en DRAFT, tasa
+distinta, contadores de la OC, anti-duplicado del PDE y proyecto/dimensiones en los asientos) está
+cubierta por `backend-erp/test/purchase-import-fase1.e2e-spec.ts`; la UI de «Confirmar» FRC y de
+«Copiar a → Precio de Entrega» está cubierta por Karma (168/168) y por **Playwright UI** (corrida del
+root, 2026-12-20): nuevo `e2e/purchase-import-frc-ui.spec.ts` **2/2** (Confirmar FRC DRAFT → CLOSED;
+recepción de FRC → «Copiar a → Precio de Entrega» → `/landed-costs/new?receiptId=…`),
+`purchase-reserve-invoice-from-order-ui` **1/1** y `landed-cost-ui` **2/2** tras corregir
+`baseCurrencySymbol` (BOB→Bs) (ver `AUDIT.md` T1204).
 
 **Los tres casos de anulación de la matriz están MEDIDOS** (factura con pago, reserva con entrega,
 reserva con pago) y los tres **bloquean explicando el motivo**, con el aviso **visible en pantalla**.
@@ -249,3 +359,20 @@ se plantearon mal y se retiran.
 | J-2 | **La línea de una factura de compra nace a 0 si el artículo no tiene `cost`**, y el formulario **no avisa**: `FCP-1` se guardó con `total: 0` | **medido**; el dato manda, pero una factura de compra por 0 debería advertirse |
 | J | **El formulario manual de devolución no guarda y no explica** (diálogo «¿Registrar devolución?» → confirmar → **sin POST, sin toast, sin error de campo**) | **medido**; callejón sin salida mudo, misma clase que T766 |
 | H | **El diálogo de anulación del DETALLE no nombra el documento** («¿Cancelar Factura de Reserva?»), mientras el de la **lista** sí («¿Cancelar factura FVR-1?») | **medido**; mejora pendiente: una acción destructiva debe nombrar su objeto |
+
+### 7.1 Cierre de los defectos de importación (T1204, Fase 1 — 2026-12-20)
+
+| # | Defecto de la auditoría | Estado tras T1204 | Evidencia |
+|---|---|---|---|
+| P0-1 | FRC `DRAFT` sin botón Confirmar | **RESUELTO** (botón Confirmar con permiso; DRAFT editable; sin Anular/Copiar a) | `purchase-reserve-invoices-form.component.{ts,html}`; Karma 6 casos |
+| P0-2 | Recepción de FRC sin «Copiar a → Precio de Entrega» | **RESUELTO** (`canCopyTo` = recepción `CLOSED`; PDE habilitado; FRC/FCP deshabilitadas con motivo) | `purchase-receipts-form.component.ts:519-608`; Karma matriz/DOM |
+| P0-3 | Gastos del proyecto USD con doble conversión | **RESUELTO** (cada gasto en su moneda; `amountBase` real; totales en base) | Karma 7 casos USD; E2E PDE |
+| P0-4 | Asiento del PDE desbalanceado con TC ≠ 1 | **RESUELTO** (mayor residuo + `debitLocal`/`creditLocal`) | unit PDE; E2E PDE |
+| P0-5 | FRC desde recepción: GRIR residual y sin PV/FX | **RESUELTO** (GRIR por costo recibido; PV; FX; GRIR 0) | E2E B1/B2/B3/FX; unitarios |
+| P0-5b | Costo obsoleto al editar DRAFT | **RESUELTO** (recálculo por origen; `totalCost` cabecera) | E2E A2/B3/C/C2 |
+| P0-6 | Contadores de la OC y doble recepción | **RESUELTO** (herencia OC/proyecto; `openQty` canónico; 2.ª multi 400; guard multi-order; FRC emitida) | E2E A / Manual desde FRC / parcial / from-multi-order |
+| M-1 | Doble capitalización del gasto | **RESUELTO** (anti-duplicado en create/update/apply/payload; 400) | E2E PDE pasos 10–13 |
+| M-2 | Proyecto/dims ausentes en asientos de Recepción y PDE | **RESUELTO** (proyecto en todas las líneas; dims del gasto y de la recepción) | E2E A/B1/PDE |
+| M-3 | Mercadería de la FRC ofrecida como gasto | **RESUELTO** (`findProjectExpenses` excluye inventariables y facturas sin gasto) | E2E PDE paso 3 |
+| M-4 | `totalCost` de recepción obsoleto | **RESUELTO** (`syncReceiptTotalCost` tras apply/cancel) | E2E PDE pasos 7 y 14 |
+| M-4 | Resto (anulación con stock vendido, TC PDE, kardex 2 líneas, IVA no computable, bypass T865, `isReserve`, UOM) | **PENDIENTE — Fase 2** (§8 del plan) | declarado |
