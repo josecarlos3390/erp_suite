@@ -571,7 +571,7 @@ sin cuentas ni motores nuevos.**
 
 ### 13.9 Estado tras la F3.2 de importación (T1209, 2026-12-20) — origen Factura de Compra directa, almacén transitorio operativo, asiento preliminar estándar y 2 vs 3 líneas
 
-Plan y detalle: [`plan-importacion-f3.md`](plan-importacion-f3.md) §10–§14. **Backend `5da446bc`** (impl. `b5f8a7ad`, fixes `52b65539` y `5da446bc`; origin = deploy) · **frontend `a2d34c98`** · **raíz `PENDIENTE_HASH_ROOT`** (cierre verificado en `AUDIT.md` T1209). **Migración aditiva** `20261220050000_t1209_f3_2_landed_cost_invoice_origin`
+Plan y detalle: [`plan-importacion-f3.md`](plan-importacion-f3.md) §10–§14. **Backend `5da446bc`** (impl. `b5f8a7ad`, fixes `52b65539` y `5da446bc`; origin = deploy) · **frontend `a2d34c98`** · **raíz `2c3f698`** (cierre verificado en `AUDIT.md` T1209). **Migración aditiva** `20261220050000_t1209_f3_2_landed_cost_invoice_origin`
 (`LandedCost.purchaseInvoiceId`, `LandedCostItem.purchaseInvoiceItemId`; recepción nullable;
 136 migraciones en `erp_test`). **Sin cuentas, `EntryType`, mapeos ni permisos nuevos**; el motor
 contable no cambia (mismo Dr Inventario + Dr COGS / Cr gasto; D8 al anular).
