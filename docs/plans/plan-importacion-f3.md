@@ -1,11 +1,12 @@
-# Plan — F3 del flujo de compras / importación: F3.1 (T1208) contabilidad visible del PDE, dimensiones por línea de gasto e import/export CSV de tipos · F3.2 (T1209) origen Factura de Compra directa, almacén transitorio operativo y asiento preliminar estándar · F3.3 (T1210) costeo por lote/serie del PDE
+# Plan — F3 del flujo de compras / importación: F3.1 (T1208) contabilidad visible del PDE, dimensiones por línea de gasto e import/export CSV de tipos · F3.2 (T1209) origen Factura de Compra directa, almacén transitorio operativo y asiento preliminar estándar · F3.3 (T1210) costeo por lote/serie del PDE · T1211 Playwright F3.3, lectura F4 × G2 y decisión contable pendiente
 
 > **Estado:** **F3.1 implementada, testeada y documentada el 2026-12-20** (T1208), **F3.2
 > implementada, testeada y documentada el 2026-12-20** (T1209) y **F3.3 implementada y testeada el
 > 2026-12-21** (T1210; cierre del root verificado).
 > **T1208:** backend **`2e1c0776`** · frontend **`25a9d850`** · raíz **`9b61f41`**.
 > **T1209:** backend **`5da446bc`** (implementación **`b5f8a7ad`** + fixes **`52b65539`** de mocks y **`5da446bc`** de heap lint; origin = deploy) · frontend **`a2d34c98`** · raíz **`2c3f698`**. **Cierre verificado (root):** pre-push backend 419 suites / 5.742 tests PASS; pre-push FE Karma 5.633 SUCCESS y bundle 158,6 / 2.332,6 kB; Playwright 2 passed (15,6 min; `pw-f3b-run3.log`); UAT y on-prem demo **b.28** / TLS **b.29**; detalle en `AUDIT.md` T1209 y §14. La línea base `!` quedó congelada en **1093**.
-> **T1210 (F3.3):** backend **`380d5f64`** · frontend **`f24b7942`** · raíz **`948ba8c`**. **Cierre verificado (root):** pre-push backend **421 suites / 5.770 tests PASS** (136,37 s; `root-be-push-t1210-2.log`), pre-push FE **Karma 5.640 SUCCESS** y bundle **158,6 / 2.333,6 kB** (`root-fe-push-t1210.log`); UAT `erp_uat2` migración 137 + smoke de lectura; on-prem demo **b.30** / TLS **b.31** sanos; **Playwright F3.3 no se corrió** (UI por Karma 172/172 + build AOT; lógica/paridad por E2E 7/7 + 3/3). Detalle en §17–§18.
+> **T1210 (F3.3):** backend **`380d5f64`** · frontend **`f24b7942`** · raíz **`948ba8c`**. **Cierre verificado (root):** pre-push backend **421 suites / 5.770 tests PASS** (136,37 s; `root-be-push-t1210-2.log`), pre-push FE **Karma 5.640 SUCCESS** y bundle **158,6 / 2.333,6 kB** (`root-fe-push-t1210.log`); UAT `erp_uat2` migración 137 + smoke de lectura; on-prem demo **b.30** / TLS **b.31** sanos; **Playwright F3.3 no se corrió** al cierre de T1210 (UI por Karma 172/172 + build AOT; lógica/paridad por E2E 7/7 + 3/3) — **actualizado en T1211**: spec `e2e/landed-cost-f33-ui.spec.ts` (3 casos), corrida **4 passed (7,9 min; exit 0; `pw-f33-run1.log`)** (§19). Detalle en §17–§18 y §19.
+> **T1211 (2026-12-21) — Playwright F3.3, lectura F4 × G2 y decisión contable pendiente:** spec nuevo `erp-frontend/e2e/landed-cost-f33-ui.spec.ts` (**3 casos chromium: LOT, SERIAL y control NONE**); **4 passed (7,9 min; exit 0; `pw-f33-run1.log`; `auth.setup` + 3 casos)**. **Backend `47fb44a5`** · **frontend `2fbcbef5`** · **raíz `PENDIENTE_HASH_ROOT`**. El **enganche de lectura F4 × G2** se implementó en T1211 (plan F4 §9; `revaluationDelta` informativo, no se suma a `inventoryValue`; **sin generación automática de G2**). La **cuenta de tránsito/clearing o provisión estimada** sigue **no implementada**: es una **decisión contable pendiente del usuario, no un bug** (§19.3; `ACCOUNTING_ENTRIES_GUIDE.md` §7.d.6).
 > **F3.2 (T1209) — qué agrega:** PDE con **origen Factura de Compra directa (FCP)** (`isReserve='N'`,
 > sin recepción); **almacén transitorio operativo** (el almacén de la línea de origen, no una cuenta
 > contable); **asiento preliminar estándar** (`POST /journal-entries/preview` con
@@ -47,7 +48,8 @@
 | **Asiento preliminar estándar (T1209)** | Botón superior compartido **«Asiento Preliminar»** (`app-journal-entry-preview-toolbar-button`, `documentType='LANDED_COST'`, mismo modal que los demás documentos) y `'LANDED_COST'` en `PreviewDocumentType`; `POST /journal-entries/preview {documentType:'LANDED_COST', documentId}` → **HTTP 201**. DRAFT → `mode:'simulated'` sin `entryCode` ni escrituras; APPLIED → `mode:'posted'` con el `entryCode` `ASI-…` real; CANCELLED → `mode:'posted'` de la **reversa real** (no de la reclasificación D8). El panel propio «Asiento contable» (T1208) se mantiene como detalle | §11; E2E `landed-cost-preview` **5/5**; unit `accounting-engine` + `journal-entries` **202/202** |
 | **Lógica 2 vs 3 líneas (pregunta del usuario) y SAP B1** | `splitInventoryAndCogs(allocated, qtyReceived, onHand)` parte lo capitalizado entre **Inventario** (existencia actual) y **COGS** (ya vendido); el crédito va a la(s) cuenta(s) de gasto ya contabilizadas por la FCP. Sin ventas → **2 líneas** (Dr Inventario / Cr gasto), como SAP B1 en el caso limpio; con parte ya vendida → **3 líneas** (Dr Inventario + Dr COGS + Cr gasto). `_groupJournalLines` fusiona por cuenta+lado+partner/sucursal/proyecto/dims/moneda/etc. **No es un error ni una línea de impuesto**: es la partición NIC 2/IAS 2. **SAP B1 (inventario perpetuo)** suele mostrar 2 líneas porque su documento *Landed Costs* debita Inventario y acredita una **cuenta de asignación** (*clearing*) que limpia la factura del broker; no parte Inventario/COGS y, si ya se vendió, se apoya en **Inventory Revaluation**. Nuestro split es más fiel al devengo cuando ya se vendió; si se aplica antes de vender/traspasar, ambos muestran 2 líneas. Evidencia UAT PDE-1 → `ASI-000010` (TC 6,96; Dr Inv 318,98 + Dr COGS 29,02 / Cr gasto 348,00 Bs) | §12; `ACCOUNTING_ENTRIES_GUIDE.md` **§7.c** (tabla comparativa y fuentes SAP); E2E `landed-cost-preview` caso 2 (8 de 10 en stock: Inv 160 / COGS 40 / Cr 200) |
 | **F3.3 — costeo por lote/serie (T1210)** | **IMPLEMENTADA.** `LandedCostTrackingAllocation` (migración aditiva `20261221010000_t1210_f3_3_landed_cost_tracking_allocations`; 137 migraciones en `erp_test`) y `planLandedCostTracking` (`landed-cost-tracking.util.ts`). El gasto se reparte por **lote** (`StockBatch.avgCost`; solo el lote si `batchCostingEnabled`) o por **serie** (`SerialNumber.purchaseCost`) cuando la línea de origen trae `trackingAssignments`/legado `batchId`/`serialNumberId`; la partición Inventario/COGS es **por lote/serie** (`splitInventoryAndCogs` por lote; serial `AVAILABLE`→Inv, `SOLD`→COGS); **fallback** del grupo entero al reparto agregado (`splitInventoryAndCogs` + `syncBatchCostsOnRevaluation` si `batchCostingEnabled`) si falta/descuadra la traza. Kardex `LANDED_COST` cantidad 0 **por allocation**; cancel por allocation + D8; allocations **no se borran**. API `items[].trackingAllocations[]`; UI panel **«Costeo por lote / serie»** en Detalle, solo lectura | §17; E2E `landed-cost-lot-serial` **7/7**; E2E `landed-cost-preview-tracking` **3/3**; regresiones **5 suites / 29 tests**; unit 19/19 + 50/50 + 7/7 + 11/11; Karma focal **172/172** |
-| **Lo que NO se hizo** | Cuenta contable de **tránsito/clearing** por tipo ni **provisión estimada** de aduana/landed costs (decisión de mapeo/circuito, no implementada; el «almacén transitorio» de T1209 es un **almacén operativo**, no una cuenta); dropdown/override de almacén en el PDE; edición manual del asiento del PDE; backfill de trazas de lote/serie en PDE históricos ni override manual del reparto; recálculo de devoluciones/NC; cuentas, `EntryType`, mapeos o permisos nuevos; recalcular o reescribir asientos históricos | §7.3, §15, §17.12 |
+| **T1211 — Playwright F3.3, lectura F4 × G2 y decisión contable pendiente** | **Playwright F3.3:** `e2e/landed-cost-f33-ui.spec.ts` (3 casos chromium: LOT, SERIAL y control negativo NONE; pestaña Detalle, `data-testid` `pde-tracking-*`, contraste con `GET /landed-costs/:id`) — **4 passed (7,9 min; exit 0)** (`pw-f33-run1.log`; `erp_test` restaurada, huella `e32ebda2004d` en 228 tablas). **Lectura F4 × G2:** plan F4 §9 (`revaluationDelta`/`revaluations[]`; informativa, no se suma a `inventoryValue`; sin generación automática de G2). **Decisión contable:** tránsito/clearing o provisión estimada **no implementada** (decisión del usuario, no un bug; §19.3). | §19; plan F4 §9; `ACCOUNTING_ENTRIES_GUIDE.md` §7.d |
+| **Lo que NO se hizo** | Cuenta contable de **tránsito/clearing** por tipo ni **provisión estimada** de aduana/landed costs (**decisión contable pendiente del usuario, no implementada; no es un bug** — §19.3 y `ACCOUNTING_ENTRIES_GUIDE.md` §7.d.6; el «almacén transitorio» de T1209 es un **almacén operativo**, no una cuenta); **generación automática de G2** desde el PDE (la **lectura** F4 × G2 sí está desde T1211: plan F4 §9); dropdown/override de almacén en el PDE; edición manual del asiento del PDE; backfill de trazas de lote/serie en PDE históricos ni override manual del reparto; recálculo de devoluciones/NC; cuentas, `EntryType`, mapeos o permisos nuevos; recalcular o reescribir asientos históricos | §7.3, §15, §17.12, §19 |
 
 **Pruebas medidas (T1208):** backend unit 2 suites / **50/50** (`landed-costs` **37/37** + `landed-cost-types`
 CSV **13/13**); E2E `landed-costs` **11/11** y `landed-cost-types-csv` **5/5**; FE Karma focal **81
@@ -180,11 +182,12 @@ como el de la captura, sino una **capitalización directa contra el gasto ya rec
 | **Visibilidad** del asiento en el PDE | **Implementado en T1208**: `accountingEntries` + panel «Asiento contable» + «Ver asiento». |
 | **Asiento preliminar estándar** (borrador, sin escribir) | **Implementado en T1209**: botón «Asiento Preliminar» + `POST /journal-entries/preview` (`simulated` en DRAFT, `posted` en APPLIED/CANCELLED). Ver §11. |
 | Origen **Factura de Compra directa** (FCP) | **Implementado en T1209**: `LandedCost.purchaseInvoiceId`, endpoints `invoice/` y `from-invoice/`, ambos orígenes en create/update/preview/apply/cancel, guardas, mapa y F4. Ver §10. |
-| Cuenta contable de **tránsito/clearing** («Almacén Transitorio» / *Landed Costs Allocation*) por tipo | **No implementado** (decisión de mapeo/circuito contable; no se promete). **Aclaración T1209:** el «almacén transitorio» del circuito operativo **no es una cuenta**: es un **almacén** elegido en las líneas (ver §13). |
-| **Provisión estimada** de aduana/landed costs y ajuste posterior | **No implementado.** El PDE capitaliza importes de gastos ya contabilizados (FCP) o manuales. |
+| Cuenta contable de **tránsito/clearing** («Almacén Transitorio» / *Landed Costs Allocation*) por tipo | **No implementado — decisión contable pendiente del usuario, no un bug** (§19.3; guía §7.d.6). Exigiría que la FCP del gasto debite la cuenta de asignación desde su contabilización y que el PDE la acredite; la FCP actual ya postea Dr gasto / Cr CxP y el PDE reclasifica Dr Inv + Dr COGS / Cr gasto ⇒ cambiar solo el PDE no limpia nada. **Aclaración T1209:** el «almacén transitorio» del circuito operativo **no es una cuenta**: es un **almacén** elegido en las líneas (ver §13). |
+| **Provisión estimada** de aduana/landed costs y ajuste posterior | **No implementado — decisión contable pendiente del usuario, no un bug** (§19.3; guía §7.d.6). Exigiría capturar la estimación al recibir/devengar (Dr Inventario / Cr provisión) y ajustar contra la factura real/PDE; hoy no hay campo ni proceso de estimación. El PDE capitaliza importes de gastos ya contabilizados (FCP) o manuales. |
 | Limpieza automática de la cuenta de tránsito con la factura del broker | **No aplica hoy**: no hay cuenta de tránsito; la FCP del gasto se acredita directamente. |
 | **Costeo por lote/serie** (F3.3) | **Implementado en T1210**: reparto por **lote** (`StockBatch.avgCost`) o **serie** (`SerialNumber.purchaseCost`) con `planLandedCostTracking`; fallback agregado; kardex `LANDED_COST` por allocation; cancel/D8 por allocation; API `trackingAllocations`; panel «Costeo por lote / serie». Ver §17. |
 | **Backfill** de trazas de lote/serie en PDE históricos, override manual del reparto, recálculo de devoluciones/NC | **No implementado** (límites declarados en §17.12). |
+| **Lectura F4 × G2** (revalorizaciones G2 del período en «Importación por proyecto») | **Implementado en T1211** (plan F4 §9): `revaluationDelta`/`revaluations[]` informativos; **no** genera G2 ni asientos; **sin generación automática de G2** desde el PDE. |
 
 **Cómo verlo en pantalla:** en el PDE guardado, sección **«Asiento contable»** (§4.1). Borrador →
 aviso de lo que se generará; aplicado → entradas con líneas, totales y notas; anulado → original
@@ -522,13 +525,15 @@ anulación revierte por allocation y emite D8 si cambia la partición, conservan
 (`LandedCostTrackingAllocation`). El asiento mantiene las mismas cuentas y ejes. **Migración aditiva**
 `20261221010000_t1210_f3_3_landed_cost_tracking_allocations` (**137 migraciones** en `erp_test`).
 Detalle, reglas, API, UI, ejemplos y límites en §17–§18; explicación contable en
-`ACCOUNTING_ENTRIES_GUIDE.md` §7.c.
+`ACCOUNTING_ENTRIES_GUIDE.md` §7.c. **T1211** agrega su **Playwright** (`e2e/landed-cost-f33-ui.spec.ts`,
+3 casos; §19) y documenta la lectura F4 × G2 y la decisión contable pendiente.
 
 ### 7.3 Límites de F3.1
 
 - **No hay cuenta de tránsito/clearing por tipo ni provisión estimada** (ver §2.4): el PDE acredita
-  la cuenta del gasto ya contabilizado. Un circuito con «Almacén Transitorio» o *landed costs
-  allocation* requiere decisión de mapeo/cuenta y no está implementado.
+  la cuenta del gasto ya contabilizado. Es una **decisión contable pendiente del usuario, no un
+  bug** (§19.3; guía §7.d.6): un circuito con «Almacén Transitorio» o *landed costs allocation*
+  requiere decisión de cuentas/mapeo/marca de la línea de la FCP y no está implementado.
 - **Visibilidad de solo lectura:** T1208 no permite editar el asiento del PDE ni crear asientos
   manuales desde el PDE; el enlace lleva al módulo de asientos si hay `journal-entries:view`.
 - **`accountingEntries`** expone la aplicación, la reclasificación D8 y las reversas enlazadas; no
@@ -547,7 +552,7 @@ Detalle, reglas, API, UI, ejemplos y límites en §17–§18; explicación conta
   (`unitCostAfter` de la última); legacy fallback de cuenta sin backfill; D8 con otras recepciones
   del mismo artículo tras el `apply` (H6); D7 en documentos aplicados antes del fix; la FRC no
   aplica IVA no computable; sin recálculo automático de devoluciones/NC ni migración de legados;
-  el **enganche con G2** de F4 sigue pendiente.
+  la **lectura de G2** en F4 se implementó en T1211 (plan F4 §9; sin generación automática de G2).
 - **Pruebas:** Playwright T1208 **3 passed** (§5.3); **suite completa/pre-push y push/UAT/on-premise
   los cierra el root** (§5.3); no se reportan totales no medidos.
 
@@ -1286,17 +1291,21 @@ panel, F4 «Origen» + CSV, y los casos de servicio `getInvoiceForCopy`/`fromInv
 - **D7/D8:** la FCP conserva su **tasa histórica** para inventario y kardex; el asiento usa la tasa
   del PDE. Los PDE aplicados antes del fix de D7 conservan su límite. D8 con otras recepciones del
   mismo artículo tras el `apply` (H6) sigue como límite heredado.
-- **F4 sin G2:** el informe no cambia sus definiciones ni revaloriza; `purchaseInvoiceId/Code` solo
-  publican el origen.
+- **F4 sin G2 (al cierre de T1209):** el informe no cambia sus definiciones ni revaloriza;
+  `purchaseInvoiceId/Code` solo publican el origen. **Actualización T1211:** la **lectura** de G2 se
+  incorporó al informe (plan F4 §9; `revaluationDelta` informativo, no se suma a `inventoryValue`);
+  **no hay generación automática de G2**.
 - **F3.3 — costeo por lote/serie: CERRADO en T1210 (2026-12-21).** El PDE reparte el gasto por
   lote/serie cuando hay traza y hace la partición Inventario/COGS por lote/serie (§17). Límites
   vigentes de F3.3: sin traza válida el grupo entero cae al **fallback** agregado (sin
   allocations); **no hay backfill** de PDE históricos ni override manual del reparto; sin recálculo
   de devoluciones/NC; la anulación conserva las allocations como traza histórica. Sigue sin haber
-  cuenta de tránsito/clearing ni provisión; G2 (y su enganche con F4) sigue pendiente.
+  cuenta de tránsito/clearing ni provisión (**decisión contable pendiente, no un bug**: §19.3); G2:
+  **la lectura en F4 está desde T1211** (plan F4 §9); **sin generación automática de G2**.
 - **Siguen vigentes los límites de Fases 1–4:** UOM en multi; kardex con 2 líneas del mismo
   artículo (`unitCostAfter` de la última); legacy fallback de cuenta sin backfill; la FRC no
-  aplica IVA no computable; el enganche con G2 de F4 sigue pendiente.
+  aplica IVA no computable; **lectura F4 × G2 en T1211** (plan F4 §9; sin generación automática de
+  G2).
 
 ---
 
@@ -1577,7 +1586,7 @@ Números del ejemplo canónico (a) explicados paso a paso en `ACCOUNTING_ENTRIES
 | FE `tsc` app/spec, `eslint`, `prettier`, `audit:ci`, `ng build` AOT | 0 errores / verdes | `%TEMP%\fe-f33-tsc.log`, `fe-f33-eslint.log`, `fe-f33-prettier.log`, `fe-f33-audit-ci-final.log`, `fe-f33-ng-build.log` |
 | **Pre-push backend completo, typecheck/lint** | **421 suites / 5.770 tests PASS** (136,37 s); `lint:ci` 0/0 (heap 8192); build/lint/typecheck OK; el primer intento falló por 2 specs POS con fechas fijas del 20/12 (fix reloj `380d5f64`), reintento verde | `root-be-push-t1210-2.log` |
 | **Pre-push FE: Karma completo y bundle** | **5.640 SUCCESS**; bundle **158,6 / 2.333,6 kB** (techos 163 / 2.335); `audit:ci` verde | `root-fe-push-t1210.log` |
-| **Playwright de la UI F3.3** | **No se corrió** (declarado): UI validada por Karma focal 172/172 + build AOT; lógica/paridad por E2E backend 7/7 + 3/3 | — |
+| **Playwright de la UI F3.3** | **T1210: no se corrió** (histórico: UI validada por Karma focal 172/172 + build AOT; lógica/paridad por E2E backend 7/7 + 3/3). **T1211:** spec nuevo `e2e/landed-cost-f33-ui.spec.ts` (**3 casos chromium: LOT, SERIAL y control NONE**); **4 passed (7,9 min; exit 0; `pw-f33-run1.log`)** — `auth.setup` + 3 casos; `erp_test` restaurada con huella `e32ebda2004d` en 228 tablas | `pw-f33-run1.log`; §19.1 |
 | **UAT (`erp_uat2`)** | migración 137 finalizadas (138 filas, 1 `rolled_back` histórica); tabla existe con 0 filas; API `:3000` pid 23892 y FE `:4200` pid 21316; smoke de solo lectura: PDE-1 `trackingAllocations=[]`, preview posted `ASI-000010` 3 líneas, sin mutar datos | `uat-migrate-t1210.log` |
 | **On-prem** | demo **b.30** (:4300, 247 s), TLS **b.31** (:8443, 92 s) sanos; migración T1210 en ambas DB `erp_onprem`; conteos idénticos | `onprem-demo-t1210.log`, `onprem-tls-t1210.log` |
 | **Hashes** backend / frontend / raíz | backend **`380d5f64`** (impl. `6c292870` + cierre `874b1384` + fix reloj; origin = deploy) / frontend **`f24b7942`** (impl. `97018850`; origin) / raíz **`948ba8c`** | — |
@@ -1598,10 +1607,10 @@ de auditorías/gates del backend los corre el root en el pre-push.
 del script backend (`backend-erp/scripts/audit-explicit-any.mjs:27`) ya subió a **235** en el lote
 de backend.
 
-**Cierre pendiente del root:** pre-push backend completo (suite completa), pre-push FE (Karma
-completo + bundle), Playwright de la UI de F3.3 (si no se corre, declararlo), migración 137 en
-`erp_uat2` y on-prem (b.30/b.31), smoke de lectura, `ci:local` y hashes/CHANGELOGs. **No se
-inventan cifras.**
+**Cierre pendiente del root (histórico de T1210; verificado después en las filas de arriba):**
+pre-push backend completo (suite completa), pre-push FE (Karma completo + bundle), Playwright de la
+UI de F3.3 (en T1210 no se corrió; se agregó en T1211), migración 137 en `erp_uat2` y on-prem
+(b.30/b.31), smoke de lectura, `ci:local` y hashes/CHANGELOGs. **Para T1211 el cierre verificado (root) es: pre-push BE 421 suites / 5.775 tests PASS (141,11 s), pre-push FE Karma 5.644 y bundle 158,6 / 2.334,5 kB; UAT sin migración nueva + smoke; on-prem b.32/b.33; `ci:local` 13/13** (§19.4; el Playwright F3.3 ya **4 passed (7,9 min)**, `pw-f33-run1.log`). **No se inventan cifras.**
 
 ### 17.11 Criterios de aceptación (T1210, verificables)
 
@@ -1628,7 +1637,12 @@ inventan cifras.**
    `data-testid`; sin tabla vacía en fallback. (Karma 172/172.)
 9. **Sin regresiones:** E2E nuevo 7/7, regresiones 5 suites / 29 tests, preview tracking 3/3; unit
    19 + 50 + 7 + 11; build/typecheck/lint/audit:ci; `audit:encoding:check`, `audit:agents-figures`,
-   `git diff --check`; pre-push completo y cierre del root (pendiente, ver §17.10).
+   `git diff --check`; pre-push completo y cierre del root (verificado, ver §17.10).
+10. **Playwright F3.3 (T1211, §19.1):** `e2e/landed-cost-f33-ui.spec.ts` con **LOT**, **SERIAL** y
+    control negativo **NONE** en la pestaña **Detalle**: filas `pde-tracking-row` con
+    `data-tracking-type`/`data-tracking-code`, `pde-tracking-kind`, importes y costos; borrador sin
+    allocations y artículo NONE **sin** panel; `trackingAllocations=[]`; contraste con
+    `GET /landed-costs/:id`. ✅ **Playwright 4 passed (7,9 min; exit 0; `pw-f33-run1.log`)** — `auth.setup` + 3 casos; `erp_test` restaurada (huella `e32ebda2004d` en 228 tablas).
 
 ### 17.12 Límites honestos de T1210
 
@@ -1645,11 +1659,13 @@ inventan cifras.**
   renombra/elimina, la traza conserva los ids/códigos guardados. `costBefore`/`costAfter` pueden ser
   `null` si no había dato.
 - **Sin recálculo de devoluciones/NC** ni migración de legados; sin cuenta de tránsito/clearing ni
-  provisión; sin G2 ni enganche con F4. La anulación no borra allocations (traza histórica).
+  provisión (**decisión contable pendiente, no un bug**: §19.3); **sin generación automática de
+  G2**; la **lectura** F4 × G2 se implementó en T1211 (plan F4 §9). La anulación no borra
+  allocations (traza histórica).
 - **Límites heredados de Fases 1–4/T1209 vigentes** (UOM en multi; kardex con 2 líneas del mismo
   artículo; legacy fallback de cuenta sin backfill; FRC no aplica IVA no computable; D7 pre-fix; D8
   con otras recepciones H6) — ver §15.
-- **Cierre:** verificado por el root: pre-push backend 421 suites / 5.770 tests PASS; pre-push FE Karma 5.640 SUCCESS y bundle 158,6 / 2.333,6 kB; UAT migración 137 + smoke; on-prem demo b.30/TLS b.31; **Playwright F3.3 no se corrió** (UI por Karma 172/172 + build AOT); hashes en §17.11 y `AUDIT.md` T1210.
+- **Cierre (T1210):** verificado por el root: pre-push backend 421 suites / 5.770 tests PASS; pre-push FE Karma 5.640 SUCCESS y bundle 158,6 / 2.333,6 kB; UAT migración 137 + smoke; on-prem demo b.30/TLS b.31; **Playwright F3.3 no se corrió al cierre de T1210** (UI por Karma 172/172 + build AOT) — **en T1211** se agregó el spec `e2e/landed-cost-f33-ui.spec.ts` (3 casos; **4 passed (7,9 min; exit 0)**, `pw-f33-run1.log`, §19); hashes en §17.11 y `AUDIT.md` T1210.
 
 ---
 
@@ -1687,3 +1703,112 @@ inventan cifras.**
   `be-f33-e2e-regressions.log`, `be-f33-preview-e2e-tracking.log`, `be-f33-preview-*.log`;
   `%TEMP%\fe-f33-karma-165.log`, `fe-f33-audit-ci-final.log`, `fe-f33-ng-build.log`.
 - **Logs T1208/T1209:** ver §16.
+
+---
+
+## 19. T1211 (2026-12-21) — Playwright F3.3, lectura F4 × G2 y decisión contable pendiente
+
+> **Estado:** documentación/ledger de T1211 (sin cambios de producto F3.3; el spec Playwright es
+> nuevo). **Backend `47fb44a5`** · **frontend `2fbcbef5`** · **raíz
+> `PENDIENTE_HASH_ROOT`**; **cierre verificado (root):** pre-push BE 421 suites / 5.775 tests PASS, pre-push FE Karma 5.644 y bundle 158,6 / 2.334,5 kB; UAT sin migración nueva + smoke; on-prem demo b.32/TLS b.33; `ci:local` 13/13. **Playwright F3.3: 4 passed (7,9 min; exit 0; `pw-f33-run1.log`; `auth.setup`
+> + 3 casos)**; `erp_test` restaurada (huella `e32ebda2004d` en 228 tablas). **Sin migración, sin schema y sin
+> cambios contables.**
+
+### 19.1 Playwright F3.3 — panel «Costeo por lote / serie» en navegador real
+
+**Spec nuevo:** `erp-frontend/e2e/landed-cost-f33-ui.spec.ts` (creado en T1211 por `pw-f33`; 3 casos
+chromium, `test.setTimeout(300000)`, datos propios creados por API/Prisma; `erp_test` la restauran
+los arneses). Cubre la UI que T1210 dejó sin Playwright:
+
+1. **LOT** (`batchCostingEnabled=true`): recepción de 2 lotes —A 4 u @100, B 6 u @100—; se vende 1 u
+   de A antes del PDE; PDE con gasto 200 repartido por cantidad → A 80 (Inv 60 / COGS 20), B 120
+   (Inv 120 / COGS 0), costo 100 → 120 en ambos; asiento Dr Inventario 180 / Dr COGS 20 / Cr gasto
+   200. En navegador: el **borrador** (`trackingAllocations=[]`) **no** pinta el panel en «Detalle»;
+   tras aplicar, **Detalle** muestra **2 filas** `pde-tracking-row` (`data-tracking-type="LOT"`,
+   `data-tracking-code`, `pde-tracking-kind` «Lote», `pde-tracking-code`, `pde-tracking-cost-before`
+   100 → `pde-tracking-cost-after` 120) con Asignado/Inventario/COGS coherentes (60/20/120), y el
+   resto del detalle (gastos, mercadería, asiento) sigue intacto. El panel no se adelanta a
+   «Cabecera».
+2. **SERIAL** (`trackingType='SERIAL'`): recepción de 3 series @200 con `trackingAssignments`; S3
+   vendida antes del PDE; gasto 90 repartido por igualdad → 30 por serie; `purchaseCost` 200 → 230
+   en las tres; Inv 60 (S1+S2) / COGS 30 (S3); asiento Dr Inv 60 / Dr COGS 30 / Cr gasto 90. La UI
+   pinta **3 filas `SERIAL`** con chip «Serie», código e importes; costos `—` → 230.
+3. **Control negativo NONE** (`trackingType='NONE'`): PDE aplicado con gasto 20 sobre 2 u @50;
+   `trackingAllocations=[]` → **no** se pinta el panel ni el encabezado «Costeo por lote / serie» en
+   «Detalle»; el asiento (Dr Inv 20 / Cr gasto 20) y las grillas siguen visibles.
+
+**Selectores y aserciones:** pestaña **Detalle** (`getByRole('tab', {name:/Detalle/i})`; la pestaña
+por defecto es **Cabecera**); panel `data-testid="pde-tracking-allocations"`; filas
+`pde-tracking-row` con `data-tracking-type`/`data-tracking-code`; `pde-tracking-item`,
+`pde-tracking-kind`, `pde-tracking-code`, `pde-tracking-cost-before`/`-after`; contraste de lo
+pintado con `GET /landed-costs/:id` (misma respuesta que consume la pantalla) y formato `es-BO`.
+
+**Resultado (`pw-f33-run1.log`, 443.536 B): 4 passed (7,9 min; exit 0)** — `auth.setup` + **3 casos
+chromium**; frío 06:10:26→06:18:21 (**7m55s**); `erp_test` restaurada con huella **`e32ebda2004d`**
+en **228 tablas**; puertos libres. **Escenario real (todo por API, artículos propios):** proyecto
+`IMP-F33-MXX4EXU44Z3`; **LOT** `ART-00105` lotes `E2E-F33-LA`/`E2E-F33-LB-MXX4EXU44Z3` (4 u + 6 u
+@100, venta 1 u de A @150; PDE-1 id **319**, gasto 200 → A 4,00 u: asignado 80,00 = Inv 60,00 +
+COGS 20,00, costo 100→120; B 6,00: asignado 120,00 = Inv 120,00 + COGS 0,00, 100→120; asiento
+**`ASI-000028`** Dr Inv 180 / Dr COGS 20 / Cr gasto 200); **SERIAL** `ART-00106` series
+`E2E-F33-S1/S2/S3-MXX4EXU44Z3` @200, venta S3 @350; PDE-2 id **320**, gasto 90 → 3 filas SERIAL
+(1,00 · 30,00); S1/S2 Inv 30, S3 COGS 30; costo —→230; asiento **`ASI-000025`** 60/30/90; **NONE**
+`ART-00107` (control): PDE-3 id **321**, gasto 20; `allocations=[]`; Detalle sin panel ni heading;
+asiento **`ASI-000027`** 20/20. Verifica además: Cabecera por defecto, click en Detalle, panel
+`pde-tracking-allocations`, filas `[data-testid="pde-tracking-row"][data-tracking-code=...]`,
+`data-tracking-type`, testids internos, **7 celdas/headers**, borrador sin panel y sin panel en
+Cabecera, panel contable y resto del detalle intactos y consola limpia. **Hashes:** el spec entra
+en el commit FE de T1211 **`fcf7af29`**; `AUDIT.md` T1211 lo registra. **No hay Playwright
+específico de G2** (la lectura F4 × G2 se valida por unit/E2E backend y Karma FE).
+
+### 19.2 Lectura F4 × G2 (resumen; contrato completo en `plan-compras-importacion-fase4.md` §9)
+
+T1211 implementa el **enganche de lectura** de las revalorizaciones **G2 `APPLIED` del período** en
+`GET /reports/purchase-imports-by-project`: `summary.revaluationDelta`, `projects[].revaluationDelta`,
+`projects[].revaluations[]`, `items[].revaluationDelta` y `notes` = 6; tarjeta «Revalorizaciones G2
+(período)», columna «Revaloriz. G2 (Bs)», sección «Revalorizaciones G2 del período» y CSV. Se
+atribuye por **par `(itemId, warehouseId)`** (G2 no tiene proyecto), `CANCELLED` excluidas,
+`revaluationDelta` **informativa** (no se suma a `inventoryValue` ni altera landed/COGS/totales) y
+**no** hay generación automática de G2 desde el PDE. Evidencia: unit BE **28/28**, E2E G2 **2/2**,
+regresión **4/4**, Karma FE **21/21**, Playwright F3.3 **4 passed (7,9 min)**; cierre verificado (root): pre-push BE 421 suites / 5.775 tests PASS, pre-push FE Karma 5.644 y bundle 158,6 / 2.334,5 kB; UAT sin migración nueva + smoke; on-prem b.32/b.33; `ci:local` 13/13. Contabilidad:
+`ACCOUNTING_ENTRIES_GUIDE.md` §7.d.
+
+### 19.3 Decisión contable pendiente: tránsito/clearing o provisión estimada (NO implementada)
+
+**No es un bug: es una decisión contable pendiente del usuario.** El circuito actual (capitalizar el
+gasto real al aplicar el PDE, con split Inventario/COGS y F3.3 por lote/serie; explicación 3 vs 2
+líneas en §12 y guía §7.c) es **válido y consistente** con NIC 2/IAS 2; el **almacén transitorio** de
+T1209 es un almacén operativo, no una cuenta. Las dos alternativas **no están implementadas**:
+
+1. **Cuenta de tránsito/clearing estilo SAP B1 (*Landed Costs Allocation*).** Exigiría que la **FCP
+   del gasto de importación** debite una cuenta de asignación/clearing desde su contabilización (no
+   la de gasto) y que el **PDE acredite esa cuenta**. Hoy la FCP postea **Dr gasto / Cr CxP** y el
+   PDE reclasifica **Dr Inventario + Dr COGS / Cr gasto**: cambiar solo el PDE no limpia nada.
+   Requiere decidir cuentas (por tipo de gasto), qué tipos de gasto entran, cómo se marca la línea de
+   la FCP (matriz de mapeo/flag) y el impacto en asientos (aplicar/anular/D8/reclasificación),
+   reportes y conciliación con la factura del broker.
+2. **Provisión estimada de aduana/landed cost.** Exigiría capturar la estimación al recibir o
+   devengar (Dr Inventario / Cr provisión) y ajustar luego contra la factura real/PDE
+   (reversa/ajuste), con política de estimación y tratamiento de diferencias. Hoy no hay campo ni
+   proceso de estimación.
+
+**Recomendación:** mantener el circuito actual; si se busca paridad SAP B1, un incremento específico
+con **decisión del usuario** sobre la opción y sus cuentas. Detalle: `ACCOUNTING_ENTRIES_GUIDE.md`
+**§7.d.6** y `plan-g1-precio-entrega.md` §13.11. **G2** tras T1211: la **lectura** sí está (§19.2);
+la **generación automática de G2 desde el PDE** no (fuera de T1211).
+
+### 19.4 Gates de documentación y cierre
+
+- `npm run audit:encoding:check` (raíz): **VERDE** — 0 hallazgos sin declarar, 0 declaraciones
+  huérfanas (4287 ficheros; R1 = 0, R2 = 24 cubiertas).
+- `npm run audit:agents-figures`: **VERDE — 30/30 figuras** (`docs-t1211-agents-figures.log`):
+  `date-class-apariciones` **1739 → 1746** (0 hallazgos; ambiguos 1504) y `collection-caps` de vuelta
+  a 0 tras el `// collection-caps-ok:` pegado al `findMany` de G2; actualizados `AGENTS.md` y
+  `scripts/audit-agents-figures.declarations.json`.
+- `git diff --check`: **verde** en raíz, `backend-erp` y `erp-frontend`.
+- **Commits/hashes:** backend **`47fb44a5`** (impl. `94019f10` + CHANGELOG #120 + cierre `47fb44a5`; origin = deploy); frontend **`2fbcbef5`** (impl. `fcf7af29` con CHANGELOG #135 + spec PW F3.3 + cierre `2fbcbef5`; origin); raíz **`PENDIENTE_HASH_ROOT`**; cierre verificado (root): pre-push BE 421 suites / 5.775 tests PASS, pre-push FE Karma 5.644 y bundle 158,6 / 2.334,5 kB; UAT sin migración nueva + smoke; on-prem b.32/b.33; `ci:local` 13/13.
+
+**Referencias T1211:** `AUDIT.md` **T1211**; CHANGELOG backend **#120**; CHANGELOG frontend **#135**;
+`docs/plans/plan-compras-importacion-fase4.md` §9; `docs/guides/ACCOUNTING_ENTRIES_GUIDE.md` §7.d;
+`docs/user-manual/07-compras.md` §10.3; `docs/user-manual/11-contabilidad-y-reportes.md` §5.1;
+`docs/guides/FLUJOS_DOCUMENTOS.md` §3 C4/§4; `docs/plans/matriz-flujos.md` §7.8;
+`erp-frontend/e2e/landed-cost-f33-ui.spec.ts`; `%TEMP%\purchase-audit-fase2\pw-f33-*`.

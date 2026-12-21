@@ -935,7 +935,9 @@ factura. Ejemplo real **PDE-1**: gastos 348, a inventario 319, a costo de ventas
 > kardex con dos líneas del mismo artículo deja el `unitCostAfter` de la última; **las guardas de
 > estado PDE ↔ recepción/FRC/FCP/devolución/NC están implementadas desde T1206** (ver arriba; no hay
 > recálculo automático de devoluciones/NC ni migración de legados); el **informe «Importación por
-> proyecto» está disponible desde T1207** (§10), sin enganche con G2; **F3.1 quedó implementada en
+> proyecto» está disponible desde T1207** (§10); **desde T1211 incluye la lectura de G2** (§10.3;
+> `revaluationDelta` informativa, no se suma a la existencia valorizada; no genera G2 ni asientos);
+> **F3.1 quedó implementada en
 > T1208** (panel «Asiento contable», dimensiones por línea de gasto y export/import CSV de tipos —
 > ver arriba y [`plan-importacion-f3.md`](../plans/plan-importacion-f3.md) §7); **F3.2 quedó
 > implementada en T1209** (origen **Factura de Compra directa**, **almacén transitorio
@@ -945,7 +947,8 @@ factura. Ejemplo real **PDE-1**: gastos 348, a inventario 319, a costo de ventas
 > `20261221010000_t1210_f3_3_landed_cost_tracking_allocations`: tabla `LandedCostTrackingAllocation`,
 > sin backfill de PDE históricos; sin traza válida el grupo cae al fallback agregado); **siguen sin
 > existir** la **cuenta contable** de tránsito/clearing por tipo y la
-> provisión estimada de aduana (el «almacén transitorio» es un almacén operativo, no una cuenta; el
+> provisión estimada de aduana: son una **decisión contable pendiente, no implementada** (no es un
+> bug; ver §10.3 y guía contable §7.d.6); el «almacén transitorio» es un almacén operativo, no una cuenta; el
 > PDE no tiene dropdown de almacén ni lo mueve entre almacenes); la cuenta de gasto de facturas
 > contabilizadas **antes** del fix de la traza se
 > resuelve por (factura, artículo) solo si es único (sin backfill) y, si no, la línea no se puede
@@ -966,7 +969,8 @@ El informe responde, por **Proyecto** (código de importación) y para el perío
 gastó** en la importación, **cuánto se capitalizó** al inventario, **cuánto fue a COGS** (lo ya
 vendido), **cuánto queda en existencia** (estimado) y **cuánto vale esa existencia**. Es una lectura
 agregada de los **Precios de Entrega (PDE) Aplicados**: no crea documentos ni asientos, no revaloriza
-y **no incluye G2**.
+y **desde T1211 incluye la lectura de las revalorizaciones G2** del período (§10.3): son
+**informativas** y no se suman a la existencia valorizada. **No genera G2** ni asientos.
 
 ### 10.1 Cómo se usa
 
@@ -976,10 +980,12 @@ y **no incluye G2**.
    **Proyecto**. Pulse **Generar**.
 3. Lea las **tarjetas del resumen**: **Gastos de importación**, **Capitalizado a inventario**,
    **COGS**, **Landed en existencia (est.)** y **Existencia valorizada**, más los PDEs aplicados, la
-   cantidad de proyectos y el momento de generación. Si hay borradores o anulados en el filtro,
+   cantidad de proyectos y el momento de generación. Desde T1211 hay además **Revalorizaciones G2
+   (período)** (importe con signo; informativa). Si hay borradores o anulados en el filtro,
    aparece un **aviso** con su cantidad.
 4. La **tabla por proyecto** muestra: Proyecto / Código importación, PDEs, Gastos (Bs), Capitalizado
-   (Bs), COGS (Bs), Landed en existencia (est., Bs) y Existencia valorizada (Bs). Se selecciona la
+   (Bs), COGS (Bs), Landed en existencia (est., Bs), Existencia valorizada (Bs) y **Revaloriz. G2
+   (Bs)** (desde T1211). Se selecciona la
    primera fila al generar; haga click en otra fila o en **Ver detalle** para cambiarla.
 5. El **detalle** del proyecto seleccionado muestra: **PDEs del proyecto** (código, fecha —con la
    fecha contable si difiere—, **Origen** —recepción `REC-…` o Factura de Compra directa `FCP-…`,
@@ -987,12 +993,15 @@ y **no incluye G2**.
    estimado, estado **Aplicado** y momento de aplicación), **Gastos del proyecto** (código PDE,
    fecha, cuenta, descripción, tipo de gasto, factura de origen, reparto e importe base) y
    **Artículos y existencia** (artículo, almacén, recibido, en existencia, costo promedio, valor de
-   la existencia y landed en existencia estimado).
+   la existencia, landed en existencia estimado y **Revaloriz. G2**), y desde T1211 la sección
+   **«Revalorizaciones G2 del período»** (§10.3).
 6. **Exportar CSV** descarga `importacion-por-proyecto-AAAA-MM-DD.csv` (UTF-8 con BOM, separador `;`,
    se abre directo en Excel): **Resumen por proyecto** (con fila TOTAL), el **detalle del proyecto
    seleccionado** (PDEs, gastos, artículos) y las **Notas del informe**. Si no hay datos, el botón
    está deshabilitado. La columna **Origen** del CSV (antes «Recepción») publica el mismo valor que
-   la tabla: `REC-…`, `FCP-…` o vacío si no hay dato.
+   la tabla: `REC-…`, `FCP-…` o vacío si no hay dato. Desde T1211 el CSV incluye además
+   `Revalorización G2 (Bs)` en resumen/proyectos/artículos y la sección «Revalorizaciones G2 del
+   período» del proyecto seleccionado.
 7. Al pie, **Notas del informe** repite las advertencias de lectura (ver §10.2).
 
 ### 10.2 Qué significa cada número (y qué no promete)
@@ -1004,6 +1013,7 @@ y **no incluye G2**.
 | **COGS** | Σ `cogsTotal` de los PDE aplicados (lo ya vendido) | moneda base |
 | **Landed en existencia (est.)** | **Estimación** por cada línea de costo del PDE: `allocatedToInventory × min(1, max(0, stockPhysical) / quantity)`; es 0 si `quantity <= 0` o no hay existencia. Se redondea por línea y se suma | Depende de la existencia **actual** del artículo/almacén; con otras recepciones del mismo par es aproximada. **No** es el costo exacto atribuible al proyecto |
 | **Existencia valorizada** | Stock **actual** de los pares artículo/almacén tocados por los PDE aplicados del proyecto: `Stock.stockPhysical × Stock.avgCost` | Puede incluir existencias de otros orígenes y **solaparse entre proyectos**: en el **resumen** cada par se cuenta **una vez**; en la fila del proyecto se repite si otro proyecto toca el mismo par |
+| **Revalorizaciones G2 (período)** (T1211) | Σ del ajuste (`deltaValue`, con signo) de las **revalorizaciones G2 `APPLIED`** del período sobre los pares del proyecto, por **par (artículo, almacén)**; `revaluationDelta` en resumen/proyecto/artículo y filas en `revaluations[]` | **Informativa: no se suma a la existencia valorizada.** Puede ser negativa; un par compartido se repite en cada proyecto y el resumen lo cuenta una vez; `inventoryValue` sigue siendo stock actual × costo promedio actual (incluye todas las G2 aplicadas hasta hoy, no solo las del rango); `CANCELLED` quedan fuera |
 | **PDEs aplicados** / **Proyectos** | Conteo de PDE `Aplicado` agrupados y de filas (incluye «Sin proyecto») | — |
 | **Borradores / anulados ignorados** | PDE `DRAFT` / `CANCELLED` bajo el mismo filtro, contados aparte | **No suman** en ningún total y no aparecen en las tablas; el aviso solo sale si hay alguno |
 
@@ -1021,9 +1031,66 @@ y **no incluye G2**.
   (`purchase-import-pde-origin`) y el CSV muestran el código del documento de origen. Las
   definiciones de gastos, capitalizado, COGS, landed en existencia y existencia valorizada **no
   cambian** por el origen FCP.
-- **Límites:** no incluye **G2 / revalorización** de inventario, no revalúa ni contabiliza nada, y la
-  existencia valorizada no es una imputación exacta por proyecto. El CSV incluye el detalle del
-  proyecto **seleccionado**, no el de todos.
+- **Límites:** no **genera** G2 ni revaloriza ni contabiliza nada, y la
+  existencia valorizada no es una imputación exacta por proyecto. **Desde T1211** incluye la
+  **lectura** de G2 (§10.3): no genera G2 ni asientos, se atribuye por par (puede solaparse entre
+  proyectos y el resumen deduplica), excluye `CANCELLED`, y **no** es una conciliación histórica:
+  `revaluationDelta` es informativa y no se suma a la existencia valorizada. Tampoco hay
+  generación automática de G2 desde el PDE ni Playwright específico de G2. El CSV incluye el
+  detalle del proyecto **seleccionado**, no el de todos.
+
+### 10.3 Revalorizaciones G2 del período (T1211)
+
+Si en el período hubo **revalorizaciones de inventario (G2)** aplicadas sobre artículos/almacenes
+que tocan los PDE del proyecto, el informe las muestra como **lectura informativa**:
+
+- **Tarjeta «Revalorizaciones G2 (período)»** en el resumen: importe en Bs **con signo** (`+` si
+  aumenta el valor, `-` si lo disminuye, `0,00` si no hay). Lleva la pista «Informativa · no se suma
+  a la existencia valorizada».
+- **Columna «Revaloriz. G2 (Bs)»** en la tabla de proyectos y en la tabla de artículos del detalle.
+- **Sección «Revalorizaciones G2 del período»** en el detalle del proyecto seleccionado, con:
+  **Código G2, Fecha, Motivo, Artículo, Almacén, Cantidad y Ajuste (Bs)**. El pie muestra el **Total
+  G2 del proyecto**; si no hay G2 para los pares del proyecto se ve el estado vacío «Sin
+  revalorizaciones G2 en el período para los pares del proyecto».
+- **CSV:** `Revalorización G2 (Bs)` en el resumen (incluida la fila TOTAL), en proyectos y en
+  artículos; y la sección «Revalorizaciones G2 del período» del proyecto seleccionado.
+
+**Qué significa (y qué no).**
+
+- **Es el efecto de las G2 `APPLIED` del período filtrado** (mismo Desde/Hasta por la fecha de la
+  revalorización, día del tenant; si se filtra sucursal por API, de esa sucursal) sobre los pares
+  `(artículo, almacén)` de los PDE aplicados del proyecto. Las G2 **anuladas (`CANCELLED`) no
+  cuentan**.
+- **No se suma a la Existencia valorizada.** La existencia valorizada es el stock **actual** por su
+  costo promedio **actual**, que ya incluye las revalorizaciones aplicadas (también las de antes del
+  rango). Por eso la existencia valorizada **no** es «la de antes + la revalorización G2».
+- **G2 no tiene proyecto:** el informe la atribuye por **par (artículo, almacén)**. Si dos proyectos
+  comparten un artículo/almacén, la misma G2 aparece en ambos; el **resumen** la cuenta una sola vez.
+- **Puede ser negativo** (una disminución de valor) y puede ser 0 aunque haya G2 de otros pares o de
+  otro período.
+- **No es una revalorización ni un asiento:** el informe no crea G2, no cambia costos ni
+  contabilidad, y no genera asientos. **Tampoco genera G2 automáticamente desde el PDE**: la G2 se
+  crea en **Inventario → Stock → Revalorización de Artículos** (capítulo 08 §7).
+- **Notas del informe:** desde T1211 son **6** e incluyen la explicación de G2 (no aditividad,
+  solapamiento, `APPLIED`/`CANCELLED`, sucursal y fecha). Léalas al pie del informe y en el CSV.
+
+**Ejemplo.** Con 15 u de un artículo a costo 110 (existencia valorizada 1.650): si el período tiene
+una G2 que sube el costo a 130 (+300) y otra que lo baja a 120 (−150), la tarjeta muestra **+150**.
+Si además hubo ayer una G2 que dejó el costo en 125, la **Existencia valorizada** de hoy es **1.875**
+(15 × 125) — no 1.650 + 150—: incluye la G2 de ayer, que no está en el rango de hoy. La
+revalorización G2 del período es **+150**; la existencia valorizada es **1.875**.
+
+**Límites de la lectura G2.** Solo `APPLIED`; rango por `StockRevaluation.date` (día tenant); si se
+filtra `branchId` por API, misma sucursal (sin filtro, todas); `projectId` no filtra G2; no se
+publica `postingDate`; no es conciliación histórica ni imputación por proyecto; no hay Playwright
+específico de G2. Detalle técnico: [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md)
+§7.d y [`plan-compras-importacion-fase4.md`](../plans/plan-compras-importacion-fase4.md) §9.
+
+**Decisión contable pendiente (no implementada).** La **cuenta contable de tránsito/clearing** y la
+**provisión estimada** de aduana/landed costs **no están implementadas**: son una **decisión
+contable pendiente** del usuario, no un bug (el circuito actual de capitalizar el gasto real al
+aplicar el PDE es válido; el «almacén transitorio» es un almacén operativo, no una cuenta). Detalle:
+guía contable §7.d.6.
 
 ---
 
@@ -1117,7 +1184,9 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
 | **400** «No se puede anular el Precio de Entrega: la recepción X está en estado CANCELLED; no se puede restaurar su costo.» | Se intentó anular un PDE cuya recepción ya no está cerrada (p. ej. anulada) (T1206) | Regularice la recepción; la anulación del PDE necesita una recepción `CLOSED` para restaurar su costo |
 | ¿Pagar la FRC con PDE aplicado está bloqueado? | **No**: es lo esperado (T1206); el pago no cambia el costeo | Registre el pago normalmente; el mapa muestra Pago + Precio de Entrega. Para anular la FRC con pago activo, anule primero el pago y el PDE |
 | El informe **«Importación por proyecto»** no muestra un PDE que sí está aplicado | El rango Desde/Hasta usa la **fecha del PDE** (día del tenant), el filtro de Proyecto puede ser otro, o el PDE no está `Aplicado` | Revise el rango y el proyecto; solo suman los PDE `Aplicado`. Los borradores y anulados se avisan como ignorados y no suman |
-| La **existencia valorizada** del informe no coincide con el costo del proyecto | Es el stock **actual** del par artículo/almacén (puede incluir otros orígenes y solaparse entre proyectos); el landed en existencia es una **estimación** | Es lo esperado (T1207): en el resumen cada par cuenta una vez; no incluye G2 ni es imputación exacta por proyecto |
+| La **existencia valorizada** del informe no coincide con el costo del proyecto | Es el stock **actual** del par artículo/almacén (puede incluir otros orígenes y solaparse entre proyectos); el landed en existencia es una **estimación** | Es lo esperado (T1207): en el resumen cada par cuenta una vez; no es imputación exacta por proyecto. La **revalorización G2** del período (T1211) es informativa y **no se suma**: la existencia valorizada ya refleja las G2 en el costo promedio actual |
+| La tarjeta o la sección **«Revalorizaciones G2 del período»** sale en **0** o vacía | No hay G2 `APPLIED` en el rango (por `StockRevaluation.date`, día del tenant) sobre los pares del proyecto; las G2 `CANCELLED` no cuentan; si se filtró sucursal por API, una G2 de otra sucursal no entra | Es lo esperado (T1211): revise el rango Desde/Hasta, que la G2 esté **Aplicada** y que toque el mismo artículo+almacén del PDE. Si no hay G2, se muestra `0,00` y el estado vacío en el detalle |
+| La **revalorización G2** no coincide con la variación de la **existencia valorizada** | La existencia valorizada es stock actual × costo promedio actual e incluye **todas** las G2 aplicadas hasta hoy (también fuera del rango); `revaluationDelta` es solo el efecto de las G2 `APPLIED` **del período** sobre los pares del proyecto. No son aditivas | Es lo esperado (T1211): **no sume** la revalorización G2 a la existencia valorizada; lea una como «efecto de las G2 del período» y la otra como «valor actual de la existencia» |
 | **No veo el asiento contable** del Precio de Entrega | El **borrador no contabiliza** (se genera al aplicar) o el PDE no está aplicado; también puede faltar el permiso `journal-entries:view` para el enlace (el código se ve igual) | Abra el PDE guardado y revise la sección **«Asiento contable»**: en borrador solo hay aviso; en aplicado se ven las entradas, líneas y totales; con `journal-entries:view` use **«Ver asiento»**. Si el detalle no trae entradas (documento antiguo o contabilidad inactiva) se muestra el aviso con la transacción si existe |
 | **400** «No se importó ningún tipo de gasto: el CSV tiene N error(es). Fila X: …» (y «y N más») | El CSV de tipos tiene filas inválidas (código/nombre/cuenta vacíos, cuenta inexistente/bloqueada/inactiva, método/estado inválido, código repetido, longitudes, etc.) (T1208) | **No se importó nada** (la validación es total). Corrija las filas que indica el mensaje (se listan hasta 8 + «y N más») y vuelva a importar; use **Exportar CSV** como plantilla |
 | **400** «La cabecera del CSV no tiene las columnas obligatorias: …» / «El CSV tiene N filas de datos y el máximo es 1000…» | Falta `codigo`, `nombre` o `cuentaCodigo` en la cabecera, o el archivo supera 1000 filas | Use la cabecera `codigo;nombre;descripcion;cuentaCodigo;metodoReparto;estado` (o los alias en inglés) y divida el archivo en partes de hasta 1000 filas |
@@ -1166,7 +1235,9 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
    el PDE aplicado** (no altera el costo). Si necesita anular la recepción, una factura vinculada, o
    crear/anular una devolución/NC de un flujo con PDE aplicado, **anule primero el PDE** (T1206).
 8. Verifique en **Informes → Importación por Proyecto** (§10), **Compras**, **Aging CxP**, **Libro
-   IVA** y **Retenciones Practicadas** (capítulo 11).
+   IVA** y **Retenciones Practicadas** (capítulo 11). Si hubo revalorizaciones G2 del período sobre
+   los artículos importados, revise la tarjeta/columna/sección **«Revalorizaciones G2»** del informe
+   (§10.3): es informativa y no se suma a la existencia valorizada.
 
 > **Compra directa (sin recepción):** no hay recepción ni FRC; la **FCP** mueve el stock y contabiliza,
 > y la cadena termina en ella. **Desde T1209** la FCP directa confirmada con líneas inventariables

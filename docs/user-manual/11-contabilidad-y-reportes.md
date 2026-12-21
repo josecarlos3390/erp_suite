@@ -188,6 +188,7 @@ Los reportes se agrupan en operativos, fiscales y financieros.
 |---------|-------------|
 | **Ventas** | Resumen por período/cliente/artículo/sucursal/almacén, con filtros de fechas, cliente y **Agrupar por**. Gráfico + tabla + **totales** y **Exportar CSV**. |
 | **Compras** | Análogo, por proveedor/artículo/período. |
+| **Importación por proyecto** | Gastos de importación, capitalizado, COGS, landed en existencia (estimado) y existencia valorizada por proyecto (código de importación); **desde T1211**, revalorizaciones **G2 `APPLIED` del período** (`revaluationDelta`, informativas: no se suman a la existencia valorizada). Solo PDE aplicados; **no crea asientos ni revaloriza**; Exportar CSV. Ver [cap. 07 §10](07-compras.md#10-informe-importación-por-proyecto-t1207). |
 | **Rentabilidad por Artículo** | **Cantidad, Ingresos, Costos, Utilidad y Margen %** por artículo en un período. Exportable a CSV. |
 | **Stock Valorizado** | Stock, costo y valoración por almacén (ver cap. 08). Exportable. |
 | **Balance de Clientes** | Crédito usado vs. límite por cliente. |

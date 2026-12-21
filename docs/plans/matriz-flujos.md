@@ -62,7 +62,9 @@
 > Generar sin autoload; CSV). Solo PDE `APPLIED` (`DRAFT`/`CANCELLED` se cuentan como ignorados);
 > gastos, capitalizado, COGS, landed en existencia estimado y existencia valorizada por proyecto. La
 > existencia valorizada es el stock actual del par artículo/almacén (puede solaparse entre proyectos;
-> el resumen deduplica) y **no incluye G2**. Detalle en
+> el resumen deduplica); **desde T1211 (F4 × G2)** publica además la **lectura** de las
+> revalorizaciones **G2 `APPLIED` del período** (`revaluationDelta` informativa, **no** se suma a
+> `inventoryValue`; `revaluations[]`; `notes` = 6), sin generar G2 ni asientos. Detalle en
 > [`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md).
 >
 > **F3 de importación (T1208–T1210, 2026-12-20/21): contabilidad visible, origen FCP, 2 vs 3 líneas
@@ -461,15 +463,35 @@ no duplica. Detalle: [`plan-compras-importacion-fase2.md`](plan-compras-importac
   **landed en existencia** = estimación por línea `allocatedToInventory × min(1, max(0,
   stockPhysical)/quantity)`; **existencia valorizada** = stock actual del par `(itemId, warehouseId)`
   × `avgCost` (el `summary` deduplica pares entre proyectos; la fila de proyecto puede solaparse).
-  `expenseTotalBase = capitalizedTotal + cogsTotal` por PDE; **sin G2**.
+  `expenseTotalBase = capitalizedTotal + cogsTotal` por PDE. **T1211 (lectura F4 × G2):**
+  `summary.revaluationDelta`, `projects[].revaluationDelta`, `projects[].revaluations[]`
+  (`PurchaseImportRevaluationRow`: `stockRevaluationId`, `code`, `date` tenant, `reason`,
+  artículo/almacén, `quantityOnHand`, `deltaValue` con signo; orden `date asc, code asc, lineNum
+  asc, id asc`) e `items[].revaluationDelta`: G2 **`APPLIED`** del período (`StockRevaluation.date`
+  en `from/to`; `branchId` de la G2 si se filtra; sin filtro, todas), atribuidas **por par**
+  (G2 no tiene proyecto; `projectId` no la filtra), `CANCELLED` excluidas; `notes` = 6.
+  **`revaluationDelta` es informativa y no se suma a `inventoryValue`** ni altera
+  `landedInInventory`/totales; puede ser negativa; un par compartido se repite en las filas de
+  proyecto y el `summary` lo deduplica. **`inventoryValue` sigue siendo stock actual × `avgCost`
+  actual** (incluye todas las G2 aplicadas hasta hoy, no solo las del rango) ⇒ no es
+  `inventoryValue_antes + revaluationDelta`. **No hay generación automática de G2 desde el PDE.**
 - **UI:** card **«Importación por Proyecto»** en Informes (entre Compras y Rentabilidad) →
   `/reports/purchase-imports`; filtros Desde/Hasta/Proyecto; **Generar** (sin autoload); resumen,
   tabla por proyecto con detalle seleccionable (PDEs, gastos, artículos/existencia), notas y aviso de
   ignorados; CSV `importacion-por-proyecto-AAAA-MM-DD.csv` (BOM, `;`, resumen + detalle + notas).
+  **T1211:** tarjeta «Revalorizaciones G2 (período)» (`purchase-import-g2-card`, importe con signo),
+  columna «Revaloriz. G2 (Bs)» en proyectos y artículos (`purchase-import-item-g2`), sección
+  «Revalorizaciones G2 del período» en el detalle (`purchase-import-g2-title`/`-table`/`-row`/
+  `-empty`/`-total`; Código G2, Fecha, Motivo, Artículo, Almacén, Cantidad, Ajuste con signo), notas
+  del backend (6) y CSV con `revaluationDelta` + sección G2.
 - **Pruebas:** backend unit 22/22, E2E 4/4 en el árbol final (`purchase-import-report.e2e-spec.ts`;
   `be-f4report-e2e-final-20261220-162028.log`, 78,8 s; antes `be-f4report-e2e-20261220-154546.log`,
   70,2 s, y la aislada previa `be-f4report-e2e-final-20261220-160721.log`, 66,2 s),
-  Karma 16/16; Playwright F4 **2 passed** (`auth.setup` + 1 caso; 10,9 min). Detalle:
+  Karma 16/16; Playwright F4 **2 passed** (`auth.setup` + 1 caso; 10,9 min). **T1211:** unit BE
+  **28/28** (23 previos + 5 G2; `be-f4g2-unit-final.log`), E2E G2 **2/2 PASS** (suite 42,805 s /
+  jest 44,232 s; `be-f4g2-e2e-g2-final.log`), regresión **4/4 PASS** (suite 47,671 s / jest 49,545 s;
+  `be-f4g2-e2e-regresion-final.log`), Karma FE **21/21**
+  (`fe-f4g2-karma-focal.log`); Playwright F3.3 **4 passed (7,9 min; exit 0; `pw-f33-run1.log`)**. Detalle:
   [`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md).
 
 **Contabilidad visible y CSV de tipos (T1208 / F3.1):**
@@ -516,10 +538,12 @@ de Compra) quedó implementada en T1209 (§7.6), F3.1 en T1208 (§7.5) y F3.3 (l
 (§7.7)**; la **cuenta contable** de tránsito/clearing y la provisión estimada no están
 implementadas (el «almacén transitorio» de T1209 es un almacén operativo); el PDE no tiene
 dropdown/override de almacén ni mueve stock entre almacenes; el preview de borrador usa la
-existencia actual y no valida las guardas del `apply`; el preview de anulado muestra la reversa (no
-la reclasificación D8); origen único e inmutable (FCP directa `OPEN`/`CLOSED` con inventariables);
-y el enganche con G2 de F4 (el
-**informe** de F4 quedó implementado en T1207, §7.4); rojo preexistente
+  existencia actual y no valida las guardas del `apply`; el preview de anulado muestra la reversa (no
+  la reclasificación D8); origen único e inmutable (FCP directa `OPEN`/`CLOSED` con inventariables);
+  la **lectura de G2** en F4 quedó implementada en **T1211** (§7.8; el **informe** de F4 es de
+  T1207, §7.4; sin generación automática de G2 desde el PDE); la **cuenta contable de
+  tránsito/clearing y la provisión estimada** son una **decisión contable pendiente del usuario, no
+  implementada** (no un bug); rojo preexistente
 de `audit:money` FE en POS. Las guardas de estado PDE ↔ recepción/FRC/FCP/devolución/NC (D11) se
 resolvieron en Fase 3/T1206 y se extendieron a la FCP directa de origen en T1209; no hay recálculo
 automático de devoluciones/NC.
@@ -527,7 +551,10 @@ automático de devoluciones/NC.
 **Límites de F3.3 (T1210):** sin traza válida el grupo entero cae al **fallback** agregado (sin
 allocations; el panel no aparece); **no hay backfill** de PDE históricos ni override manual del
 reparto; sin recálculo de devoluciones/NC; las allocations no se borran al anular (traza
-histórica); no hay cuenta de tránsito/clearing ni provisión; G2 sigue pendiente. Detalle:
+histórica); no hay cuenta de tránsito/clearing ni provisión (**decisión contable pendiente, no
+implementada**: §7.8); **G2:** lectura en F4 desde T1211 (§7.8), **sin generación automática** de G2
+desde el PDE y **Playwright F3.3** agregado en T1211 (3 casos; **4 passed (7,9 min; exit 0)**, log
+`pw-f33-run1.log`). Detalle:
 [`plan-importacion-f3.md`](plan-importacion-f3.md) §17.12.
 
 ---
@@ -730,7 +757,7 @@ se plantearon mal y se retiran.
 | T-6 | Defaults `isReserve` inconsistentes | **RESUELTO**: `from-quotation`/`from-multi-quotation`/`from-multi-order` → `N`; FRC explícita o wrapper | E2E T276 |
 | T-7 | Bypass de T865 por `/purchase-invoices/manual` | **RESUELTO**: 400 accionable con referencia a recepción/FRC (cabecera/línea/alias); FRC manual permitida | E2E T276/T289c |
 | T-8 | UOM en multi | **PENDIENTE** (declarado; Fase 2 no lo tocó) | `plan-compras-importacion-fase2.md` §7 |
-| T-9 | Guardas de estado PDE vs recepción/FRC/FCP/devolución/NC; kardex 2 líneas; F3/F4; legacy sin backfill; D8 con otras recepciones (H6); D7 pre-fix | **Guardas de estado RESUELTAS en Fase 3 (T1206)**; **informe F4 RESUELTO en Fase 4 (T1207, §7.4)** (el enganche con G2 sigue pendiente); el resto sigue **PENDIENTE / límite declarado** | `plan-compras-importacion-fase3.md`; `plan-compras-importacion-fase4.md`; `plan-compras-importacion-fase2.md` §7 |
+| T-9 | Guardas de estado PDE vs recepción/FRC/FCP/devolución/NC; kardex 2 líneas; F3/F4; legacy sin backfill; D8 con otras recepciones (H6); D7 pre-fix | **Guardas de estado RESUELTAS en Fase 3 (T1206)**; **informe F4 RESUELTO en Fase 4 (T1207, §7.4)**; **lectura F4 × G2 RESUELTA en T1211 (§7.8**; sin generación automática de G2); el resto sigue **PENDIENTE / límite declarado** | `plan-compras-importacion-fase3.md`; `plan-compras-importacion-fase4.md` §9; `plan-compras-importacion-fase2.md` §7 |
 
 ### 7.3 Cierre de la Fase 3 (T1206 — 2026-12-20)
 
@@ -739,7 +766,7 @@ se plantearon mal y se retiran.
 | F3-1 | D11 — sin guardas al anular recepción/FRC/NC después de aplicar el PDE; `apply` podía costear gasto `DRAFT` o recepción no `CLOSED` | **RESUELTO**: PDE `APPLIED` congela recepción, facturas vinculadas (gasto/mercadería), devoluciones y NC; `apply` exige recepción `CLOSED`, gastos `OPEN`/`CLOSED`, sin devolución/NC activas; mensajes 400 accionables con el código del PDE | E2E lifecycle 9/9; unit focales 155/155 |
 | F3-2 | ¿Pagos bloqueados con PDE aplicado? | **NO**: pagos sobre la FRC permitidos y anulables; mapa con `OUTGOING_PAYMENT` + `LANDED_COST`; costo/avg/asiento intactos; sin cambios en `outgoing-payments` | E2E lifecycle caso 3 |
 | F3-3 | ¿Recálculo automático de devoluciones/NC o limpieza de legados? | **NO se implementó** (decisión conservadora): primero se anula el PDE; `PDE-1 APPLIED` con `DVC-1` en UAT queda intacto | `plan-compras-importacion-fase3.md` §4.4/§7 |
-| F3-4 | UOM en multi; kardex 2 líneas; F3; legacy sin backfill; D8 con otras recepciones (H6); D7 pre-fix | **PENDIENTE / límite declarado** (siguen como en Fase 2) | `plan-compras-importacion-fase2.md` §7; `plan-compras-importacion-fase3.md` §7 |
+| F3-4 | UOM en multi; kardex 2 líneas; F3; legacy sin backfill; D8 con otras recepciones (H6); D7 pre-fix | **F3.1/F3.2/F3.3 y la lectura F4 × G2 RESUELTAS** (§7.5–§7.8); el resto **PENDIENTE / límite declarado** (siguen como en Fase 2) | `plan-compras-importacion-fase2.md` §7; `plan-compras-importacion-fase3.md` §7 |
 | F3-5 | F4 — informe «Importación por proyecto» | **RESUELTO en Fase 4 (T1207)**: ver §7.4 | `plan-compras-importacion-fase4.md` |
 
 ### 7.4 Cierre de la Fase 4 (T1207 — 2026-12-20)
@@ -748,8 +775,8 @@ se plantearon mal y se retiran.
 |---|---|---|---|
 | F4-1 | Informe de importación por proyecto (F4 del plan G1) | **RESUELTO**: `GET /reports/purchase-imports-by-project` (`reports:view`) + pantalla `/reports/purchase-imports` + CSV; agrupa por proyecto, solo `APPLIED`, con gastos, capitalizado, COGS, landed en existencia estimado, existencia valorizada y `notes` | E2E 4/4 (árbol final `be-f4report-e2e-final-20261220-162028.log`); unit 22/22; Karma 16/16; Playwright 2 passed (`auth.setup` + 1 caso) |
 | F4-2 | DRAFT/CANCELLED | **NO suman**: se cuentan en `draftsIgnored`/`cancelledIgnored` con el mismo filtro; la UI avisa | E2E caso 2; Karma |
-| F4-3 | Existencia valorizada: ¿atribuible al proyecto? | **NO**: es el stock actual del par (puede solaparse entre proyectos; el `summary` deduplica); el landed en existencia es una estimación; **sin G2** | E2E caso 1; `notes`; `plan-compras-importacion-fase4.md` §6 |
-| F4-4 | F3; enganche con G2; UOM en multi; kardex 2 líneas; legacy sin backfill; D8/D7 pre-fix | **PENDIENTE / límite declarado** | `plan-compras-importacion-fase4.md` §6; `plan-compras-importacion-fase2.md` §7 |
+| F4-3 | Existencia valorizada: ¿atribuible al proyecto? | **NO**: es el stock actual del par (puede solaparse entre proyectos; el `summary` deduplica); el landed en existencia es una estimación. **G2:** lectura informativa desde T1211 (§7.8), no se suma a `inventoryValue`; `inventoryValue` ya refleja las G2 en `avgCost` | E2E caso 1; E2E G2 2/2; `notes`; `plan-compras-importacion-fase4.md` §6, §9 |
+| F4-4 | F3; lectura de G2; UOM en multi; kardex 2 líneas; legacy sin backfill; D8/D7 pre-fix | **F4 × G2 (lectura) RESUELTO en T1211 (§7.8**; **sin generación automática de G2**); **F3.1/F3.2/F3.3 RESUELTAS** (§7.5–§7.7); el resto **PENDIENTE / límite declarado** | `plan-compras-importacion-fase4.md` §6, §9; `plan-compras-importacion-fase2.md` §7 |
 
 ### 7.5 Cierre de la F3.1 (T1208 — 2026-12-20)
 
@@ -758,7 +785,7 @@ se plantearon mal y se retiran.
 | F3.1-1 | «¿El PDE no genera asiento como SAP B1?» | **Sí lo genera** desde T1204 (Dr Inventario + Dr COGS / Cr cuentas de gasto al aplicar; el borrador no; anular revierte con reversa + reclasificación D8). **T1208 agrega la visibilidad**: `accountingEntries[]` en `GET /landed-costs/:id` + panel «Asiento contable» + «Ver asiento» (con `journal-entries:view`); la pantalla del asiento muestra ahora el código `ASI-…` (fix del root). Evidencia UAT `erp_uat2` PDE-1 → **ASI-000010**. La captura SAP es un asiento manual de tránsito/clearing; **no hay** cuenta de tránsito/provisión estimada | Unit `landed-costs` 37/37; E2E `landed-costs` 11/11; Karma form 58/58; `ACCOUNTING_ENTRIES_GUIDE.md` §7.b T1208 |
 | F3.1-2 | Dimensiones contables por línea de gasto | **RESUELTO**: captura/edición por fila; auto-cargadas heredan y manuales nacen vacías; `null` explícito borra la herencia y solo `undefined` hereda (`explicitOrInheritedText`); el asiento ya llevaba dims por gasto | Unit 2 casos nuevos; E2E caso nuevo; Karma 13 casos nuevos |
 | F3.1-3 | Import/export CSV del maestro de tipos | **RESUELTO**: `GET /landed-cost-types/export` (`view`) y `POST /landed-cost-types/import` (`create`; atómico; upsert por `(tenantId, code)`; máx. 1000 filas; 400 con fila y motivo); FE Tipos de Gasto con Exportar/Importar CSV y banners | Unit CSV 13/13; E2E CSV 5/5; Karma tipos 14/14 |
-| F3.1-4 | F3.2 (origen Factura de Compra), F3.3 (lote/serie), tránsito/provisión, enganche G2, UOM en multi, kardex 2 líneas, legacy sin backfill, D8/D7 pre-fix | **F3.2 RESUELTO en T1209 (§7.6)** y **F3.3 RESUELTO en T1210 (§7.7)**; el resto **PENDIENTE / límite declarado** | `plan-importacion-f3.md` §15 y §17.12; `plan-compras-importacion-fase2.md` §7; `plan-compras-importacion-fase4.md` §6 |
+| F3.1-4 | F3.2 (origen Factura de Compra), F3.3 (lote/serie), tránsito/provisión, enganche G2, UOM en multi, kardex 2 líneas, legacy sin backfill, D8/D7 pre-fix | **F3.2 RESUELTO en T1209 (§7.6)**, **F3.3 RESUELTO en T1210 (§7.7)** y **lectura F4 × G2 RESUELTA en T1211 (§7.8)**; **tránsito/clearing/provisión = decisión contable pendiente, no implementada**; el resto **PENDIENTE / límite declarado** | `plan-importacion-f3.md` §15 y §17.12; `plan-compras-importacion-fase2.md` §7; `plan-compras-importacion-fase4.md` §9 |
 
 ### 7.6 Cierre de la F3.2 (T1209 — 2026-12-20)
 
@@ -768,7 +795,7 @@ se plantearon mal y se retiran.
 | F3.2-2 | Almacén transitorio: ¿cuenta contable o almacén operativo? | **ACLARADO E IMPLEMENTADO**: es un **almacén operativo** elegido en la línea de la recepción/FCP; el PDE lo hereda por línea (sin dropdown ni override), revaloriza solo ese almacén y el traspaso posterior conserva el costo. **No hay cuenta de tránsito/clearing ni provisión** | E2E `landed-cost-transit-warehouse` 1/1; `plan-importacion-f3.md` §13 |
 | F3.2-3 | Asiento preliminar estándar del PDE | **RESUELTO**: botón compartido «Asiento Preliminar» (`documentType='LANDED_COST'`); `POST /journal-entries/preview` → 201; DRAFT `simulated` sin escribir; APPLIED `posted` con el `ASI-…` real; CANCELLED `posted` de la reversa real (no de la reclasificación D8); panel «Asiento contable» se mantiene | E2E `landed-cost-preview` 5/5; unit 202/202; Karma focal |
 | F3.2-4 | ¿Por qué 2 vs 3 líneas en el asiento del PDE? | **VALIDADO Y DOCUMENTADO**: `splitInventoryAndCogs` + `_groupJournalLines`; sin ventas 2 líneas (Dr Inventario / Cr gasto); con parte vendida 3 (Dr Inventario + Dr COGS / Cr gasto); no es error ni impuesto (NIC 2/IAS 2); evidencia UAT `ASI-000010` | `ACCOUNTING_ENTRIES_GUIDE.md` §7.b T1209; `plan-importacion-f3.md` §12; E2E preview caso 2 (160/40/200) |
-| F3.2-5 | F3.3 (lote/serie), cuenta de tránsito/provisión, G2, dropdown/override de almacén, UOM en multi, kardex 2 líneas, legacy sin backfill, D8/D7 pre-fix | **F3.3 RESUELTO en T1210 (§7.7)**; el resto **PENDIENTE / límite declarado** | `plan-importacion-f3.md` §15 y §17.12; `plan-compras-importacion-fase2.md` §7; `plan-compras-importacion-fase4.md` §6 |
+| F3.2-5 | F3.3 (lote/serie), cuenta de tránsito/provisión, G2, dropdown/override de almacén, UOM en multi, kardex 2 líneas, legacy sin backfill, D8/D7 pre-fix | **F3.3 RESUELTO en T1210 (§7.7)**; **lectura F4 × G2 RESUELTA en T1211 (§7.8)**; **tránsito/clearing/provisión = decisión contable pendiente, no implementada**; el resto **PENDIENTE / límite declarado** | `plan-importacion-f3.md` §15, §17.12 y §19; `plan-compras-importacion-fase2.md` §7; `plan-compras-importacion-fase4.md` §9 |
 
 ### 7.7 Cierre de la F3.3 (T1210 — 2026-12-21)
 
@@ -778,4 +805,14 @@ se plantearon mal y se retiran.
 | F3.3-2 | Costeo por **serie** | **RESUELTO**: `AVAILABLE`→Inventario, `SOLD`→COGS, otro estado → fallback; `purchaseCost = round6((purchaseCostBefore ?? unitCostBefore) + asignado)` en todas las series del PDE | E2E caso (d) 3 series @200, 1 SOLD, gasto 90 → `purchaseCost` 230 en las 3, Inv 60/COGS 30, cancel `null`/Stock 200 |
 | F3.3-3 | Kardex, asiento y cancel/D8 | **RESUELTO**: kardex `LANDED_COST` cantidad 0 **por allocation** (lote o serie, `unitCost = costAfter`, `landedCostId`, `purchaseInvoiceId`/`purchaseReceiptId`); asiento con mismas cuentas/ejes (`capitalizedTotal`/`cogsTotal` = Σ); cancel revierte por allocation (LOT `reverseInv = splitInventoryAndCogs(allocatedLot, recibidoLot, onHandNow).inventory`; SERIAL `AVAILABLE`→Inv, `SOLD`/otro→COGS; `purchaseCost = costBefore` snapshot); D8 por línea (`lineDelta = reverseCogsByLine − allocatedToCogs`, dims de origen); allocations **no se borran** | E2E casos (a), (c) D8 LOT 20/20, (e) D8 SERIAL 30/30, (f) FCP directa 110/kardex `purchaseInvoiceId`+`batchId` |
 | F3.3-4 | API y UI de la traza | **RESUELTO**: `GET /landed-costs/:id` → `items[].trackingAllocations[]` (siempre array; `[]` sin traza) `{id, trackingType:'LOT'|'SERIAL', batchId, batchCode, serialNumberId, serialNumberCode, quantity, allocatedAmount, allocatedToInventory, allocatedToCogs, costBefore, costAfter}`; `findAll` sin cambio; `LandedCostItem.batchId` si un único lote; panel **«Costeo por lote / serie»** en Detalle (solo lectura; `pde-tracking-allocations`, `pde-tracking-row`, `pde-tracking-kind`, `pde-tracking-code`, `pde-tracking-cost-before/after`; visible solo si hay allocations) | Unit helper 19/19, service 50/50, preview 7/7, engine 11/11; E2E `landed-cost-preview-tracking` 3/3; Karma focal 172/172 (7 nuevos) |
-| F3.3-5 | Migración y límites | **RESUELTO** con límites declarados: migración aditiva `20261221010000_t1210_f3_3_landed_cost_tracking_allocations` (`LandedCostTrackingAllocation`; FK cascade a PDE/línea; sin FK a Batch/Serial; **137 migraciones** en `erp_test`); **sin backfill** de PDE históricos, **sin override manual**, sin recálculo de devoluciones/NC; sin cuenta de tránsito/clearing ni provisión; G2 pendiente | `plan-importacion-f3.md` §17.2 y §17.12 |
+| F3.3-5 | Migración y límites | **RESUELTO** con límites declarados: migración aditiva `20261221010000_t1210_f3_3_landed_cost_tracking_allocations` (`LandedCostTrackingAllocation`; FK cascade a PDE/línea; sin FK a Batch/Serial; **137 migraciones** en `erp_test`); **sin backfill** de PDE históricos, **sin override manual**, sin recálculo de devoluciones/NC; sin cuenta de tránsito/clearing ni provisión (**decisión contable pendiente, no implementada**: §7.8); **lectura G2 en F4 y Playwright F3.3 en T1211** (§7.8) | `plan-importacion-f3.md` §17.2, §17.12 y §19 |
+
+### 7.8 Cierre de T1211 (2026-12-21) — lectura F4 × G2, Playwright F3.3 y decisión contable pendiente
+
+| # | Tema | Estado tras T1211 | Evidencia |
+|---|---|---|---|
+| T1211-1 | Lectura de revalorizaciones G2 en «Importación por proyecto» | **RESUELTO (solo lectura)**: `GET /reports/purchase-imports-by-project` agrega `summary.revaluationDelta`, `projects[].revaluationDelta`, `projects[].revaluations[]` (`PurchaseImportRevaluationRow`; orden `date asc, code asc, lineNum asc, id asc`) e `items[].revaluationDelta`; G2 **`APPLIED`** del período (`StockRevaluation.date` en `from/to`; `branchId` de la G2 si se filtra; sin filtro, todas), atribuidas **por par** (G2 no tiene proyecto; `projectId` no la filtra); `CANCELLED` fuera; `notes` = 6 (la 4.ª ya no dice «No incluye enganche con G2»); una consulta sin N+1 y sin `take` (declarada `collection-caps-ok`); **informativa, no se suma a `inventoryValue`** ni altera landed/COGS/totales; `inventoryValue` sigue siendo stock actual × `avgCost` actual (todas las G2 aplicadas hasta hoy) ⇒ no es `inventoryValue_antes + revaluationDelta`; pares compartidos se repiten en filas de proyecto y el `summary` deduplica. **Sin generación automática de G2, sin migración/schema ni cambios contables** | Unit BE **28/28** (`be-f4g2-unit-final.log`); E2E G2 **2/2 PASS** (suite 42,805 s; jest 44,232 s; `be-f4g2-e2e-g2-final.log`); regresión **4/4 PASS** (suite 47,671 s; jest 49,545 s; `be-f4g2-e2e-regresion-final.log`); FE Karma **21/21** (`fe-f4g2-karma-focal.log`); `ng build` AOT OK (61,851 s); `plan-compras-importacion-fase4.md` §9 |
+| T1211-2 | UI y CSV de G2 | **RESUELTO**: tarjeta «Revalorizaciones G2 (período)» (`purchase-import-g2-card`; importe con signo `+`/`-`/`0,00`), columna «Revaloriz. G2 (Bs)» en proyectos y artículos (`purchase-import-item-g2`), sección «Revalorizaciones G2 del período» en el detalle (`purchase-import-g2-title`/`-table`/`-row`/`-empty`/`-total`; Código G2, Fecha, Motivo, Artículo, Almacén, Cantidad, Ajuste con signo), notas del backend (6) y CSV con `revaluationDelta` (resumen/TOTAL/proyectos/artículos) + sección G2 y tercera línea de advertencia | Karma FE **21/21** (`fe-f4g2-karma-focal.log`); `07-compras.md` §10.3; guía contable §7.d.4 |
+| T1211-3 | Playwright F3.3 (panel «Costeo por lote / serie») | **SPEC NUEVO**: `erp-frontend/e2e/landed-cost-f33-ui.spec.ts` — **3 casos chromium** en la pestaña **Detalle**: **LOT** (A 4 u/B 6 u @100, 1 u de A vendida; gasto 200 → A 3 u @120 Inv 60/COGS 20, B 6 u @120 Inv 120; asiento 180/20/200; borrador sin panel; aplicado con 2 filas `LOT`, costo 100→120), **SERIAL** (3 series @200 con S3 vendida; gasto 90 → `purchaseCost` 230; Inv 60/COGS 30; 3 filas `SERIAL`, costo —→230) y control negativo **NONE** (2 u @50, gasto 20; `trackingAllocations=[]`; sin panel ni encabezado; asiento Dr Inv 20 / Cr gasto 20); `data-testid` `pde-tracking-allocations`/`-row`/`-kind`/`-code`/`-cost-before`/`-after` y contraste con `GET /landed-costs/:id`. **Resultado: 4 passed (7,9 min; exit 0; `pw-f33-run1.log`; `auth.setup` + 3 casos; `erp_test` huella `e32ebda2004d` en 228 tablas)** | `pw-f33-run1.log`; `plan-importacion-f3.md` §19.1; `AUDIT.md` T1211 |
+| T1211-4 | Decisión contable pendiente: tránsito/clearing o provisión estimada | **NO IMPLEMENTADA — decisión contable pendiente del usuario, no un bug**: (1) clearing estilo SAP B1 exigiría que la FCP del gasto debite la cuenta de asignación desde su contabilización y que el PDE la acredite (hoy la FCP postea Dr gasto / Cr CxP y el PDE reclasifica Dr Inv + Dr COGS / Cr gasto: cambiar solo el PDE no limpia nada) → requiere cuentas, tipos de gasto, marca de la línea de la FCP (matriz/flag), impacto en asientos/D8/reportes; (2) provisión estimada exigiría capturar la estimación al recibir/devengar (Dr Inventario / Cr provisión) y ajustar contra la factura real/PDE; hoy no hay campo ni proceso; (3) el circuito actual (capitalizar el gasto real al aplicar el PDE, split Inventario/COGS, F3.3 lote/serie y explicación 3 vs 2 líneas) es **válido y consistente**; el almacén transitorio es operativo, no una cuenta. **Recomendación:** mantenerlo; si se busca paridad SAP B1, incremento específico con decisión del usuario | Guía contable **§7.d.6**; `plan-importacion-f3.md` §19.3; `plan-g1-precio-entrega.md` §13.11 |
+| T1211-5 | Cierre del root y hashes | **VERIFICADO:** pre-push BE **421 suites / 5.775 tests PASS** (141,11 s; `root-be-push-t1211.log`); pre-push FE **Karma 5.644 SUCCESS**, bundle **158,6 / 2.334,5 kB** (`root-fe-push-t1211.log`); UAT `erp_uat2` sin migración nueva + smoke del informe (`summary.revaluationDelta=0`, `revaluations=[]`, `notes=6`, totales PDE intactos); on-prem demo **b.32** / TLS **b.33** sanos con conteos idénticos; `ci:local` **13 pasos en verde**. Hashes: backend **`47fb44a5`** (impl. `94019f10`; origin = deploy), frontend **`2fbcbef5`** (impl. `fcf7af29`; origin), raíz `PENDIENTE_HASH_ROOT`. | `AUDIT.md` T1211 |
