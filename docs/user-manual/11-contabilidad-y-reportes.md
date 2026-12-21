@@ -146,8 +146,26 @@ cadena documental completa.
 > (FCP Dr gasto · PDE Cr gasto). El **informe «Importación por proyecto»** muestra en la cuenta del
 > gasto la cuenta **realmente acreditada** (clearing) para esas líneas. Detalle:
 > [cap. 07 §9.6](07-compras.md#96-cuenta-de-tránsito--clearing-del-gasto-de-importación-t1212) y
-> [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §7.e. **La provisión
-> estimada sigue pendiente** (no implementada).
+> [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §7.e. La **provisión
+> estimada** se implementó en su primera versión en **T1216** (ver el bloque siguiente y §5.7).
+
+> **Provisión estimada de costos de importación (T1216).** Si un tipo de gasto tiene **cuenta de
+> provisión** (`accrualAccountId`, `LIABILITY`, opcional; se configura en **Compras → Precios de
+> Entrega → Tipos de Gasto**), puede capturar **costos estimados** en la **Recepción de Compra**
+> antes de confirmar. Al confirmar, en la misma transacción del stock y del asiento de recepción, se
+> crea y aplica un **PDE estimado** (`isEstimate=true`, `status=APPLIED`): asiento **Dr Inventario +
+> Dr COGS / Cr Provisión**; el inventario queda valorizado con el estimado. Al aplicar el **PDE
+> final** con los costos reales, el final **anula el estimado** (motivo `Reemplazado por el PDE
+> final <código>`), deja **`estimateId`** y emite el asiento real (**Dr Inventario + Dr COGS / Cr
+> clearing o cuenta de gasto**): provisión **0**, clearing **0**, Inventario/COGS al **costo real**
+> (sea mayor o menor; la diferencia **no** va a resultado). El **PDE estimado** se muestra con estado
+> **«Estimado»** en la lista y el detalle de Precios de Entrega (aunque por dentro esté Aplicado),
+> con banner «Estimado devengado: Dr Inventario / Cr Provisión…» y acción **Anular** (motivo
+> obligatorio; revierte devengo y valoración). Anular la recepción con un estimado Aplicado sigue
+> bloqueado: primero se anula el estimado. **Sin `varianceAccountId`**, sin IVA estimado, sin
+> plantillas/PO, sin FCP directa estimada ni G2 automática. Captura paso a paso:
+> [cap. 07 §9.7](07-compras.md#97-costos-estimados-de-importación-provisión-en-la-recepción-y-pde-final-t1216);
+> contabilidad: [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §7.i.
 
 > **Apertura y cierre sin códigos fijos (T1213).** Las cuentas de la **apertura de saldos de
 > inventario**, la **apertura de ejercicio** y el **cierre de ejercicio** ya no se buscan por
@@ -164,8 +182,9 @@ cadena documental completa.
 > **T1214** valida las cuentas al guardar los maestros principales (categorías de activo, cuentas
 > bancarias, tipos de retención y la contrapartida del alta) y las líneas de los asientos manuales y
 > automáticos ([cap. 03 §2.6](03-contabilidad-e-impuestos.md#26-validación-de-cuentas-en-maestros-y-asientos-t1214-e3e9)).
-> **E6–E8, E10–E17**, el **reporte de saldo de clearing** y la **provisión estimada** siguen
-> pendientes.
+> **E6–E8, E10–E17** y el **reporte de saldo de clearing** se resolvieron en **T1215**; la
+> **provisión estimada** se implementó en su primera versión en **T1216** (ver §5.7 y
+> [cap. 03 §2.8](03-contabilidad-e-impuestos.md#28-provisión-de-costos-estimados-de-importación-t1216)).
 
 ---
 
@@ -247,8 +266,8 @@ Los reportes se agrupan en operativos, fiscales y financieros.
 |---------|-------------|
 | **Ventas** | Resumen por período/cliente/artículo/sucursal/almacén, con filtros de fechas, cliente y **Agrupar por**. Gráfico + tabla + **totales** y **Exportar CSV**. |
 | **Compras** | Análogo, por proveedor/artículo/período. |
-| **Importación por proyecto** | Gastos de importación, capitalizado, COGS, landed en existencia (estimado) y existencia valorizada por proyecto (código de importación); **desde T1211**, revalorizaciones **G2 `APPLIED` del período** (`revaluationDelta`, informativas: no se suman a la existencia valorizada). **Desde T1212**, la cuenta del gasto de las líneas con clearing es la **realmente acreditada** (la de tránsito/clearing). Solo PDE aplicados; **no crea asientos ni revaloriza**; Exportar CSV. Ver [cap. 07 §10](07-compras.md#10-informe-importación-por-proyecto-t1207). |
-| **Saldos de tránsito / clearing** | **Desde T1215 (C7/E17)**: costos de importación **facturados pendientes de capitalizar** por cuenta de tránsito/clearing; saldo inicial, débitos (FCP/FRC), créditos (PDE/NC/devolución), saldo final, estado y movimientos con saldo corrido. Filtros por fecha contable y sucursal; **no crea asientos**; Exportar CSV. Ver §5.7. |
+| **Importación por proyecto** | Gastos de importación, capitalizado, COGS, landed en existencia (estimado) y existencia valorizada por proyecto (código de importación); **desde T1211**, revalorizaciones **G2 `APPLIED` del período** (`revaluationDelta`, informativas: no se suman a la existencia valorizada). **Desde T1212**, la cuenta del gasto de las líneas con clearing es la **realmente acreditada** (la de tránsito/clearing). **Desde T1216**, solo cuenta PDE reales: los **estimados** (`isEstimate=true`) quedan fuera del costeo aplicado y de los ignorados. Solo PDE aplicados; **no crea asientos ni revaloriza**; Exportar CSV. Ver [cap. 07 §10](07-compras.md#10-informe-importación-por-proyecto-t1207). |
+| **Saldos de tránsito / clearing** | **Desde T1215 (C7/E17)**: costos de importación **facturados pendientes de capitalizar** por cuenta de tránsito/clearing; saldo inicial, débitos (FCP/FRC), créditos (PDE/NC/devolución), saldo final, estado y movimientos con saldo corrido. **Desde T1216**, la misma pantalla suma la sección **«Provisiones de costos estimados»** (PDE estimados vigentes, total pendiente y cuenta de provisión). Filtros por fecha contable y sucursal; **no crea asientos**; Exportar CSV. Ver §5.7. |
 | **Rentabilidad por Artículo** | **Cantidad, Ingresos, Costos, Utilidad y Margen %** por artículo en un período. Exportable a CSV. |
 | **Stock Valorizado** | Stock, costo y valoración por almacén (ver cap. 08). Exportable. |
 | **Balance de Clientes** | Crédito usado vs. límite por cliente. |
@@ -427,12 +446,49 @@ aplicar el PDE que capitaliza los 100, aparece el crédito **100** (PDE), el sal
 la cuenta vuelve a **Pendiente** por **100** (el débito de la FCP). Un asiento manual que debite la
 cuenta aparece como **Otro** y suma.
 
+#### Provisiones de costos estimados (T1216)
+
+Debajo del informe de clearing, la misma pantalla muestra la sección **«Provisiones de costos
+estimados»**: son los **PDE estimados vigentes** (`isEstimate=true` y `status=APPLIED`) devengados
+al confirmar una recepción con costos estimados, pendientes de regularizar con el PDE final de
+costos reales. Se consulta con los **mismos filtros Desde/Hasta/Sucursal** del clearing (fechas por
+**fecha contable** del PDE estimado) y tiene **carga, error y «Reintentar» propios** (un fallo del
+clearing no oculta las provisiones ni al revés).
+
+- **Tarjetas:** **PDE estimados vigentes** (cantidad) y **Total pendiente (Bs)** (suma de los
+  importes base de las líneas publicadas = `pendingAmountBase`).
+- **Tabla:** **PDE estimado · Recepción · Fecha · Proyecto · Tipo(s) de gasto · Importe base (Bs) ·
+  Cuenta de provisión**. La cuenta mostrada es la **real que acreditó el asiento** del estimado (no
+  la configuración actual del tipo si cambió después).
+- **Vacío:** «Sin provisiones de costos estimados — No hay PDE estimados vigentes con los filtros
+  seleccionados. Las provisiones nacen al confirmar una recepción con costos estimados de
+  importación y se regularizan al aplicar el PDE final.»
+- **Notas:** al pie se listan las notas del backend (universo `isEstimate=true` y `APPLIED`, filtros
+  por `postingDate`, moneda base, definición de los totales).
+- **Qué NO muestra:** los estimados **anulados** (manual) o **reemplazados** por el PDE final, ni
+  los PDE reales; no pagina (trae todo el universo filtrado; el filtro es la cota); no tiene CSV
+  propio (el CSV del clearing no incluye provisiones); no expone `expenseTypeId` ni `projectId` en
+  la UI (se consultan por API).
+
+**Por API:** `GET /reports/landed-cost-provisions` (`reports:view`), filtros `from`, `to` (días del
+tenant `AAAA-MM-DD`; filtran `LandedCost.postingDate`), `branchId`, `expenseTypeId` (acota el
+universo a estimados con una línea de ese tipo y limita las líneas publicadas), `projectId`.
+Respuesta `{ filters, generatedAt, summary { estimates, receipts, pendingAmountBase }, byType[],
+provisions[], notes[] }`; `byType` agrupa por tipo de gasto con su cuenta de provisión y el importe
+base; sin provisiones → **200** con listas vacías y la nota «No hay provisiones de costos estimados
+pendientes en el filtro.». F4 «Importación por proyecto» **excluye** los estimados (`isEstimate=true`).
+Ejemplo: estimado 300 de un flete al confirmar la recepción → el informe muestra **1 PDE estimado
+vigente** y **300** de total pendiente en la cuenta de provisión; al aplicar el PDE final con el
+costo real (420 o 180), el estimado queda anulado y la sección pasa a **0**.
+
 **Límites.** Solo descubre cuentas configuradas como `clearingAccountId` en algún tipo de gasto (si
 se quitó el clearing de todos, hay que consultar por API con `clearingAccountId`); todo en **moneda
 base** (no separa por moneda ni convierte); el tope de 2.000 recorta solo la lista; no hay selector
 de cuenta/proyecto en la pestaña ni enlace directo al asiento desde la tabla; no genera asientos,
-G2 ni provisión. La **provisión estimada** sigue sin implementarse (es una decisión pendiente del
-usuario; propuesta en `docs/plans/plan-parametrizacion-contable.md` §9).
+G2 ni provisión. La **provisión estimada** se implementó en su primera versión en **T1216** (ver
+arriba y [cap. 07 §9.7](07-compras.md#97-costos-estimados-de-importación-provisión-en-la-recepción-y-pde-final-t1216));
+la propuesta histórica de T1215 quedó en `docs/plans/plan-parametrizacion-contable.md` §9 y el
+diseño final en §10.
 
 ---
 
@@ -461,6 +517,9 @@ usuario; propuesta en `docs/plans/plan-parametrizacion-contable.md` §9).
 | La lista de **movimientos** del informe se corta en **2.000** | El backend publica como máximo los primeros 2.000 movimientos del período; el resumen y los conteos son del total real | Acote el rango **Desde/Hasta** o la **Sucursal** para ver el resto; el aviso de truncado indica cuántos se muestran y cuántos hay en total |
 | El saldo final del informe **no coincide con el Mayor General** | Está comparando contra la fecha del **documento** en lugar de la **fecha contable** (`postingDate`), con otros filtros de sucursal/proyecto, o contra una cuenta distinta | Compare a la misma fecha de corte y con los mismos filtros; el informe solo cuenta asientos **reportables** (posteados, sin reversas ni cancelaciones) y los asientos manuales en la cuenta como `Otro` |
 | **400** al guardar el tipo de gasto por la cuenta de tránsito | Misma cuenta que la de gasto, cuenta inactiva/bloqueada/agrupadora/de otro tenant, naturaleza que no es `ASSET`/`LIABILITY`, o ruteo ambiguo entre tipos activos | Use una cuenta de balance distinta, activa y de detalle; o la misma cuenta de tránsito en los tipos activos que comparten gasto; o inhabilite uno. Detalle: cap. 07 §13 y guía de parametrización §2.5 |
+| Un PDE **estimado** aparece con estado **«Estimado»** (no «Aplicado») aunque su asiento esté contabilizado | Es lo esperado (T1216): un PDE estimado (`isEstimate=true`, `status=APPLIED`) se rotula **Estimado**; su asiento es **Dr Inventario/COGS · Cr Provisión** y se regulariza con el PDE final | No lo edite: se **anula** (revierte devengo y valoración) o se reemplaza aplicando el **PDE final** con los costos reales; el aviso «Reemplaza al PDE estimado #<id>» aparece en el final. Ver cap. 07 §9.7 |
+| La sección **«Provisiones de costos estimados»** no aparece o sale vacía | El backend no trae la sección (versión anterior), la llamada falló (use **Reintentar**) o no hay PDE estimados **vigentes** en el filtro: los anulados y los reemplazados por el PDE final no cuentan, y las fechas filtran por `postingDate` | Revise el filtro Desde/Hasta/Sucursal y que el PDE estimado siga **Aplicado**; si se reemplazó o anuló, es lo esperado. La carga es independiente del clearing; ver §5.7 |
+| **400** al guardar un tipo de gasto por la **cuenta de provisión** | Debe ser `LIABILITY` activa, de detalle, no bloqueada y distinta de la cuenta de gasto y del clearing (T1216) | Corrija la cuenta en **Tipos de Gasto de Importación** (campo «Cuenta de provisión de costos estimados (opcional)») o déjela vacía; guía de parametrización §2.10 |
 | **400** al generar la apertura o el cierre, o al cargar saldos iniciales, nombrando `OPENING_BALANCE`/`YEAR_CLOSING` | falta la fila activa y la cuenta legada, o el mapeo/cuenta legada apunta a una cuenta inactiva, bloqueada, agrupadora o que no es `EQUITY` | En **Mapeos contables → General** cree o corrija la fila (Apertura / Saldos Iniciales, Cierre de Ejercicio) con una cuenta `EQUITY` activa, de detalle y no bloqueada, o cree la cuenta legada (`3.1.4.01.001`, `3.1.3.02.001/002`). Ver cap. 03 §2.4 y guía contable §7.f |
 | La **cobertura de parametrización** marca faltantes o no aparece | la tarjeta es solo lectura; muestra roles `mappingOnly` sin mapeo activo y maestros sin cuenta. Si falla la llamada, se oculta | Corrija los roles con **«Ver en <pestaña>»** y los maestros desde su enlace; recargue. No bloquea la lista ni el guardado. Ver cap. 03 §2.5 |
 | **400** al crear/editar un asiento manual nombrando «El asiento manual …, línea N» | la línea o su contra-cuenta usa una cuenta agrupadora, inactiva, bloqueada, ajena o inexistente | corrija la línea (elija una cuenta imputable, activa y no bloqueada); el borrador tampoco admite una cuenta inválida. Ver cap. 03 §2.6 |
@@ -492,6 +551,12 @@ usuario; propuesta en `docs/plans/plan-parametrizacion-contable.md` §9).
     clearing»**, las cuentas de tránsito configuradas quedan **Cuadradas** (o con un **Pendiente**
     justificado por un PDE por aplicar); no hay cuentas **Sobre-aplicadas** sin revisar. Compare el
     saldo final con el **Mayor General** a la misma fecha contable y con los mismos filtros.
+12. **Provisiones de costos estimados (T1216):** si capturó costos estimados en recepciones, en la
+    misma pantalla la sección **«Provisiones de costos estimados»** muestra solo los PDE estimados
+    **vigentes**; las recepciones ya regularizadas con su **PDE final** (o con el estimado anulado)
+    no deben aparecer. Verifique que la provisión y el clearing queden en **cero** tras aplicar el
+    PDE final y que el Inventario/COGS quede al costo real; si hay un estimado pendiente de
+    regularizar, decida si aplica el PDE final o anula el estimado con motivo.
 
 ---
 

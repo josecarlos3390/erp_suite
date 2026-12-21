@@ -131,7 +131,7 @@ Antes de realizar **cualquier acción** de código, diseño, planificación, ref
   (ShortName) se denormaliza (Anexo B).
 - **E2E:** los maestros se resuelven **por código, nunca por posición**.
 - **`0`** `@ts-ignore` / **`--no-verify`**; `eslint-disable` **sólo con la regla nombrada** —y ese
-  calificativo alcanza a las **15** escritas a mano **en `src/`**, **no** a las **235** de
+  calificativo alcanza a las **15** escritas a mano **en `src/`**, **no** a las **236** de
   `src/generated/`, que son `/* eslint-disable */` en bloque, sin regla nombrada, y viven **fuera del
   lint**— y `--force` **sólo** en `prisma migrate reset --force` (ver *Reglas de proceso*).
 
@@ -647,7 +647,7 @@ npm run audit:contrast       # contraste WCAG de la paleta
 - **Una herramienta puede hacer BIEN su tarea sobre el CONJUNTO EQUIVOCADO, y ningún gate lo verá:
   compruebe el ALCANCE antes de dejarla correr.** `audit:date-class` daba **0 hallazgos** mientras tres
   sitios leían mal `Batch.expiryDate`/`manufactureDate`, porque **no estaban en el registro
-  `COLUMNS`**; declararlas subió las apariciones vigiladas **1345 → 1366** (hoy **1747**: el ratchet
+  `COLUMNS`**; declararlas subió las apariciones vigiladas **1345 → 1366** (hoy **1754**: el ratchet
   vigila los hallazgos, no las apariciones, y `audit:agents-figures` es el que cierra ese hueco — por
   eso la cifra se mueve EN EL MISMO empujón que el código que la mueve). **De dónde viene cada
   movimiento de esa cifra** (para que no vuelva a moverse sin saber por qué): de **1360 a 1361** la
@@ -683,6 +683,14 @@ npm run audit:contrast       # contraste WCAG de la paleta
   servicio `landed-cost-clearing-report.service.ts`, su spec y el E2E
   `landed-cost-clearing-report.e2e-spec.ts` nombran `date`/`postingDate` del asiento; medido con el
   instrumento: **1747** apariciones, **0** hallazgos, **1505** ambiguos.
+  Y de **1747 a 1754** la movió **T1216** (provisión estimada de costos de importación, 2026-12-21):
+  el devengo/reporte de provisiones (`landed-costs.service.ts`, `landed-cost-provisions-report.service.ts`),
+  la lectura del estimado en la recepción (`purchase-receipt-estimated-costs.helper.ts`,
+  `purchase-receipts.service.ts`) y sus specs/E2E (`landed-cost-estimates.e2e-spec.ts`,
+  `purchase-receipt-estimated-costs.e2e-spec.ts`, `landed-cost-provisions-report.service.spec.ts`)
+  nombran `date`/`postingDate` de la recepción y del PDE; medido con el instrumento: **1754**
+  apariciones, **0** hallazgos, **1512** ambiguos (el `src/generated` regenerado por T1216 —modelo
+  `PurchaseReceiptEstimatedCost`— lleva los ficheros de `236`, en vez de 235).
   Y el **desfase que había quedado anotado** entre el manual
   (1361) y la línea base del instrumento (**1360**) era exactamente eso, un número **viejo** en la
   línea base que el ratchet **no compara** (los dos contadores son de CENSO, no de deuda): se congeló

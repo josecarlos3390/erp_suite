@@ -86,6 +86,13 @@ los asientos automáticos está en [`guia-parametrizacion-cuentas.md`](../guides
   también lo usa; sin configurarla, el comportamiento es el actual. Detalle:
   [cap. 07 §9.6](07-compras.md#96-cuenta-de-tránsito--clearing-del-gasto-de-importación-t1212) y
   [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §7.e.
+- **Cuenta de provisión de costos estimados de importación (T1216)**: en el mismo maestro de
+  **Tipos de Gasto de Importación**, campo **«Cuenta de provisión de costos estimados (opcional)»**:
+  una cuenta de **pasivo (`LIABILITY`)**, activa, de detalle, no bloqueada y **distinta** de la
+  cuenta de gasto y de la de tránsito/clearing. Si se define, el tipo puede usarse en los costos
+  estimados capturados en la **Recepción de Compra**: al confirmar se devenga **Dr Inventario/COGS ·
+  Cr Provisión** y el PDE final la regulariza. Sin ella, el tipo no se ofrece para estimados. Ver
+  **§2.8** y [cap. 07 §9.7](07-compras.md#97-costos-estimados-de-importación-provisión-en-la-recepción-y-pde-final-t1216).
 - **Apertura y cierre de ejercicio (T1213, E1/E2)**: las 5 filas de **Apertura / Saldos Iniciales**
   (`OPENING_BALANCE`) y **Cierre de Ejercicio** (`YEAR_CLOSING`) de la pestaña **General** —cuentas
   de patrimonio `EQUITY`— con fallback legado por código; ver **§2.4**. Ya **no** son códigos fijos.
@@ -95,7 +102,8 @@ los asientos automáticos está en [`guia-parametrizacion-cuentas.md`](../guides
   bancarias, tipos de retención y la contrapartida del alta de activo) **validan la cuenta al
   guardar** (existe, activa, no bloqueada, de detalle, naturaleza esperada) y el asiento manual
   valida sus líneas; ver **§2.6**. Los huecos **E6–E8/E10–E17** (incluido el **reporte de saldo de clearing**)
-  y la **provisión estimada** de importación siguen pendientes.
+  se resolvieron en **T1215**, y la **provisión estimada** de importación se implementó en su
+  primera versión en **T1216** (§2.8).
 
 ### 2.4 Apertura de saldos y cierre de ejercicio: dónde se configuran (T1213)
 
@@ -126,7 +134,7 @@ que nombra la fila, el código legado y **Configuración → Mapeos contables**.
 - **Qué no cambia:** la apertura de inventario sigue debitando **Inventario** por la cuenta del
   artículo/almacén; el balance, el período, la idempotencia y las exclusiones del cierre siguen
   igual. El **clearing** de importación (cap. 07 §9.6) es otra pieza; la **provisión estimada** y
-  el **reporte de saldo de clearing** siguen pendientes.
+  el **reporte de saldo de clearing** se implementaron después (T1216 y T1215; §2.8 y §2.7).
 
 **Si ve un error 400 al abrir saldos o generar la apertura/cierre:** el mensaje nombra la fila
 (p. ej. `OPENING_BALANCE / RETAINED_EARNINGS`) y el código legado; vaya a **Mapeos contables →
@@ -236,9 +244,10 @@ saldo corrido.
 
 **Qué NO es.** No genera asientos, G2 ni provisión; no es un estado financiero; los importes están en
 **moneda base**; la lista de movimientos tiene un tope de **2000** (el resumen y los conteos son del
-total real; si se trunca, se avisa). La **provisión estimada** de costos (devengo/variación) sigue
-**no implementada**: es una decisión pendiente del usuario (propuesta en
-`docs/plans/plan-parametrizacion-contable.md` §9).
+total real; si se trunca, se avisa). La **provisión estimada** de costos se implementó en su primera
+versión en **T1216** (§2.8): la misma pantalla suma la sección **«Provisiones de costos estimados»**;
+la propuesta histórica de T1215 quedó en `docs/plans/plan-parametrizacion-contable.md` §9 y el
+diseño final en §10.
 
 **Otras validaciones nuevas de T1215 (hardening P2).** Al guardar o postear dejan de aceptarse
 cuentas inválidas en: **ajuste de inventario** (la cuenta capturada del decremento debe ser
@@ -252,6 +261,75 @@ legacy y líneas), **indicador de impuesto al guardar** (ventas `LIABILITY`, com
 `INCOME`/`EXPENSE`). Detalle completo y mensajes: `guia-parametrizacion-cuentas.md` §2.9 y
 `plan-parametrizacion-contable.md` §8.4.
 
+### 2.8 Provisión de costos estimados de importación (T1216)
+
+**Qué es.** Cuando el costo de importación (flete, seguro, aduana, agente…) se conoce **al recibir**
+la mercadería pero la factura real llega después, puede **devengar** ese costo estimado contra una
+**cuenta de provisión** (pasivo). Al confirmar la **Recepción de Compra (FRC)** con los costos
+estimados capturados, el sistema crea y aplica un **PDE estimado** en la misma transacción del stock
+y del asiento de recepción: **Dr Inventario + Dr COGS / Cr Provisión**. El **PDE final** con los
+costos reales anula el estimado y aplica el real: **provisión 0**, **clearing 0** (si aplica) e
+**Inventario/COGS al costo real**. Es **opt-in por tipo de gasto**: sin cuenta de provisión, el tipo
+no admite estimados y nada cambia en el circuito actual.
+
+**Cuenta: `LandedCostType.accrualAccountId`.** Se configura en **Compras → Precios de Entrega →
+Tipos de Gasto** (`/landed-cost-types`), campo **«Cuenta de provisión de costos estimados
+(opcional)»** (el selector solo ofrece cuentas `LIABILITY` activas). Requisitos (el API responde
+**400** nombrando la causa): existe en la empresa, está **activa**, **no bloqueada**, es **de
+detalle**, naturaleza **`LIABILITY`**, y es **distinta** de la cuenta de gasto (`accountId`) y de la
+de tránsito/clearing (`clearingAccountId`). `null` = sin estimados para ese tipo (sin default, seed
+ni backfill). El **CSV** de tipos no transporta la cuenta: conserva la provisión configurada y los
+códigos nuevos nacen sin ella.
+
+**Asientos (ejemplo sin IVA: mercadería 10 u @ 100 = 1.000; flete estimado 300; real 420).**
+
+| Momento | Asiento | Efecto |
+|---|---|---|
+| **Confirmar la recepción** | Dr Inventario 1.000 / Cr GRIR (o ALLOCATION) 1.000 | asiento normal de la recepción |
+| **PDE estimado** (misma tx; `isEstimate=true`, `status=APPLIED`) | **Dr Inventario 300** (+ Dr COGS si vendido) / **Cr Provisión 300** (`accrualAccountId`) | inventario 1.300 (10 u @ 130); totalCost 1.300 |
+| **FCP real del flete** (420) | Con clearing: **Dr clearing 420** / Cr CxP (+ IVA). Sin clearing: Dr cuenta de gasto 420 / Cr CxP (+ IVA) | **no cancela la provisión**; son dos puentes distintos |
+| **Aplicar el PDE final** (`isEstimate=false`, `estimateId`) | 1) anula el estimado: **Dr Provisión 300 / Cr Inventario-COGS 300** · 2) aplica el real: **Dr Inventario 420** (+ Dr COGS) / **Cr clearing 420** (o Cr gasto) | provisión **0**, clearing **0**, Inventario **1.420** (10 u @ 142); el estimado queda `CANCELLED` con motivo `Reemplazado por el PDE final <CODE>` |
+| **Real menor** (300 → 180) | 1) Dr Provisión 300 / Cr Inventario 300 · 2) Dr Inventario 180 / Cr clearing 180 | Inventario **1.180** (118/u), provisión y clearing 0; la diferencia ajusta Inventario/COGS, **no** resultado |
+| **Anular el estimado** (manual, motivo) | **Dr Provisión 300 / Cr Inventario-COGS 300** (+ reclasificación D8 si parte vendida) | revierte devengo y valoración (Inventario vuelve a 1.000); el estimado queda **Estimado anulado** (`CANCELLED`) y sale del reporte |
+| **Recepción sin estimado / FCP directa / PDE manual** | flujo actual | sin PDE estimado ni provisión |
+
+**Estados y cómo se ve.**
+
+- El **estimado** es un `LandedCost` con `isEstimate=true`; nace `DRAFT` y queda **`APPLIED`** en la
+  misma transacción (nunca queda borrador suelto). La UI lo rotula **«Estimado»** (o **«Estimado
+  anulado»** si `CANCELLED`) aunque por dentro esté Aplicado; el banner del detalle dice «Estimado
+  devengado: Dr Inventario / Cr Provisión. Se regulariza al aplicar el PDE final con los costos
+  reales…». El **PDE final** (`isEstimate=false`) guarda **`estimateId`** (id del estimado que
+  reemplazó; se escribe al aplicar, no en el borrador) y muestra «Reemplaza al PDE estimado #<id>».
+- El estimado `APPLIED` **no es editable**; se **anula** con el mismo flujo que un PDE (acción
+  **Anular**, motivo obligatorio): revierte el asiento (original `CANCELLED` + espejo `REVERSAL`) y
+  devuelve el costo. **Anular la recepción mientras el estimado está Aplicado sigue bloqueado**
+  («…tiene el Precio de Entrega PDE-… aplicado. Anule primero el Precio de Entrega.»): primero se
+  anula el estimado. Si el apply final falla, todo hace rollback y el estimado sigue vigente.
+- Un **solo** estimado vigente por recepción (un segundo devengo → 400). El enum de estados no
+  cambia.
+- **Reporte:** en **Informes → Reportes → «Saldos de tránsito / clearing»** la sección
+  **«Provisiones de costos estimados»** lista los PDE estimados vigentes y el total pendiente; por
+  API `GET /reports/landed-cost-provisions`. El informe **F4 «Importación por proyecto»** excluye
+  los estimados (`isEstimate=true`). Ver [cap. 11 §5.7](11-contabilidad-y-reportes.md#57-saldos-de-tránsito--clearing-t1215-c7e17).
+
+**Errores típicos.**
+
+| Síntoma | Causa | Solución |
+|---|---|---|
+| **400** «El tipo de gasto X — Y no tiene cuenta de provisión de costos estimados configurada…» al crear/confirmar la recepción | se capturó un costo estimado con un tipo sin `accrualAccountId` | configure la **Cuenta de provisión de costos estimados** en el tipo (LIABILITY, distinta de gasto y clearing) o quite el costo estimado; no queda recepción ni stock ni asiento |
+| **400** «La cuenta de provisión de costos estimados no puede ser la misma que la cuenta de gasto / de tránsito/clearing» o «…debe ser una cuenta de pasivo (LIABILITY)» | la cuenta elegida no cumple el rol de provisión | elija una cuenta `LIABILITY` activa, de detalle, no bloqueada y distinta de gasto y clearing, o deje la provisión vacía |
+| **400** «…está inactivo…» / «…no existe o no pertenece a la empresa» al crear la recepción | el tipo del costo estimado está inactivo o es de otro tenant | use un tipo activo de la empresa; la recepción no se crea |
+| «No se puede cancelar la recepción porque tiene el Precio de Entrega PDE-… aplicado. Anule primero el Precio de Entrega.» con un PDE **Estimado** | el costo estimado está devengado (`APPLIED`) y rige la guarda existente | anule primero el **PDE estimado** (motivo obligatorio) y luego la recepción; o aplique el PDE final que lo reemplaza |
+| La **provisión** no baja al registrar la FCP real | la FCP real debita clearing o gasto; la provisión se cancela con el **PDE final** (o anulando el estimado) | aplique el PDE final con los costos reales; o anule el estimado con motivo |
+| El informe de provisiones no muestra el estimado | ya fue reemplazado por el PDE final o anulado (`CANCELLED`), o los filtros no lo alcanzan | es lo esperado: solo se publican los vigentes (`isEstimate=true`, `APPLIED`); revise filtros y estado |
+
+**Límites.** Sin `varianceAccountId` (la diferencia real−estimado va vía Inventario/COGS, no a
+resultado); sin plantillas/PO; sin FCP directa estimada; sin IVA estimado; sin G2 automática. El
+estimado se captura solo en la recepción al crearla (una guardada es solo lectura). Detalle
+contable completo: [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) **§7.i**;
+plan [`plan-parametrizacion-contable.md`](../plans/plan-parametrizacion-contable.md) **§10**.
+
 ### Errores típicos
 
 | Síntoma | Causa | Solución |
@@ -260,6 +338,9 @@ legacy y líneas), **indicador de impuesto al guardar** (ventas `LIABILITY`, com
 | El asiento usa una cuenta inesperada | El artículo declara un nivel de determinación distinto (grupo o almacén) que gana al mapeo. | Revisar la pestaña **Almacenes y cuentas** del artículo y la cascada de la consulta. |
 | El checklist marca «Plan de cuentas y mapeos» en rojo | Faltan cuentas o mapeos. | Usar **Completar / regenerar** en Parametrización o completar los mapeos a mano. |
 | **400** al guardar un tipo de gasto por la cuenta de tránsito/clearing (misma cuenta que gasto, inactiva/agrupadora, naturaleza que no es `ASSET`/`LIABILITY`, ruteo ambiguo) | El clearing es una cuenta de **balance** distinta de la de gasto; dos tipos activos con la misma cuenta de gasto deben usar la misma cuenta de tránsito (o ninguno) | Corrija la cuenta o el tipo (cap. 07 §9.6/§13; guía de parametrización §2.5) |
+| **400** al guardar un tipo de gasto por la **cuenta de provisión** (`accrualAccountId`) | Debe ser una cuenta de **pasivo (`LIABILITY`)** activa, de detalle, no bloqueada y **distinta** de la de gasto y de la de tránsito/clearing (T1216) | Elija una cuenta `LIABILITY` distinta o deje la provisión vacía; §2.8 y guía de parametrización §2.10 |
+| **400** al crear/confirmar una recepción con costos estimados («…no tiene cuenta de provisión de costos estimados configurada…», «…está inactivo…») | El tipo del costo estimado no tiene `accrualAccountId`, está inactivo o es de otro tenant; la recepción se revierte entera (T1216) | Configure la cuenta de provisión en el tipo o quite el costo estimado; §2.8 y cap. 07 §9.7 |
+| El **PDE estimado** figura como **«Estimado»** y su asiento acredita una **Provisión**; la **recepción no se puede anular** | Es lo esperado (T1216): el costo estimado se devengó con Dr Inventario/COGS · Cr Provisión y la guarda de anulación de recepción con PDE aplicado sigue vigente | Anule primero el **PDE estimado** (motivo obligatorio) o aplique el **PDE final** con los costos reales (anula el estimado, deja `estimateId`, provisión y clearing en 0, Inv/COGS reales); §2.8 |
 | **400** al abrir saldos iniciales o al generar la apertura/cierre nombrando `OPENING_BALANCE`/`YEAR_CLOSING` | falta la fila activa y la cuenta legada, o el mapeo/cuenta legada apunta a una cuenta inactiva, bloqueada, agrupadora o que no es `EQUITY` | cree/corrija la fila en **Mapeos contables → General** (Apertura / Saldos Iniciales, Cierre de Ejercicio) o la cuenta legada (`3.1.4.01.001`, `3.1.3.02.001/002`) — §2.4 |
 | La tarjeta **«Cobertura de parametrización»** no aparece o muestra faltantes | es solo lectura; si el backend no trae los campos o la llamada falla, se oculta; los faltantes de maestros son reales | recargue; si persiste, revise conexión/versión del backend. Corrija los roles faltantes con **«Ver en <pestaña>»** y los maestros desde su enlace — §2.5 |
 | **400** al guardar una categoría de activo, cuenta bancaria o tipo de retención (o la contrapartida de un alta) nombrando la cuenta | la cuenta no existe en la empresa, es agrupadora, está inactiva/bloqueada o no es de la naturaleza esperada (`ASSET`/`LIABILITY`/`EXPENSE` o `COST`/`INCOME`) | elija una cuenta **imputable, activa y no bloqueada** de la naturaleza que pide el maestro — §2.6 |

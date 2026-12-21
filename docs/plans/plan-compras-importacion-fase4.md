@@ -933,6 +933,8 @@ de tipos no revalida ambigüedad (C6); la **FCP final de FRC** se resuelve por `
 válidos. Detalle: `ACCOUNTING_ENTRIES_GUIDE.md` §7.e.8 y `guia-parametrizacion-cuentas.md` §10.
 
 > **Continúa en** [`plan-parametrizacion-contable.md`](plan-parametrizacion-contable.md)
-> (T1213–T1215, 2026-12-21): E1/E2/E4 (T1213), E3/E9 (T1214) y E6–E8/E10–E16 + informe de saldo
-> de clearing E17/C7 (T1215) resueltos; **la provisión estimada sigue NO implementada**
-> (decisión del usuario; diseño propuesto en el plan **§9**).
+> (T1213–T1216, 2026-12-21): E1/E2/E4 (T1213), E3/E9 (T1214) y E6–E8/E10–E16 + informe de saldo
+> de clearing E17/C7 (T1215) resueltos; **T1216 implementa la provisión estimada** en su primera
+> versión (captura en la recepción, PDE estimado/final, anulación, reporte de provisiones; sin
+> `varianceAccountId`, plantillas/PO, FCP directa estimada ni G2 automática): plan **§10**, guía
+> contable **§7.i**, `matriz-flujos.md` **§7.13**, `AUDIT.md` **T1216**.

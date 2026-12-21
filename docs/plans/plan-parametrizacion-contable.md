@@ -1,34 +1,44 @@
-# Plan — parametrización contable: P1 (E1/E2/E3/E4/E9, T1213–T1214) y P2 (E6–E8/E10–E16 + informe de clearing E17/C7, T1215); diseño de provisión estimada (§9, NO implementado)
+# Plan — parametrización contable: P1 (E1/E2/E3/E4/E9, T1213–T1214), P2 (E6–E8/E10–E16 + informe de clearing E17/C7, T1215) y provisión estimada de costos de importación (T1216)
 
-> **Estado (2026-12-21, cierre T1215).** **T1213** (E1/E2/E4) y **T1214** (E3/E9) dejaron resueltos
+> **Estado (2026-12-21, cierre T1216).** **T1213** (E1/E2/E4) y **T1214** (E3/E9) dejaron resueltos
 > los huecos P1. **T1215** cierra el **P1 restante** —**E17/C7**, informe de saldo de
 > tránsito/clearing (backend + pantalla + CSV)**— y el **hardening P2 E6–E8 y E10–E16** (ajuste de
 > inventario, ensamblaje, G2, extracto, conciliación, cobros/pagos a cuenta, indicador de impuesto,
-> FX global, retiro del rol muerto `ICE_EXPENSE` y drift de comentarios). **Sin schema, sin
-> migración, sin cuentas ni permisos nuevos**; el único cambio de catálogo es el retiro de
-> `ICE_EXPENSE` (unión `EntryType` 51 → **50**; `EXPECTED_ACCOUNT_TYPES` 35 → 34; `DEFAULT_MAPPINGS_BO`
-> sigue en **96** filas / 20 documentos / 41 entry types con fila). **La provisión estimada NO está
-> implementada**: es una decisión pendiente del usuario y su **diseño propuesto** está en **§9**.
-> **C6, C8, la ND de compra, la devolución logística, la G2 automática y la separación
-> estándar/moving-average siguen siendo límites declarados** (no los resuelve T1215).
+> FX global, retiro del rol muerto `ICE_EXPENSE` y drift de comentarios). **T1216** implementa la
+> **primera versión aprobada de la provisión estimada de costos de importación** (§9–§10): captura
+> del estimado en la **recepción (FRC)** antes de confirmar, **devengo atómico** al confirmar (PDE
+> estimado `isEstimate=true`, `status=APPLIED`, asiento Dr Inventario/COGS · Cr Provisión), **PDE
+> final** que anula el estimado y aplica el costo real en la misma transacción (`estimateId`),
+> **anulación manual** del estimado por el flujo existente, y **reporte de provisiones**
+> (`GET /reports/landed-cost-provisions`) + sección en la pantalla de clearing. **Schema aditivo**
+> con una migración nueva (`20261221180000_t1216_estimated_landed_costs`; `erp_db` y `erp_test` en
+> **139**; UAT/on-prem pendientes root); **sin cuentas fijas ni mapeos nuevos**: la cuenta de
+> provisión es opt-in por `LandedCostType.accrualAccountId` (LIABILITY). **Sin `varianceAccountId`**:
+> la diferencia real−estimado se resuelve vía Inventario/COGS. **C6, C8, la ND de compra, la
+> devolución logística, la G2 automática, la separación estándar/moving-average, la variación a
+> cuenta P&L, las plantillas/PO y la FCP directa estimada siguen siendo límites declarados**
+> (§10.10).
 >
 > **Origen.** Auditoría independiente de T1212 (solo lectura,
 > `%TEMP%\purchase-audit-fase2\audit-acct-report.md` §3 y §6): 33 familias de asientos automáticos,
 > 17 excepciones **E1–E17** y 7 hallazgos **C1–C7** (+ C8). T1213 es el incremento P1 que saca los
 > **últimos códigos fijos** de apertura/cierre (E1/E2) y hace **visible y creable** la
 > parametrización contable (E4); T1214 valida cuentas de maestros y asientos (E3/E9); T1215 cierra
-> el informe de clearing (E17/C7) y el hardening P2 (E6–E8, E10–E16).
+> el informe de clearing (E17/C7) y el hardening P2 (E6–E8, E10–E16); T1216 materializa la
+> **decisión del usuario** sobre la provisión estimada, con la captura en la recepción y la
+> regularización por el PDE final.
 >
 > **Guías y ledger.** Contabilidad: [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md)
-> **§7.f** (T1213), **§7.g** (T1214) y **§7.h** (T1215) nuevas, §7.d.6/§7.e.6/§7.e.8/§7.f.6/§7.g.6
-> actualizadas; parametrización:
-> [`guia-parametrizacion-cuentas.md`](../guides/guia-parametrizacion-cuentas.md) **§2.5/§2.6/§2.7/§2.8/§9/§10**;
+> **§7.f** (T1213), **§7.g** (T1214), **§7.h** (T1215) y **§7.i** (T1216) nuevas,
+> §7.d.6/§7.e.6/§7.e.8/§7.f.6/§7.g.6/§7.h.7 actualizadas; parametrización:
+> [`guia-parametrizacion-cuentas.md`](../guides/guia-parametrizacion-cuentas.md) **§2.5–§2.10/§9/§10**;
 > manuales: [`03-contabilidad-e-impuestos.md`](../user-manual/03-contabilidad-e-impuestos.md)
 > §2.3–2.7 y [`11-contabilidad-y-reportes.md`](../user-manual/11-contabilidad-y-reportes.md)
-> §2.4/§3/§5.7/§6;
+> §2.4/§3/§5.7/§6 y [`07-compras.md`](../user-manual/07-compras.md) **§9.7**/§13/§14;
 > flujos: [`FLUJOS_DOCUMENTOS.md`](../guides/FLUJOS_DOCUMENTOS.md) §4 y
-> [`matriz-flujos.md`](matriz-flujos.md) **§7.10–§7.12**; ledger: [`AUDIT.md`](../../AUDIT.md)
-> **T1213**, **T1214**, **T1215**; CHANGELOG backend **#122/#123/#124** y frontend **#137/#138**.
+> [`matriz-flujos.md`](matriz-flujos.md) **§7.10–§7.13**; ledger: [`AUDIT.md`](../../AUDIT.md)
+> **T1213**, **T1214**, **T1215**, **T1216**; CHANGELOG backend **#122/#123/#124/#125** y frontend
+> **#137/#138/#139**.
 
 ---
 
@@ -41,8 +51,9 @@
 | **E4** | `coverage` solo recorría roles de artículo; la pantalla solo dibujaba placeholders de `STOCK_ENTRY/EXIT/ADJUSTMENT` y dejaba documentos inalcanzables | **RESUELTO**: catálogo dinámico por documento (`GET /account-mappings/document-entry-types`), `coverage` extendido (`documentos[]`, `maestros[]`, resúmenes y faltantes), tarjeta **«Cobertura de parametrización»** y placeholders creables en `/account-mappings` | §3; guía de parametrización §2.7 |
 | **E3 / E9** | Cuentas de maestros leídas «en crudo» y `persistManualJournalEntry` sin validar cuentas | **RESUELTO EN T1214** (mismo cierre, backend): validador central `account-usage-validation.util.ts` en `asset-categories`, `banks`, `withholding-taxes`, `contraAccountId` del alta de activo y en `persistManualJournalEntry` / `POST/PATCH /journal-entries` | §7; guía §10 |
 | **E6–E8 / E10–E16** | Huecos de validación (ajuste de inventario, ensamblaje, G2, extracto, conciliación, cobros/pagos a cuenta, indicador de impuesto, FX global), rol muerto `ICE_EXPENSE`, drift de comentarios | **RESUELTO EN T1215 (§8.4)**: naturaleza/moneda en E6–E8; validador central en E10–E14; `ICE_EXPENSE` retirado (51 → 50 `EntryType`); comentarios E16 corregidos. Límites declarados en §8.4 | §8.4; guía §10 |
-| **Provisión estimada** | Devengo/variación al recibo; G2 automática | **NO IMPLEMENTADA — decisión pendiente del usuario**; diseño propuesto en **§9** (no aprobado) | §9; `ACCOUNTING_ENTRIES_GUIDE.md` §7.d.6 y §7.h; guía §10 |
+| **Provisión estimada** | Devengo/variación al recibo; G2 automática | **IMPLEMENTADA EN T1216 (§9–§10) — primera versión aprobada**: captura del estimado en la recepción (FRC), devengo atómico al confirmar (PDE estimado `isEstimate=true`/`APPLIED`, Dr Inventario/COGS · Cr Provisión), PDE final que lo reemplaza (`estimateId`), anulación manual y reporte de provisiones. **Sin variación a P&L** (la diferencia real−estimado va a Inventario/COGS), sin plantillas/PO, sin FCP directa estimada ni G2 automática | §10; `ACCOUNTING_ENTRIES_GUIDE.md` §7.i; guía §2.10 |
 | **Reporte de saldo de clearing** (C7/E17) | Conciliación guiada del saldo de tránsito | **RESUELTO EN T1215 (§8.1–§8.3)**: `GET /reports/landed-cost-clearing` + pantalla `/reports/landed-cost-clearing` + CSV | `ACCOUNTING_ENTRIES_GUIDE.md` §7.h; manual 11 §5.7 |
+| **Provisiones de costos estimados** (T1216) | Ver el pasivo devengado pendiente de regularizar | **RESUELTO EN T1216 (§10.7)**: `GET /reports/landed-cost-provisions` + sección **«Provisiones de costos estimados»** en `/reports/landed-cost-clearing` (mismos filtros `from`/`to`/`branch`) | `ACCOUNTING_ENTRIES_GUIDE.md` §7.i.6; manual 11 §5.7 |
 
 **Lo que gana el usuario.** Las cinco cuentas de apertura/cierre se configuran en **Configuración →
 Mapeos contables** (pestaña **General**), con el mismo patrón que el resto de mapeos: una fila
@@ -60,10 +71,24 @@ ensamblaje, revalorización G2, extractos, conciliaciones, cobros/pagos a cuenta
 impuesto y diferencia de cambio dejan de saltarse la naturaleza/moneda o la usabilidad: o se usa la
 cuenta correcta determinada o el sistema responde **400** diciendo cuál y por qué.
 
+**Lo que gana el usuario con T1216.** En la **Recepción de Compra** captura, antes de confirmar, los
+**costos estimados de importación** (flete, aduana, agente…) por tipo de gasto con cuenta de
+provisión configurada. Al confirmar, el inventario entra valorizado con el estimado y se devenga el
+pasivo (**Dr Inventario/COGS · Cr Provisión**) en la misma transacción del stock y del asiento de
+recepción. Cuando llega la factura real y se aplica el **PDE final** (con los costos reales), el
+estimado se **anula** y el costo real queda en Inventario/COGS: la provisión y el clearing quedan en
+cero y el inventario queda al costo real, sin importar si el real fue mayor o menor. El PDE estimado
+se ve como **«Estimado»** en el listado/detalle y se puede **anular** con motivo (revierte devengo y
+valoración). El informe de clearing suma la sección **«Provisiones de costos estimados»** con la
+lista de PDE estimados vigentes y su total pendiente por cuenta de provisión.
+
 **Lo que NO cambia.** El resto del asiento de apertura (Dr Inventario por jerarquía del artículo,
 balance, período, exclusiones T149/T121, idempotencia), el cierre (cuentas de resultado, D2,
 idempotencia), el clearing de T1212, la determinación de cuentas, los asientos de los caminos que ya
-validaban y los límites declarados (C6, C8, ND, devolución logística, G2 automática, provisión).
+validaban y los límites declarados (C6, C8, ND, devolución logística, G2 automática). Quien no
+captura `estimatedCosts` (recepción sin estimado, FCP directa de T1209, PDE manual) sigue con el
+flujo actual sin cambios; la provisión es **opt-in por tipo** y no hay cuentas fijas ni mapeos
+nuevos.
 
 ---
 
@@ -75,13 +100,16 @@ validaban y los límites declarados (C6, C8, ND, devolución logística, G2 auto
 2. Validar las cuentas de los maestros que hoy se leen en crudo (E3/E9).
 3. Extender la cobertura de parametrización y publicar los roles esperados por documento (E4).
 4. Reporte de saldo de clearing (C7/E17) — P1; y el hardening P2: E6–E8, E10–E16.
-5. Provisión estimada / devengo y variación (evolución; decisión del usuario, **no** es un bug).
+5. Provisión estimada / devengo y variación (evolución; decisión del usuario, **no** es un bug) —
+   **implementada en su primera versión en T1216 (§10)**.
 
 **T1213 toma 1 y 3** (E1/E2/E4). **T1214, en el mismo cierre, toma 2** (E3/E9). **T1215 toma el
-punto 4** (informe de clearing C7/E17 + hardening E6–E8/E10–E16, §8). El punto 5 —la **provisión
-estimada**— **NO se implementa**: es una decisión contable pendiente del usuario, con diseño
-propuesto en **§9**. Los límites C6, C8, ND, devolución logística, G2 automática y
-estándar/moving-average siguen declarados como límites.
+punto 4** (informe de clearing C7/E17 + hardening E6–E8/E10–E16, §8). **T1216 toma el punto 5**:
+la **provisión estimada** aprobada por el usuario se implementa en su primera versión (**§9–§10**),
+con captura en la recepción, devengo atómico, PDE final y reporte de provisiones; lo que queda
+fuera (variación a cuenta P&L, plantillas/PO, FCP directa estimada, G2 automática) está declarado
+en **§10.10**. Los límites C6, C8, ND, devolución logística, G2 automática y estándar/moving-average
+siguen declarados como límites.
 
 ### 1.2 Alcance exacto de T1213
 
@@ -106,6 +134,13 @@ estándar/moving-average siguen declarados como límites.
 > a cuenta, indicador de impuesto, FX global), **E15** (retiro de `ICE_EXPENSE`) y **E16** (drift de
 > comentarios) — **§8.4**. **No** toca schema/migración/cuentas/permisos nuevos ni la provisión
 > estimada (propuesta en §9).
+>
+> **T1216 (backend + frontend)** implementa la **provisión estimada de costos de importación** en su
+> primera versión aprobada (**§9–§10**): captura en la recepción (FRC), devengo atómico con PDE
+> estimado, regularización con el PDE final, anulación del estimado, reporte de provisiones y
+> sección en el informe de clearing. **Schema aditivo** (migración
+> `20261221180000_t1216_estimated_landed_costs`, `erp_test` en **139**), **sin cuentas fijas ni
+> mapeos nuevos** (`accrualAccountId` opt-in por `LandedCostType`).
 
 ### 1.3 Invariantes que se conservan
 
@@ -1037,9 +1072,10 @@ naturaleza es **libre** salvo donde el rol la fija (cuenta bancaria, ITF, indica
 
 ### 8.6 Límites declarados de T1215
 
-1. **Provisión estimada: NO implementada** (decisión pendiente del usuario, no un bug). Diseño
-   propuesto en **§9**; hoy no hay devengo/provisión ni G2 automática — el PDE manda a COGS la parte
-   vendida al aplicar y la G2 es manual (su lectura F4 × G2 es T1211).
+1. **Provisión estimada (al cerrar T1215): NO implementada** (decisión pendiente del usuario, no un
+   bug). Diseño propuesto en **§9**; al cerrar T1215 no había devengo/provisión ni G2 automática —
+   el PDE manda a COGS la parte vendida al aplicar y la G2 es manual (su lectura F4 × G2 es T1211).
+   **Actualizado en T1216:** implementada en su primera versión; ver **§10**.
 2. **Informe de clearing:** solo descubre cuentas configuradas en algún `LandedCostType` (si se quitó
    el clearing de todos → `clearingAccountId`); cap de 2000 movimientos solo en la lista (resumen y
    conteos = total real); moneda base; no es un estado financiero; cruces y manuales →
@@ -1079,16 +1115,19 @@ naturaleza es **libre** salvo donde el rol la fija (cuenta bancaria, ITF, indica
 
 ---
 
-## 9. Provisión estimada de costos de importación — DISEÑO PROPUESTO, NO IMPLEMENTADO (decisión pendiente del usuario)
+## 9. Provisión estimada de costos de importación — diseño propuesto en T1215 e implementado en T1216
 
-> **Estado: propuesta para decisión del usuario. Nada de esta sección está implementado.** Hoy el
-> sistema **no** tiene devengo/provisión de costos de importación estimados, **no** tiene campos
-> `accrualAccountId`/`varianceAccountId` ni pantalla para capturar un estimado, y **no** genera G2
-> automáticamente desde el PDE. Esta sección describe **qué se podría construir y con qué decisiones
-> de producto**, para que el usuario decida antes de que nadie escriba código. No es un bug ni una
-> promesa de entrega: es una **decisión contable pendiente** (ver [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md)
-> §7.d.6 y [`guia-parametrizacion-cuentas.md`](../guides/guia-parametrizacion-cuentas.md) §10).
-> Base: auditoría T1212 §5 (SAP B1, Odoo, NetSuite, Dynamics 365) y §6 recomendación 12.
+> **Estado (actualizado en T1216, 2026-12-21): IMPLEMENTADA EN SU PRIMERA VERSIÓN APROBADA.**
+> Esta sección conserva —como **registro histórico de la propuesta**— el diseño que T1215 dejó para
+> decisión del usuario. El usuario aprobó la recomendación el 2026-12-21 y **T1216** la implementó:
+> el **diseño final**, el flujo, los asientos, las cuentas, los estados, el contrato, la UI, la
+> evidencia y los límites están en **§10**. Lo que se resolvió respecto de la propuesta: la captura
+> va en la **recepción (FRC)** antes de confirmar; el devengo es **atómico** al confirmar; **no hay
+> `varianceAccountId`** (la diferencia real−estimado se resuelve vía Inventario/COGS); el PDE final
+> **reemplaza** al estimado; no hay IVA estimado ni plantillas/PO; la G2 sigue siendo manual; y las
+> cuentas siguen siendo **opt-in por tipo** (`accrualAccountId`, sin `varianceAccountId`).
+> Base: auditoría T1212 §5 (SAP B1, Odoo, NetSuite, Dynamics 365) y §6 recomendación 12; contrato
+> T1216 y decisión del usuario del 2026-12-21.
 
 ### 9.1 Qué existe hoy (y qué NO)
 
@@ -1180,23 +1219,445 @@ dejar la **G2 automática** como fase posterior; no bloquea T1212 ni T1215. Cual
 debería traer: cuenta de provisión validada por naturaleza, asiento de devengo reversible, ajuste
 de variación, reporte de provisiones pendientes y E2E de «estimado → FCP real → PDE → anulación».
 
+**Resolución en T1216 (2026-12-21) — qué se decidió sobre las 10 preguntas de §9.4:**
+
+| # | Decisión de §9.4 | Resuelto en T1216 |
+|---|---|---|
+| 1 | Dónde se captura | En la **Recepción de Compra (FRC)**, en el payload de creación (`estimatedCosts`), antes de confirmar (§10.4) |
+| 2 | ¿Se permite estimar sin FCP? | **Sí**: se devenga al confirmar la recepción con lo capturado; el real llega con la FCP y el PDE final |
+| 3 | IVA del estimado | **Sin IVA**: solo el neto del gasto estimado; el IVA se registra con la factura real |
+| 4 | Naturaleza y fecha del devengo | **Al confirmar la recepción**, en la **misma transacción** del stock y del asiento de recepción; fecha contable = `postingDate` de la recepción (o su `date`); asiento POSTED; sin aprobación nueva |
+| 5 | Cuentas | **`accrualAccountId` (LIABILITY) por tipo de gasto**; **no** hay `varianceAccountId` ni cuenta global/por empresa |
+| 6 | ¿La variación ajusta inventario/COGS o resultado? | **Se capitaliza / va a COGS**: al aplicar el PDE final se anula el estimado (Dr Provisión / Cr Inventario-COGS) y se aplica el real (Dr Inventario + Dr COGS / Cr clearing-o-gasto). Provisión y clearing netean 0; inventario/COGS quedan al costo real. Sin asiento en cuenta de resultado por la variación |
+| 7 | ¿Genera G2 automática? | **No** (sigue manual; su lectura F4 × G2 es T1211). Límite declarado §10.10 |
+| 8 | Reversa / anulación / aprobación | El estimado es un `LandedCost` `APPLIED` con `isEstimate=true`: se **anula** por `POST /landed-costs/:id/cancel` con motivo (revierte devengo y valoración); anular la recepción mientras el estimado está APPLIED sigue bloqueado; el PDE final anula el estimado en su misma transacción con motivo `Reemplazado por el PDE final <CODE>` |
+| 9 | UI y permisos | Recepción (sección **«Costos estimados de importación»**), tipos de gasto (cuenta de provisión), PDE (estado **«Estimado»**, anulación, aviso de reemplazo) y sección **«Provisiones de costos estimados»** en el informe de clearing. **Sin permisos nuevos** (`purchase-receipts:create`, `landed-costs:*`, `reports:view` los existentes) |
+| 10 | Backfill y migración | Migración **aditiva e idempotente** `20261221180000_t1216_estimated_landed_costs`; **sin** datos iniciales, defaults ni backfill: los tipos nacen `accrualAccountId=null` (opt-out) y los documentos históricos quedan `isEstimate=false` |
+
 ---
 
-## 10. Enlaces
+## 10. T1216 — Provisión estimada de costos de importación: diseño final implementado (2026-12-21)
+
+> **Estado: IMPLEMENTADO (primera versión aprobada)** — backend (CHANGELOG **#125**) + frontend
+> (CHANGELOG **#139**). **Una migración aditiva** (`20261221180000_t1216_estimated_landed_costs`;
+> `erp_db` y `erp_test` en **139**; UAT/on-prem pendientes root). **Sin cuentas, `EntryType`, mapeos
+> ni permisos nuevos.** Detalle contable:
+> [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) **§7.i**. Captura manual:
+> [`07-compras.md`](../user-manual/07-compras.md) **§9.7**. Reporte y pantalla:
+> [`11-contabilidad-y-reportes.md`](../user-manual/11-contabilidad-y-reportes.md) **§5.7**.
+
+### 10.1 Decisión, alcance y estado
+
+**Problema.** Si el flete/aduana se conoce al recibir la mercadería pero la factura real llega
+después, el inventario quedaba valorizado solo con lo facturado hasta aplicar el PDE real: no había
+pasivo devengado ni estimación de costo en el activo. La propuesta de T1215 (§9) se aprobó el
+2026-12-21 y T1216 la implementa en su **primera versión**.
+
+| Pieza | Estado tras T1216 |
+|---|---|
+| Captura del estimado en la **recepción (FRC)** antes de confirmar (`estimatedCosts`) | **RESUELTO** — payload de creación (los 5 endpoints de alta), `PurchaseReceiptEstimatedCost`, `GET :id` lo devuelve; en una recepción guardada es solo lectura y el PATCH no lo envía |
+| Cuenta de provisión **opt-in por tipo** (`LandedCostType.accrualAccountId`, LIABILITY) | **RESUELTO** — campo opcional en el maestro (`/landed-cost-types`), validado al guardar (LIABILITY, detalle, activa, no bloqueada, distinta de gasto y clearing) |
+| **Devengo atómico** al confirmar la recepción | **RESUELTO** — en la MISMA transacción del stock y del asiento de recepción: crea y aplica un **PDE estimado** (`isEstimate=true`, `status=APPLIED`); asiento **Dr Inventario/COGS · Cr Provisión**; valoración estimada; si falla, rollback total |
+| **PDE final** que regulariza | **RESUELTO** — al aplicar un PDE real de la misma recepción, **anula el estimado vigente** (misma tx; motivo `Reemplazado por el PDE final <CODE>`) y deja `estimateId` en el final; luego aplica el real (Dr Inv/COGS · Cr clearing/gasto). Si el apply final falla, rollback: el estimado sigue APPLIED |
+| **Anulación manual** del estimado | **RESUELTO** — mismo endpoint `POST /landed-costs/:id/cancel` con motivo obligatorio; revierte devengo y valoración; el estimado queda CANCELLED. Anular la recepción con el estimado APPLIED sigue bloqueado por las guardas existentes (primero se anula el estimado) |
+| **Reporte de provisiones** | **RESUELTO** — `GET /reports/landed-cost-provisions` + sección **«Provisiones de costos estimados»** en `/reports/landed-cost-clearing` (mismos filtros from/to/branch; estados y error propios) |
+| **F4 «Importación por proyecto»** | **RESUELTO** — cuenta solo PDE reales: `isEstimate:false` en el filtro común (los estimados no suman ni se informan como borradores/anulados) |
+| **Sin estimados** (recepción sin `estimatedCosts`, FCP directa T1209, PDE manual) | **SIN CAMBIOS** — el método devuelve `null`; no se crea PDE estimado |
+| **Variación a cuenta P&L**, plantillas/PO, FCP directa estimada, IVA estimado, G2 automática | **FUERA DE ALCANCE / LÍMITES** — §10.10 |
+
+### 10.2 Schema y migración
+
+`prisma/schema.prisma` (root) + migración **`20261221180000_t1216_estimated_landed_costs`**
+(aditiva e idempotente: `IF NOT EXISTS` + guardas de `pg_constraint`; **sin datos iniciales**):
+
+| Objeto | Cambio |
+|---|---|
+| `LandedCostType.accrualAccountId Int?` | cuenta de provisión del tipo; relación `accrualAccount` (`ON DELETE SET NULL`, `ON UPDATE CASCADE`); índice `(tenantId, accrualAccountId)`. `null` = tipo no disponible para estimados (opt-out) |
+| `LandedCost.isEstimate Boolean @default(false)` | `true` = PDE estimado devengado desde una recepción; los documentos históricos quedan `false` |
+| `LandedCost.estimateId Int?` | en el **PDE final**: id del PDE estimado que reemplazó; se escribe recién al **aplicar** el final (el borrador nace `null`) |
+| `PurchaseReceiptEstimatedCost` | `id`, `tenantId`, `purchaseReceiptId` (FK Cascade), `lineNum` (default 0), `expenseTypeId` (FK Restrict a `LandedCostType`), `description?`, `amount Decimal(14,2)`, `amountBase Decimal(14,2)`, `currency VarChar(3)`, `exchangeRate Decimal(18,6)` default 1, `allocationMethod AllocationMethod` default `ROW_TOTAL`, `createdAt`; índices `(tenantId, purchaseReceiptId)`, `(tenantId, expenseTypeId)`; inversas en `PurchaseReceipt.estimatedCosts` y `LandedCostType.estimatedReceiptCosts` |
+| Índice | `LandedCost (tenantId, isEstimate, status)` |
+
+**Aplicación:** `erp_db` (migración aplicada; **139**) y `erp_test` vía `prepare-test-db` (**139**);
+**UAT `erp_uat2` y on-prem: pendientes root** (ver §10.9 y `AUDIT.md` T1216). No toca
+`src/generated` a mano (lo regenera `prisma generate`).
+
+### 10.3 Configuración: cuenta de provisión por tipo de gasto
+
+**Contrato del maestro** (`LandedCostType`, `/landed-cost-types`):
+
+- `POST/PATCH` aceptan `accrualAccountId?: number | null` (`@IsOptional @IsInt`): `number` = cuenta;
+  `null` explícito = quita la provisión; **ausente en el PATCH = no cambia**.
+- `GET` (lista y detalle), `POST` y `PATCH` responden con `accrualAccountId` y
+  `accrualAccount { id, code, name }` (mismo patrón que `clearingAccount`).
+- **Opt-in:** sin `accrualAccountId` (`null`) el tipo no se ofrece en la recepción y el API rechaza un
+  estimado con él; no cambia ningún flujo existente. No hay default, seed ni backfill.
+- **Validaciones (400 accionable)** en `create`/`update` (`_assertAccrualAccount` /
+  `_assertClearingAccount`, `src/landed-costs/landed-cost-types.service.ts:289-415, 762-835`):
+  existe en el tenant, **activa**, **no bloqueada**, **de detalle** (imputable), naturaleza
+  **`LIABILITY`**; **distinta** de la cuenta de gasto (`accountId`) y de la de tránsito/clearing
+  (`clearingAccountId`). Si cambia `accountId`, `clearingAccountId` o `accrualAccountId` se
+  revalidan las dos relaciones cruzadas.
+- **Mensajes:** «La cuenta de provisión de costos estimados no puede ser la misma que la cuenta de
+  gasto del tipo: …»; «La cuenta de provisión de costos estimados no puede ser la misma que la
+  cuenta de tránsito/clearing del tipo: …»; «La cuenta de tránsito/clearing no puede ser la misma
+  que la cuenta de provisión de costos estimados del tipo: …»; «La cuenta de provisión de costos
+  estimados <código> — <nombre> es de tipo <TIPO>: la cuenta de provisión de costos estimados debe
+  ser una cuenta de pasivo (LIABILITY). …»; y los de cuenta no usable/bloqueada/inactiva/agrupadora
+  con el contexto «de provisión de costos estimados».
+- **CSV del maestro:** no transporta la columna `accrualAccountId`; el upsert (`ON CONFLICT DO
+  UPDATE SET name, description, accountId, defaultAllocationMethod, status, updatedAt`) **no toca**
+  `accrualAccountId` ni `clearingAccountId`: un tipo existente conserva su provisión y un código
+  nuevo nace `null`. Se configura por la pantalla/API. (Igual que el clearing: C6 sigue como límite.)
+- **UI:** campo **«Cuenta de provisión de costos estimados (opcional)»**
+  (`data-testid="landed-cost-type-accrual-account"`) con selector que **solo ofrece cuentas
+  `LIABILITY` activas**, placeholder «Sin cuenta de provisión (no disponible para costos
+  estimados)», ayuda `landed-cost-type-accrual-hint` («… Debe ser una cuenta de pasivo (LIABILITY)
+  activa y de detalle. Si se define, este tipo puede usarse en costos estimados de importación; el
+  devengo acredita esta cuenta (Dr Inventario / Cr Provisión).»), validación cruzada en el
+  formulario (`sameAsExpenseAccount` / `sameAsClearingAccount`), payload con la clave `number`/`null`
+  siempre, y columna **«Cuenta de provisión de costos estimados»** en el listado (`código — nombre`
+  o «—»).
+
+### 10.4 Captura y persistencia en la recepción (FRC)
+
+**Contrato de creación (aditivo).** `SapPurchaseHeaderCreateFieldsDto` (heredado por los 5 endpoints
+de alta: `manual`, `from-order`, `from-multi-order`, `from-multi-quotation`,
+`from-multi-reserve-invoice`) acepta:
+
+```ts
+estimatedCosts?: Array<{
+  lineNum?: number;            // si no viene, el índice de la línea
+  expenseTypeId: number;       // LandedCostType ACTIVE con accrualAccountId
+  description?: string;        // ≤ 500; trim; vacío → null
+  amount: number;              // > 0 (mín. 0.01), en la moneda del DOCUMENTO de la recepción
+  allocationMethod?: string;   // método de reparto; si no viene, defaultAllocationMethod del tipo
+}>;                            // @ArrayMaxSize(50) — MAX_RECEIPT_ESTIMATED_COSTS
+```
+
+`PurchaseReceiptEstimatedCostDto` (`src/purchase-receipts/dto/purchase-receipt-estimated-cost.dto.ts`)
+define `lineNum`, `expenseTypeId`, `description`, `amount`, `allocationMethod`; la cota es **50**
+líneas por recepción. El PATCH de la recepción **no** acepta ni envía `estimatedCosts`; el alta
+responde con el detalle (`findOneTx`) que incluye `estimatedCosts[]` ordenado `lineNum, id` con
+`expenseType { id, code, name, accrualAccountId }` (en `PURCHASE_RECEIPT_DETAIL_INCLUDE`,
+`purchase-receipts.service.ts:304-354`). `GET /purchase-receipts/:id` es la fuente de lectura; la
+lista (`findAll`) no lo incluye.
+
+**Validación y normalización ANTES de crear la recepción** (`resolveReceiptEstimatedCosts` /
+`normalizeReceiptEstimatedCosts` / `persistReceiptEstimatedCosts`,
+`src/purchase-receipts/purchase-receipt-estimated-costs.helper.ts:65-226`), en la misma transacción
+y antes de cualquier efecto (recepción, stock, asiento, PDE):
+
+- sin `estimatedCosts` (o `[]`) → no consulta nada, no persiste y el flujo queda intacto;
+- `expenseTypeId` inexistente o de otro tenant → **400** nombrando línea y tipo;
+- tipo `INACTIVE` → **400** «…está inactivo; actívelo en Tipos de gasto de importación o quite el
+  costo estimado.»;
+- tipo sin `accrualAccountId` → **400** exacto: «El tipo de gasto <code> — <name> no tiene cuenta de
+  provisión de costos estimados configurada; configúrela en Tipos de gasto de importación o quite
+  el costo estimado.»;
+- `amount ≤ 0` / no finito → **400** (además del DTO `@Min(0.01)`); método de reparto inválido →
+  **400**; más de 50 líneas → **400**;
+- `amount` se redondea a 2 decimales (`Money.roundMoney`), `exchangeRate` a 6; `amountBase =
+  roundMoney(toBaseCurrency(amount, rate))` (se deriva del importe ya redondeado a centavos, no se
+  redondea dos veces el bruto); `currency` = moneda del documento; `description` trim→`null`;
+  `lineNum` = el enviado o el índice.
+- **Atomicidad:** cualquier 400 o fallo del devengo revierte **todo**: no queda recepción, ni stock,
+  ni asiento de recepción, ni PDE, ni línea estimada (cubierto por E2E).
+
+**Persistencia:** `createMany` en `PurchaseReceiptEstimatedCost` tras crear la cabecera, dentro de la
+misma transacción, en todos los caminos de alta.
+
+**Devolución al frontend:** `create` y `GET :id` devuelven `estimatedCosts[]`; en una recepción
+guardada la sección se muestra en **solo lectura** (tabla tipo · descripción · importe en moneda del
+documento · método de reparto + total).
+
+### 10.5 Devengo atómico al confirmar: PDE estimado
+
+**Dónde.** `PurchaseReceiptsService.confirmWithinTx` — después de marcar la recepción `CLOSED` y de
+crear su asiento de recepción (`createPurchaseReceiptJournalEntry`), y dentro de la **misma `tx`**,
+llama a `applyReceiptEstimatedCosts` → `LandedCostsService.createAndApplyEstimateFromReceipt(tx,
+{ receiptId, tenantId, userId })` (`purchase-receipts.service.ts:2471-2490, 2990-3009`). Los caminos
+que nacen `CLOSED` llaman al mismo helper dentro de su transacción (`:5155, :6019, :6774`). Sin filas
+estimadas el método devuelve `null` (flujo actual intacto).
+
+**Qué hace `createAndApplyEstimateFromReceipt`** (`landed-costs.service.ts:1107-1378`):
+
+1. Lee `purchaseReceiptEstimatedCost` por `(tenantId, purchaseReceiptId)` orden `lineNum, id`; si no
+   hay filas → `null`.
+2. **Revalida** dentro de la tx (defensa; el maestro pudo cambiar): tipo existente/ACTIVE/con
+   `accrualAccountId`; cuenta de provisión existente en el tenant, activa, no bloqueada, de detalle,
+   LIABILITY; distinta de la cuenta de gasto y del clearing. **400 accionable** si no.
+3. Lee la recepción con sus líneas: no anulada, con líneas y con almacén (cabecera o primera línea);
+   deriva moneda/TC/fecha/`postingDate`/proyecto/`projectCode` y **`branchId` con el motor único**
+   (`resolveDocumentBranchId(receipt.branchId, null)`; una recepción sin sucursal no puede devengar).
+4. **Un solo estimado vigente por recepción:** si ya existe un PDE estimado no `CANCELLED` → **400**
+   (no se duplica el devengo).
+5. Crea el **`LandedCost`** estimado: `code` con `documentSeries.nextDocumentCode(tx, tenantId,
+   DocumentType.LANDED_COST, date, userId, null, branchId)`, `objectType: LANDED_COST`,
+   `status: DRAFT`, **`isEstimate: true`**, `date: receipt.date`,
+   `postingDate: receipt.postingDate ?? receipt.date`, `projectId/projectCode` de la recepción,
+   `purchaseReceiptId: receipt.id`, `purchaseInvoiceId: null`, `supplierId`,
+   `warehouseId` (cabecera o primera línea), `branchId`, `currency`, `exchangeRate`,
+   `documentSeriesId`, `createdById: userId`.
+6. **Gastos**: una línea por fila estimada con `expenseTypeId`, **`accountId =
+   type.accrualAccountId`** (la cuenta de provisión), `description`, `amount` (moneda del documento),
+   `amountBase` congelado de la fila, `currency`, `allocationMethod`, `projectCode`; se persisten con
+   `persistExpenses` (mismo camino que el alta de PDE).
+7. **Ítems**: copia las líneas de mercadería de la recepción con `buildCostLines` (misma forma que el
+   alta de PDE desde recepción: `purchaseReceiptItemId`, `lineNum`, `itemId`, `itemCode`,
+   `itemName`, `warehouseId` — con caída al de cabecera—, `quantity`, `baseValue`, `trackingAssignments`,
+   `batchId`, `serialNumberId`) y los persiste con `persistItems`; `refreshTotals`.
+8. `linkDocuments` recepción→PDE y `recordDocumentAudit` (`CREATE`).
+9. **Aplica** con `applyWithinTx(tx, created.id, userId, tenantId)` en la **misma transacción**: el
+   estimado pasa a **`APPLIED`**; se actualiza la valoración con el estimado (`Stock.avgCost`,
+   kardex `LANDED_COST`, `PurchaseReceiptItem.cost/totalCost` y `PurchaseReceipt.totalCost`) y se
+   emite el asiento **Dr Inventario + Dr COGS / Cr Provisión** (reparto Inventario/COGS y
+   lote/serie por el mismo motor del PDE). Devuelve `{ id, code }`.
+
+**Asiento del estimado.** Como cualquier PDE, el builder usa `expense.accountId` persistido (aquí
+`accrualAccountId`) como contrapartida: **Dr Inventario (lo que queda en stock) + Dr COGS (lo ya
+vendido) / Cr Provisión (`accrualAccountId`)**; proyecto en todas las líneas y dimensiones en las
+cuentas de resultado. La provisión es LIABILITY (se acredita). Ejemplos numéricos en
+[`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §7.i.
+
+**Estados:** el estimado nace `DRAFT` y queda `APPLIED` en la misma transacción — nunca queda un
+borrador suelto. `status` sigue siendo el enum existente (sin cambios): el estimado **vigente** es
+`isEstimate=true` + `status=APPLIED`; si se anula o lo reemplaza el final queda `isEstimate=true` +
+`status=CANCELLED`. La UI lo rotula **«Estimado»** (o «Estimado anulado» si `CANCELLED`) aunque
+`status=APPLIED`.
+
+### 10.6 PDE final: regularización, `estimateId` y anulación
+
+**Aplicar el PDE final** (`apply`/`applyWithinTx`, `landed-costs.service.ts:2389-2464`): `apply()`
+sigue envolviendo `applyWithinTx` en su propia transacción. `applyWithinTx` usa **solo** el `tx`
+recibido, toma el lock `lockDocument(tx, 'lc', id)` y, para un PDE **real** de recepción
+(`!doc.isEstimate && purchaseReceiptId != null`), **antes de leer la recepción y su costo de
+entrada**:
+
+1. busca el estimado vigente `{tenantId, purchaseReceiptId, isEstimate: true, status: APPLIED}`,
+   orden `id desc`;
+2. si existe y es otro documento, llama a **`cancelWithinTx(tx, estimate.id, userId, tenantId,
+   'Reemplazado por el PDE final ' + doc.code, settlementDay)`** — con `settlementDay =
+   formatTenantDateOnly(doc.postingDate ?? doc.date, settings.timeZone)` — en la **misma transacción**;
+   la anulación revierte el devengo (Dr Provisión / Cr Inventario-COGS), restaura la valoración y
+   deja el estimado `CANCELLED` con ese motivo;
+3. escribe **`estimateId = estimate.id`** en el PDE final;
+4. sigue el apply normal: lee la recepción, recalcula el costo de entrada (ya restaurado al de
+   mercadería), reparte y emite el asiento real **Dr Inventario + Dr COGS / Cr clearing (o cuenta
+   de gasto según la FCP trazada)**; actualiza stock, kardex y `totalCost` al costo real;
+5. **Si algo falla, rollback total:** el estimado sigue `APPLIED` y el final no queda aplicado.
+   `estimateId` se escribe recién en el **apply** del final; el borrador nace con `estimateId=null`.
+
+**Neto contable del reemplazo:** el estimado se revierte (provisión 0) y el real se aplica por la
+cuenta que corresponda (clearing o gasto): las cuentas de provisión y clearing quedan en **0** y
+**Inventario/COGS quedan al costo real** (sea mayor o menor que el estimado; no hay cuenta de
+variación). Ejemplo: estimado 300 (Inv 300 / Provisión 300), FCP real 420 con clearing, final →
+provisión 0, clearing 0, inventario 420. Si el real es menor (300 → 180), inventario 180 y provisión
+0.
+
+**Anular el estimado manualmente:** `POST /landed-costs/:id/cancel` (con motivo obligatorio;
+`cancel()` valida motivo y envuelve `cancelWithinTx`; `:3319-3355`). Sobre un estimado `APPLIED`:
+revierte el asiento (original CANCELLED + espejo REVERSAL), devuelve la valoración/costo al de
+mercadería, y el estimado queda `CANCELLED` con el motivo indicado; el PDE final posterior ya no
+encuentra estimado vigente y aplica normal (sin `estimateId`). **Guardas:** anular la recepción
+mientras el estimado está `APPLIED` sigue bloqueado por `findAppliedLandedCostForReceipt` (400: «No
+se puede cancelar la recepción porque tiene el Precio de Entrega PDE-… aplicado. Anule primero el
+Precio de Entrega.»); el usuario primero anula el estimado. No se cambiaron esas guardas.
+
+**Efecto en F4:** `purchase-import-report.service.ts:388-395` agrega `isEstimate: false` al
+`baseWhere` común (aplicados e ignorados): un estimado vigente no se cuenta como costeo aplicado y
+un estimado reemplazado no se informa como anulación real; la primera nota del informe lo explica.
+
+### 10.7 Reporte de provisiones y pantalla
+
+**Endpoint:** `GET /reports/landed-cost-provisions` (controller `reports`; JWT + `reports:view`,
+`reports.controller.ts:430-446`). **Solo lectura**; no crea asientos.
+
+- **Filtros** (`LandedCostProvisionsReportFiltersDto`): `from?`/`to?` (días del tenant `AAAA-MM-DD`,
+  `@IsTenantDay`; vacío = sin filtro; filtran por **`LandedCost.postingDate`** anclado con
+  `tenantDateRange`), `branchId?` (`LandedCost.branchId`), `expenseTypeId?` (restringe el universo a
+  estimados con alguna línea de ese tipo **y limita las líneas publicadas** a ese tipo),
+  `projectId?` (`LandedCost.projectId`). Todos acotan el universo completo (`provisions`, `byType`,
+  `summary`). Enteros ≥ 1 → 400 del DTO; fechas inválidas → 400 (`@IsTenantDay` /
+  `BadRequestException` si el día no existe).
+- **Universo:** `LandedCost { tenantId, isEstimate: true, status: APPLIED }` + filtros. Los
+  estimados anulados (manual o reemplazados) y los PDE reales no cuentan. **Lectura completa sin
+  `take`** (declarada `collection-caps-ok`): el resumen y `byType` son el total real del filtro; un
+  recorte escondería provisiones y publicaría un saldo falso (límite: no pagina).
+- **Respuesta** (`LandedCostProvisionsReportResponse`): `filters {from, to, branchId,
+  expenseTypeId, projectId}` (claves presentes; `null` si no se filtró) · `generatedAt` (ISO) ·
+  `summary { estimates, receipts, pendingAmountBase }` · `byType[]` · `provisions[]` · `notes[]`.
+  - `summary.estimates` = cantidad de PDE estimados vigentes; `receipts` = recepciones distintas con
+    al menos un estimado vigente; **`pendingAmountBase` = Σ `amountBase` de las líneas publicadas**
+    (moneda base; invariante declarada en `derived-invariants`, diana **86**).
+  - `byType[]`: `expenseTypeId`, `expenseTypeCode`, `expenseTypeName`, `accrualAccountId`,
+    `accrualAccountCode`, `accrualAccountName`, `estimates` (PDE distintos del tipo), `amountBase`;
+    orden por `expenseTypeCode` asc y `expenseTypeId`.
+  - `provisions[]`: `landedCostId`, `code`, `date` (día del tenant de `LandedCost.date`),
+    `postingDate` (ISO), `receiptId`, `receiptCode`, `receiptDate`, `projectId`, `projectCode`,
+    `branchId`, `supplierId`, `supplierName`, `currency`, `exchangeRate`, `totalBase`, `lines[]`.
+  - `lines[]`: `expenseTypeId`, `expenseTypeCode`, `expenseTypeName`, `description`, `amount` (moneda
+    del documento), `amountBase`, `allocationMethod`, `accrualAccountId`, `accrualAccountCode`,
+    `accrualAccountName`. **La cuenta publicada es la real que acreditó el asiento**
+    (`expense.accountId`), no la configuración actual del tipo (si el maestro cambió después, la
+    historia manda; fallback a `expenseType.accrualAccount`).
+  - Orden `postingDate desc, code desc, id desc`; líneas `lineNum asc, id asc`; importes en base
+    redondeados a 2 decimales en la frontera (aritmética en Decimal); `exchangeRate` a 6.
+  - `notes[]`: 4 notas fijas (universo `isEstimate=true && APPLIED`; filtros y `postingDate`;
+    moneda base/redondeo; definición de `pendingAmountBase`/`estimates`/`receipts`/`byType`) + la
+    nota de vacío **«No hay provisiones de costos estimados pendientes en el filtro.»** cuando no
+    hay provisiones. Sin provisiones: **200** con `provisions: []`, `byType: []`, `summary` en 0 (no
+    404).
+- **Pantalla:** dentro de `/reports/landed-cost-clearing` (sin ruta nueva), debajo del informe de
+  clearing y con los **mismos filtros `from`/`to`/`branchId`**: sección
+  `clearing-report-provisions` («Provisiones de costos estimados»), con carga/error/reintento
+  **independientes** del clearing (`clearing-report-provisions-loading`, `-error`, `-retry`),
+  tarjetas `-count` («PDE estimados vigentes») y `-total` («Total pendiente (Bs)» =
+  `summary.pendingAmountBase`), tabla `-table` con filas **`-provision-row-<landedCostId>`** (PDE
+  estimado, Recepción, Fecha, Proyecto, Tipo(s) de gasto, Importe base (Bs), Cuenta de provisión),
+  vacío `-empty` («Sin provisiones de costos estimados») y notas `-notes`. La pantalla **no** expone
+  `expenseTypeId`/`projectId` (por API); sin CSV propio de provisiones.
+
+### 10.8 UI de captura, PDE y tipos (frontend)
+
+- **Recepción** (`purchase-receipts-form`): sección **«Costos estimados de importación»**
+  (`receipt-estimated-costs`) visible al crear (y en lectura si la recepción guardada trae
+  `estimatedCosts`), con la ayuda `receipt-estimated-hint` («Al confirmar la recepción se devenga
+  Dr Inventario / Cr Provisión. El PDE final con los costos reales reemplaza este estimado.»).
+  Filas editables al crear con: tipo (`receipt-estimated-type-<i>`, solo tipos ACTIVE con
+  `accrualAccountId`; al elegirlo se precarga su `defaultAllocationMethod`), descripción
+  (`receipt-estimated-description-<i>`, ≤ 500), importe (`receipt-estimated-amount-<i>`, > 0, en la
+  moneda del documento), método de reparto (`receipt-estimated-method-<i>`), quitar
+  (`receipt-estimated-remove-<i>`), agregar (`receipt-estimated-add`), fila
+  `receipt-estimated-row-<i>` y total `receipt-estimated-total`. Sin tipos con provisión:
+  `receipt-estimated-empty` («No hay tipos de gasto con cuenta de provisión de costos estimados
+  configurada.») + enlace `receipt-estimated-config-link` → `/landed-cost-types`. Recepción
+  guardada: `receipt-estimated-readonly` (solo lectura). Los 5 caminos de creación envían la MISMA
+  forma (`buildEstimatedCostsPayload`: `{ expenseTypeId, description?, amount, allocationMethod? }`);
+  el PATCH no la envía. Validaciones de fila en cliente: tipo obligatorio, importe > 0, descripción
+  ≤ 500.
+- **Tipos de gasto** (`landed-cost-types`): campo/ayuda/columna descritos en §10.3.
+- **PDE** (`landed-costs` lista y form): chip **«Estimado»** (o «Estimado anulado») aunque
+  `status=APPLIED`; en el form, banner `landed-cost-status-banner` «**Estimado devengado:** Dr
+  Inventario / Cr Provisión. Se regulariza al aplicar el PDE final con los costos reales. Para
+  cambiarlo hay que *anularlo* (revierte el devengo y devuelve el costo).»; acciones **Anular**
+  (mismo `confirm.askWithReason`, motivo obligatorio; mensaje «Se reversará el asiento del estimado
+  (Dr Inventario / Cr Provisión) y se devolverá el costo aplicado al inventario. Indique el
+  motivo.», toast «Precio de Entrega estimado <code> anulado y devengo revertido»); en el PDE final
+  con `estimateId`, aviso `landed-cost-replaces-estimate` «**Reemplaza al PDE estimado #<id>.** El
+  estimado quedó anulado y el costo se regularizó con los costos reales.». El estimado APPLIED no es
+  editable (mismo bloqueo que un aplicado).
+- **Informe de clearing** (`landed-cost-clearing-report`): sección de provisiones descrita en §10.7.
+
+### 10.9 Evidencia, pruebas, gates y cierre (T1216)
+
+> **Medido en árbol (2026-12-21; logs en `%TEMP%\purchase-audit-fase2\`):**
+>
+> - **Backend — recepción (`be-receipt-estimate`):** unit focal `src/purchase-receipts/`
+>   (`purchase-receipt-estimated-costs.helper.spec.ts`, `purchase-receipts.controller.spec.ts`,
+>   `purchase-receipts.service.spec.ts`) **3 suites / 25 tests PASS** (21,579 s;
+>   `be-t1216-receipt-unit.log`); **E2E** `test/purchase-receipt-estimated-costs.e2e-spec.ts`
+>   **8/8 PASS** (suite 92,111 s; jest 94,822 s; `be-t1216-receipt-e2e-2.log`: 2 líneas estimadas →
+>   GET/PDE estimado APPLIED/asiento Dr Inventario `1.1.3.01.001` · Cr Provisión `2.1.4.01.001`/
+>   stock y `totalCost`; tipo sin provisión → 400 atómico sin recepción/stock/asiento/PDE/línea;
+>   **desde orden (from-order) y consolidada (from-multi-order): persistencia y devengo del
+>   estimado en ambos caminos**; sin `estimatedCosts` → flujo intacto; tipo inactivo y tipo ajeno →
+>   400 atómicos; DTO `amount ≤ 0` → 400 sin efectos; saldos POSTED de provisión y cuenta de gasto).
+>   La 1.ª corrida **7/7** (suite 230,689 s; jest 233,225 s; `be-t1216-receipt-e2e.log`) quedó
+>   superada por la ampliación con from-order/from-multi-order; `build` 0, `typecheck:all` 0,
+>   `lint:ci` 0/0; auditorías verdes (`money`, `non-null` 1093, `explicit-any` 1, `collection-caps` 0,
+>   `census:inmemory` 107→109/0 movibles, `census:bulk` 282/0, `branch-required`, `derived-invariants`
+>   diana 86, `spec-clock`, `single-engine`, `fixtures`, `suppressions`, `date-class` 0 hallazgos,
+>   `day-helpers`, `tenant-isolation`).
+> - **Backend — core (`be-estimate-core`):** unit focal `landed-cost-types.service.spec.ts`
+>   **32/32**, `landed-cost-provisions-report.service.spec.ts` **5/5**, `landed-costs.service.spec.ts`
+>   **54/54**, `purchase-import-report.service.spec.ts` **28/28** y clearing **9/9**; **E2E**
+>   `test/landed-cost-estimates.e2e-spec.ts` **7/7 PASS** (suite 124,062 s; jest 125,351 s;
+>   `be-t1216-core-e2e-2.log`: maestro `accrualAccountId`/`accrualAccount` y 400 de choque/LIABILITY;
+>   recepción con estimado → PDE estimado APPLIED, asiento Dr Inv/Cr Provisión, stock y `totalCost`,
+>   provisiones lo publica y F4 lo excluye; FCP real con clearing + PDE final → estimado CANCELLED
+>   con motivo y `estimateId`, provisión 0, clearing 0, Inv/COGS reales, F4 solo el final; real menor
+>   300 → 180 → inventario 118/u, provisión y clearing 0; con estimado APPLIED anular la recepción
+>   sigue bloqueado y anular el estimado revierte devengo/valoración; recepción sin `estimatedCosts`
+>   → flujo intacto; tipo sin provisión → 400 atómico). La 1.ª corrida (`be-t1216-core-e2e-1.log`)
+>   fue 4/7 con 3 fallos del **test/fixture** (regex del mensaje, `expenseTypeId` ausente en el
+>   payload del PDE del test, `unitCost` nulo hasta que un PDE lo escribe), corregidos; no eran
+>   defectos de producto. **Regresión focal:** `test/landed-costs.e2e-spec.ts` +
+>   `test/purchase-import-report.e2e-spec.ts` **2 suites / 15 tests PASS** (184,593 s;
+>   `be-t1216-core-regression-1.log`). `derived-invariants` VERDE con **`pendingAmountBase`**
+>   declarado (diana **86**, `sinDeclarar=0`; `totalAllocated`/`totalExpenses` re-ancladas a
+>   `landed-costs.service.ts:2341/2343`); `branch-required` y `collection-caps` verdes.
+> - **Frontend (`fe-estimate-config-receipt` + `fe-estimate-pde-report`):** Karma focal:
+>   `landed-cost-types` **33/33** (`fe-t1216-receipt-karma-types.log`), `purchase-receipts-form-estimated-costs.spec.ts`
+>   **15/15** (`fe-t1216-receipt-karma-estimated.log`), receipt form + estimated **64/64**
+>   (`fe-t1216-receipt-karma-receipts.log`), receipt list + `landed-costs.service` **17/17**
+>   (`fe-t1216-receipt-karma-related.log`), `landed-costs/**` **99/99**
+>   (`fe-t1216-pde-karma-landed-costs.log`), `reports/**` **120/120**
+>   (`fe-t1216-pde-karma-reports.log`); `tsc` app/spec 0, `eslint` 0/0, prettier OK, `audit:ci`
+>   verde; **`ng build` AOT OK** tras corregir el `TS2739` de `[formControl]="row.get(...)"` con
+>   `estimatedControl(i, campo)` (139,260 s; `root-fe-build-t1216.log`); **bundle ARRANQUE 158,6 kB**
+>   (techo 163) · **TOTAL 2350,5 kB** (techo **2360**, subido por root de 2345 a 2360 con razón
+>   escrita en `scripts/audit-bundle-budget.mjs`: +5,6 kB vs 2344,9 de T1215, sin dependencia nueva,
+>   arranque sin cambio; `root-fe-bundle-t1216.log`, `audit:bundle:check` VERDE, 453 ficheros JS).
+> - **Migración:** `20261221180000_t1216_estimated_landed_costs` aplicada a **`erp_db`** y a
+>   **`erp_test`** vía `prepare-test-db` (**139** migraciones). UAT `erp_uat2` y on-prem: pendientes
+>   root.
+> - **Cierre root (verificado):** pre-push BE **433 suites / 6.085 tests PASS** (145,94 s; `root-be-push-t1216.log`; 21 auditorías + `typecheck:all` + `lint:ci` 0/0; origin = deploy), pre-push FE **Karma 5.725 SUCCESS** (3m06 s; `root-fe-push-t1216.log`) + bundle **158,6 / 2.350,5 kB** (techos **163 / 2360**; `audit:bundle:check` verde; 453 ficheros JS) + `audit:ci` y `smoke:routes` verdes; UAT `erp_uat2` con migración **139** aplicada y smoke de lectura: `GET /landed-cost-types` total=0 (sin tipos), `GET /reports/landed-cost-provisions` 200 vacío (estimates=0, receipts=0, pendingAmountBase=0; 5 notas), `from` inválida → 400, sin token → 401, clearing vacío (3 notas), catálogo 20/96; API :3000 pid 25116 y FE :4200 pid 24316 sanos; sin mutar datos; on-prem demo **b.40** (:4300, 472 s; `SaleInvoice=1`; migración **139/139**; 3 tipos con `accrualAccountId=null`; provisiones 200 vacío 5 notas; clearing vacío; catálogo 20/96; cobertura 91/5/0; F4 `notes=6`/`projects=0`; health 200) y TLS **b.41** (:8443, 569 s; `SaleInvoice=2`; migración 139/139; health 200 y cabeceras TLS; sin smoke autenticado: credenciales default no válidas), `ci:local` **13 pasos en verde** (ver `root-push-t1216.log`); BE `3da0da2a` (impl. `1627c23f`; origin = deploy), FE `a4f5fb30` (impl. `6fe282a9`; origin). **Hashes:** BE **`3da0da2a`** (impl. `1627c23f`; CHANGELOG #125), FE **`a4f5fb30`** (impl. `6fe282a9`; CHANGELOG #139), raíz **`PENDIENTE_HASH_ROOT`**.
+
+### 10.10 Límites declarados de T1216
+
+1. **Sin variación a cuenta de resultado (P&L).** No hay `varianceAccountId`: la diferencia
+   real−estimado se resuelve vía **Inventario/COGS** (anular el estimado y aplicar el real). Si el
+   bien ya se vendió, la reversa del estimado y el real van por el reparto Inventario/COGS del
+   motor (con la reclasificación D8 si corresponde); no hay un asiento separado de variación ni una
+   G2 automática.
+2. **Sin plantillas, PO ni FCP directa estimada.** El estimado se captura **solo en la recepción**
+   (FRC) al crearla; no se puede capturar en una orden de compra, cotización, plantilla, FCP directa
+   de T1209 ni en el PDE manual. Una recepción guardada no permite editar/agregar estimados (PATCH
+   no los envía).
+3. **Sin IVA estimado ni impuestos.** El estimado es el **neto** del gasto; IVA, IT, ICE y
+   retenciones siguen con la factura real. No hay estimación de diferencia de cambio.
+4. **Sin G2 automática** (sigue manual; lectura F4 × G2 es T1211).
+5. **Un solo estimado vigente por recepción** (el siguiente devengo se rechaza con 400); un
+   estimado nace y se aplica en la misma tx (no queda DRAFT suelto).
+6. **No se re-valida la cuenta de provisión al postear el asiento** más allá del builder (si el
+   maestro cambia después del devengo, la historia manda: el asiento y el reporte leen
+   `expense.accountId` persistido). El maestro sí se valida al guardar el tipo y el devengo
+   re-valida la configuración dentro de la tx.
+7. **Reporte de provisiones:** lectura **completa sin paginación** (el filtro es la cota; un `take`
+   falsearía `pendingAmountBase`); sin `expenseTypeId`/`projectId` en la UI (por API); sin CSV
+   propio de provisiones (el CSV del clearing no las incluye); moneda base; la cuenta publicada es
+   la real del asiento.
+8. **F4:** los estimados quedan fuera del costeo aplicado y de los ignorados; no hay una vista de
+   «estimado vs real» en F4 (el reporte de provisiones muestra el vigente; el final queda en F4).
+9. **CSV del maestro:** no transporta `accrualAccountId`; conserva la provisión existente y los
+   códigos nuevos nacen sin ella; no revalida la ambigüedad de ruteo (C6).
+10. **Siguen como límites declarados** C6, C8, ND de compra, devolución logística, G2 automática,
+    estándar/moving-average y la separación de circuitos actuales; no se tocaron las guardas de
+    anulación de recepción/FCP/NC con PDE aplicado.
+11. **Período contable del PDE final:** si la fecha contable (`postingDate`) del final cae en un
+    período cerrado, el apply final falla (409) y **todo hace rollback**: el estimado sigue
+    `APPLIED` y no se escribe `estimateId`; reabra/ajuste la fecha contable del final y reintente.
+12. **UAT/on-prem/pre-push/`ci:local`:** ver cierre root arriba y `AUDIT.md` **T1216**.
+
+---
+
+## 11. Enlaces
 
 - Auditoría T1212: `%TEMP%\purchase-audit-fase2\audit-acct-report.md` §3 (E1/E2/E4) y §6 (P1).
 - Matriz de fuentes y estado E1–E17/C1–C8:
   [`guia-parametrizacion-cuentas.md`](../guides/guia-parametrizacion-cuentas.md) **§9–§10**.
 - Contabilidad: [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) **§7.f**
-  (T1213), **§7.g** (T1214) y **§7.h** (T1215; incluye el informe y el hardening).
+  (T1213), **§7.g** (T1214), **§7.h** (T1215; incluye el informe y el hardening) y **§7.i** (T1216;
+  provisión estimada, PDE estimado/final, reporte de provisiones).
 - Manuales: [`03-contabilidad-e-impuestos.md`](../user-manual/03-contabilidad-e-impuestos.md)
-  §2.3–2.7; [`11-contabilidad-y-reportes.md`](../user-manual/11-contabilidad-y-reportes.md)
-  §2.4/§3/§5.7/§6; [`07-compras.md`](../user-manual/07-compras.md) §9.6/§13.
-- Flujos: [`FLUJOS_DOCUMENTOS.md`](../guides/FLUJOS_DOCUMENTOS.md) §4;
-  [`matriz-flujos.md`](matriz-flujos.md) §7.10–§7.12.
-- Ledger: [`AUDIT.md`](../../AUDIT.md) **T1213**, **T1214** y **T1215**; CHANGELOG backend **#122**
-  (T1213), frontend **#137** (T1213), backend **#123** (T1214), backend **#124** y frontend **#138**
-  (T1215).
+  §2.3–2.8; [`11-contabilidad-y-reportes.md`](../user-manual/11-contabilidad-y-reportes.md)
+  §2.4/§3/§5.7/§6; [`07-compras.md`](../user-manual/07-compras.md) §9.6/§9.7/§13/§14.
+- Flujos: [`FLUJOS_DOCUMENTOS.md`](../guides/FLUJOS_DOCUMENTOS.md) §4–§5;
+  [`matriz-flujos.md`](matriz-flujos.md) §7.10–§7.13.
+- Ledger: [`AUDIT.md`](../../AUDIT.md) **T1213**, **T1214**, **T1215** y **T1216**; CHANGELOG backend
+  **#122** (T1213), frontend **#137** (T1213), backend **#123** (T1214), backend **#124** y frontend
+  **#138** (T1215), backend **#125** y frontend **#139** (T1216).
 - Planes que continúan aquí: [`plan-importacion-f3.md`](plan-importacion-f3.md) §20,
   [`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md) §10,
   [`plan-g1-precio-entrega.md`](plan-g1-precio-entrega.md) §13.12 (nota breve en cada uno).

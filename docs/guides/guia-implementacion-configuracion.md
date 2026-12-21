@@ -195,7 +195,8 @@ Con los ejes habilitados y el maestro cargado (A.4b), automatice la asignación 
 | A.5.2 | Roles y permisos (ADMIN, FINANCIERA, LOGISTICA…) | Administración → Roles / Permisos |
 | A.5.3 | Usuarios con sucursal/almacén por defecto y **serie por defecto por tipo** | Datos Maestros → Usuarios + Series → Asignaciones |
 | A.5.4 | **Prueba end-to-end**: crear 1 documento por familia (venta, compra, stock) y validar que confirma y genera su asiento | Pantallas de documentos + Finanzas → Asientos Contables |
-| A.5.5 | *(Opcional, solo si importa con gastos de importación)* **Cuenta de tránsito/clearing** por tipo de gasto (cuenta `ASSET`/`LIABILITY`, distinta de la de gasto) y luego **conciliar** en **Informes → Reportes → «Saldos de tránsito / clearing»** (T1212/T1215). **La provisión estimada NO está implementada** (decisión del usuario; diseño propuesto en `plan-parametrizacion-contable.md` §9) | Tipos de Gasto de Importación (`/landed-cost-types`) + Reportes (`/reports/landed-cost-clearing`) |
+| A.5.5 | *(Opcional, solo si importa con gastos de importación)* **Cuenta de tránsito/clearing** por tipo de gasto (cuenta `ASSET`/`LIABILITY`, distinta de la de gasto) y luego **conciliar** en **Informes → Reportes → «Saldos de tránsito / clearing»** (T1212/T1215) | Tipos de Gasto de Importación (`/landed-cost-types`) + Reportes (`/reports/landed-cost-clearing`) |
+| A.5.6 | *(Opcional, solo si quiere devengar costos estimados al recibir)* **Cuenta de provisión de costos estimados** (`accrualAccountId`): primero cree en el plan una cuenta de **pasivo (`LIABILITY`)** activa, de detalle y no bloqueada (p. ej. «Provisión de costos estimados de importación»); luego configúrela en cada **tipo de gasto** que vaya a estimar (distinta de la cuenta de gasto y de la de tránsito/clearing). El orden importa: **cuenta de provisión → tipo con provisión → recepción con costos estimados → PDE final**. Sin la cuenta en el tipo, el tipo no se ofrece en la recepción. (T1216) | Plan de cuentas → Tipos de Gasto de Importación (`/landed-cost-types`) → Recepción de Compra → Precios de Entrega → Informe de clearing (sección «Provisiones de costos estimados») |
 
 ### Checklist A (verificación final)
 - [ ] Parametrización: contabilidad ON, país correcto, monedas, zona horaria.
@@ -215,6 +216,12 @@ Con los ejes habilitados y el maestro cargado (A.4b), automatice la asignación 
       mayor); las cuentas de ajuste/ensamblaje/G2/extracto/conciliación/cobros-pagos/indicador/FX deben
       ser imputables, activas, no bloqueadas y de la naturaleza que exige el rol (T1215 E6–E14;
       `guia-parametrizacion-cuentas.md` §2.9).
+- [ ] *(Opcional)* Si va a usar **costos estimados de importación (T1216)**: existe una cuenta de
+      **provisión** `LIABILITY` activa/de detalle/no bloqueada y cada tipo que se usará la tiene en
+      `accrualAccountId` (distinta de gasto y clearing); una recepción de prueba con costos estimados
+      confirmada deja un **PDE estimado** `APPLIED` (Dr Inventario/COGS · Cr Provisión) y el **PDE
+      final** deja provisión 0, clearing 0 e Inventario/COGS al costo real; el informe de clearing
+      muestra —y luego deja de mostrar— la provisión (paso A.5.6; cap. 07 §9.7).
 
 ---
 
@@ -310,6 +317,7 @@ cuando se parte de cero o se replica en un cliente real:
 | Stock con costo cero / sin matriz | Artículo sin costo o sin matriz artículo-almacén | Costear el artículo; crear matriz (pestaña Almacenes y cuentas) |
 | 400 al guardar un **indicador de impuesto** (cuenta de ventas/compras) | La cuenta de ventas debe ser pasivo (`LIABILITY`) y la de compras activo (`ASSET`); imputable, activa y no bloqueada (T1215 E13) | Corregir las cuentas del indicador en Indicadores de Impuesto; los exentos sin cuentas no se validan |
 | 400 en **extracto, conciliación, cobro/pago a cuenta, ajuste de inventario, ensamblaje, G2 o diferencia de cambio** nombrando una cuenta | La cuenta capturada/configurada no es imputable, está inactiva/bloqueada, es de otra empresa o no tiene la naturaleza del rol (T1215 E6–E8/E10–E14) | El mensaje nombra el documento/línea/campo, la cuenta y el motivo; corregir la cuenta o el mapeo. Detalle: `guia-parametrizacion-cuentas.md` §2.9 y `ACCOUNTING_ENTRIES_GUIDE.md` §7.h |
+| 400 al guardar un **tipo de gasto** por la **cuenta de provisión** (`accrualAccountId`) o al crear una **recepción con costos estimados** («El tipo de gasto X — Y no tiene cuenta de provisión de costos estimados configurada…») | La cuenta de provisión debe ser `LIABILITY` activa/de detalle/no bloqueada y distinta de la de gasto y de la de clearing; el tipo del estimado debe estar ACTIVE y tener `accrualAccountId` (T1216) | Cree/configuré la **Cuenta de provisión de costos estimados** en el tipo (paso A.5.6) o quite el costo estimado; el alta es atómica (no queda recepción ni stock). Detalle: `guia-parametrizacion-cuentas.md` §2.10 y `ACCOUNTING_ENTRIES_GUIDE.md` §7.i |
 
 ---
 

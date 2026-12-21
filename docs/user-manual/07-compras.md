@@ -217,7 +217,10 @@ el stock.
    stock** y registra el asiento **D Inventario / C GRIR** por el neto (sin IVA). Si la recepción
    nace de una **FRC**, acredita **Mercaderías en Tránsito** en lugar de GRIR (§5.3). Si la orden o
    la FRC traen proyecto/dimensiones, la recepción los hereda y los lleva al asiento.
-4. **Confirmar** la recepción: mueve stock y contabiliza. Queda **Cerrada** y no editable.
+4. **Confirmar** la recepción: mueve stock y contabiliza. Queda **Cerrada** y no editable. Si
+   capturó **Costos estimados de importación** (§9.7), al confirmar se devenga además el **PDE
+   estimado** (Dr Inventario/COGS · Cr Provisión) en la misma transacción; el **PDE final** con los
+   costos reales lo reemplaza.
 
 La lista muestra **Código, Sucursal, Orden de compra, Proveedor, Fecha, Estado, Facturación, Moneda**.
 La columna **FACTURACIÓN** indica si ya tiene FRC/factura (**Facturado**) y el **ESTADO** avisa de
@@ -1040,8 +1043,10 @@ clearing «Mercaderías en Tránsito» `1.1.3.02.001`. FCP del flete: **1.000** 
 **Errores típicos del clearing:** ver §13 (misma cuenta; cuenta inactiva/agrupadora; naturaleza;
 ruteo ambiguo; el PDE acredita gasto; saldo que no cierra; CSV).
 
-**Límites.** No hay **provisión estimada** (estimado al recibo, ajuste contra el real, G2
-automática; diseño propuesto, NO implementado: `docs/plans/plan-parametrizacion-contable.md` §9); la
+**Límites.** La **provisión estimada** se implementó en su primera versión en **T1216** (§9.7; sin
+variación a cuenta P&L, sin plantillas/PO, sin FCP directa estimada ni G2 automática; la propuesta
+histórica de T1215 quedó en `docs/plans/plan-parametrizacion-contable.md` §9 y el diseño final en
+§10); la
 **ND de compra** no rutea; la **devolución** es logística y no rutea (la rama
 financiera del builder, no usada por el servicio, no tiene fallback por el asiento si no hay
 cuenta capturada); el **preview de una NC en borrador** no aplica el fallback por débito POSTED
@@ -1050,6 +1055,121 @@ heredando el débito de su línea de FRC (`baseLineId`); el **CSV** no revalida 
 **informe de saldo de clearing** existe desde T1215 (cap. 11 §5.7); es **un clearing por tipo** y **opt-in**.
 Detalle: `ACCOUNTING_ENTRIES_GUIDE.md` §7.e/§7.h y
 [`guia-parametrizacion-cuentas.md`](../guides/guia-parametrizacion-cuentas.md) §2.5.
+
+### 9.7 Costos estimados de importación: provisión en la recepción y PDE final (T1216)
+
+> **En una frase.** Si el flete, la aduana o el agente se conocen **al recibir** la mercadería pero
+> la factura real llega después, puede capturar un **costo estimado** en la **Recepción de Compra
+> (FRC)** antes de confirmar. Al confirmar, el inventario se valoriza con el estimado y se devenga
+> el pasivo (**Dr Inventario/COGS · Cr Provisión**). Cuando llega el costo real y se aplica el
+> **Precio de Entrega (PDE) final**, el estimado se **anula** y el costo real queda en
+> Inventario/COGS: la provisión y el clearing quedan en **cero**. Es **opcional** (opt-in por tipo
+> de gasto): si no lo usa, todo funciona como siempre.
+
+**Antes de empezar (una vez).** En **Compras → Precios de Entrega → Tipos de Gasto** (o
+`/landed-cost-types`) cada tipo que vaya a estimar necesita una **Cuenta de provisión de costos
+estimados**: una cuenta de **pasivo (`LIABILITY`)**, de detalle, activa y no bloqueada, **distinta**
+de la cuenta de gasto y de la de tránsito/clearing del tipo. El campo es **«Cuenta de provisión de
+costos estimados (opcional)»**; el selector solo ofrece cuentas de pasivo activas. Sin esa cuenta,
+el tipo **no aparece** en la recepción y el API rechaza el estimado con un **400** que dice qué
+configurar. Detalle: [guía de parametrización §2.10](../guides/guia-parametrizacion-cuentas.md#210-cuenta-de-provisión-de-costos-estimados-de-importación-t1216).
+
+**Cómo capturar el estimado en la recepción (paso a paso).**
+
+1. Cree la recepción como siempre (**Compras → Documentos → Recibos → + Nueva Recepción**, o
+   **Copiar a → Recepción** desde la orden/FRC; sirve también la recepción manual y las multi).
+2. En la etapa de la recepción, bloque **«Costos estimados de importación»** (opcional). Pulse
+   **«+ Agregar costo estimado»** una vez por concepto (flete, seguro, aduana…).
+3. Por línea elija: **Tipo de gasto** (solo se listan los tipos activos con cuenta de provisión),
+   **Descripción** (opcional, ≤ 500), **Importe** (mayor que 0, en la **moneda del documento** de la
+   recepción) y **Método de reparto** (si no lo toca, usa el del tipo; `IGUAL`/`CANTIDAD`/`PESO`/
+   `VOLUMEN`/`VALOR`). El **Total estimado** se muestra en la moneda del documento.
+4. Revise el aviso: «Al confirmar la recepción se devenga Dr Inventario / Cr Provisión. El PDE final
+   con los costos reales reemplaza este estimado.». Si no hay ningún tipo con provisión, verá
+   «No hay tipos de gasto con cuenta de provisión de costos estimados configurada.» y un enlace a
+   **Tipos de gasto de importación**.
+5. **Guarde/confirme** la recepción. Al confirmarla, en la **misma operación** del stock y del
+   asiento de recepción, el sistema crea y aplica un **PDE estimado**:
+   - el PDE estimado queda **Aplicado** con la marca **Estimado** (`isEstimate=true`);
+   - asiento **Dr Inventario (lo que queda en stock) + Dr COGS (lo ya vendido) / Cr Provisión**
+     (la cuenta configurada en el tipo);
+   - el costo de la recepción y el promedio del almacén quedan valorizados con el estimado;
+   - si algo falla (tipo inactivo, cuenta de provisión sin configurar, importe inválido…), **no
+     queda nada**: ni recepción, ni stock, ni asiento, ni PDE.
+
+**Qué ve después.** La recepción guardada muestra los costos estimados en **solo lectura** (tipo,
+descripción, importe y método); el PATCH no los modifica. En **Precios de Entrega** aparece un PDE
+nuevo con estado **«Estimado»** (aunque por dentro esté Aplicado) y su asiento en el panel **«Asiento
+contable»**. Ejemplo (sin IVA): mercadería 10 u @ 100 = 1.000 y flete estimado 300 → PDE estimado
+Dr Inventario **300** / Cr Provisión **300**; el inventario queda en 1.300 (10 u @ 130).
+
+**Cuando llega el costo real: la FCP y el PDE final.**
+
+1. Registre la **Factura de Compra** real del gasto (o la FRC del servicio) como siempre. Si el tipo
+   tiene **cuenta de tránsito/clearing**, la FCP debita clearing; si no, debita la cuenta de gasto.
+   **La FCP real no cancela la provisión**: son dos puentes distintos (provisión = estimado
+   pendiente de factura; clearing = gasto real facturado pendiente de capitalizar).
+2. Cree el **Precio de Entrega final** desde la recepción (**Copiar a → Precio de Entrega**) y cargue
+   los **gastos reales** (los del proyecto o manuales). No es un documento «estimado»: es el PDE
+   real (`isEstimate=false`).
+3. **Aplíquelo.** En la **misma transacción** el sistema:
+   - **anula primero el PDE estimado vigente** de esa recepción (queda **Anulado** con motivo
+     `Reemplazado por el PDE final <código>`; revierte el devengo Dr Provisión / Cr Inventario-COGS
+     y la valoración estimada);
+   - deja en el PDE final la marca **`estimateId`** = id del estimado reemplazado (se ve el aviso
+     **«Reemplaza al PDE estimado #<id>»**);
+   - aplica el costo real: **Dr Inventario + Dr COGS / Cr clearing** (o cuenta de gasto si la FCP
+     debitó gasto), actualizando stock, kardex y `totalCost` de la recepción al costo real.
+4. **Neto:** provisión **0**; clearing **0** (si aplica); Inventario/COGS al **costo real**. Si el
+   real es **mayor** (p. ej. 420 en vez de 300), el inventario queda en 1.420 (10 u @ 142). Si es
+   **menor** (180 en vez de 300), queda en 1.180 (10 u @ 118). La diferencia **no va a una cuenta de
+   resultado**: ajusta Inventario/COGS. Si el apply final falla, todo se revierte y el estimado
+   sigue vigente.
+
+**Anular el estimado.** En **Precios de Entrega**, abra el PDE **Estimado** y use **Anular** (mismo
+flujo que cualquier PDE): pida **motivo obligatorio** («Se reversará el asiento del estimado (Dr
+Inventario / Cr Provisión) y se devolverá el costo aplicado al inventario. Indique el motivo.»), y
+el estimado queda **Estimado anulado** (`CANCELLED`). Revierte el asiento (Dr Provisión / Cr
+Inventario-COGS, con la reclasificación D8 si parte estaba vendida) y devuelve la valoración de la
+recepción a la de mercadería. Después puede aplicar un PDE final normal (ya sin estimado). **No se
+puede anular la recepción mientras el estimado esté Aplicado**: el sistema responde «No se puede
+cancelar la recepción porque tiene el Precio de Entrega PDE-… aplicado. Anule primero el Precio de
+Entrega.»; anule antes el estimado.
+
+**Dónde ver las provisiones pendientes.** En **Informes → Reportes → «Saldos de tránsito /
+clearing»** (`/reports/landed-cost-clearing`) hay una sección **«Provisiones de costos estimados»**
+con los PDE estimados vigentes, su recepción, fecha, proyecto, tipo(s) de gasto, importe en base y
+la cuenta de provisión que acreditaron; arriba, las tarjetas **PDE estimados vigentes** y **Total
+pendiente (Bs)**. Usa los mismos filtros **Desde/Hasta/Sucursal** que el informe de clearing (fecha
+contable): al aplicar el PDE final, la provisión **deja de aparecer**. También por API:
+`GET /reports/landed-cost-provisions` (filtros `from`, `to`, `branchId`, `expenseTypeId`,
+`projectId`). Detalle: [cap. 11 §5.7](11-contabilidad-y-reportes.md#57-saldos-de-tránsito--clearing-t1215-c7e17).
+
+**Errores típicos.**
+
+- **400** «El tipo de gasto X — Y no tiene cuenta de provisión de costos estimados configurada…» →
+  configure la cuenta en **Tipos de Gasto de Importación** o quite el costo estimado; no queda
+  recepción.
+- **400** «…está inactivo…» / «…no existe o no pertenece a la empresa» → elija un tipo activo de la
+  empresa.
+- **400** al guardar el tipo por la cuenta de provisión → debe ser **LIABILITY** activa, de detalle,
+  no bloqueada y distinta de la cuenta de gasto y del clearing.
+- **400** al crear la recepción por importe/método → el importe debe ser > 0 y el método válido; la
+  recepción no se crea.
+- No veo el **PDE estimado**: revise que la recepción tenga **Costos estimados de importación**
+  guardados y que la confirmación haya terminado bien; el PDE se crea al confirmar, no al guardar
+  el borrador.
+- La **provisión** sigue apareciendo en el informe → aún no se aplicó el PDE final (la FCP real no
+  la cancela) o no se anuló el estimado; aplique el final o anule el estimado.
+- **No puedo anular la recepción** → tiene un PDE estimado Aplicado; anule primero el estimado.
+
+**Límites.** El estimado se captura **solo en la recepción** (no en órdenes, cotizaciones,
+plantillas, FCP directa ni PDE manual) y **sin IVA** (el IVA real va con la factura). **No hay
+cuenta de variación a resultado**: la diferencia real−estimado ajusta Inventario/COGS. **No hay G2
+automática** ni vista «estimado vs real» en el informe F4 (que sí excluye los estimados del costeo
+aplicado). Un solo estimado vigente por recepción; una recepción guardada no permite editar los
+estimados. Detalle contable completo: [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md)
+**§7.i**; plan [`plan-parametrizacion-contable.md`](../plans/plan-parametrizacion-contable.md) **§10**.
 
 ---
 
@@ -1319,6 +1439,12 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
 | El **preview de una NC en borrador** muestra una contrapartida de gasto y no el clearing | El preview de la NC en borrador no transporta la factura de origen (`purchaseInvoiceId`), así que no aplica el fallback por débito POSTED para una línea de servicio con artículo y sin cuenta capturada (C8, T1212) | Es un límite declarado del **borrador**: la NC **aplicada** sí espeja el débito real y acredita clearing; revise el asiento real tras aplicarla |
 | El informe **F4** muestra la cuenta de **tránsito** en la cuenta del gasto | Es la cuenta **realmente acreditada** por el PDE (T1212) | Es lo esperado: `expenses[].accountId/accountCode/accountName` publica clearing para esas líneas; los importes no cambian |
 | **No veo el clearing en el CSV** de tipos de gasto | El CSV no transporta la cuenta de tránsito/clearing (cabecera sin cambios; T1212) | Configúrelo en el formulario del tipo («Cuenta de tránsito / clearing (opcional)») o por API; el CSV conserva el clearing ya configurado |
+| **400** al crear/confirmar una recepción con costos estimados: «El tipo de gasto X — Y no tiene cuenta de provisión de costos estimados configurada…» | El tipo elegido no tiene `accrualAccountId`, está inactivo o es de otro tenant; la recepción se revierte entera (T1216) | Configure la **Cuenta de provisión de costos estimados** (LIABILITY, distinta de gasto y clearing) en **Tipos de Gasto de Importación** o quite el costo estimado; §9.7 y guía de parametrización §2.10 |
+| **400** al guardar un tipo de gasto por la **cuenta de provisión**: «…no puede ser la misma que la cuenta de gasto / de tránsito/clearing», «…debe ser una cuenta de pasivo (LIABILITY)», «…está bloqueada o inactiva / es agrupadora / no existe» | La cuenta de provisión debe ser una cuenta de **pasivo** activa, de detalle, no bloqueada y **distinta** de la de gasto y de la de tránsito/clearing (T1216) | Elija una cuenta `LIABILITY` distinta (p. ej. «Provisión de costos estimados de importación») o deje la provisión vacía; §9.7 |
+| El **PDE estimado** no aparece tras confirmar la recepción | La recepción no tenía **Costos estimados de importación** guardados (se capturan al crear, antes de confirmar), o la recepción venía de un camino sin estimados | Verifique la sección «Costos estimados de importación» en el alta y confirme; el PDE estimado se crea al confirmar (§9.7). Una recepción sin estimados no crea PDE estimado |
+| La **provisión** sigue apareciendo en el informe tras registrar la FCP real | La FCP real debita clearing o gasto y **no cancela** la provisión; el estimado solo se regulariza con el **PDE final** o se revierte anulándolo (T1216) | Aplique el **PDE final** con los costos reales (el estimado se anula y queda provisión 0, clearing 0, Inventario/COGS reales) o anule el estimado con motivo; §9.7 |
+| **No puedo anular la recepción**: «…tiene el Precio de Entrega PDE-… aplicado. Anule primero el Precio de Entrega.» con un PDE **Estimado** | El costo estimado quedó devengado como PDE estimado `APPLIED`; rige la guarda existente (T1216) | Anule primero el **PDE estimado** (acción **Anular**, motivo obligatorio) en **Precios de Entrega** y luego la recepción; o aplique el PDE final que lo reemplaza (§9.7) |
+| El **PDE final** no muestra «Reemplaza al PDE estimado #…» | El estimado ya estaba anulado (manual) o no había estimado vigente al aplicar; o se está mirando el **borrador** (el `estimateId` se escribe al aplicar) | Es lo esperado: sin estimado vigente el final aplica normal sin `estimateId`; aplique el final para ver el aviso. La anulación del estimado hecha antes deja el inventario a costo de mercadería (§9.7) |
 
 ---
 
@@ -1328,6 +1454,10 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
 2. Cotización/orden con proveedor y precios.
 3. Recepción confirmada con lote/serie asignado (stock ingresado). Si la FRC es de avance, la
    recepción nace **desde la FRC** y hereda orden/proyecto; la orden queda `Recibida/Facturada`.
+   Si va a usar **costos estimados de importación** (§9.7), el tipo de gasto debe tener su **cuenta
+   de provisión** configurada y la recepción se crea con la sección **«Costos estimados de
+   importación»** antes de confirmar: al confirmar se devenga el **PDE estimado** (Dr Inventario/COGS
+   · Cr Provisión).
 4. FRC **emitida** (si nació en Borrador, pulse **Confirmar**): IVA crédito según indicador; revisar
    líneas exentas, precio/descuento y, si la factura difiere de lo recibido, la **Diferencia de
    Precio** y la **Diferencia de Cambio**. Es la **factura final**: la cadena termina aquí.
@@ -1347,6 +1477,10 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
    Si configuró **cuenta de tránsito/clearing** (§9.6), el borrador y el asiento del PDE mostrarán
    **Cr cuenta de tránsito** (no la de gasto) y la FCP del gasto **Dr cuenta de tránsito**; verifique
    que el saldo de la cuenta de tránsito quede en **cero** tras aplicar.
+   Si hubo **costos estimados** (§9.7), el PDE final (con los gastos reales) **anula el PDE
+   estimado** en la misma transacción y deja `estimateId`; compruebe que la provisión y el clearing
+   queden en **cero**, el Inventario/COGS al **costo real** y que el informe de clearing ya no
+   muestre la provisión (sección **«Provisiones de costos estimados»**).
 7. Pago registrado y aplicado; anticipo si pagó antes de factura. El pago de la FRC **se permite con
    el PDE aplicado** (no altera el costo). Si necesita anular la recepción, una factura vinculada, o
    crear/anular una devolución/NC de un flujo con PDE aplicado, **anule primero el PDE** (T1206).
