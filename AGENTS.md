@@ -647,7 +647,7 @@ npm run audit:contrast       # contraste WCAG de la paleta
 - **Una herramienta puede hacer BIEN su tarea sobre el CONJUNTO EQUIVOCADO, y ningún gate lo verá:
   compruebe el ALCANCE antes de dejarla correr.** `audit:date-class` daba **0 hallazgos** mientras tres
   sitios leían mal `Batch.expiryDate`/`manufactureDate`, porque **no estaban en el registro
-  `COLUMNS`**; declararlas subió las apariciones vigiladas **1345 → 1366** (hoy **1746**: el ratchet
+  `COLUMNS`**; declararlas subió las apariciones vigiladas **1345 → 1366** (hoy **1747**: el ratchet
   vigila los hallazgos, no las apariciones, y `audit:agents-figures` es el que cierra ese hueco — por
   eso la cifra se mueve EN EL MISMO empujón que el código que la mueve). **De dónde viene cada
   movimiento de esa cifra** (para que no vuelva a moverse sin saber por qué): de **1360 a 1361** la
@@ -679,6 +679,10 @@ npm run audit:contrast       # contraste WCAG de la paleta
   (`purchase-import-report.service.spec.ts`, `purchase-import-report-g2.e2e-spec.ts`) nombran
   `date` y fechas de la revalorización; medido con el instrumento: **1746** apariciones, **0**
   hallazgos, **1504** ambiguos.
+  Y de **1746 a 1747** la movió **T1215** (informe de saldo de tránsito/clearing, 2026-12-21): el
+  servicio `landed-cost-clearing-report.service.ts`, su spec y el E2E
+  `landed-cost-clearing-report.e2e-spec.ts` nombran `date`/`postingDate` del asiento; medido con el
+  instrumento: **1747** apariciones, **0** hallazgos, **1505** ambiguos.
   Y el **desfase que había quedado anotado** entre el manual
   (1361) y la línea base del instrumento (**1360**) era exactamente eso, un número **viejo** en la
   línea base que el ratchet **no compara** (los dos contadores son de CENSO, no de deuda): se congeló

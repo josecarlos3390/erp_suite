@@ -248,6 +248,8 @@
 > **provisión estimada** y el **reporte de saldo de clearing** siguen pendientes. Detalle: **§7.f**;
 > guía de parametrización **§2.6/§2.7/§9/§10**; plan
 > [`plan-parametrizacion-contable.md`](../plans/plan-parametrizacion-contable.md).
+> **Actualizado en T1215 (§7.h):** E6–E8/E10–E17 y el informe de saldo de clearing quedaron
+> resueltos; la provisión estimada sigue **NO implementada**.
 
 > **Parametrización contable P1 — T1214 (E3/E9, 2026-12-21, mismo cierre; solo backend):**
 > **validación central de cuentas** (`account-usage-validation.util.ts`): existe en el tenant, de
@@ -260,7 +262,9 @@
 > **Cierra E3/E9**; **no** toca E13 (`tax-indicators` al guardar), E6–E8, E10–E12, E14–E17,
 > provisión ni reporte de saldo de clearing. **Sin schema, sin migración, sin cuentas ni permisos
 > nuevos; sin cambios de frontend.** Detalle: **§7.g**; guía de parametrización **§2.8/§10**;
-> CHANGELOG backend **#123**; `AUDIT.md` **T1214**.
+> CHANGELOG backend **#123**; `AUDIT.md` **T1214**. **Actualizado en T1215 (§7.h):** E13 y
+> E6–E8/E10–E17 resueltos; el informe de clearing implementado; la provisión sigue **NO
+> implementada**.
 
 ---
 
@@ -1343,14 +1347,15 @@ reclasificación.
 | Asiento automático al aplicar el PDE | Implementado desde T1204 (y visible desde T1208). |
 | Visibilidad en el PDE (`accountingEntries` + panel) | Implementado en T1208. |
 | Cuenta de **tránsito/clearing** («Almacén Transitorio» / *Landed Costs Allocation*) **por tipo de gasto, opcional** | **Implementado en T1212**: ver **§7.e**. `LandedCostType.clearingAccountId` (ASSET/LIABILITY, opt-in). La FCP/FRC de una línea de **servicio** debita clearing; el PDE lo acredita al capitalizar; NC de servicio también. Sin configurar (`null`) no cambia nada. |
-| **Provisión estimada** de aduana/landed costs y ajuste posterior | **No implementado — sigue siendo una decisión contable pendiente del usuario, no un bug** (§7.d.6). Exigiría capturar la estimación al recibir/devengar (Dr Inventario / Cr provisión) y ajustar contra la factura real/PDE; no hay campo ni proceso de estimación. |
+| **Provisión estimada** de aduana/landed costs y ajuste posterior | **No implementado — sigue siendo una decisión contable pendiente del usuario, no un bug** (§7.d.6 y **§7.h.7**). **Diseño propuesto** (no aprobado) en [`plan-parametrizacion-contable.md`](../plans/plan-parametrizacion-contable.md) **§9**: `accrualAccountId` + `varianceAccountId` opt-in por tipo, devengo al recibo/estimación, variación contra el real, G2 automática opt-in y 10 decisiones de producto a confirmar. Exigiría capturar la estimación al recibir/devengar (Dr Inventario / Cr provisión) y ajustar contra la factura real/PDE; no hay campo ni proceso de estimación. |
 | Limpieza del tránsito con la factura del broker | **No aplica con nuestro orden**: el clearing se debita en la **FCP del gasto** y se acredita en el **PDE** al capitalizar (el inverso del orden de SAP). El saldo deudor de nuestro clearing = gastos facturados pendientes de capitalizar. |
 | Origen Factura de Compra (F3.2) | **Implementado en T1209** (ver la subsección T1209 de abajo). |
 | Costeo por lote/serie (F3.3) | **Implementado en T1210** (ver §7.c). |
 | **Lectura F4 × G2** (revalorizaciones G2 del período en «Importación por proyecto») | **Implementado en T1211 (solo lectura)**: ver **§7.d**. Publica `revaluationDelta`/`revaluations[]` informativos; **no** genera G2 ni asientos. |
 | **Generación automática de G2** desde el PDE | **No implementado** (fuera de T1211; la revalorización G2 se crea en su módulo). |
-| **Apertura y cierre sin códigos fijos (E1/E2) + catálogo y cobertura (E4)** | **Implementado en T1213**: ver **§7.f**. 5 filas `OPENING_BALANCE`/`YEAR_CLOSING` con mapeo → fallback legado → 400 accionable; catálogo por documento, cobertura extendida y tarjeta en `/account-mappings`. **E6–E8/E10–E17 siguen pendientes** (E3/E9, en T1214 §7.g). |
-| **Validación de cuentas en maestros y asientos manuales (E3/E9)** | **Implementado en T1214** (mismo cierre; solo backend): ver **§7.g**. Validador central en categorías de activo, cuentas bancarias, tipos de retención, `contraAccountId` del alta y en `persistManualJournalEntry` / `POST/PATCH /journal-entries`. **E6–E8, E10–E17 y la provisión siguen pendientes.** |
+| **Apertura y cierre sin códigos fijos (E1/E2) + catálogo y cobertura (E4)** | **Implementado en T1213**: ver **§7.f**. 5 filas `OPENING_BALANCE`/`YEAR_CLOSING` con mapeo → fallback legado → 400 accionable; catálogo por documento, cobertura extendida y tarjeta en `/account-mappings`. E3/E9 en T1214 (**§7.g**); E6–E8/E10–E17 en T1215 (**§7.h**). |
+| **Validación de cuentas en maestros y asientos manuales (E3/E9)** | **Implementado en T1214** (mismo cierre; solo backend): ver **§7.g**. Validador central en categorías de activo, cuentas bancarias, tipos de retención, `contraAccountId` del alta y en `persistManualJournalEntry` / `POST/PATCH /journal-entries`. **E6–E8, E10–E17 los resuelve T1215 (§7.h)**; la **provisión estimada sigue NO implementada**. |
+| **Hardening P2 (E6–E8, E10–E16) + informe de saldo de clearing (C7/E17)** | **Implementado en T1215** (backend + pantalla): ver **§7.h**. Ajuste de inventario, ensamblaje, G2 (naturaleza/moneda); extracto, conciliación DRAFT, cobros/pagos a cuenta, indicador de impuesto al guardar, FX global (validador central); `ICE_EXPENSE` retirado (unión `EntryType` 51 → 50); drift de comentarios; `GET /reports/landed-cost-clearing` + `/reports/landed-cost-clearing` + CSV. **Sin schema/migración/cuentas/permisos nuevos.** |
 
 **Cómo verlo en la UI (T1208).** En el PDE guardado, sección **«Asiento contable»**: borrador →
 aviso de lo que se generará; aplicado → código, estado («Contabilizado»), fecha contable, moneda/TC,
@@ -1515,7 +1520,8 @@ con el almacén transitorio); kardex `LANDED_COST` solo en el transitorio; trasp
 
 **Límites de T1209.** En T1209 no había cuenta contable de tránsito/clearing ni provisión estimada
 (**decisión contable pendiente del usuario, no un bug**; §7.d.6); **T1212 implementa el clearing
-opcional por tipo de gasto** (§7.e); la provisión sigue pendiente. No hay
+opcional por tipo de gasto** (§7.e) y **T1215 el informe de saldo de clearing** (§7.h); la
+**provisión sigue NO implementada** (diseño propuesto en el plan §9). No hay
 dropdown/override de almacén en el PDE ni traspaso automático; el preview de borrador es una
 simulación con la existencia **actual** y no valida las guardas del `apply`; el preview de anulado
 muestra la reversa, **no** la reclasificación D8 (que sigue en `accountingEntries`); origen único e
@@ -1833,8 +1839,8 @@ informativo: **no edita** el reparto ni crea documentos.
 **Límites y evidencia de F3.3.** Sin traza válida no hay allocations: el grupo cae al reparto
 agregado (fallback); no hay backfill de PDE históricos (solo los aplicados desde T1210 generan
 traza); la anulación no recalcula devoluciones/NC posteriores; en T1210 no había cuenta de
-tránsito/clearing ni provisión (**la de tránsito/clearing se implementó en T1212**, §7.e; la
-**provisión sigue pendiente**, §7.d.6); **G2:** la
+tránsito/clearing ni provisión (**la de tránsito/clearing se implementó en T1212**, §7.e; **el
+informe de saldo de clearing en T1215**, §7.h; la **provisión sigue pendiente**, §7.d.6); **G2:** la
 **lectura** en el informe F4 quedó implementada en T1211 (§7.d), pero **no hay generación automática
 de G2 desde el PDE**. **Evidencia del árbol de trabajo:**
 E2E `landed-cost-lot-serial` **7/7** (120,6 s; `be-f33-e2e-lot-serial.log`); regresiones
@@ -2002,6 +2008,10 @@ resolvió **E3/E9** (validación de cuentas de maestros y asientos), ver **§7.g
 pendientes **E6–E8**, **E10–E17** (incluido **E17/C7**, reporte de saldo de clearing) y la
 provisión, en
 [`guia-parametrizacion-cuentas.md`](guia-parametrizacion-cuentas.md) **§10**.
+**T1215** cierra **E6–E8, E10–E16** y el **reporte de saldo de clearing (C7/E17)** (ver **§7.h**);
+la **provisión estimada** sigue **NO implementada** y tiene una **propuesta de diseño para
+decisión del usuario** en [`plan-parametrizacion-contable.md`](../plans/plan-parametrizacion-contable.md)
+**§9** (no es un compromiso de entrega).
 Plan de T1213: [`plan-parametrizacion-contable.md`](../plans/plan-parametrizacion-contable.md).
 
 #### 7.d.7 Evidencia, Playwright F3.3, hashes y pendientes
@@ -2229,7 +2239,9 @@ estándar/moving-average.
 → Inventario/COGS contra clearing, NC de servicio → clearing (la devolución es logística), parte vendida a COGS, clearing a cero
 tras aplicar, histórico por el asiento real, preview = apply y anulación ordenada. **Siguiente**
 (no T1212): provisión estimada con cuenta de devengo y variación, re-valoración automática/G2 si
-el real cambia y reporte de saldo de clearing (C7/E17).
+el real cambia y reporte de saldo de clearing (C7/E17) — **el informe de clearing se implementó en
+T1215 (§7.h)**; la provisión estimada sigue **no implementada** (diseño propuesto en
+[`plan-parametrizacion-contable.md`](../plans/plan-parametrizacion-contable.md) §9).
 
 #### 7.e.6 Matriz de parametrización y auditoría (resumen)
 
@@ -2243,22 +2255,25 @@ crédito, fuente y fallback) y los **huecos E1–E17/C1–C7** con su estado est
   maestros de cuentas y asientos (`persistManualJournalEntry` / `journal-entries`). **T1212 no los
   resuelve; T1213 resuelve E1/E2/E4 y T1214 E3/E9.**
 - **E5/C3 se corrige** (naturaleza ASSET/LIABILITY del clearing); **C1, C2, C4 y C5 se corrigen**
-  en el ámbito del clearing; **C6 y C7/E17 quedan como límite/pendiente**; **E6–E16** siguen
-  pendientes (E16: el drift de comentarios de `resolveExpenseAccountIds` y de
-  `accounting-settings.util.ts` sigue; T1212 solo agregó el párrafo del clearing).
+  en el ámbito del clearing; **C6 y C8 quedan como límites declarados**; **C7/E17 y E6–E16 —
+  resueltos en T1215 (§7.h)**: el informe de saldo de clearing, el hardening de E6–E8/E10–E14,
+  el retiro de `ICE_EXPENSE` (E15) y la corrección de los dos comentarios de E16.
 - **«¿Todos los asientos usan cuentas parametrizables?»** Mayoritariamente sí en los caminos
   principales (socio / artículo / indicador / mapeo / tipo de gasto, desde T1213 la apertura y el
-  cierre y desde T1214 las cuentas de maestros y de asientos, con 400 si falta o no es usable);
-  **no es total**: quedan los huecos E6–E8, E10–E17 y la provisión. No se afirma que estén
-  resueltos.
+  cierre, desde T1214 las cuentas de maestros y de asientos y desde T1215 el hardening de E6–E8/
+  E10–E16 y el informe de clearing, con 400 si falta o no es usable); **no es total**: siguen como
+  **límites declarados** C6, C8, la ND de compra, la devolución logística, la G2 automática y la
+  separación estándar/moving-average; la **provisión estimada NO está implementada** (decisión
+  pendiente del usuario; diseño en el plan §9). No se afirma que la provisión esté resuelta.
 - **C8 — preview de NC en borrador:** `PreviewJournalEntryDraftDto`/`journal-entries.service` no
   transporta `purchaseInvoiceId`; una NC en **borrador** de una línea de servicio con `itemId` y sin
   `acctCode` puede previsualizarse contra `PURCHASE_CREDIT` (gasto) aunque la NC **aplicada** acredite
   clearing (el asiento real sí espeja el débito POSTED). Es un **límite declarado**, no un fallo del
   asiento aplicado.
-- **Próximos incrementos (auditoría §6):** T1213 cierra **E1/E2/E4** y T1214 **E3/E9**; queda P1 —
-  reporte de clearing (**C7/E17**)—; P2 —E6–E8/E10–E15 (incluida E13), C6, provisión estimada y
-  G2 automática.
+- **Próximos incrementos (auditoría §6):** T1213 cerró **E1/E2/E4**, T1214 **E3/E9** y T1215
+  **C7/E17 + E6–E8/E10–E16**. Queda la **evolución**: **provisión estimada / devengo y variación**
+  (diseño propuesto en el plan §9; no implementada), **G2 automática** desde el PDE, separación
+  estándar/moving-average; C6/C8 como límites declarados.
 
 #### 7.e.7 Evidencia, pruebas, gates y cierre
 
@@ -2285,18 +2300,18 @@ crédito, fuente y fallback) y los **huecos E1–E17/C1–C7** con su estado est
    rutea** (el servicio fija `financialReversal=false`; la NC es la reversa Financiera y **sí**
    espeja el débito POSTED); la rama financiera del builder, no usada por el servicio, no tiene
    fallback por asiento POSTED si no hay `acctCode`; **CSV** (C6) no revalida la ambigüedad de
-   ruteo; **no hay reporte de saldo de clearing** (C7/E17); el **preview de NC en borrador** no
-   aplica el fallback por débito POSTED (**C8**, límite declarado). La **FCP final nacida de FRC**
-   (C5) **sí** se resuelve: hereda el débito POSTED de su línea de FRC (`baseLineId`).
+   ruteo; el **preview de NC en borrador** no aplica el fallback por débito POSTED (**C8**, límite
+   declarado). El **informe de saldo de clearing** es **T1215 (§7.h)**. La **FCP final nacida de
+   FRC** (C5) **sí** se resuelve: hereda el débito POSTED de su línea de FRC (`baseLineId`).
 3. **Un clearing por tipo** (no hay *Customs Group* separado como en SAP); **opt-in** (sin
    default/seed); si se configura clearing **después** de postear una FCP, esa FCP histórica sigue
    en gasto y su PDE acredita gasto.
 4. **No se reescriben asientos históricos** ni se migran FCP/PDE anteriores; la reversa cae en el
    período original (mecanismo de `reverseJournalEntry`).
-5. **E1/E2/E4 — resueltos en T1213** (**§7.f**) y **E3/E9 — resueltos en T1214** (**§7.g**).
-   **E6–E8, E10–E17** (incluida E17/C7) siguen abiertos (matriz §9–§10 de la guía de
-   parametrización); la **provisión estimada** y el **reporte de saldo de clearing** también siguen
-   pendientes.
+5. **E1/E2/E4 — resueltos en T1213** (**§7.f**), **E3/E9 — resueltos en T1214** (**§7.g**) y
+   **E6–E8, E10–E17 — resueltos en T1215** (**§7.h**; incluido el informe de saldo de clearing
+   E17/C7). La **provisión estimada** sigue **NO implementada** (decisión del usuario; diseño en
+   el plan §9); la matriz §9–§10 de la guía de parametrización refleja el estado.
 
 ### **7.f T1213 — APERTURA/CIERRE PARAMÉTRICOS (E1/E2) Y CATÁLOGO/COBERTURA DE MAPEOS (E4) (2026-12-21)**
 
@@ -2309,7 +2324,9 @@ crédito, fuente y fallback) y los **huecos E1–E17/C1–C7** con su estado est
 > muestra en una tarjeta y usa para ofrecer placeholders creables de **todos** los documentos.
 > **Sin schema, sin migración, sin cuentas nuevas ni permisos nuevos.** **E3/E9 NO se implementan
 > en T1213** (los implementa **T1214**, §7.g, en el mismo cierre); **E6–E8/E10–E17**, la
-> **provisión estimada** y el **reporte de saldo de clearing** siguen pendientes.
+> **provisión estimada** y el **reporte de saldo de clearing** siguen pendientes. **Actualizado en
+> T1215 (§7.h):** E6–E8/E10–E17 se resolvieron en T1215 (informe de clearing incluido); la
+> provisión estimada sigue pendiente.
 
 #### 7.f.1 Decisión, alcance y estado
 
@@ -2325,13 +2342,14 @@ La auditoría T1212 (§6, P1) priorizó: (5) sacar los códigos fijos a parametr
 | **E2** cierre de ejercicio | `findMany({ code: { in: ['3.1.3.02.001','3.1.3.02.002'] } })`; error «Genere el plan de cuentas en Parametrización → Contabilidad» | utilidad → Cr `YEAR_CLOSING / RETAINED_EARNINGS` (se exige **siempre**, también con resultado 0); pérdida → Dr `YEAR_CLOSING / ACCUMULATED_LOSS` (solo si resultado < 0); sin cuenta → **400 accionable** con fila, legado y pantalla | **RESUELTO** |
 | **E4** catálogo y cobertura | `coverage` solo recorría roles de artículo; la pantalla solo dibujaba placeholders de `STOCK_ENTRY/EXIT/ADJUSTMENT`; 6 documentos inalcanzables sin fila | `GET /account-mappings/document-entry-types` (catálogo derivado de `DEFAULT_MAPPINGS_BO`); `coverage` extendido (`documentos[]`, `maestros[]`, resúmenes, faltantes; `items`/`porRol` intactos); tarjeta **«Cobertura de parametrización»** y placeholders creables en `/account-mappings` | **RESUELTO** |
 | **E3/E9** | cuentas de maestros en crudo y `persistManualJournalEntry` sin validar | **no se tocan en T1213**; **T1214** (§7.g, mismo cierre) valida maestros y asientos con el validador central | **RESUELTO EN T1214** |
-| **E6–E8/E10–E17** | huecos de validación, rol muerto `ICE_EXPENSE`, sin reporte de saldo de clearing | **no se tocan** por T1213/T1214 | **PENDIENTES** |
-| **Provisión estimada** / **reporte de saldo de clearing** | no implementados | **siguen pendientes** (§7.d.6, §7.e.8) | **PENDIENTES** |
+| **E6–E8/E10–E17** | huecos de validación, rol muerto `ICE_EXPENSE`, sin reporte de saldo de clearing | **no se tocan** por T1213/T1214; **T1215 (§7.h) los resuelve** | **RESUELTO EN T1215** |
+| **Provisión estimada** / **reporte de saldo de clearing** | no implementados | **T1215 (§7.h) implementa el informe de clearing**; la **provisión sigue NO implementada** (diseño en el plan §9) | **informe: RESUELTO EN T1215 · provisión: PENDIENTE (decisión del usuario)** |
 
 **Datos y cuentas:** `DEFAULT_MAPPINGS_BO` pasa de **91 a 96 filas** (5 nuevas: sección «Apertura
 de saldos y cierre de ejercicio»), **20 documentos** (18 + 2: `OPENING_BALANCE`, `YEAR_CLOSING`),
-**41 entry types con fila** (38 + 3) y el union `EntryType` de **47 a 50** (`INVENTORY_OPENING`,
-`RETAINED_EARNINGS`, `ACCUMULATED_LOSS`). **No hay cuentas nuevas ni migración**: los cinco códigos
+**41 entry types con fila** (38 + 3) y el union `EntryType` de **48 a 51** medida (`INVENTORY_OPENING`,
+`RETAINED_EARNINGS`, `ACCUMULATED_LOSS`; la cifra «47 → 50» de la redacción inicial de T1213 era un
+error de conteo, corregido en §9 y §7.h; tras T1215 queda en **50**). **No hay cuentas nuevas ni migración**: los cinco códigos
 por defecto ya existían en el plan BO; los `EntryType`/`documentType` son strings. **Sin permisos
 nuevos.** El spec T243 sigue midiendo **59 pares / 40 entry types usados** por los builders: las 5
 filas nuevas se resuelven con `resolveParametricAccount`, no por `resolveAccount`.
@@ -2538,8 +2556,9 @@ si falla o el backend no trae los campos extendidos, **se oculta sin toast** y l
    `withholding-taxes`, el `contraAccountId` del alta de activo y las líneas/contra-cuentas de
    `persistManualJournalEntry` y `POST/PATCH /journal-entries`. La cobertura (E4) sigue siendo la
    foto de lo que falta; no corrige. **No** entra E13 (`tax-indicators` al guardar).
-2. **E6–E8, E10–E17 siguen abiertos** (matriz §9–§10 de la guía de parametrización); la
-   **provisión estimada** y el **reporte de saldo de clearing** siguen pendientes.
+2. **E6–E8 y E10–E17 — resueltos en T1215 (§7.h)** (hardening P2 + informe de saldo de clearing);
+   la **provisión estimada** sigue **NO implementada** (decisión del usuario; diseño en el
+   [`plan-parametrizacion-contable.md`](../plans/plan-parametrizacion-contable.md) §9).
 3. **Fallback de pérdida en la apertura:** si no hay `OPENING_BALANCE / ACCUMULATED_LOSS` (mapeo ni
    legado `3.1.3.02.002`), la pérdida se debita a `OPENING_BALANCE / RETAINED_EARNINGS` (se conserva
    el comportamiento previo). Si se quiere la cuenta de pérdida propia, configurarla.
@@ -2584,9 +2603,9 @@ central (solo `backend-erp`; CHANGELOG **#123**):
 |---|---|---|---|
 | **E3** maestros de cuentas | categorías de activo sin validar; bancos y retenciones solo existencia/tenant; `contraAccountId` del alta sin validar | `account-usage-validation.util.ts` en `asset-categories`, `banks`, `withholding-taxes` y `fixed-assets.create` (`contraAccountId`); 400 accionable; sin escribir el maestro | **RESUELTO** |
 | **E9** asientos | `persistManualJournalEntry` no validaba cuentas; `POST/PATCH /journal-entries` tampoco (persiste directo, sin pasar por el motor) | valida en lote todas las líneas y contra-cuentas en `persistManualJournalEntry` (también DRAFT) y en `create`/`update` de `journal-entries` | **RESUELTO** |
-| **E13** `tax-indicators` al guardar | sin validar `salesAccountId`/`purchaseAccountId` (el posteo sí exige imputable) | **no se toca** | **PENDIENTE** |
-| **E6–E8, E10–E12, E14–E17** | huecos propios | **no se tocan** (el extracto/conciliación/etc. quedan cubiertos por la defensa central en lo que persiste, pero conservan sus huecos específicos) | **PENDIENTES** |
-| Provisión estimada / reporte de saldo de clearing | pendientes | **siguen pendientes** | **PENDIENTES** |
+| **E13** `tax-indicators` al guardar | sin validar `salesAccountId`/`purchaseAccountId` (el posteo sí exige imputable) | **no se toca en T1214**; **T1215 (§7.h)** valida al guardar (ventas `LIABILITY`, compras `ASSET`; exentos sin cuentas no se validan) | **RESUELTO EN T1215** |
+| **E6–E8, E10–E12, E14–E17** | huecos propios | **no se tocan en T1214** (el extracto/conciliación/etc. quedan cubiertos por la defensa central en lo que persiste); **T1215 (§7.h)** cierra los huecos específicos y el informe de clearing | **RESUELTO EN T1215** |
+| Provisión estimada / reporte de saldo de clearing | pendientes | **T1215 (§7.h) implementa el informe de clearing**; la **provisión sigue NO implementada** (diseño en el plan §9) | **informe: RESUELTO EN T1215 · provisión: PENDIENTE (decisión del usuario)** |
 
 **Sin schema, sin migración, sin cuentas nuevas ni permisos nuevos.** `erp_test` sigue en **138**
 migraciones. **Sin cambios de frontend.**
@@ -2692,11 +2711,13 @@ migraciones. **Sin cambios de frontend.**
 1. **Moneda y `requiresPartner`** quedan fuera: la moneda sigue en `validateAccountCurrencies` /
    determinación (`persistManualJournalEntry` no conoce una moneda por línea antes de resolver
    tasas); `requiresPartner` no se chequea en este validador.
-2. **E13 (`tax-indicators` al guardar)** no entra; el alta/edición del indicador sigue sin validar
-   sus dos cuentas (el posteo sí exige imputable). **Pendiente.**
+2. **E13 (`tax-indicators` al guardar)** no entra en T1214: lo resuelve **T1215 (§7.h)** — el
+   alta/edición valida las cuentas (ventas `LIABILITY`, compras `ASSET`; exentos sin cuentas no se
+   validan).
 3. **E6–E8, E10–E12, E14–E17** (ajuste DECREASE, ensamblaje, G2 capturadas, extracto/conciliación
    más allá de la defensa central, cobros a cuenta, FX global, `ICE_EXPENSE`, drift de comentarios,
-   reporte de saldo de clearing) **siguen pendientes**; la provisión estimada también.
+   reporte de saldo de clearing) **los resuelve T1215 (§7.h)**; la **provisión estimada** sigue
+   **NO implementada** (decisión del usuario; diseño en el plan §9).
 4. **Datos existentes:** no hay migración/backfill que corrija maestros ya guardados con cuentas
    inválidas; la validación actúa al **crear/editar** el maestro y al **postear/persistir** el
    asiento. `ensureDefaultForTenant` (backfill por códigos del plan) no revalida; los mapeos siguen
@@ -2709,6 +2730,237 @@ migraciones. **Sin cambios de frontend.**
    sería otro cambio de regla.
 6. **Sin schema/migración/cuentas/permisos nuevos; sin cambios de frontend**; CHANGELOG backend
    **#123**.
+
+### **7.h T1215 — INFORME DE SALDO DE TRÁNSITO / CLEARING (C7/E17) Y HARDENING P2 (E6–E8, E10–E16) (2026-12-21)**
+
+> **Respuesta corta.** T1215 cierra el **P1 restante** de la auditoría T1212 —**E17/C7**: el
+> **informe de saldo de clearing** por cuenta de tránsito, con débitos FCP/FRC, créditos PDE/NC/
+> devolución, saldo inicial/final, estado y movimientos con saldo corrido (`GET
+> /reports/landed-cost-clearing` + pantalla `/reports/landed-cost-clearing` + CSV)— y el
+> **hardening P2 E6–E8/E10–E16**: naturaleza/moneda en ajuste de inventario, ensamblaje y G2; el
+> validador central de cuentas en extracto, conciliación, cobros/pagos a cuenta, indicador de
+> impuesto al guardar y FX global; retiro del rol muerto `ICE_EXPENSE`; y corrección del drift de
+> comentarios. **No implementa la provisión estimada** (decisión pendiente del usuario; diseño en
+> [`plan-parametrizacion-contable.md`](../plans/plan-parametrizacion-contable.md) §9).
+> **Sin schema, sin migración, sin cuentas ni permisos nuevos** (`erp_test` sigue en **138**).
+> Unión `EntryType` **51 → 50**, `EXPECTED_ACCOUNT_TYPES` **35 → 34**, `DEFAULT_MAPPINGS_BO` sin
+> cambios (**96** filas). Backend CHANGELOG **#124**; frontend **#138** (solo la pantalla del
+> informe; E6–E16 no tienen FE).
+
+#### 7.h.1 Decisión, alcance y estado
+
+| Pieza | Estado tras T1215 |
+|---|---|
+| **Informe de saldo de clearing (C7/E17)** | **RESUELTO**: backend (servicio + DTO + controller) y frontend (hub, ruta lazy, componente, CSV); solo lectura, no crea asientos ni revaloriza |
+| **E6–E8** — ajuste de inventario, ensamblaje, G2 | **RESUELTO**: cuenta capturada por **naturaleza del rol** y **moneda**; incompatible ⇒ fallback a determinación; moneda incompatible ⇒ **400**; G2 declara sus dos roles en `EXPECTED_ACCOUNT_TYPES` |
+| **E10–E14** — extracto, conciliación DRAFT, cobros/pagos a cuenta, indicador de impuesto, FX global | **RESUELTO**: validador central de T1214 (existe/tenant/detalle/activa/no bloqueada; naturaleza donde el rol la fija); naturaleza libre donde la cuenta es contrapartida libre |
+| **E15** — `ICE_EXPENSE` | **RESUELTO**: retirado de la unión `EntryType`, de `EXPECTED_ACCOUNT_TYPES` y de `ENTRY_TYPE_LABELS`; el ICE sigue con `ICE_PAYABLE` (LIABILITY) |
+| **E16** — drift de comentarios | **RESUELTO**: docstrings de `resolveExpenseAccountIds` y `accounting-settings.util.ts`; sin cambio de comportamiento |
+| **Provisión estimada / devengo y variación** | **NO IMPLEMENTADA — decisión pendiente del usuario** (no es un bug). Diseño propuesto en el plan §9; hoy **no** hay devengo/provisión ni G2 automática: el PDE manda a COGS la parte vendida al aplicar y la G2 es manual (la lectura F4 × G2 es T1211) |
+| **C6, C8, ND de compra, devolución logística, G2 automática, estándar/moving-average** | **LÍMITES DECLARADOS** que T1215 no toca |
+
+#### 7.h.2 El informe de saldo de clearing: contrato, cálculo y clasificación
+
+**Endpoint.** `GET /reports/landed-cost-clearing` (controller `reports`; JWT + `reports:view`).
+**Filtros** (`LandedCostClearingReportFiltersDto`, todos opcionales; ausente o vacío = sin filtro):
+`from`/`to` (día del tenant `AAAA-MM-DD`, `@IsTenantDay`; filtran por **`JournalEntry.postingDate`** —
+fecha contable, no la fecha del documento—, con `from` anclado al inicio del día y `to` al fin del
+día del tenant), `branchId` (`JournalEntry.branchId`), `clearingAccountId` (fuerza la cuenta,
+aunque ya no esté configurada), `projectId` (`JournalEntryLine.projectId`). **Todos** delimitan el
+alcance completo (saldo inicial, período, movimientos y totales por fuente).
+
+**Respuesta** (`LandedCostClearingReportResponse`): `filters` (con `null` si no se filtró),
+`generatedAt` (ISO), `summary`, `accounts[]`, `movements[]`, `notes[]`.
+
+- `summary`: `accounts`, `openingBalance`, `periodDebit`, `periodCredit`, `closingBalance`,
+  `pendingBalance` (Σ saldos finales > 0), `overAppliedBalance` (Σ |saldos finales < 0|, positivo),
+  `pendingAccounts`, `balancedAccounts`, `overAppliedAccounts`, `movements` (total **real** de
+  líneas del período, sin cap), `truncated` (`movements > 2000`). Importes `number` en moneda base
+  (2 decimales; la aritmética se acumula en Decimal).
+- `accounts[]`: `accountId`, `code`, `name`, `types[]` (`{ id, code, name, status }` de los tipos que
+  referencian la cuenta, **ACTIVE e INACTIVE**), `openingBalance`, `periodDebit`, `periodCredit`,
+  `closingBalance`, `sourceTotals` (`fcpDebit`, `frcDebit`, `pdeCredit`, `ncCredit`, `returnCredit`,
+  `otherDebit`, `otherCredit`), `status` (`PENDIENTE`/`SOBREAPLICADO`/`CUADRADO`), `movementCount`
+  (total real de líneas del período, sin cap). Orden `code asc`; se publican todas las candidatas,
+  también las que quedan en 0.
+- `movements[]`: `journalEntryId`, `entryCode`, `date` (día del tenant `AAAA-MM-DD` de
+  `postingDate`), `postingDate` (ISO), `sourceDocumentType`, `sourceDocumentId`,
+  `sourceDocumentCode` (`string|null`), `description` (`string|null`), `lineNum`, `debit`, `credit`,
+  `balance` (saldo corrido **por cuenta** desde su `openingBalance`), `category` (`FCP`/`FRC`/`PDE`/
+  `NC`/`DEVOLUCION`/`OTRO`), `accountId`, `branchId` (`journalEntry.branchId`), `projectId`
+  (`line.projectId`), `projectCode`. Solo del período; orden `postingDate asc, journalEntryId asc,
+  lineNum asc` (desempate `id asc`); **cap 2000** (`MOVEMENTS_LIMIT`).
+- `notes[]`: 7 notas fijas (signo del saldo, fecha contable y alcance de filtros, alcance reportable,
+  cuentas candidatas y su limitación, clasificación por lado, cap de movimientos, moneda base) +
+  avisos dinámicos (truncado; tope defensivo `CLEARING_TYPES_LIMIT` = 5000 del maestro; cuenta
+  explícita sin tipos). Sin cuentas candidatas: **200** con `accounts: []`, `movements: []`,
+  resumen en 0 y 3 notas propias (`EMPTY_REPORT_NOTES`), no 404.
+
+**Cuentas candidatas.** Si viene `clearingAccountId` → esa cuenta (validada del tenant; si no
+existe → 400). Si no → todas las cuentas de `LandedCostType` del tenant con `clearingAccountId !=
+null`, **en todos los estados** (no se pierde el saldo histórico de un tipo inactivo). **Limitación
+declarada:** si se quitó el clearing de **todos** los tipos, la cuenta deja de descubrirse; el
+histórico sigue en el mayor y se consulta pasando `clearingAccountId`.
+
+**Qué líneas cuentan y cómo se calcula.** Solo líneas de **asientos reportables**
+(`reportableJournalEntryWhere()`): `POSTED`, excluyendo `REVERSAL`, `SALE_CANCELLATION` y
+`PURCHASE_CANCELLATION`; incluye `sourceDocumentType = null` (asientos manuales). El par original
+`CANCELLED` + su reversa queda fuera. `openingBalance` = Σ(debit − credit) de la cuenta en el mismo
+alcance con `postingDate < inicio de from` (0 sin `from`); los débitos/créditos del período son las
+sumas del rango con los mismos filtros; **`closingBalance = openingBalance + periodDebit −
+periodCredit`**. **Saldo deudor** = gasto facturado pendiente de capitalizar; **acreedor** =
+sobre-aplicación a revisar. **Estado** por signo: `PENDIENTE` (> 0), `SOBREAPLICADO` (< 0),
+`CUADRADO` (≈ 0, tolerancia al centavo).
+
+**Clasificación por lado y fuente.** Débitos: `PURCHASE_INVOICE` → `fcpDebit`/`FCP`;
+`PURCHASE_RESERVE_INVOICE` → `frcDebit`/`FRC`; resto → `otherDebit`/`OTRO`. Créditos: `LANDED_COST` →
+`pdeCredit`/`PDE`; `PURCHASE_CREDIT_NOTE` → `ncCredit`/`NC`; `PURCHASE_RETURN` →
+`returnCredit`/`DEVOLUCION`; resto → `otherCredit`/`OTRO`. Los cruces (p. ej. un crédito con origen
+`PURCHASE_INVOICE`) caen en `other*`; siempre `periodDebit = fcpDebit + frcDebit + otherDebit` y
+`periodCredit = pdeCredit + ncCredit + returnCredit + otherCredit`. **`sourceDocumentCode`** se
+resuelve en lote (sin N+1): `PURCHASE_INVOICE` → `PurchaseInvoice.code`; `PURCHASE_RESERVE_INVOICE` →
+`PurchaseReserveInvoice.code`; `LANDED_COST` → `LandedCost.code`; `PURCHASE_CREDIT_NOTE` →
+`PurchaseCreditNote.code`; `PURCHASE_RETURN` → `PurchaseReturn.code`; otros o `sourceDocumentId`
+nulo/0 → `null`.
+
+**Validaciones 400.** `from`/`to` inválidos o días inexistentes (`2026-02-30`) → `VALIDATION_ERROR`
+de `@IsTenantDay`; `branchId`/`clearingAccountId`/`projectId` no enteros ≥ 1 → 400 del DTO;
+`clearingAccountId` inexistente o de otro tenant → 400 «La cuenta de tránsito/clearing solicitada
+(clearingAccountId=<id>) no existe en este tenant.».
+
+**Límites del informe.** (1) solo descubre cuentas configuradas en algún `LandedCostType` (si se
+quitó el clearing de todos: pasar `clearingAccountId`); (2) cap de 2000 **solo en la lista** — el
+resumen y `movementCount` son del total real; (3) moneda base, no separa por moneda; (4) no es un
+estado financiero ni genera asientos/G2/provisión; (5) cruces y asientos manuales se agrupan en
+`other*`/`OTRO`, no se reinterpretan; (6) no hay aviso nuevo en el detalle del PDE (la cuenta de
+tránsito se ve en su asiento; el F4 publica `accountSource: 'JOURNAL'`).
+
+#### 7.h.3 Pantalla `/reports/landed-cost-clearing` y CSV
+
+- **Hub:** **Informes → Reportes**, tarjeta `report-card-landed-cost-clearing` («Saldos de tránsito /
+  clearing» — «Costos de importación pendientes de capitalizar», icono `sync`); ruta lazy
+  `/reports/landed-cost-clearing` (`reports.routes.ts`); sin cambio de sidebar ni de permisos.
+  Componente `LandedCostClearingReportComponent` (standalone, `OnPush`) y
+  `ReportsService.getLandedCostClearingReport(filters)` (`GET <api>/reports/landed-cost-clearing`,
+  solo filtros definidos/no vacíos).
+- **H1** «Saldos de tránsito / clearing» (`clearing-report-title`) con ayuda
+  (`clearing-report-help`). **Filtros:** Desde (`clearing-report-from`), Hasta
+  (`clearing-report-to`), Sucursal (`clearing-report-branch`, «Todas las sucursales»), Consultar/
+  Actualizar (`clearing-report-run`), Limpiar (`clearing-report-clear`), Exportar CSV
+  (`clearing-report-export-csv`). Carga al iniciar sin filtros = todo el histórico. `from > to` avisa
+  por toast («La fecha desde no puede ser posterior a la hasta») y no consulta. La UI no tiene
+  selector de cuenta ni de proyecto (por API: `clearingAccountId`, `projectId`).
+- **Resumen:** cuatro tarjetas `clearing-report-card-opening` (Saldo inicial), `-card-debit`
+  (Débitos del período FCP/FRC), `-card-credit` (Créditos del período PDE/NC/devolución),
+  `-card-closing` (Saldo final pendiente = `pendingBalance`); meta
+  `clearing-report-summary-meta` con `clearing-report-counts` (Cuentas · Pendientes · Cuadradas ·
+  Sobre-aplicadas · Sobre-aplicación a revisar: Bs … = también `overAppliedAccounts`/
+  `overAppliedBalance`), `-movement-count`, `-net-balance` y `-generated-at` (fecha del tenant); aviso
+  `clearing-report-truncated` si la lista se recortó.
+- **Cuentas** (`clearing-report-accounts-table`; filas `clearing-report-account-row-<accountId>`):
+  Código · Cuenta · Tipos de gasto (con «(inactivo)» o «—») · Saldo inicial · Débitos (subtexto
+  FCP/FRC/Otros) · Créditos (subtexto PDE/NC/Devolución/Otros) · Saldo final · Estado (badge con
+  texto: **Pendiente** / **Cuadrado** / **Sobre-aplicado**; `clearing-report-status-<accountId>`) ·
+  Movimientos (sin fila de totales: los totales del período están en el resumen y el CSV).
+- **Movimientos** (`clearing-report-movements-table`; filas
+  `clearing-report-movement-row-<journalEntryId>-<lineNum>`): Fecha contable · Asiento · Documento
+  (chip de categoría + código o tipo + subtexto tipo `#id`) · Descripción · Cuenta · Proyecto ·
+  Débito · Crédito · Saldo corrido; vacío `clearing-report-movements-empty`.
+- **Estados:** `clearing-report-loading`, `clearing-report-error` + `clearing-report-retry`; vacío
+  sin cuentas `clearing-report-empty` con CTA `clearing-report-config-cta` («Configurar cuenta de
+  tránsito/clearing») → `/landed-cost-types`; notas en `clearing-report-notes`.
+- **CSV** (`downloadCsv`, BOM UTF-8, `;`; `saldos-clearing-<from|inicio>-<to|hoy>.csv`): 3 líneas de
+  cabecera ("importes en moneda base (Bs), fechas en día del tenant"; criterio del saldo; filtro por
+  `postingDate` y tope de 2000) y **3 bloques** (sin bloque Resumen: el resumen está en las tarjetas y
+  metadatos de la pantalla) — **Cuentas** (Código, Cuenta, Tipos, Saldo inicial, Débitos, Débito
+  FCP/FRC/otros, Créditos, Crédito PDE/NC/devolución/otros, Saldo final, Estado, Movimientos);
+  **Movimientos** (Fecha contable, Asiento, Categoría, Documento, Tipo documento, Id documento,
+  Descripción, Cuenta, Proyecto, Débito, Crédito, Saldo corrido); **Notas**.
+
+#### 7.h.4 Hardening P2: E6–E8, E10–E16
+
+**Regla común.** Validador central de T1214 (`account-usage-validation.util.ts`: existe en el
+tenant, de detalle, activa, no bloqueada, naturaleza esperada si se declara; 400 con contexto) y
+patrón de capturadas de los builders (`capturedAccountIfCompatible` + `assertAccountAcceptsCurrency`).
+**Decisión:** naturaleza incompatible de una capturada ⇒ **se ignora y cae a la determinación**
+(fallback); **moneda incompatible ⇒ 400**; inactiva/bloqueada/agrupadora/ajena ⇒ 400 del validador.
+
+| ID | Qué se cerró (archivo:línea) | Decisión |
+|---|---|---|
+| **E6** | `inventory.journal-builder.ts:394-406`: capturada del ajuste validada contra `INVENTORY_OFFSET` (INCREASE: COST/EXPENSE/INCOME/EQUITY) o **`INVENTORY_OFFSET_EXIT`** (DECREASE: COST/EXPENSE); moneda `adjustment.currency` (`_capturedInventoryAccount`, `:54-81`) | Incompatible ⇒ fallback; moneda ⇒ 400 |
+| **E7** | `inventory.journal-builder.ts:710-745`: `kitAcctCode`/`component.acctCode` contra `INVENTORY` (ASSET) y moneda `order.currency` | Incompatible ⇒ fallback; **moneda ⇒ 400 (implementada)** |
+| **E8** | `accounting-account-types.ts:74-75` (`STOCK_REVALUATION_INCREASE` INCOME; `..._DECREASE` EXPENSE\|COST); `stock-revaluation.journal-builder.ts:71-104, 139-166` (capturada + moneda `doc.currency`); `stock-revaluations.service.ts:387-420, 748-772` (la línea guarda la cuenta efectiva del signo) | Incompatible ⇒ fallback; moneda ⇒ 400; la otra pata va `null` |
+| **E10** | `bank-statements.service.ts`: crear `:265-279` (capturadas de líneas, lote), editar `:377-390`, postear `:489-565` — banco `ASSET\|LIABILITY`, ITF `EXPENSE` con `findMappingAccountId` (mapeo activo), contrapartidas libres; sin mapeo ITF activo ⇒ 400 accionable; el extracto queda en `DRAFT` | 400 que nombra línea/extracto |
+| **E11** | `bank-reconciliation.service.ts:1348-1365`: `assertUsableAccountingAccounts` antes de persistir, también DRAFT; contexto «La línea N del ajuste de conciliación #<id> (campo accountId)» | Naturaleza libre; 400 con línea |
+| **E12** | `incoming-payments.service.ts:1354, 1467, 1970, 2428` y `outgoing-payments.service.ts:1408, 1489, 1997, 2427`: `accountId` legacy y `accountLines` con el validador central en alta y edición (también rama de solo cabecera) | Naturaleza libre; 400 con cobro/pago y línea |
+| **E13** | `tax-indicators.service.ts:51-54, 106-120, 261-270, 316-335`: create valida las cuentas efectivas (DTO o precargadas del mapeo); update las presentes no-null; `salesAccountId` → `TAX_OUTPUT` (**LIABILITY**); `purchaseAccountId` → `TAX_INPUT ?? ['ASSET']` (**ASSET**); contexto «El indicador de impuesto «CÓDIGO» (campo …)» | `null` limpia sin validar; exentos sin cuentas no se validan; update que no toca cuentas no revalida; `TAX_INPUT` no declarado ⇒ fallback ASSET |
+| **E14** | `exchange-difference-accounts.util.ts:38-41, 130-180`: valida ganancia (`EXCHANGE_GAIN` → INCOME), pérdida (`EXCHANGE_LOSS` → EXPENSE\|COST) e histórico (`EXCHANGE_DIFFERENCE` → INCOME\|EXPENSE), con el origen en el contexto; misma precedencia mapeo del signo → Ajustes legacy → histórico → `null` | 400 accionable con cuenta, origen y naturaleza; sin cambio de precedencia/fallback |
+| **E15** | `accounting-entry-types.ts` (unión), `accounting-account-types.ts` (`EXPECTED_ACCOUNT_TYPES`), `account-mappings/document-entry-types.util.ts` (`ENTRY_TYPE_LABELS`): `ICE_EXPENSE` retirado; `ICE_PAYABLE` (LIABILITY) sigue | Unión **51 → 50** (T1213 decía 50: se corrige la cifra); EXPECTED **35 → 34**; sin mapeo/migración |
+| **E16** | `landed-costs.service.ts:4300-4312` (mapeo exacto `LANDED_COST/PURCHASES`, sin respaldo genérico desde T248); `accounting-settings.util.ts:5-33` (mapeo del signo → Ajustes → histórico) | Solo docstrings; sin cambio de comportamiento |
+
+#### 7.h.5 Cómo conciliar (ejemplo numérico)
+
+Tipo «Flete internacional» con clearing `1.1.3.02.001`; FCP de servicio por **100** (sin IVA para
+simplificar):
+
+| Momento | Movimiento en el informe | `opening` → débitos − créditos → `closing` | Estado |
+|---|---|---|---|
+| FCP confirmada | Débito `FCP` 100 (asiento `ASI-…`) | 0 → +100 − 0 → **100** | **Pendiente** |
+| PDE aplicado (100 a inventario) | Crédito `PDE` 100, saldo corrido 0 | 100 → +0 − 100 → **0** | **Cuadrado** |
+| (en lugar del PDE) NC de la FCP | Crédito `NC` 100 | 100 → +0 − 100 → **0** | **Cuadrado** |
+| PDE anulado | El original `CANCELLED` y su reversa no cuentan; queda el débito de la FCP | 0 → +100 − 0 → **100** | **Pendiente** |
+| Asiento manual que debita la cuenta | Débito `OTRO` | suma al saldo | según saldo |
+
+**Contra el mayor:** el saldo final por cuenta debe coincidir con el **Mayor General** a la misma
+fecha de corte (`postingDate`) y con los mismos filtros de sucursal/proyecto. Si no coincide: revise
+la cuenta, la fecha (contable vs. del documento), los filtros y si hay asientos en la cuenta que
+caigan en `OTRO` (el informe los muestra igual). Un saldo **acreedor** (`Sobre-aplicado`) avisa de
+que se acreditó más de lo debitado (PDE sobre una FCP histórica que debitó gasto, NC duplicada,
+asiento manual): el saldo corrido señala el movimiento que cruza a negativo.
+
+#### 7.h.6 Evidencia, pruebas, gates y cierre
+
+> **Medido en árbol (2026-12-21; logs en `%TEMP%\purchase-audit-fase2\` y `%TEMP%\`):**
+> backend — informe: unit `landed-cost-clearing-report.service.spec.ts` **9/9** (9,513 s;
+> `be-clearing-report-unit-4.log`), E2E nuevo `test/landed-cost-clearing-report.e2e-spec.ts` **6/6**
+> (suite 86,891 s; jest 90,716 s; `be-clearing-report-e2e-4.log`), regresiones E2E **2 suites / 12 tests** (226,979 s;
+> `be-clearing-report-e2e-regression-1.log`), `derived-invariants` VERDE (diana **85**,
+> `sinDeclarar=0`; `pendingBalance`/`pendingAccounts` declarados); hardening A: unit **5 suites / 64**
+> (11,538 s; `be-hardening1-unit-focused-2.log`) + contabilidad **13 suites / 135** (14,99 s;
+> `be-hardening1-unit-accounting-all-1.log`); hardening B: unit **6 suites / 229** (12,784 s;
+> `be-hardening2-unit-focal-2.log`) + módulos **17 suites / 313** (21,072 s;
+> `be-hardening2-unit-modules-full-1.log`) + `exchange-difference-accounts.util.spec.ts` 10/10; E2E focal de
+> hardening A **5 suites / 56** (402,199 s; `be-hardening1-e2e-focal-1.log`) y B **6 suites / 42**
+> (471,069 s; `be-hardening2-e2e-focal-1.log`). Frontend: Karma focal **111/111 SUCCESS**, `ng build` AOT
+> OK, bundle **158,6 / 2344,9 kB** (techos 163 / 2345; **sin subir techo**). Gates BE y cierre (incluido
+> E2E focal de hardening): ver [`plan-parametrizacion-contable.md`](../plans/plan-parametrizacion-contable.md)
+> **§8.5**; **pre-push/UAT/on-prem/`ci:local`:** pre-push BE **431 suites / 6.059 tests PASS** (165,65 s; `root-be-push-t1215.log`; auditorías + `typecheck:all` + `lint:ci` 0/0; origin = deploy), pre-push FE **Karma 5.685 SUCCESS** y bundle **158,6 / 2.344,9 kB** (techos 163 / 2345; `root-fe-push-t1215.log`; sin subir techo; `smoke:routes` y `smoke:routes:ids` verdes); UAT `erp_uat2` sin migración nueva (138 finalizadas / 139 filas, 1 `rolled_back` histórica) + smoke de lectura: `GET /reports/landed-cost-clearing` 200 vacío (0 cuentas/0 movimientos, 3 notas; UAT no tiene tipos de gasto de importación), `from` inválido → 400 y `clearingAccountId` ajeno → 400, catálogo 20/96, cobertura 89 MAPEADO + 5 LEGADO + 2 FALTAN; API :3000 pid 18120 y FE :4200 pid 28120 sanos; sin mutar datos; on-prem demo **b.38** (:4300, 557 s; `SaleInvoice=1`; migración 138/138; informe 200 vacío con 3 notas, catálogo 20/96, cobertura 91 MAPEADO + 5 LEGADO + 0 FALTAN, F4 `notes=6`/`revaluationDelta=0`/`projects=0`) y TLS **b.39** (:8443, 192 s; `SaleInvoice=2`; migración 138/138; health 200; sin smoke autenticado: credenciales por defecto no válidas en ese stack), `ci:local` **13 pasos en verde** (ver `root-push-t1215.log`); BE `52c8a886` (impl. `30ebcf3f`; origin = deploy), FE `68174e43` (impl. `8d75addd`; origin). **Hashes:** backend
+> **`52c8a886`** (#124), frontend **`68174e43`** (#138), raíz **`PENDIENTE_HASH_ROOT`**.
+
+#### 7.h.7 Límites declarados de T1215 y provisión estimada
+
+1. **Provisión estimada: NO implementada** — decisión contable pendiente del usuario, no un bug.
+   Hoy no hay devengo/provisión ni G2 automática; el PDE manda a COGS la parte vendida al aplicar y
+   la revalorización G2 es manual (su lectura en F4 × G2 es T1211). **Diseño propuesto (no
+   aprobado)** en [`plan-parametrizacion-contable.md`](../plans/plan-parametrizacion-contable.md)
+   **§9**: provisión opt-in por `LandedCostType` con `accrualAccountId` (pasivo) y
+   `varianceAccountId` (resultado) + clearing; devengo Dr Inventario/WIP/COGS / Cr Provisión; FCP
+   real Dr Provisión ± variación / Cr CxP (o clearing); PDE contra clearing; variación a
+   COGS/G2 si ya se vendió; reversa; y 10 decisiones de producto a confirmar (hito del estimado,
+   IVA, naturaleza/fecha, cuentas por tipo o empresa, si la variación capitaliza o va a resultado,
+   G2 automática, aprobación/reversa, UI/permisos, backfill). **No afirmar que esté hecho.**
+2. **Informe de clearing:** solo descubre cuentas configuradas en algún tipo (si se quitó el clearing
+   de todos: `clearingAccountId`); cap de 2000 movimientos (resumen/conteos completos); moneda base;
+   sin selector de cuenta/proyecto en la UI ni enlace al asiento desde la tabla; no genera asientos.
+3. **E6–E8:** naturaleza incompatible de la capturada ⇒ fallback (no 400); moneda incompatible ⇒ 400;
+   el ajuste/ensamblaje/G2 con capturada compatible se comporta igual que antes.
+4. **E10–E14:** la moneda de las cuentas no la valida el validador central (sigue en determinación /
+   `validateAccountCurrencies`); E13 usa fallback `ASSET` para `purchaseAccountId` porque `TAX_INPUT`
+   no está declarado, no valida exentos sin cuentas ni revalida en updates que no tocan cuentas; sin
+   backfill de maestros/documentos existentes (se valida al crear/editar/postear).
+5. **E15/E16:** sin schema, seed, migración, cuentas ni permisos nuevos; E16 solo comentarios.
+6. **C6/C8/ND/devolución logística/G2 automática/estándar-moving-average:** siguen declarados como
+   límites (ver §7.e.8 y `guia-parametrizacion-cuentas.md` §10).
 
 ## 📦 Documentos de Stock
 

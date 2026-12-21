@@ -1027,8 +1027,12 @@ clearing «Mercaderías en Tránsito» `1.1.3.02.001`. FCP del flete: **1.000** 
 - En el **mayor de la cuenta de tránsito**: débitos de FCP/FRC de servicio − créditos de PDE −
   créditos de NC. **Saldo deudor = gastos de importación facturados aún no
   capitalizados.** Un saldo que no vuelve a cero suele ser un PDE sin aplicar sobre esa línea, una
-  ND (no rutea) o una NC sin postear. **No hay todavía un reporte
-  dedicado** de saldo de clearing: concilie por el mayor de la cuenta y el detalle del PDE.
+  ND (no rutea) o una NC sin postear. **Desde T1215** hay un **informe dedicado**:
+  **Informes → Reportes → «Saldos de tránsito / clearing»** (`/reports/landed-cost-clearing`;
+  [cap. 11 §5.7](11-contabilidad-y-reportes.md#57-saldos-de-tránsito--clearing-t1215-c7e17)) con
+  saldo inicial, débitos FCP/FRC, créditos PDE/NC/devolución, saldo final, estado y movimientos
+  con saldo corrido; filtra por **fecha contable** (`postingDate`) y sucursal, y exporta **CSV**.
+  El detalle contable está en `ACCOUNTING_ENTRIES_GUIDE.md` §7.h.
 - En el **informe «Importación por proyecto»** (§10), la columna **Cuenta** del gasto muestra la
   cuenta **realmente acreditada** (la de tránsito/clearing) para las líneas con clearing; es lo
   esperado y no cambia los importes del informe.
@@ -1037,12 +1041,14 @@ clearing «Mercaderías en Tránsito» `1.1.3.02.001`. FCP del flete: **1.000** 
 ruteo ambiguo; el PDE acredita gasto; saldo que no cierra; CSV).
 
 **Límites.** No hay **provisión estimada** (estimado al recibo, ajuste contra el real, G2
-automática); la **ND de compra** no rutea; la **devolución** es logística y no rutea (la rama
+automática; diseño propuesto, NO implementado: `docs/plans/plan-parametrizacion-contable.md` §9); la
+**ND de compra** no rutea; la **devolución** es logística y no rutea (la rama
 financiera del builder, no usada por el servicio, no tiene fallback por el asiento si no hay
 cuenta capturada); el **preview de una NC en borrador** no aplica el fallback por débito POSTED
 (C8); la **FCP final nacida de una FRC** se resuelve
-heredando el débito de su línea de FRC (`baseLineId`); el **CSV** no revalida la ambigüedad; **no hay reporte de saldo de
-clearing**; es **un clearing por tipo** y **opt-in**. Detalle: `ACCOUNTING_ENTRIES_GUIDE.md` §7.e y
+heredando el débito de su línea de FRC (`baseLineId`); el **CSV** no revalida la ambigüedad; el
+**informe de saldo de clearing** existe desde T1215 (cap. 11 §5.7); es **un clearing por tipo** y **opt-in**.
+Detalle: `ACCOUNTING_ENTRIES_GUIDE.md` §7.e/§7.h y
 [`guia-parametrizacion-cuentas.md`](../guides/guia-parametrizacion-cuentas.md) §2.5.
 
 ---
@@ -1308,7 +1314,8 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
 | **400** «Ruteo ambiguo: el tipo de gasto activo X ya usa la cuenta de gasto N pero …» | Dos tipos **activos** comparten cuenta de gasto y tienen clearing distinto (o uno no tiene) (T1212) | Use cuentas de gasto distintas, la **misma** cuenta de tránsito en ambos, o inhabilite uno de los tipos |
 | La **FCP del gasto** sigue debitando la cuenta de gasto aunque configuré clearing | La FCP se posteó **antes** de configurar el clearing (histórico), el tipo está **inactivo**, la línea es **inventariable**, o un CSV dejó ruteo ambiguo (T1212) | El clearing rutea solo FCP **nuevas** de líneas de **servicio** de un tipo **ACTIVE** con clearing y sin ambigüedad; revise el tipo/estado/línea y el maestro tras importar CSV |
 | El **PDE** acredita la cuenta de gasto y no el clearing | La FCP de origen es histórica (debitó gasto), el gasto no está trazado a la línea de la FCP, o la línea es de mercadería (T1212) | Es lo esperado si la FCP debitó gasto: el PDE **espeja el débito real**. Si la FCP sí debitó clearing, revise la traza de la línea de gasto y que sea de servicio |
-| El **saldo de la cuenta de tránsito** no queda en cero | Falta aplicar el PDE que capitaliza, la línea no está trazada, hay una **ND** (no rutea) o una NC de servicio sin postear (la devolución es logística y no rutea) (T1212) | Aplique el PDE sobre la línea trazada; emita la NC; si persiste, concilie por el mayor (débitos FCP/FRC − créditos PDE/NC); no hay reporte dedicado de saldo |
+| El **saldo de la cuenta de tránsito** no queda en cero | Falta aplicar el PDE que capitaliza, la línea no está trazada, hay una **ND** (no rutea) o una NC de servicio sin postear (la devolución es logística y no rutea) (T1212) | Aplique el PDE sobre la línea trazada; emita la NC; revise **Informes → Reportes → «Saldos de tránsito / clearing»** (T1215; cap. 11 §5.7): cuenta **Pendiente** con saldo y movimientos con saldo corrido; contraste contra el mayor |
+| El informe **«Saldos de tránsito / clearing»** no muestra una cuenta, sale **Sobre-aplicado** o la lista de movimientos se corta | La cuenta dejó de estar configurada en todos los tipos; se acreditó más de lo que se debitó; o la lista supera el tope de 2000 (el resumen es del total real) (T1215) | Consulte la cuenta histórica por API con `clearingAccountId`; revise los movimientos con saldo corrido; acote Desde/Hasta o Sucursal. Detalle: cap. 11 §5.7 |
 | El **preview de una NC en borrador** muestra una contrapartida de gasto y no el clearing | El preview de la NC en borrador no transporta la factura de origen (`purchaseInvoiceId`), así que no aplica el fallback por débito POSTED para una línea de servicio con artículo y sin cuenta capturada (C8, T1212) | Es un límite declarado del **borrador**: la NC **aplicada** sí espeja el débito real y acredita clearing; revise el asiento real tras aplicarla |
 | El informe **F4** muestra la cuenta de **tránsito** en la cuenta del gasto | Es la cuenta **realmente acreditada** por el PDE (T1212) | Es lo esperado: `expenses[].accountId/accountCode/accountName` publica clearing para esas líneas; los importes no cambian |
 | **No veo el clearing en el CSV** de tipos de gasto | El CSV no transporta la cuenta de tránsito/clearing (cabecera sin cambios; T1212) | Configúrelo en el formulario del tipo («Cuenta de tránsito / clearing (opcional)») o por API; el CSV conserva el clearing ya configurado |

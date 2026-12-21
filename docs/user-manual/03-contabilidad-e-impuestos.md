@@ -193,9 +193,10 @@ guarda/el asiento no se crea.
   `INCOMING_PAYMENT/BANK` o se limpia el vínculo); en retenciones, si no se envía cuenta se conserva
   el default del mapeo.
 - **No se valida** aquí la **moneda** de la cuenta respecto de la línea ni `requiresPartner`; la
-  moneda sigue su propia validación. El **indicador de impuesto** al guardar (E13) **todavía no**
-  valida sus dos cuentas: al postear, el motor sí exige que sean imputables. Los **mapeos** siguen
-  con el aviso de naturaleza (se pueden guardar; el motor valida al postear).
+  moneda sigue su propia validación. El **indicador de impuesto** al guardar (E13) sí valida sus dos
+  cuentas **desde T1215** (§2.7): la de ventas debe ser `LIABILITY` (impuesto por pagar) y la de
+  compras `ASSET` (crédito fiscal). Los **mapeos** siguen con el aviso de naturaleza (se pueden
+  guardar; el motor valida al postear).
 - Los maestros **ya guardados** con una cuenta inválida no se migran: al editarlos se validan y al
   postear el asiento se rechaza la cuenta.
 
@@ -203,6 +204,53 @@ guarda/el asiento no se crea.
 cuenta **activa, de detalle, no bloqueada, de la empresa** y de la naturaleza que pide la tabla. Si
 la cuenta estaba inactiva/bloqueada, actívela o desbloquéela en el plan; si es agrupadora, use una
 hoja; si es de otra empresa, no corresponde.
+
+### 2.7 Conciliar el clearing: informe «Saldos de tránsito / clearing» (T1215, C7/E17)
+
+**Dónde.** **Informes → Reportes → «Saldos de tránsito / clearing»** (`/reports/landed-cost-clearing`;
+permiso `reports:view`) y, para el detalle de la pantalla y el CSV, el
+[cap. 11 §5.7](11-contabilidad-y-reportes.md#57-saldos-de-tránsito--clearing-t1215-c7e17).
+
+**Para qué sirve.** Cuando un tipo de gasto de importación tiene **cuenta de tránsito/clearing**
+(cap. 07 §9.6), la FCP/FRC del gasto **debita** la cuenta de tránsito y el Precio de Entrega la
+**acredita** al capitalizar. El informe responde **cuánto está facturado y aún no capitalizado** por
+cuenta, con su saldo inicial, débitos (FCP/FRC), créditos (PDE/NC/devolución) y movimientos con
+saldo corrido.
+
+**Cómo leer el resultado:**
+
+- **Saldo deudor** (`Pendiente`) = gastos de importación **facturados pendientes de capitalizar**
+  (FCP/FRC de servicio que entraron al clearing y aún no tienen PDE, netos de NC). Es el saldo que
+  debe quedar en **cero** cuando se aplica el PDE.
+- **Saldo acreedor** (`Sobre-aplicado`) = se acreditó más de lo que se debitó: revíselo (PDE sobre
+  una FCP histórica que debitó gasto, NC duplicada, asiento manual).
+- **`Cuadrado`** = saldo ≈ 0: la cuenta quedó conciliada.
+- **Contra el mayor:** el saldo final por cuenta debe coincidir con el **Mayor General** de esa
+  cuenta a la misma **fecha contable** (`postingDate`) y con los mismos filtros de sucursal/proyecto.
+  El informe solo cuenta asientos **reportables** (posteados, sin reversas ni cancelaciones); los
+  asientos manuales en la cuenta aparecen como `Otro` y suman.
+- **Filtros:** **Desde/Hasta** (días del tenant; por fecha contable, no por fecha del documento) y
+  **Sucursal**; por API, también una **cuenta histórica** (`clearingAccountId`) y un proyecto
+  (`projectId`). Si se quitó el clearing de **todos** los tipos, la cuenta deja de descubrirse: hay
+  que consultarla pasando `clearingAccountId`.
+
+**Qué NO es.** No genera asientos, G2 ni provisión; no es un estado financiero; los importes están en
+**moneda base**; la lista de movimientos tiene un tope de **2000** (el resumen y los conteos son del
+total real; si se trunca, se avisa). La **provisión estimada** de costos (devengo/variación) sigue
+**no implementada**: es una decisión pendiente del usuario (propuesta en
+`docs/plans/plan-parametrizacion-contable.md` §9).
+
+**Otras validaciones nuevas de T1215 (hardening P2).** Al guardar o postear dejan de aceptarse
+cuentas inválidas en: **ajuste de inventario** (la cuenta capturada del decremento debe ser
+`COST`/`EXPENSE`; la del incremento `COST`/`EXPENSE`/`INCOME`/`EQUITY`; si no, se usa la determinada;
+moneda incompatible → 400), **ensamblaje** (cuenta capturada `ASSET` y moneda de la orden),
+**revalorización G2** (aumento `INCOME`, disminución `EXPENSE`/`COST`, con moneda), **extracto
+bancario** (cuenta del banco `ASSET`/`LIABILITY`, ITF `EXPENSE` con mapeo activo, contrapartidas
+imputables), **ajuste de conciliación** (también en borrador), **cobros/pagos a cuenta** (cuenta
+legacy y líneas), **indicador de impuesto al guardar** (ventas `LIABILITY`, compras `ASSET`) y
+**diferencia de cambio global** (ganancia `INCOME`, pérdida `EXPENSE`/`COST`, histórico
+`INCOME`/`EXPENSE`). Detalle completo y mensajes: `guia-parametrizacion-cuentas.md` §2.9 y
+`plan-parametrizacion-contable.md` §8.4.
 
 ### Errores típicos
 
@@ -216,6 +264,13 @@ hoja; si es de otra empresa, no corresponde.
 | La tarjeta **«Cobertura de parametrización»** no aparece o muestra faltantes | es solo lectura; si el backend no trae los campos o la llamada falla, se oculta; los faltantes de maestros son reales | recargue; si persiste, revise conexión/versión del backend. Corrija los roles faltantes con **«Ver en <pestaña>»** y los maestros desde su enlace — §2.5 |
 | **400** al guardar una categoría de activo, cuenta bancaria o tipo de retención (o la contrapartida de un alta) nombrando la cuenta | la cuenta no existe en la empresa, es agrupadora, está inactiva/bloqueada o no es de la naturaleza esperada (`ASSET`/`LIABILITY`/`EXPENSE` o `COST`/`INCOME`) | elija una cuenta **imputable, activa y no bloqueada** de la naturaleza que pide el maestro — §2.6 |
 | **400** al crear/editar un asiento manual o al postear un extracto, con «El asiento manual …, línea N» | la línea o su contra-cuenta usa una cuenta agrupadora, inactiva, bloqueada, ajena o inexistente | corrija la línea; el borrador tampoco admite una cuenta inválida — §2.6 |
+| **400** al guardar un **indicador de impuesto** nombrando «El indicador de impuesto «…» (campo salesAccountId/purchaseAccountId)» | la cuenta de ventas no es `LIABILITY` (impuesto por pagar) o la de compras no es `ASSET` (crédito fiscal), o no es imputable/activa/no bloqueada (T1215 E13) | elija una cuenta de **pasivo** para ventas (p. ej. IVA débito) y de **activo** para compras (IVA crédito), de detalle, activa y no bloqueada. Los indicadores exentos sin cuentas no se validan — §2.7 y §4 |
+| **400** en un **ajuste de inventario** por la cuenta capturada de un decremento | la cuenta capturada no es `COST`/`EXPENSE` (rol `INVENTORY_OFFSET_EXIT`) o no admite la moneda del ajuste (T1215 E6) | deje la cuenta vacía para usar la determinada o elija una cuenta de costo/gasto de la moneda correcta; una capturada de otra naturaleza se ignora y se usa la determinada — §2.7 |
+| **400** en **ensamblaje** o **revalorización G2** por la cuenta capturada | el ensamblaje espera `ASSET` (`INVENTORY`); G2 espera `INCOME` en el aumento y `EXPENSE`/`COST` en la disminución; además la moneda debe ser la del documento (T1215 E7/E8) | use la cuenta de la naturaleza correcta o deje vacía la capturada para que determine el motor; verifique la moneda de la cuenta — §2.7 |
+| **400** al postear un **extracto bancario** («La línea N del extracto … (campo accountId)», banco, ITF o mapeo inactivo) | la cuenta capturada no es imputable/activa/no bloqueada; la cuenta del banco no es `ASSET`/`LIABILITY`; el cargo ITF no tiene mapeo activo `BANK_STATEMENT / FINANCIAL_TRANSACTION_TAX` o su cuenta no es `EXPENSE` (T1215 E10) | corrija la línea o el mapeo ITF; el extracto sigue en **Borrador** y no se escribe ningún asiento — §2.7 |
+| **400** al generar un **ajuste de conciliación** («La línea N del ajuste de conciliación #… (campo accountId)») | la cuenta de la línea no existe en la empresa, es agrupadora, está inactiva o bloqueada (T1215 E11) | elija una cuenta imputable, activa y no bloqueada; tampoco se guarda un borrador con una cuenta inválida — §2.7 |
+| **400** en un **cobro o pago a cuenta** («El cobro/pago a cuenta … (campo accountId)» o «La línea N del cobro/pago a cuenta…») | la cuenta legacy o una línea de `accountLines` no existe en la empresa, es agrupadora, está inactiva o bloqueada (T1215 E12) | use cuentas imputables, activas y no bloqueadas; la naturaleza es libre (puede abonar ingreso, gasto, activo o pasivo) — §2.7 |
+| **400** en **revaluación/remediación de diferencia de cambio** por la cuenta de ganancia o pérdida | la cuenta configurada (mapeo `EXCHANGE_GAIN`/`EXCHANGE_LOSS`, clave de Ajustes o mapeo histórico `EXCHANGE_DIFFERENCE`) no es imputable/activa/no bloqueada o no tiene la naturaleza esperada: ganancia `INCOME`, pérdida `EXPENSE`/`COST` (histórico `INCOME`/`EXPENSE`) (T1215 E14) | corrija la cuenta en **Mapeos contables** (o en Ajustes legacy); el mensaje nombra el origen y la naturaleza esperada — §2.7 y §6 |
 
 ---
 
@@ -262,7 +317,7 @@ El listado muestra **Código**, **Nombre**, **Tasa**, **Tipo**, **Descripción**
    - **Bolivia SIN:** neto = bruto × (1 − tasa). Solo aplica si «IVA incluido» está activo.
 5. Marque **Indicador por defecto** si debe aplicarse a artículos y documentos sin indicador asignado (solo uno).
 6. Elija el **Tipo de impuesto** (IVA, IT, IUE, RC-IVA, Exento, Tasa cero), complete **Descripción** y, si corresponde, **Vigente desde / Vigente hasta**.
-7. En **CUENTAS CONTABLES** asigne la **Cuenta de ventas (Débito Fiscal)** y la **Cuenta de compras (Crédito Fiscal)**. Son las cuentas que se usarán al generar asientos con este indicador.
+7. En **CUENTAS CONTABLES** asigne la **Cuenta de ventas (Débito Fiscal)** y la **Cuenta de compras (Crédito Fiscal)**. Son las cuentas que se usarán al generar asientos con este indicador. Desde **T1215**, al guardar se validan: ventas debe ser una cuenta de **pasivo** (`LIABILITY`: impuesto por pagar, p. ej. IVA débito, IT, ICE) y compras una de **activo** (`ASSET`: crédito fiscal), ambas de detalle, activas y no bloqueadas; si no, el alta/edición responde **400** con «El indicador de impuesto «CÓDIGO» (campo salesAccountId|purchaseAccountId)». Los indicadores **exentos** sin cuentas no se validan; `null` limpia la cuenta y no se valida. Un cambio que no toca cuentas no revalida las existentes.
 8. Pulse **Crear indicador**.
 
 ![Nuevo indicador de impuesto](img/39-impuesto-nuevo.png)
@@ -341,6 +396,13 @@ En **Administración → Configuración → Parametrización**, sección **CONTA
 ### 6.2 Mapeo por rol contable
 
 En **Finanzas → Mapeos Contables**, el rol **«Diferencia de cambio»** tiene sus cuentas de ganancia y pérdida por concepto. Esta es la fuente que se usa cuando las cuentas de la parametrización están vacías.
+
+> **Validación (T1215, E14).** Al revaluar o remediar, las cuentas de ganancia y pérdida se validan
+> con el validador central: **ganancia → `INCOME`**, **pérdida → `EXPENSE` o `COST`**, y el mapeo
+> histórico `EXCHANGE_DIFFERENCE` admite `INCOME` o `EXPENSE`. Una cuenta agrupadora, inactiva,
+> bloqueada, de otra empresa o de la naturaleza equivocada responde **400** con el origen (mapeo del
+> signo, clave legacy de Ajustes o mapeo histórico) y la naturaleza esperada. La precedencia no
+> cambia: mapeo del signo (`EXCHANGE_GAIN`/`EXCHANGE_LOSS`) → claves de Ajustes → mapeo histórico.
 
 ### 6.3 Checklist
 

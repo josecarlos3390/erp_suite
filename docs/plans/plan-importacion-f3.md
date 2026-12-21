@@ -1997,15 +1997,20 @@ automática si aplica), es un incremento específico con decisión del usuario. 
    cuenta real (clearing o gasto).
 5. **CSV** (C6): no transporta clearing; conserva el existente; no revalida ambigüedad de ruteo
    (dos tipos ACTIVE con la misma cuenta de gasto y clearing distinto ⇒ el motor no rutea).
-6. **Sin reporte de saldo de clearing** (C7/E17) ni aviso en el detalle del PDE; conciliación por
-   el mayor de la cuenta de tránsito (débitos FCP/FRC − créditos PDE − NC/devoluciones).
+6. **Sin reporte de saldo de clearing al cerrar T1212** (C7/E17) ni aviso en el detalle del PDE;
+   conciliación por el mayor de la cuenta de tránsito (débitos FCP/FRC − créditos PDE −
+   NC/devoluciones). **T1215 lo agrega**: `GET /reports/landed-cost-clearing` + pantalla
+   `/reports/landed-cost-clearing` + CSV (`ACCOUNTING_ENTRIES_GUIDE.md` §7.h; `matriz-flujos.md`
+   §7.12); el aviso en el detalle del PDE sigue sin agregarse.
 7. **Un clearing por tipo** (no hay *Customs Group* separado como en SAP); **opt-in** (sin
    default/seed); configurar clearing **después** de postear una FCP no cambia esa FCP histórica.
 8. **Huecos de parametrización:** T1212 cierra E5/C3 y C1/C2/C4/C5 (con la NC espejando el débito
    POSTED y la FCP final de FRC por `baseLineId`), y deja C6/C7/E17 y **C8** (preview de NC en
    borrador) declarados. **T1213** resuelve **E1/E2/E4** (apertura/cierre paramétricos y
-   catálogo/cobertura): [`plan-parametrizacion-contable.md`](plan-parametrizacion-contable.md);
-   **E6–E8/E10–E17** siguen abiertos (`guia-parametrizacion-cuentas.md` §10); **E3/E9** los resolvió **T1214** (mismo cierre, §7 de [`plan-parametrizacion-contable.md`](plan-parametrizacion-contable.md)).
+   catálogo/cobertura), **T1214** **E3/E9** y **T1215** **E6–E8/E10–E16** más el **informe de saldo
+   de clearing (E17/C7)**: [`plan-parametrizacion-contable.md`](plan-parametrizacion-contable.md)
+   §7–§8; `guia-parametrizacion-cuentas.md` §10; `matriz-flujos.md` §7.12. **La provisión estimada
+   sigue NO implementada** (decisión del usuario; diseño propuesto en el plan §9).
 
 ### 20.9 Evidencia, cierre y hashes
 
@@ -2022,6 +2027,7 @@ automática si aplica), es un incremento específico con decisión del usuario. 
   `07-compras.md` §9.6; `FLUJOS_DOCUMENTOS.md` §3 C4/§4; `matriz-flujos.md` §7.9;
   `%TEMP%\purchase-audit-fase2\audit-acct-report.md` (auditoría independiente).
 
-> **Continúa en** [`plan-parametrizacion-contable.md`](plan-parametrizacion-contable.md) (T1213,
-> 2026-12-21): E1/E2/E4 resueltos (T1213) y E3/E9 (T1214); quedan E6–E8/E10–E17, la provisión estimada y el reporte de saldo
-> de clearing siguen pendientes.
+> **Continúa en** [`plan-parametrizacion-contable.md`](plan-parametrizacion-contable.md)
+> (T1213–T1215, 2026-12-21): E1/E2/E4 (T1213), E3/E9 (T1214) y E6–E8/E10–E16 + informe de saldo
+> de clearing E17/C7 (T1215) resueltos; **la provisión estimada sigue NO implementada**
+> (decisión del usuario; diseño propuesto en el plan **§9**).

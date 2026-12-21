@@ -195,6 +195,7 @@ Con los ejes habilitados y el maestro cargado (A.4b), automatice la asignación 
 | A.5.2 | Roles y permisos (ADMIN, FINANCIERA, LOGISTICA…) | Administración → Roles / Permisos |
 | A.5.3 | Usuarios con sucursal/almacén por defecto y **serie por defecto por tipo** | Datos Maestros → Usuarios + Series → Asignaciones |
 | A.5.4 | **Prueba end-to-end**: crear 1 documento por familia (venta, compra, stock) y validar que confirma y genera su asiento | Pantallas de documentos + Finanzas → Asientos Contables |
+| A.5.5 | *(Opcional, solo si importa con gastos de importación)* **Cuenta de tránsito/clearing** por tipo de gasto (cuenta `ASSET`/`LIABILITY`, distinta de la de gasto) y luego **conciliar** en **Informes → Reportes → «Saldos de tránsito / clearing»** (T1212/T1215). **La provisión estimada NO está implementada** (decisión del usuario; diseño propuesto en `plan-parametrizacion-contable.md` §9) | Tipos de Gasto de Importación (`/landed-cost-types`) + Reportes (`/reports/landed-cost-clearing`) |
 
 ### Checklist A (verificación final)
 - [ ] Parametrización: contabilidad ON, país correcto, monedas, zona horaria.
@@ -209,6 +210,11 @@ Con los ejes habilitados y el maestro cargado (A.4b), automatice la asignación 
 - [ ] *(Opcional)* Reglas de **Dimensiones automáticas** probadas en el **Simulador** y, si se
       exige obligatoriedad, fallback (*catch-all* / centro «por asignar») configurado (paso A.4c).
 - [ ] Prueba E2E: documento → asiento automático POSTED sin errores de cuentas.
+- [ ] *(Opcional)* Si hay importación con clearing: tipos con cuenta de tránsito y, tras una FCP + PDE de
+      prueba, la cuenta queda **Cuadrada** en **Reportes → «Saldos de tránsito / clearing»** (y 0 en el
+      mayor); las cuentas de ajuste/ensamblaje/G2/extracto/conciliación/cobros-pagos/indicador/FX deben
+      ser imputables, activas, no bloqueadas y de la naturaleza que exige el rol (T1215 E6–E14;
+      `guia-parametrizacion-cuentas.md` §2.9).
 
 ---
 
@@ -302,6 +308,8 @@ cuando se parte de cero o se replica en un cliente real:
 | PDF sin razón social/NIT | Perfil de empresa incompleto | Administración → Perfil de la empresa |
 | Usuario no ve documentos de su almacén | Restricción por almacén sin asignar sucursal/almacén al usuario | Usuarios → sucursal/almacén por defecto |
 | Stock con costo cero / sin matriz | Artículo sin costo o sin matriz artículo-almacén | Costear el artículo; crear matriz (pestaña Almacenes y cuentas) |
+| 400 al guardar un **indicador de impuesto** (cuenta de ventas/compras) | La cuenta de ventas debe ser pasivo (`LIABILITY`) y la de compras activo (`ASSET`); imputable, activa y no bloqueada (T1215 E13) | Corregir las cuentas del indicador en Indicadores de Impuesto; los exentos sin cuentas no se validan |
+| 400 en **extracto, conciliación, cobro/pago a cuenta, ajuste de inventario, ensamblaje, G2 o diferencia de cambio** nombrando una cuenta | La cuenta capturada/configurada no es imputable, está inactiva/bloqueada, es de otra empresa o no tiene la naturaleza del rol (T1215 E6–E8/E10–E14) | El mensaje nombra el documento/línea/campo, la cuenta y el motivo; corregir la cuenta o el mapeo. Detalle: `guia-parametrizacion-cuentas.md` §2.9 y `ACCOUNTING_ENTRIES_GUIDE.md` §7.h |
 
 ---
 

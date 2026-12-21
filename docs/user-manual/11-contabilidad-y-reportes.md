@@ -248,6 +248,7 @@ Los reportes se agrupan en operativos, fiscales y financieros.
 | **Ventas** | Resumen por período/cliente/artículo/sucursal/almacén, con filtros de fechas, cliente y **Agrupar por**. Gráfico + tabla + **totales** y **Exportar CSV**. |
 | **Compras** | Análogo, por proveedor/artículo/período. |
 | **Importación por proyecto** | Gastos de importación, capitalizado, COGS, landed en existencia (estimado) y existencia valorizada por proyecto (código de importación); **desde T1211**, revalorizaciones **G2 `APPLIED` del período** (`revaluationDelta`, informativas: no se suman a la existencia valorizada). **Desde T1212**, la cuenta del gasto de las líneas con clearing es la **realmente acreditada** (la de tránsito/clearing). Solo PDE aplicados; **no crea asientos ni revaloriza**; Exportar CSV. Ver [cap. 07 §10](07-compras.md#10-informe-importación-por-proyecto-t1207). |
+| **Saldos de tránsito / clearing** | **Desde T1215 (C7/E17)**: costos de importación **facturados pendientes de capitalizar** por cuenta de tránsito/clearing; saldo inicial, débitos (FCP/FRC), créditos (PDE/NC/devolución), saldo final, estado y movimientos con saldo corrido. Filtros por fecha contable y sucursal; **no crea asientos**; Exportar CSV. Ver §5.7. |
 | **Rentabilidad por Artículo** | **Cantidad, Ingresos, Costos, Utilidad y Margen %** por artículo en un período. Exportable a CSV. |
 | **Stock Valorizado** | Stock, costo y valoración por almacén (ver cap. 08). Exportable. |
 | **Balance de Clientes** | Crédito usado vs. límite por cliente. |
@@ -346,6 +347,93 @@ Dos caminos, según la pantalla:
 > El CSV respeta los **filtros y columnas** del momento. Si cambia el rango de fechas, vuelva a
 > generar y a exportar.
 
+### 5.7 Saldos de tránsito / clearing (T1215, C7/E17)
+
+**Dónde.** **Informes → Reportes → tarjeta «Saldos de tránsito / clearing»** (subtítulo «Costos de
+importación pendientes de capitalizar»); también en **`/reports/landed-cost-clearing`**. Requiere el
+permiso de reportes (`reports:view`). La pantalla **carga al abrir** con todo el histórico (sin
+filtros); es de **solo lectura**: no crea asientos ni revaloriza.
+
+**Qué significa el saldo** (modelo de clearing de T1212, [cap. 07 §9.6](07-compras.md#96-cuenta-de-tránsito--clearing-del-gasto-de-importación-t1212)):
+
+- **Saldo deudor** (`Pendiente`): gastos de importación **facturados** (FCP/FRC de servicio que
+  debitaron la cuenta de tránsito) que **todavía no se capitalizaron** con un Precio de Entrega.
+- **Saldo acreedor** (`Sobre-aplicado`): se acreditó más de lo debitado (p. ej. un PDE sobre una FCP
+  histórica que debitó gasto, una NC duplicada o un asiento manual mal dirigido). Hay que revisarlo.
+- **`Cuadrado`**: saldo ≈ 0; la cuenta quedó conciliada.
+
+**Filtros.**
+
+| Filtro | Qué hace |
+|---|---|
+| **Desde / Hasta** | Días del tenant (`AAAA-MM-DD`), opcionales. Filtran por la **fecha contable del asiento** (`postingDate`), no por la fecha del documento. Vacío = sin límite. «Desde» posterior a «Hasta» avisa y **no** consulta |
+| **Sucursal** | Acota los asientos a esa sucursal; también acota el saldo inicial y los movimientos. «Todas las sucursales» = sin filtro |
+| **Consultar / Actualizar** | Ejecuta la consulta; **Limpiar** vacía fechas y sucursal y vuelve a consultar |
+
+Por API se puede pedir una **cuenta histórica** (`clearingAccountId`) aunque ya no esté configurada en
+ningún tipo de gasto, o acotar a un **proyecto** (`projectId`). Para hallar una cuenta que se quitó
+de todos los tipos, use su `clearingAccountId`: la pantalla no tiene selector de cuenta ni de
+proyecto.
+
+**Qué muestra.**
+
+- **Resumen:** cuatro tarjetas — *Saldo inicial*, *Débitos del período (FCP/FRC)*, *Créditos del
+  período (PDE/NC/devolución)* y *Saldo final pendiente* (suma de saldos deudores) — y la línea de
+  indicadores: cuentas, pendientes, cuadradas, sobre-aplicadas, *Sobre-aplicación a revisar* (suma de
+  saldos acreedores en positivo), movimientos (total real), saldo neto y fecha de generación.
+- **Cuentas de tránsito / clearing:** *Código · Cuenta · Tipos de gasto · Saldo inicial · Débitos ·
+  Créditos · Saldo final · Estado · Movimientos*. Cada cuenta muestra los **tipos de gasto** que la
+  referencian (con «(inactivo)» si el tipo está inactivo; «—» si es una cuenta histórica sin tipos).
+  Débitos y créditos llevan debajo el **desglose** por fuente (FCP/FRC/Otros y PDE/NC/Devolución/
+  Otros). El **estado** es un texto con color: *Pendiente*, *Cuadrado* o *Sobre-aplicado*. La tabla
+  no lleva pie de totales: los totales del período están en el resumen y en el CSV.
+- **Movimientos del período:** *Fecha contable · Asiento · Documento · Descripción · Cuenta ·
+  Proyecto · Débito · Crédito · Saldo corrido*. El documento lleva el chip de categoría (`FCP`,
+  `FRC`, `PDE`, `NC`, `Devolución`, `Otro`), el código del documento origen si existe y, como
+  subtexto, el tipo y `#id`. El **saldo corrido** arranca del saldo inicial de la cuenta y se mueve
+  con cada línea en el orden publicado.
+
+**Estados de la pantalla.** Cargando…; si falla la consulta aparece un aviso con **Reintentar**; si
+**no hay cuentas de tránsito configuradas** se muestra un vacío con el botón **«Configurar cuenta de
+tránsito/clearing»** que lleva a **Tipos de Gasto de Importación** (`/landed-cost-types`). Las
+**notas del informe** (criterios de cálculo, alcance, limitación de cuentas) se listan al pie.
+
+**Tope de movimientos.** La lista trae como máximo los **primeros 2.000** movimientos del período
+(orden por fecha contable, asiento y línea). El resumen, los totales y los conteos son del **total
+real**. Si la lista se recorta, aparece un aviso («Mostrando los primeros N de M movimientos; acote
+el rango…») y la nota correspondiente; acote fechas o sucursal para ver el resto.
+
+**Exportar CSV.** Botón **Exportar CSV** (habilitado con informe y cuentas). Descarga
+`saldos-clearing-<desde|inicio>-<hasta|hoy>.csv` (UTF-8 con BOM, separador `;`) con tres líneas de
+cabecera y **tres bloques** (sin bloque Resumen: los saldos están en las tarjetas y metadatos):
+**Cuentas de tránsito / clearing** (con el desglose por fuente), **Movimientos del período** (los
+mismos que muestra la pantalla, hasta el tope) y **Notas del informe**. Los importes van como número
+sin formato, en moneda base (Bs); las fechas, `dd/MM/yyyy`.
+
+**Cómo conciliar contra el mayor.** Tome el saldo final por cuenta y compárelo con el **Mayor
+General** de esa cuenta a la fecha de corte (misma fecha contable y, si filtró, misma
+sucursal/proyecto). El informe solo cuenta **asientos reportables**: posteados y sin reversas ni
+cancelaciones; el par original anulado + su reversa no suma. Los asientos manuales en la cuenta se
+muestran como `Otro` y suman al saldo. Si el informe no coincide con el mayor: revise la cuenta
+elegida, que los filtros de sucursal/proyecto sean los mismos, y que no esté mirando la fecha del
+documento en lugar de la fecha contable.
+
+**Ejemplo.** Tipo «Flete internacional» con cuenta de tránsito «Mercaderías en Tránsito» y una FCP
+de servicio por **100**: tras confirmar la FCP, el informe muestra la cuenta **Pendiente** con saldo
+inicial 0, débito **100** (FCP), saldo final **100** y un movimiento con saldo corrido 100. Al
+aplicar el PDE que capitaliza los 100, aparece el crédito **100** (PDE), el saldo final queda en
+**0** y el estado pasa a **Cuadrado**. Si en lugar del PDE se emite una **NC** por 100, el crédito es
+**100** (NC) y también cuadra. Si el PDE se **anula**, el original anulado y su reversa no cuentan:
+la cuenta vuelve a **Pendiente** por **100** (el débito de la FCP). Un asiento manual que debite la
+cuenta aparece como **Otro** y suma.
+
+**Límites.** Solo descubre cuentas configuradas como `clearingAccountId` en algún tipo de gasto (si
+se quitó el clearing de todos, hay que consultar por API con `clearingAccountId`); todo en **moneda
+base** (no separa por moneda ni convierte); el tope de 2.000 recorta solo la lista; no hay selector
+de cuenta/proyecto en la pestaña ni enlace directo al asiento desde la tabla; no genera asientos,
+G2 ni provisión. La **provisión estimada** sigue sin implementarse (es una decisión pendiente del
+usuario; propuesta en `docs/plans/plan-parametrizacion-contable.md` §9).
+
 ---
 
 ## 6. Errores típicos y qué hacer
@@ -367,7 +455,11 @@ Dos caminos, según la pantalla:
 | La factura de compra o la NC no llevan dimensiones al asiento | La compra resuelve al **confirmar** y solo con reglas de `PURCHASE_INVOICE`; la NC hereda de la factura origen (si la factura es anterior a v1 no tenía dims). | Revise la regla y el **Simulador**; confirme la compra y verifique el asiento. |
 | Una FCP de gasto de importación debita la **cuenta de gasto** aunque el tipo tenga **clearing** | La FCP es **histórica** (se posteó antes de configurar el clearing), el tipo está **inactivo**, la línea es **inventariable** o hay ruteo ambiguo (dos tipos activos con la misma cuenta de gasto y clearing distinto) | Es lo esperado en esos casos (T1212): el clearing rutea FCP nuevas de líneas de servicio de un tipo activo y sin ambigüedad. Revise tipo/estado/línea y el maestro tras importar CSV |
 | El **PDE** acredita gasto y no el clearing | La FCP de origen es histórica (debitó gasto) o la línea no está trazada a la FCP | El PDE **espeja la cuenta que realmente debitó la FCP**; si la FCP debitó clearing, verifique la traza de la línea de gasto |
-| El **saldo de la cuenta de tránsito** no vuelve a cero | Falta aplicar el PDE sobre la línea trazada, la ND de compra (no rutea), la FCP final de FRC (límite) o una NC/devolución de servicio sin postear | Concilie por el mayor de la cuenta: débitos FCP/FRC − créditos PDE − NC/devoluciones; no hay reporte dedicado de saldo (T1212) |
+| El **saldo de la cuenta de tránsito** no vuelve a cero | Falta aplicar el PDE sobre la línea trazada, la ND de compra (no rutea) o una NC de servicio sin postear; también un PDE sobre una FCP histórica (que debitó gasto) deja el saldo en gasto | Use el informe **«Saldos de tránsito / clearing»** (§5.7): la cuenta aparece **Pendiente** con el saldo y los movimientos con saldo corrido; aplique el PDE o emita la NC. Si es una FCP histórica, el PDE acredita gasto (es lo esperado) |
+| El informe **«Saldos de tránsito / clearing»** no muestra una cuenta que sé que tuvo saldo | La cuenta dejó de estar configurada como `clearingAccountId` en **todos** los tipos de gasto (el informe solo descubre cuentas configuradas) | El histórico sigue en el mayor: consulte por API con `clearingAccountId=<id>` (la pantalla no tiene selector de cuenta). Vuelva a configurar el clearing en un tipo si quiere verla siempre |
+| El informe muestra una cuenta en **Sobre-aplicado** (saldo acreedor) | Se acreditó (PDE/NC/devolución) más de lo que se debitó (FCP/FRC): PDE sobre una FCP histórica que debitó gasto, NC duplicada, devolución mal dirigida o asiento manual | Revise los movimientos de esa cuenta con el **saldo corrido** (columna Saldo corrido) y corrija el documento origen; no edite el asiento: anule/emita la NC que corresponda |
+| La lista de **movimientos** del informe se corta en **2.000** | El backend publica como máximo los primeros 2.000 movimientos del período; el resumen y los conteos son del total real | Acote el rango **Desde/Hasta** o la **Sucursal** para ver el resto; el aviso de truncado indica cuántos se muestran y cuántos hay en total |
+| El saldo final del informe **no coincide con el Mayor General** | Está comparando contra la fecha del **documento** en lugar de la **fecha contable** (`postingDate`), con otros filtros de sucursal/proyecto, o contra una cuenta distinta | Compare a la misma fecha de corte y con los mismos filtros; el informe solo cuenta asientos **reportables** (posteados, sin reversas ni cancelaciones) y los asientos manuales en la cuenta como `Otro` |
 | **400** al guardar el tipo de gasto por la cuenta de tránsito | Misma cuenta que la de gasto, cuenta inactiva/bloqueada/agrupadora/de otro tenant, naturaleza que no es `ASSET`/`LIABILITY`, o ruteo ambiguo entre tipos activos | Use una cuenta de balance distinta, activa y de detalle; o la misma cuenta de tránsito en los tipos activos que comparten gasto; o inhabilite uno. Detalle: cap. 07 §13 y guía de parametrización §2.5 |
 | **400** al generar la apertura o el cierre, o al cargar saldos iniciales, nombrando `OPENING_BALANCE`/`YEAR_CLOSING` | falta la fila activa y la cuenta legada, o el mapeo/cuenta legada apunta a una cuenta inactiva, bloqueada, agrupadora o que no es `EQUITY` | En **Mapeos contables → General** cree o corrija la fila (Apertura / Saldos Iniciales, Cierre de Ejercicio) con una cuenta `EQUITY` activa, de detalle y no bloqueada, o cree la cuenta legada (`3.1.4.01.001`, `3.1.3.02.001/002`). Ver cap. 03 §2.4 y guía contable §7.f |
 | La **cobertura de parametrización** marca faltantes o no aparece | la tarjeta es solo lectura; muestra roles `mappingOnly` sin mapeo activo y maestros sin cuenta. Si falla la llamada, se oculta | Corrija los roles con **«Ver en <pestaña>»** y los maestros desde su enlace; recargue. No bloquea la lista ni el guardado. Ver cap. 03 §2.5 |
@@ -396,6 +488,10 @@ Dos caminos, según la pantalla:
 10. **Maestros y asientos (T1214):** las cuentas de categorías de activo, cuentas bancarias, tipos
     de retención y la contrapartida del alta son imputables, activas, no bloqueadas y de la
     naturaleza correcta; un asiento manual de prueba con una cuenta inválida es rechazado.
+11. **Saldos de tránsito / clearing (T1215):** en **Informes → Reportes → «Saldos de tránsito /
+    clearing»**, las cuentas de tránsito configuradas quedan **Cuadradas** (o con un **Pendiente**
+    justificado por un PDE por aplicar); no hay cuentas **Sobre-aplicadas** sin revisar. Compare el
+    saldo final con el **Mayor General** a la misma fecha contable y con los mismos filtros.
 
 ---
 

@@ -836,8 +836,11 @@ de diferencias; hoy no hay campo ni proceso. **Recomendación:** mantener ambos 
 por defecto; con clearing opt-in); modelar la provisión (devengo/variación, G2 automática si aplica)
 en un incremento específico con decisión del usuario. Detalle: `ACCOUNTING_ENTRIES_GUIDE.md` §7.d.6,
 §7.e.5; `plan-g1-precio-entrega.md` §13.11–§13.12; `plan-importacion-f3.md` §19.3 y §20; huecos
-E1–E4/E17 en `guia-parametrizacion-cuentas.md` §10; **T1213** resuelve **E1/E2/E4** y **T1214**
-(mismo cierre) **E3/E9**; quedan **E6–E8/E10–E17** pendientes: [`plan-parametrizacion-contable.md`](plan-parametrizacion-contable.md).
+E1–E4/E17 en `guia-parametrizacion-cuentas.md` §10; **T1213** resuelve **E1/E2/E4**, **T1214**
+**E3/E9** y **T1215** **E6–E8/E10–E16** más el **informe de saldo de clearing (E17/C7)**:
+[`plan-parametrizacion-contable.md`](plan-parametrizacion-contable.md) §7–§8.
+**La provisión estimada sigue NO implementada** (decisión del usuario; diseño propuesto en el
+plan §9).
 
 **G2 tras T1211:** la **lectura** de G2 en F4 está implementada (esta sección); **lo que no hay** es
 **generación automática de G2 desde el PDE** (fuera de T1211). No confundir con el clearing/provisión:
@@ -921,12 +924,15 @@ el caso E2E de clearing (tipo `T1212-FLETE`, cuenta de gasto `6.1.2.01.011`, cle
 ### 10.4 Límites (heredados de T1212)
 
 El clearing en F4 es solo **lectura de la cuenta real**; no hay reporte de **saldo de clearing**
-(C7/E17), ni provisión estimada; la **ND de compra** no rutea, la **devolución** es logística y no
+al cerrar T1212 (C7/E17) — **T1215 lo agrega** (`GET /reports/landed-cost-clearing` + pantalla
+`/reports/landed-cost-clearing` + CSV; `ACCOUNTING_ENTRIES_GUIDE.md` §7.h) —, ni provisión
+estimada (sigue NO implementada; diseño en el plan §9); la **ND de compra** no rutea, la **devolución** es logística y no
 rutea (la rama financiera del builder no tiene fallback por asiento POSTED si no hay `acctCode`),
 el **preview de NC en borrador** no aplica el fallback por débito POSTED (**C8**) y el **CSV**
 de tipos no revalida ambigüedad (C6); la **FCP final de FRC** se resuelve por `baseLineId` (C5). La FCP histórica en gasto y su PDE en gasto siguen siendo
 válidos. Detalle: `ACCOUNTING_ENTRIES_GUIDE.md` §7.e.8 y `guia-parametrizacion-cuentas.md` §10.
 
-> **Continúa en** [`plan-parametrizacion-contable.md`](plan-parametrizacion-contable.md) (T1213,
-> 2026-12-21): E1/E2/E4 resueltos (T1213) y E3/E9 (T1214); quedan E6–E8/E10–E17, la provisión estimada y el reporte de saldo
-> de clearing siguen pendientes.
+> **Continúa en** [`plan-parametrizacion-contable.md`](plan-parametrizacion-contable.md)
+> (T1213–T1215, 2026-12-21): E1/E2/E4 (T1213), E3/E9 (T1214) y E6–E8/E10–E16 + informe de saldo
+> de clearing E17/C7 (T1215) resueltos; **la provisión estimada sigue NO implementada**
+> (decisión del usuario; diseño propuesto en el plan **§9**).
