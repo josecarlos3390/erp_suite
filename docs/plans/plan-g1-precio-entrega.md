@@ -622,7 +622,7 @@ contable no cambia (mismo Dr Inventario + Dr COGS / Cr gasto; D8 al anular).
 
 ### 13.10 Estado tras la F3.3 de importación (T1210, 2026-12-21) — costeo por lote/serie del PDE y explicación 3 líneas vs SAP B1 2
 
-Plan y detalle: [`plan-importacion-f3.md`](plan-importacion-f3.md) §17–§18. **Backend `380d5f64`** · **frontend `f24b7942`** · **raíz `PENDIENTE_HASH_ROOT`** (hashes completos y cierre en `AUDIT.md` T1210). **Migración aditiva** `20261221010000_t1210_f3_3_landed_cost_tracking_allocations`
+Plan y detalle: [`plan-importacion-f3.md`](plan-importacion-f3.md) §17–§18. **Backend `380d5f64`** · **frontend `f24b7942`** · **raíz `948ba8c`** (hashes completos y cierre en `AUDIT.md` T1210). **Migración aditiva** `20261221010000_t1210_f3_3_landed_cost_tracking_allocations`
 (`LandedCostTrackingAllocation`: id, tenantId, landedCostId, landedCostItemId, lineNum,
 trackingType, batchId/batchCode, serialNumberId/serialNumberCode, quantity, allocatedAmount,
 allocatedToInventory, allocatedToCogs, costBefore, costAfter, createdAt; FKs cascade a PDE/línea;

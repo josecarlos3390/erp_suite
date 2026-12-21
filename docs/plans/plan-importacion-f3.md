@@ -5,7 +5,7 @@
 > 2026-12-21** (T1210; cierre del root verificado).
 > **T1208:** backend **`2e1c0776`** · frontend **`25a9d850`** · raíz **`9b61f41`**.
 > **T1209:** backend **`5da446bc`** (implementación **`b5f8a7ad`** + fixes **`52b65539`** de mocks y **`5da446bc`** de heap lint; origin = deploy) · frontend **`a2d34c98`** · raíz **`2c3f698`**. **Cierre verificado (root):** pre-push backend 419 suites / 5.742 tests PASS; pre-push FE Karma 5.633 SUCCESS y bundle 158,6 / 2.332,6 kB; Playwright 2 passed (15,6 min; `pw-f3b-run3.log`); UAT y on-prem demo **b.28** / TLS **b.29**; detalle en `AUDIT.md` T1209 y §14. La línea base `!` quedó congelada en **1093**.
-> **T1210 (F3.3):** backend **`380d5f64`** · frontend **`f24b7942`** · raíz **`PENDIENTE_HASH_ROOT`**. **Cierre verificado (root):** pre-push backend **421 suites / 5.770 tests PASS** (136,37 s; `root-be-push-t1210-2.log`), pre-push FE **Karma 5.640 SUCCESS** y bundle **158,6 / 2.333,6 kB** (`root-fe-push-t1210.log`); UAT `erp_uat2` migración 137 + smoke de lectura; on-prem demo **b.30** / TLS **b.31** sanos; **Playwright F3.3 no se corrió** (UI por Karma 172/172 + build AOT; lógica/paridad por E2E 7/7 + 3/3). Detalle en §17–§18.
+> **T1210 (F3.3):** backend **`380d5f64`** · frontend **`f24b7942`** · raíz **`948ba8c`**. **Cierre verificado (root):** pre-push backend **421 suites / 5.770 tests PASS** (136,37 s; `root-be-push-t1210-2.log`), pre-push FE **Karma 5.640 SUCCESS** y bundle **158,6 / 2.333,6 kB** (`root-fe-push-t1210.log`); UAT `erp_uat2` migración 137 + smoke de lectura; on-prem demo **b.30** / TLS **b.31** sanos; **Playwright F3.3 no se corrió** (UI por Karma 172/172 + build AOT; lógica/paridad por E2E 7/7 + 3/3). Detalle en §17–§18.
 > **F3.2 (T1209) — qué agrega:** PDE con **origen Factura de Compra directa (FCP)** (`isReserve='N'`,
 > sin recepción); **almacén transitorio operativo** (el almacén de la línea de origen, no una cuenta
 > contable); **asiento preliminar estándar** (`POST /journal-entries/preview` con
@@ -1349,7 +1349,7 @@ panel, F4 «Origen» + CSV, y los casos de servicio `getInvoiceForCopy`/`fromInv
 ## 17. F3.3 (T1210, 2026-12-21) — costeo por lote / serie del Precio de Entrega
 
 > **Estado:** implementada y testeada en el árbol de trabajo; **cierre del root pendiente**
-> (backend **`380d5f64`** · frontend **`f24b7942`** · raíz **`PENDIENTE_HASH_ROOT`**; cierre verificado — ver §17.11 y `AUDIT.md` T1210).
+> (backend **`380d5f64`** · frontend **`f24b7942`** · raíz **`948ba8c`**; cierre verificado — ver §17.11 y `AUDIT.md` T1210).
 > **Explicación contable canónica** (por qué el asiento puede tener **3 líneas** y SAP B1 **2**, más
 > el costeo por lote/serie): [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md)
 > **§7.c**; aquí va el detalle técnico.
@@ -1580,7 +1580,7 @@ Números del ejemplo canónico (a) explicados paso a paso en `ACCOUNTING_ENTRIES
 | **Playwright de la UI F3.3** | **No se corrió** (declarado): UI validada por Karma focal 172/172 + build AOT; lógica/paridad por E2E backend 7/7 + 3/3 | — |
 | **UAT (`erp_uat2`)** | migración 137 finalizadas (138 filas, 1 `rolled_back` histórica); tabla existe con 0 filas; API `:3000` pid 23892 y FE `:4200` pid 21316; smoke de solo lectura: PDE-1 `trackingAllocations=[]`, preview posted `ASI-000010` 3 líneas, sin mutar datos | `uat-migrate-t1210.log` |
 | **On-prem** | demo **b.30** (:4300, 247 s), TLS **b.31** (:8443, 92 s) sanos; migración T1210 en ambas DB `erp_onprem`; conteos idénticos | `onprem-demo-t1210.log`, `onprem-tls-t1210.log` |
-| **Hashes** backend / frontend / raíz | backend **`380d5f64`** (impl. `6c292870` + cierre `874b1384` + fix reloj; origin = deploy) / frontend **`f24b7942`** (impl. `97018850`; origin) / raíz **`PENDIENTE_HASH_ROOT`** | — |
+| **Hashes** backend / frontend / raíz | backend **`380d5f64`** (impl. `6c292870` + cierre `874b1384` + fix reloj; origin = deploy) / frontend **`f24b7942`** (impl. `97018850`; origin) / raíz **`948ba8c`** | — |
 
 **Auditorías backend medidas en `be-f33-preview-gate-audit-*.log`** (los 8 logs presentes, verdes):
 `audit:money:check` (R1/R2a/R2b/R2c = 0), `audit:non-null:check` (**base 1093**, sin regresiones),
