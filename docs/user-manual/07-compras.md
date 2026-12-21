@@ -547,7 +547,8 @@ origen** (puede ser un almacén transitorio, §9.3).
    **línea de recepción** (`CC-REC`); el débito a **Inventario** conserva el proyecto y no lleva
    dimensiones (se sanean por diseño).
 6. **Reparto:** el sistema calcula cuánto va **a inventario** (mercadería aún en stock) y cuánto **a
-   costo de ventas** (ya vendida) según la existencia al aplicar. Puede revisar el reparto en el
+   costo de ventas** (ya vendida) según la existencia al aplicar; si la mercadería tiene **lote o
+   serie**, el reparto es por lote/serie (§9.5). Puede revisar el reparto en el
    **preview** antes de guardar; la diferencia debe dar 0.
 7. **Aplicar:** actualiza el costo del **documento de origen** (recepción o FCP directa), el costo
    promedio **del almacén de la línea** y el kardex, y contabiliza *D Inventario + D Costo de Ventas
@@ -626,7 +627,7 @@ stock** va a **Inventario** (activo); la de las unidades **ya vendidas** va a **
 | Varias líneas de costo del mismo artículo+almacén | sus débitos de Inventario se **fusionan** en una línea (misma cuenta y dimensiones); ídem COGS |
 | Varias cuentas de gasto | un **Cr por cuenta** (no es una línea de impuesto) |
 
-**Evidencia UAT `erp_uat2`, PDE-1 → `ASI-000010`** (USD, TC 1; ART-00001: 10 u con **1 ya
+**Evidencia UAT `erp_uat2`, PDE-1 → `ASI-000010`** (USD, TC 6,96; ART-00001: 10 u con **1 ya
 vendida**; ART-00002: 2 u en stock):
 
 | Línea | Cuenta | Debe USD | Haber USD | Base Bs |
@@ -646,6 +647,15 @@ directamente la cuenta de gasto que la FCP ya había debitado (no usa cuenta de 
 *clearing* como SAP B1 con inventario perpetuo; SAP con inventario no perpetuo no genera asiento).
 La captura «Almacén Transitorio / Gastos de Importación» es un asiento manual de reasignación, no el
 asiento automático de SAP.
+
+**SAP B1 y las 2 líneas (resumen).** Con inventario perpetuo, el documento *Landed Costs* de SAP B1
+debita **Inventario** y acredita la **cuenta de asignación de landed costs** (una cuenta de
+*clearing* que luego limpia la factura del broker); no parte Inventario/COGS, así que en el caso
+típico muestra **2 líneas**. Si la mercadería ya se vendió, SAP no reescribe el COGS con ese
+documento: usa **Inventory Revaluation** para el remanente (y con stock 0 el landed cost no se
+considera en el precio). Varias líneas de artículo o cuentas pueden dar **más de un débito** (no es
+dogmáticamente «2»). La comparación completa, con fuentes, está en
+[`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §7.c.
 
 ### 9.4 Almacén transitorio: circuito recomendado (T1209)
 
@@ -670,6 +680,83 @@ con el almacén transitorio); `LANDED_COST` solo en el transitorio; traspaso **T
 
 El PDE **no mueve** stock entre almacenes ni tiene dropdown de almacén: el traspaso es un documento
 aparte. No hay cuenta contable de tránsito ni provisión (ver §9.3 y la guía contable §7.b T1209).
+
+### 9.5 Costeo por lote / serie (F3.3, T1210)
+
+Si la mercadería se recibió o facturó con **lote** o **número de serie**, desde T1210 el Precio de
+Entrega reparte el gasto capitalizado entre los **lotes o series que realmente originaron el
+gasto**, en lugar de aplicar un único costo promedio al par artículo+almacén. Es el mismo asiento
+(**Dr Inventario + Dr COGS / Cr cuenta de gasto**) con la misma suma total; cambia **a qué lote o
+serie** se le asigna cada importe y cuánto queda en inventario y cuánto va a costo de ventas.
+
+**Dónde verlo.** Abra el PDE guardado y vaya a la pestaña **Detalle**: debajo de la grilla de
+gastos aparece la sección **«Costeo por lote / serie»** (`data-testid="pde-tracking-allocations"`),
+**solo lectura** y visible cuando el PDE tiene reparto por lote/serie. Si el PDE no tiene traza
+(artículos sin lote/serie, o un grupo que cayó al reparto agregado), la sección **no aparece**.
+Columnas:
+
+| Columna | Qué significa |
+|---|---|
+| **Ítem / línea** | Artículo y línea de costo del PDE a la que pertenece el reparto |
+| **Lote / serie** | Chip **Lote** o **Serie** y el código (p. ej. `ART-LOTE-A`) |
+| **Cantidad** | Unidades asignadas a ese lote o serie (en series, 1 por serie) |
+| **Asignado (Bs)** | Parte del gasto de la línea que le tocó a ese lote/serie (por cantidad, mayor residuo) |
+| **Inventario (Bs)** | Parte del asignado que queda capitalizada en ese lote/serie (unidades aún en stock) |
+| **COGS (Bs)** | Parte del asignado que va a costo de ventas (unidades ya vendidas) |
+| **Costo antes → después** | Costo promedio del lote (`StockBatch.avgCost`) o costo de compra de la serie (`SerialNumber.purchaseCost`) antes y después de aplicar el PDE; «—» si no había dato |
+
+**Cómo se reparte.**
+
+- **Lotes:** el importe de la línea se prorratea por cantidad entre los lotes asignados. Para cada
+  lote se mira cuántas unidades siguen en existencia (`StockBatch.stockPhysical`): las que quedan
+  van a **Inventario** y las ya vendidas a **COGS** (con la misma regla `splitInventoryAndCogs` de
+  §9.3). Si el artículo tiene **costeo por lote** activado (`batchCostingEnabled`), se actualiza el
+  costo promedio **solo de ese lote**; los demás lotes del artículo/almacén no se tocan. Si el
+  costeo por lote está desactivado, igual se reparte Inventario/COGS, pero no se cambia el
+  `avgCost` del lote.
+- **Series:** cada serie asignada vale 1 unidad. Si la serie está **Disponible (`AVAILABLE`)**, su
+  importe va a **Inventario**; si está **Vendida (`SOLD`)**, va a **COGS**. A todas las series del
+  PDE se les actualiza su **costo de compra** (`purchaseCost`): costo anterior + importe asignado.
+  Si una serie está en otro estado (devuelta, dañada, transferida, ensamblada) o no existe, el
+  grupo cae al **fallback**.
+- **Kardex:** cuando hay traza se registra un movimiento `LANDED_COST` (cantidad 0) **por cada
+  lote/serie**, con el costo después del reparto; en el fallback se mantiene el movimiento único
+  del grupo.
+- **Asiento:** sigue teniendo **una** línea Dr Inventario y **una** Dr COGS para el grupo (o solo
+  una si todo quedó de un lado); no se crea una línea por lote. Por eso el PDE de ejemplo muestra
+  3 líneas (Dr Inventario 180 + Dr COGS 20 / Cr gasto 200) aunque reparta entre dos lotes.
+
+**Ejemplo (E2E `landed-cost-lot-serial`, caso a).** Recepción con **lote A: 4 u** y **lote B: 6 u**
+@ 100 Bs; **1 u de A ya vendida** antes de aplicar; PDE con gasto **200 Bs**:
+
+| Lote | Cantidad recibida | En stock al aplicar | Asignado | Inventario | COGS | Costo antes → después |
+|---|---|---|---|---|---|---|
+| A | 4 u | 3 u (1 vendida) | 80,00 Bs | **60,00** | **20,00** | 100 → **120** |
+| B | 6 u | 6 u | 120,00 Bs | **120,00** | **0,00** | 100 → **120** |
+| **Total** | **10 u** | **9 u** | **200,00 Bs** | **180,00** | **20,00** | Stock 9 u @ **120** |
+
+El asiento es Dr Inventario **180** + Dr COGS **20** / Cr gasto **200**. Al **anular** el PDE, A y
+B vuelven a 100, el costo del almacén vuelve a 100, se registra el kardex inverso por lote y la
+traza se conserva visible. Si el lote A hubiera estado intacto (sin venta previa), su asignado
+completo iría a Inventario y el asiento sería de 2 líneas (200/200). En el caso de series (3 series
+@ 200, 1 vendida antes, gasto 90): las 3 series quedan con `purchaseCost` **230**, se capitalizan
+**60** y van a COGS **30** (2 `AVAILABLE` + 1 `SOLD`).
+
+**Fallback (cuando no hay traza válida).** Si la línea de origen no trae asignaciones de lote/serie,
+o el lote/serie no existe o no cuadra (suma de cantidades distinta a la recibida, serial duplicado o
+en otro estado, tipos mezclados), **todo el grupo artículo+almacén** se costea como antes de T1210:
+reparto agregado por existencia + sincronización proporcional de lotes si `batchCostingEnabled`, **sin**
+filas en la tabla de costeo por lote/serie y con el kardex único del grupo. No es un error: es el
+camino conservador; para ver el detalle por lote/serie, revise que la recepción o FCP tenga
+capturados los lotes/series correctos.
+
+**Recomendación.** Aplique el PDE **antes de vender o traspasar** la mercadería desde el almacén
+transitorio: si todo sigue en stock, las 2 líneas del asiento (Dr Inventario / Cr gasto) coinciden
+con el caso limpio de SAP B1; si ya se vendió parte, la 3.ª línea Dr COGS es la correcta y, con
+lote/serie, verá exactamente qué unidades fueron a COGS y cuáles quedaron en inventario. El panel
+«Costeo por lote / serie» **no es una cuenta de tránsito** ni mueve stock entre almacenes: es
+información de costo. Detalle técnico y fuentes SAP: guía contable §7.c y
+[`plan-importacion-f3.md`](../plans/plan-importacion-f3.md) §17.
 
 **Asiento contable visible (T1208).** ¿El Precio de Entrega genera asiento? **Sí**: al **aplicar** se
 genera automáticamente el asiento **Dr Inventario** (lo que queda en stock) + **Dr COGS** (lo ya
@@ -840,20 +927,24 @@ factura. Ejemplo real **PDE-1**: gastos 348, a inventario 319, a costo de ventas
 > Los **tipos de gasto** se administran en **Compras → Precios de Entrega → Tipos de Gasto**. Un
 > gasto mal tipificado cambia el costo: revise el tipo antes de aplicar.
 
-> **Límites vigentes del Precio de Entrega (T1205/T1205b/T1206/T1207/T1208/T1209; T1205b añade la
+> **Límites vigentes del Precio de Entrega (T1205/T1205b/T1206/T1207/T1208/T1209/T1210; T1205b añade la
 > migración de datos `20261220030000_t1205b_remove_legacy_reserve_fcp_links`; T1209 añade la
-> migración aditiva `20261220050000_t1209_f3_2_landed_cost_invoice_origin`; T1206, T1207 y T1208 no
+> migración aditiva `20261220050000_t1209_f3_2_landed_cost_invoice_origin` y T1210 la aditiva
+> `20261221010000_t1210_f3_3_landed_cost_tracking_allocations`; T1206, T1207 y T1208 no
 > añaden migración ni cambio de schema):** no convierte UOM en consolidaciones multi; el
 > kardex con dos líneas del mismo artículo deja el `unitCostAfter` de la última; **las guardas de
 > estado PDE ↔ recepción/FRC/FCP/devolución/NC están implementadas desde T1206** (ver arriba; no hay
 > recálculo automático de devoluciones/NC ni migración de legados); el **informe «Importación por
 > proyecto» está disponible desde T1207** (§10), sin enganche con G2; **F3.1 quedó implementada en
 > T1208** (panel «Asiento contable», dimensiones por línea de gasto y export/import CSV de tipos —
-> ver arriba y [`plan-importacion-f3.md`](../plans/plan-importacion-f3.md) §7); **siguen sin existir**
-> **F3.2 quedó implementada en T1209** (origen **Factura de Compra directa**, **almacén transitorio
+> ver arriba y [`plan-importacion-f3.md`](../plans/plan-importacion-f3.md) §7); **F3.2 quedó
+> implementada en T1209** (origen **Factura de Compra directa**, **almacén transitorio
 > operativo**, **asiento preliminar estándar** y la partición **2 vs 3 líneas** — ver §9.1–§9.4 y
-> [`plan-importacion-f3.md`](../plans/plan-importacion-f3.md) §10–§14); **siguen sin existir** el
-> costeo por **lote/serie** (F3.3), la **cuenta contable** de tránsito/clearing por tipo y la
+> [`plan-importacion-f3.md`](../plans/plan-importacion-f3.md) §10–§14); **F3.3 (costeo por
+> lote/serie) quedó implementada en T1210** (§9.5; migración aditiva
+> `20261221010000_t1210_f3_3_landed_cost_tracking_allocations`: tabla `LandedCostTrackingAllocation`,
+> sin backfill de PDE históricos; sin traza válida el grupo cae al fallback agregado); **siguen sin
+> existir** la **cuenta contable** de tránsito/clearing por tipo y la
 > provisión estimada de aduana (el «almacén transitorio» es un almacén operativo, no una cuenta; el
 > PDE no tiene dropdown de almacén ni lo mueve entre almacenes); la cuenta de gasto de facturas
 > contabilizadas **antes** del fix de la traza se
@@ -1037,6 +1128,9 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
 | **400** «La línea N no pertenece a la factura FCP-…» | La línea enviada no es de la factura de origen (formulario desactualizado o llamada manual) | Recargue el formulario desde **Copiar a → Precio de Entrega**; no mezcle líneas de otra factura |
 | **400** «La línea N de la factura FCP-… pertenece al almacén X; no se puede costear en otro almacén (Y).» | Se intentó forzar un almacén distinto del de la línea de origen (T1209: no hay override de almacén) | No envíe otro `warehouseId`; el PDE hereda el almacén de la línea de la FCP/recepción. Para cambiarlo, edite la línea de origen antes de costear (p. ej. almacén transitorio) |
 | **400** «No se puede cambiar el origen del Precio de Entrega…» / «…tiene un solo origen: recepción o Factura de Compra directa, no ambas» / «El Precio de Entrega necesita una recepción de mercadería o una Factura de Compra directa como origen» | Se intentó cambiar el origen de un PDE existente o enviar los dos/ninguno (T1209) | El origen es **inmutable**: un PDE nace de una recepción **o** de una FCP directa. Cree un PDE nuevo si necesita cambiar de origen |
+| **No veo la sección «Costeo por lote / serie»** en el PDE guardado | El panel (pestaña **Detalle**) solo aparece si el PDE tiene `trackingAllocations`: el artículo no es de lote/serie, la línea de origen no trae asignaciones, o el grupo cayó al **fallback** agregado (p. ej. suma de cantidades que no cuadra o serial en otro estado) — ver §9.5 | Es el comportamiento esperado: revise que la recepción/FCP tenga los **lotes/series** asignados y que la suma cubra la cantidad; si no hay traza válida, el costo se reparte como antes (sin tabla por lote) |
+| El costeo por lote **no toca un lote viejo** del mismo artículo/almacén | Es lo esperado desde T1210: solo se revalorizan los lotes que la línea de origen declara; el lote viejo queda intacto | Revise que la recepción/FCP declare el lote correcto; no hay revalorización proporcional de “todos” los lotes cuando el grupo es trazable |
+| **Error de suma** de lotes/series contra la cantidad recibida | El helper exige que la suma de asignaciones iguale la cantidad de la línea (LOT) o que haya un serial por unidad (SERIAL); si no, el grupo cae al fallback agregado | Corrija las asignaciones de lote/serie en la recepción o FCP; si el PDE ya se aplicó, anúlelo y vuelva a aplicarlo con la traza correcta |
 | El PDE con origen FCP actualizó el costo de la **FCP** y no el de una recepción | Es lo esperado: con origen FCP se actualizan `unitCost/cost/totalCost` de las líneas y `totalCost` de la factura; no hay recepción (T1209) | Revise la FCP y su kardex; el movimiento `LANDED_COST` lleva `purchaseInvoiceId` |
 | El asiento del PDE tiene **3 líneas** (Dr Inventario + Dr COGS + Cr gasto) y no 2 | Parte de la mercadería **ya estaba vendida** al aplicar: la parte vendida va a COGS y la que sigue en stock a Inventario (partición NIC 2/IAS 2; T1209). **No es un error ni una línea de impuesto** | Es lo esperado (§9.3). Si quiere **2 líneas** (todo a Inventario), aplique el PDE **antes** de vender/traspasar; con todo vendido verá 2 líneas Dr COGS / Cr gasto |
 | El **Dr Inventario** del PDE no coincide con la suma “a ojo” de las líneas | Los débitos de Inventario de las líneas del mismo artículo+almacén (misma cuenta y dimensiones) se **fusionan** en una sola línea; idem COGS (T1209) | Es lo esperado (`_groupJournalLines`): revise el detalle por línea en el reparto (`LandedCostItem`) y el total del asiento |
@@ -1064,6 +1158,8 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
    lo hereda y lo muestra en la columna «Almacén» (solo lectura). Revise el **Asiento Preliminar**
    del borrador (simulado; 2 líneas Dr Inventario / Cr gasto, o 3 con Dr COGS si ya se vendió
    parte) y aplíquelo si hubo gastos de importación (también si la recepción nació de una FRC).
+   Con **lote o serie**, tras aplicar, revise la sección **«Costeo por lote / serie»** de la
+   pestaña **Detalle** (§9.5) para ver cuánto costó cada lote/serie y cuánto fue a Inventario/COGS.
    Luego consulte el mapa en el panel **Trazabilidad → Ver mapa** y, si usó almacén transitorio,
    **traspase** la mercadería al almacén de venta (§9.4).
 7. Pago registrado y aplicado; anticipo si pagó antes de factura. El pago de la FRC **se permite con

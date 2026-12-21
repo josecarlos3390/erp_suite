@@ -131,7 +131,7 @@ Antes de realizar **cualquier acción** de código, diseño, planificación, ref
   (ShortName) se denormaliza (Anexo B).
 - **E2E:** los maestros se resuelven **por código, nunca por posición**.
 - **`0`** `@ts-ignore` / **`--no-verify`**; `eslint-disable` **sólo con la regla nombrada** —y ese
-  calificativo alcanza a las **15** escritas a mano **en `src/`**, **no** a las **234** de
+  calificativo alcanza a las **15** escritas a mano **en `src/`**, **no** a las **235** de
   `src/generated/`, que son `/* eslint-disable */` en bloque, sin regla nombrada, y viven **fuera del
   lint**— y `--force` **sólo** en `prisma migrate reset --force` (ver *Reglas de proceso*).
 
@@ -647,7 +647,7 @@ npm run audit:contrast       # contraste WCAG de la paleta
 - **Una herramienta puede hacer BIEN su tarea sobre el CONJUNTO EQUIVOCADO, y ningún gate lo verá:
   compruebe el ALCANCE antes de dejarla correr.** `audit:date-class` daba **0 hallazgos** mientras tres
   sitios leían mal `Batch.expiryDate`/`manufactureDate`, porque **no estaban en el registro
-  `COLUMNS`**; declararlas subió las apariciones vigiladas **1345 → 1366** (hoy **1737**: el ratchet
+  `COLUMNS`**; declararlas subió las apariciones vigiladas **1345 → 1366** (hoy **1739**: el ratchet
   vigila los hallazgos, no las apariciones, y `audit:agents-figures` es el que cierra ese hueco — por
   eso la cifra se mueve EN EL MISMO empujón que el código que la mueve). **De dónde viene cada
   movimiento de esa cifra** (para que no vuelva a moverse sin saber por qué): de **1360 a 1361** la
@@ -669,6 +669,11 @@ npm run audit:contrast       # contraste WCAG de la paleta
   origen FCP y el asiento preliminar (`previewJournalEntry` de `LANDED_COST`, `landed-cost-preview`)
   nombran `date`/`postingDate`, y sus E2E los afirman; medido con el instrumento: **1737**
   apariciones, **0** hallazgos, **1495** ambiguos.
+  Y de **1737 a 1739** la movió **T1210** (F3.3 de importación, 2026-12-21): la traza de costeo por
+  lote/serie (`landed-cost-tracking.util.ts`, `trackingAllocations` del detalle del PDE y el E2E
+  `landed-cost-lot-serial`/`landed-cost-preview-tracking`) nombra `createdAt`/`date` de la
+  allocation y del asiento; medido con el instrumento: **1739** apariciones, **0** hallazgos,
+  **1497** ambiguos.
   Y el **desfase que había quedado anotado** entre el manual
   (1361) y la línea base del instrumento (**1360**) era exactamente eso, un número **viejo** en la
   línea base que el ratchet **no compara** (los dos contadores son de CENSO, no de deuda): se congeló

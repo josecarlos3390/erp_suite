@@ -1,16 +1,23 @@
-# Plan — F3 del flujo de compras / importación: F3.1 (T1208) contabilidad visible del PDE, dimensiones por línea de gasto e import/export CSV de tipos · F3.2 (T1209) origen Factura de Compra directa, almacén transitorio operativo y asiento preliminar estándar
+# Plan — F3 del flujo de compras / importación: F3.1 (T1208) contabilidad visible del PDE, dimensiones por línea de gasto e import/export CSV de tipos · F3.2 (T1209) origen Factura de Compra directa, almacén transitorio operativo y asiento preliminar estándar · F3.3 (T1210) costeo por lote/serie del PDE
 
-> **Estado:** **F3.1 implementada, testeada y documentada el 2026-12-20** (T1208) y **F3.2
-> implementada, testeada y documentada el 2026-12-20** (T1209).
+> **Estado:** **F3.1 implementada, testeada y documentada el 2026-12-20** (T1208), **F3.2
+> implementada, testeada y documentada el 2026-12-20** (T1209) y **F3.3 implementada y testeada el
+> 2026-12-21** (T1210; cierre del root verificado).
 > **T1208:** backend **`2e1c0776`** · frontend **`25a9d850`** · raíz **`9b61f41`**.
 > **T1209:** backend **`5da446bc`** (implementación **`b5f8a7ad`** + fixes **`52b65539`** de mocks y **`5da446bc`** de heap lint; origin = deploy) · frontend **`a2d34c98`** · raíz **`2c3f698`**. **Cierre verificado (root):** pre-push backend 419 suites / 5.742 tests PASS; pre-push FE Karma 5.633 SUCCESS y bundle 158,6 / 2.332,6 kB; Playwright 2 passed (15,6 min; `pw-f3b-run3.log`); UAT y on-prem demo **b.28** / TLS **b.29**; detalle en `AUDIT.md` T1209 y §14. La línea base `!` quedó congelada en **1093**.
+> **T1210 (F3.3):** backend **`380d5f64`** · frontend **`f24b7942`** · raíz **`PENDIENTE_HASH_ROOT`**. **Cierre verificado (root):** pre-push backend **421 suites / 5.770 tests PASS** (136,37 s; `root-be-push-t1210-2.log`), pre-push FE **Karma 5.640 SUCCESS** y bundle **158,6 / 2.333,6 kB** (`root-fe-push-t1210.log`); UAT `erp_uat2` migración 137 + smoke de lectura; on-prem demo **b.30** / TLS **b.31** sanos; **Playwright F3.3 no se corrió** (UI por Karma 172/172 + build AOT; lógica/paridad por E2E 7/7 + 3/3). Detalle en §17–§18.
 > **F3.2 (T1209) — qué agrega:** PDE con **origen Factura de Compra directa (FCP)** (`isReserve='N'`,
 > sin recepción); **almacén transitorio operativo** (el almacén de la línea de origen, no una cuenta
 > contable); **asiento preliminar estándar** (`POST /journal-entries/preview` con
 > `documentType:'LANDED_COST'`); y la lógica **2 vs 3 líneas** (partición Inventario/COGS) validada y
 > documentada. **Migración** `20261220050000_t1209_f3_2_landed_cost_invoice_origin` (aditiva;
 > 136 migraciones en `erp_test`).
-> **F3.3 (costeo por lote/serie): PENDIENTE** (§7.2 y §15).
+> **F3.3 (costeo por lote/serie) — IMPLEMENTADA en T1210 (2026-12-21):** el PDE reparte el gasto
+> capitalizado por **lote** o por **serie** cuando la línea de origen trae traza
+> (`LandedCostTrackingAllocation`; migración aditiva
+> `20261221010000_t1210_f3_3_landed_cost_tracking_allocations`), con fallback al reparto agregado
+> cuando no hay traza válida. Explicación contable ampliada (3 líneas vs SAP B1 2) en
+> [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) **§7.c**; detalle en §17.
 > **Antecedentes:** [`plan-g1-precio-entrega.md`](plan-g1-precio-entrega.md) (§7, §13.3),
 > [`plan-compras-importacion-fase1.md`](plan-compras-importacion-fase1.md) (T1204),
 > [`plan-compras-importacion-fase2.md`](plan-compras-importacion-fase2.md) (T1205/T1205b),
@@ -18,11 +25,12 @@
 > [`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md) (T1207).
 > **Respuesta contable completa:** [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md)
 > §7.b (T1208 y T1209) — «¿Genera asiento el PDE? — comparación con SAP B1 y buenas prácticas» y
-> «Por qué 2 vs 3 líneas».
+> «Por qué 2 vs 3 líneas» — y **§7.c (T1210)** — «¿Por qué 3 líneas? ¿Por qué SAP B1 2?» y costeo
+> por lote/serie.
 > **Evidencia:** `%TEMP%\purchase-audit-fase2\be-f3a-*` (T1208: unit, E2E, auditorías, censos),
 > `%TEMP%\fe-f3a-*` (T1208: Karma, lint, build, audit:ci) y `%TEMP%\purchase-audit-fase2\be-f3b-*`,
 > `be-preview-*`, `be-transit-*`, `pw-f3b-*`, `%TEMP%\fe-f3b-*` (T1209; Playwright en curso, la
-> cierra el root).
+> cierra el root); `%TEMP%\purchase-audit-fase2\be-f33-*` y `%TEMP%\fe-f33-*` (T1210).
 
 ---
 
@@ -37,9 +45,9 @@
 | **F3.2 — PDE con origen Factura de Compra directa (T1209)** | `LandedCost.purchaseInvoiceId` + `LandedCostItem.purchaseInvoiceItemId` (la recepción pasa a nullable; migración aditiva `20261220050000_t1209_f3_2_landed_cost_invoice_origin`). `GET /landed-costs/invoice/:invoiceId` y `POST /landed-costs/from-invoice/:invoiceId`; create/update/preview/apply/cancel con **ambos orígenes**; elegibilidad de FCP directa; `items[].warehouse` en `findOne`; apply actualiza `PurchaseInvoiceItem.unitCost/cost/totalCost` + `PurchaseInvoice.totalCost`, `StockMovement` de compra, `Stock.avgCost` del almacén de la línea, kardex `LANDED_COST` con `purchaseInvoiceId` y lotes; **D7** tasa histórica de la FCP para inventario vs tasa del PDE para el asiento; **D8** con reversa + reclasificación; guardas T1206 extendidas a `LandedCost.purchaseInvoiceId`; `document-flow` vecino `LANDED_COST ↔ FCP`; F4 con `purchaseInvoiceId/purchaseInvoiceCode`; FE «Copiar a → Precio de Entrega» desde FCP directa, origen y almacén por línea, edición de DRAFT mantiene el origen, F4 «Origen» + CSV | §10; E2E `purchase-import-invoice-origin` **4/4**; serie **19/19**; transit **1/1** |
 | **Almacén transitorio operativo (aclaración del usuario, T1209)** | **No es cuenta contable/clearing**: es el **almacén operativo elegido en las líneas** (de la recepción o de la FCP directa; p. ej. `ALM-TRANS…`/`ALM-02`). Se recibe/factura ahí para no mezclar con la existencia de venta; el PDE aplica el costo **solo** a ese almacén; el traspaso posterior al almacén de venta **conserva el costo**. **No hay dropdown de almacén en el PDE**: se hereda por línea y `warehouse` es solo lectura (si el payload intenta otro → 400) | §13; E2E `landed-cost-transit-warehouse` **1/1** |
 | **Asiento preliminar estándar (T1209)** | Botón superior compartido **«Asiento Preliminar»** (`app-journal-entry-preview-toolbar-button`, `documentType='LANDED_COST'`, mismo modal que los demás documentos) y `'LANDED_COST'` en `PreviewDocumentType`; `POST /journal-entries/preview {documentType:'LANDED_COST', documentId}` → **HTTP 201**. DRAFT → `mode:'simulated'` sin `entryCode` ni escrituras; APPLIED → `mode:'posted'` con el `entryCode` `ASI-…` real; CANCELLED → `mode:'posted'` de la **reversa real** (no de la reclasificación D8). El panel propio «Asiento contable» (T1208) se mantiene como detalle | §11; E2E `landed-cost-preview` **5/5**; unit `accounting-engine` + `journal-entries` **202/202** |
-| **Lógica 2 vs 3 líneas (pregunta del usuario)** | `splitInventoryAndCogs(allocated, qtyReceived, onHand)` parte lo capitalizado entre **Inventario** (existencia actual) y **COGS** (ya vendido); el crédito va a las cuentas de gasto. Sin ventas → **2 líneas** (Dr Inventario / Cr gasto), como SAP B1 en el caso limpio; con parte ya vendida → **3 líneas** (Dr Inventario + Dr COGS + Cr gasto). `_groupJournalLines` fusiona por cuenta+lado+partner/sucursal/proyecto/dims/moneda/etc. **No es un error ni una línea de impuesto**: es la partición NIC 2/IAS 2. Evidencia UAT PDE-1 → `ASI-000010` | §12; E2E `landed-cost-preview` caso 2 (8 de 10 en stock: Inv 160 / COGS 40 / Cr 200) |
-| **F3.3 — costeo por lote/serie** | **PENDIENTE.** El costeo sigue aplicándose al par **artículo + almacén** (`Stock.avgCost`); no hay reparto del PDE por lote ni por serie | §7.2 |
-| **Lo que NO se hizo** | Cuenta contable de **tránsito/clearing** por tipo ni **provisión estimada** de aduana/landed costs (decisión de mapeo/circuito, no implementada; el «almacén transitorio» de T1209 es un **almacén operativo**, no una cuenta); dropdown/override de almacén en el PDE; edición manual del asiento del PDE; costeo por lote/serie; cambios al motor contable, cuentas, mapeos o permisos; recalcular o reescribir asientos históricos | §7.3, §15 |
+| **Lógica 2 vs 3 líneas (pregunta del usuario) y SAP B1** | `splitInventoryAndCogs(allocated, qtyReceived, onHand)` parte lo capitalizado entre **Inventario** (existencia actual) y **COGS** (ya vendido); el crédito va a la(s) cuenta(s) de gasto ya contabilizadas por la FCP. Sin ventas → **2 líneas** (Dr Inventario / Cr gasto), como SAP B1 en el caso limpio; con parte ya vendida → **3 líneas** (Dr Inventario + Dr COGS + Cr gasto). `_groupJournalLines` fusiona por cuenta+lado+partner/sucursal/proyecto/dims/moneda/etc. **No es un error ni una línea de impuesto**: es la partición NIC 2/IAS 2. **SAP B1 (inventario perpetuo)** suele mostrar 2 líneas porque su documento *Landed Costs* debita Inventario y acredita una **cuenta de asignación** (*clearing*) que limpia la factura del broker; no parte Inventario/COGS y, si ya se vendió, se apoya en **Inventory Revaluation**. Nuestro split es más fiel al devengo cuando ya se vendió; si se aplica antes de vender/traspasar, ambos muestran 2 líneas. Evidencia UAT PDE-1 → `ASI-000010` (TC 6,96; Dr Inv 318,98 + Dr COGS 29,02 / Cr gasto 348,00 Bs) | §12; `ACCOUNTING_ENTRIES_GUIDE.md` **§7.c** (tabla comparativa y fuentes SAP); E2E `landed-cost-preview` caso 2 (8 de 10 en stock: Inv 160 / COGS 40 / Cr 200) |
+| **F3.3 — costeo por lote/serie (T1210)** | **IMPLEMENTADA.** `LandedCostTrackingAllocation` (migración aditiva `20261221010000_t1210_f3_3_landed_cost_tracking_allocations`; 137 migraciones en `erp_test`) y `planLandedCostTracking` (`landed-cost-tracking.util.ts`). El gasto se reparte por **lote** (`StockBatch.avgCost`; solo el lote si `batchCostingEnabled`) o por **serie** (`SerialNumber.purchaseCost`) cuando la línea de origen trae `trackingAssignments`/legado `batchId`/`serialNumberId`; la partición Inventario/COGS es **por lote/serie** (`splitInventoryAndCogs` por lote; serial `AVAILABLE`→Inv, `SOLD`→COGS); **fallback** del grupo entero al reparto agregado (`splitInventoryAndCogs` + `syncBatchCostsOnRevaluation` si `batchCostingEnabled`) si falta/descuadra la traza. Kardex `LANDED_COST` cantidad 0 **por allocation**; cancel por allocation + D8; allocations **no se borran**. API `items[].trackingAllocations[]`; UI panel **«Costeo por lote / serie»** en Detalle, solo lectura | §17; E2E `landed-cost-lot-serial` **7/7**; E2E `landed-cost-preview-tracking` **3/3**; regresiones **5 suites / 29 tests**; unit 19/19 + 50/50 + 7/7 + 11/11; Karma focal **172/172** |
+| **Lo que NO se hizo** | Cuenta contable de **tránsito/clearing** por tipo ni **provisión estimada** de aduana/landed costs (decisión de mapeo/circuito, no implementada; el «almacén transitorio» de T1209 es un **almacén operativo**, no una cuenta); dropdown/override de almacén en el PDE; edición manual del asiento del PDE; backfill de trazas de lote/serie en PDE históricos ni override manual del reparto; recálculo de devoluciones/NC; cuentas, `EntryType`, mapeos o permisos nuevos; recalcular o reescribir asientos históricos | §7.3, §15, §17.12 |
 
 **Pruebas medidas (T1208):** backend unit 2 suites / **50/50** (`landed-costs` **37/37** + `landed-cost-types`
 CSV **13/13**); E2E `landed-costs` **11/11** y `landed-cost-types-csv` **5/5**; FE Karma focal **81
@@ -52,6 +60,8 @@ visible; CSV export 4 filas, import `TIPO-F3-638598` creado y cuenta `9.9.9.999`
 en §5 y en `AUDIT.md` T1208.
 
 **Pruebas medidas (T1209; cierre del root verificado):** E2E backend post-lote **5 suites / 26 tests PASS** (514,95 s; `be-f3b-e2e-serie-2-post-lote.log`: `purchase-import-invoice-origin` 4/4 + `landed-costs` 11/11 + `purchase-import-report` 4/4 + `document-flow-graph` 4/4 + `document-flow-chain` 3/3); la serie previa al cambio a lote fue 3 suites / 19 tests PASS (274,6 s; `be-f3b-e2e-serie-1.log`); E2E `landed-cost-preview` **5/5** (`be-preview-e2e-2.log`); E2E `landed-cost-transit-warehouse` **1/1** (`be-transit-e2e-2.log`); unit focal final **5 suites / 160 tests** (`be-f3b-unit-focal-final2.log`; previa 4 suites / 128, `be-f3b-unit-focal-3.log`); unit `accounting-engine` + `journal-entries` **202/202** (`be-preview-unit-full.log`); build/typecheck OK; FE Karma focal **4 specs / 165/165 SUCCESS** (`fe-f3b-karma-final2.log`), `tsc` app/spec 0, `ng lint` 0, prettier OK, `ng build` AOT OK y `audit:ci` verde. **Playwright T1209 (`e2e/landed-cost-f32-ui.spec.ts`): 2 passed (15,6 min; exit 0; `pw-f3b-run3.log`: auth.setup + 1 caso chromium; `erp_test` restaurada huella `5ea2b1a90f89` en 227 tablas; FCP-1 → PDE-1 → `ASI-000022`, DRAFT 2 líneas → posted, F4 origen FCP-1).** **Pre-push completo:** backend **419 suites / 5.742 tests PASS** (148,33 s; `root-be-push-t1209-4.log`; `lint:ci` con heap 8192 MB —6144 agotaba memoria—; `b5f8a7ad` + `52b65539` + `5da446bc`, final **`5da446bc`** en origin y deploy); FE **Karma 5.633 SUCCESS**, bundle 158,6 / 2.332,6 kB, **`a2d34c98`** en origin (`root-fe-push-t1209-2.log`). **UAT/on-prem:** ver §14.3.
+
+**Pruebas medidas (T1210; cierre del root verificado):** E2E `landed-cost-lot-serial` **7/7 PASS** (120,6 s; `be-f33-e2e-lot-serial.log`); E2E de regresión `purchase-import-invoice-origin`, `landed-costs`, `landed-cost-preview`, `batch-cost-revaluation`, `batch-serial-flow` = **5 suites / 29 tests PASS** (211,2 s; `be-f33-e2e-regressions.log`); E2E `landed-cost-preview-tracking` **3/3 PASS** (70,0 s; `be-f33-preview-e2e-tracking.log`); unit `landed-cost-tracking.util.spec.ts` **19/19**, `landed-costs.service.spec.ts` **50/50**, `landed-cost-preview.util.spec.ts` **7/7**, `accounting-engine.service.spec.ts` **11/11** (LANDED_COST); FE Karma focal **172/172 SUCCESS** (165 + 7; `fe-f33-karma-165.log`), `tsc` app/spec 0, `eslint` 0, prettier OK, `ng build` AOT OK y `audit:ci` verde. **Pre-push backend completo:** **421 suites / 5.770 tests PASS** (136,37 s; `root-be-push-t1210-2.log`; auditorías + `typecheck:all` + `lint:ci` con heap 8192); el primer intento falló por 2 specs de POS con fechas fijas del 20/12 que caducaron al cruzar la medianoche (ajenos a T1210), corregidos con reloj congelado en `src/pos/pos-sales-docs.service.spec.ts` (`380d5f64`); `380d5f64` en origin y deploy. **Pre-push FE:** **Karma 5.640 SUCCESS**, bundle 158,6 / 2.333,6 kB (`root-fe-push-t1210.log`), `f24b7942` en origin. **UAT/on-prem:** ver §17.11. **Playwright de la UI F3.3: no se corrió** (declarado; UI por Karma focal 172/172 + build AOT; lógica/paridad por E2E backend).
 
 ---
 
@@ -69,15 +79,19 @@ eran piezas autocontenidas que no necesitan schema. Por eso **F3 se dividió**:
 - **F3.1 — T1208 (entrega anterior):** contabilidad visible del PDE (`accountingEntries` + panel),
   dimensiones contables por línea de gasto (herencia/borrado explícito) e import/export CSV del
   maestro de tipos de gasto. **Sin migración ni cambio de schema.**
-- **F3.2 — T1209 (esta entrega):** origen **Factura de Compra directa (FCP)** para el PDE
+- **F3.2 — T1209:** origen **Factura de Compra directa (FCP)** para el PDE
   (además de recepción), **almacén transitorio operativo**, **asiento preliminar estándar** y la
   validación contable de la partición **2 vs 3 líneas**. **Con migración aditiva** (T1209). Ver §10–§14.
-- **F3.3 — pendiente:** costeo por **lote/serie**. No se tocó.
+- **F3.3 — T1210 (esta entrega, 2026-12-21):** costeo por **lote/serie** del PDE: reparto del gasto
+  por los lotes/series que originaron la línea, con fallback al reparto agregado, kardex y anulación
+  por allocation, API `trackingAllocations` y panel «Costeo por lote / serie». **Con migración
+  aditiva** (T1210). Ver §17–§18.
 
 La respuesta contable completa (SAP B1, NIC 2/IAS 2, la captura de tránsito, qué falta y cómo verlo
 en pantalla) está en
-[`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §7.b; aquí queda el resumen y
-lo que la UI/API exponen.
+[`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) **§7.b** (T1208/T1209) y
+**§7.c** (T1210: «¿Por qué 3 líneas? ¿Por qué SAP B1 2?» + costeo por lote/serie); aquí queda el
+resumen y lo que la UI/API exponen.
 
 ---
 
@@ -100,17 +114,19 @@ a `CANCELLED`, se crea el espejo `REVERSAL` (`(REVERSAL, originalJE.id)` enlazad
 reclasificación **D8** `POSTED` (misma `(LANDED_COST, doc.id)` que el original). Multi-moneda: reparto
 por mayor residuo (T1204); proyecto y dimensiones en las líneas según T1204/T1208.
 
-**Evidencia real UAT `erp_uat2`, PDE-1 → ASI-000010** (`POSTED`, 2026-12-12, USD, TC 1):
+**Evidencia real UAT `erp_uat2`, PDE-1 → ASI-000010** (`POSTED`, 2026-12-12, USD, **TC 6,96**):
 
-| Línea | Cuenta | Debe USD | Haber USD | Base Bs |
-|---|---|---|---|---|
-| Dr | Inventario General `1.1.3.01.001` | 45,83 | — | 318,98 (debe) |
-| Dr | Costos de Mercaderías Vendidas `5.1.1.01.001` | 4,17 | — | 29,02 (debe) |
-| Cr | Otros Gastos de Administración `6.1.1.01.011` | — | 50,00 | 348,00 (haber) |
+| Línea | Cuenta | Descripción | Debe USD | Haber USD | Base Bs |
+|---|---|---|---|---|---|
+| Dr | Inventario General `1.1.3.01.001` | Costo de importación PDE-1 — ART-00001 ART-LOTE-A | 45,83 | — | 318,98 (debe) |
+| Dr | Costos de Mercaderías Vendidas `5.1.1.01.001` | Costo de importación PDE-1 — ART-00001 ART-LOTE-A | 4,17 | — | 29,02 (debe) |
+| Cr | Otros Gastos de Administración `6.1.1.01.011` | Flete internacional UAT2 replay | — | 50,00 | 348,00 (haber) |
 
-Cuadra documento (45,83 + 4,17 = 50,00 USD) y base (318,98 + 29,02 = 348,00 Bs); notas del asiento:
-«Asiento automático — PDE-1». El asiento existía en el módulo de asientos; **lo que faltaba era que
-el formulario del PDE lo mostrara** (T1208).
+Cuadra documento (45,83 + 4,17 = 50,00 USD) y base (318,98 + 29,02 = 348,00 Bs = 50,00 × 6,96);
+notas del asiento: «Asiento automático — PDE-1». **Corrección de transcripción:** T1208/T1209
+citaron esta evidencia con «TC 1»; el `exchangeRate` real del asiento es **6,96** (confirmado en el
+volcado de `erp_uat2`: `JournalEntryLine.exchangeRate = 6.960000`). El asiento existía en el módulo
+de asientos; **lo que faltaba era que el formulario del PDE lo mostrara** (T1208).
 
 ### 2.2 SAP Business One: qué hace y qué es la captura
 
@@ -121,6 +137,13 @@ el formulario del PDE lo mostrara** (T1208).
   acredita al proveedor**, y la cuenta de asignación queda en cero. SAP exige esa cuenta de
   asignación **solo** a empresas con inventario perpetuo.
 - **SAP B1 con inventario no perpetuo** **no** genera asiento al añadir el landed cost.
+- **Por qué suele verse «2 líneas»:** el documento de Landed Costs **no parte Inventario/COGS**:
+  capitaliza todo al inventario del artículo y usa la asignación como contrapartida. Si la
+  mercadería **ya se vendió**, no reescribe el COGS ya emitido: SAP B1 se apoya en **Inventory
+  Revaluation** para el remanente / costos ya emitidos (con stock 0 el landed cost no se considera
+  en el precio). Con varias líneas de artículo o cuentas de gasto puede haber **más de un débito**;
+  «2» es el caso típico, no una regla dogmática. La comparación completa, con fuentes, está en
+  `ACCOUNTING_ENTRIES_GUIDE.md` §7.c.
 - **La captura del usuario** es un **asiento manual** (Registro en el diario, origen **DI**, con la
   anotación «se agregó manual la comisión»): **Dr Almacén Transitorio 190.198,23 Bs / Cr Gastos de
   Importación 190.198,23 Bs**. No es el asiento automático del documento Landed Costs de SAP: es un
@@ -149,7 +172,7 @@ ya vendida, **Cr la cuenta de gasto** que la FCP ya había debitado; el asiento 
 en base, y la anulación deja rastro (reversa + reclasificación D8). No es un «asiento de tránsito»
 como el de la captura, sino una **capitalización directa contra el gasto ya reconocido**.
 
-### 2.4 Qué falta (no implementado) y qué agrega T1208/T1209
+### 2.4 Qué falta (no implementado) y qué agregan T1208/T1209/T1210
 
 | Pieza | Estado |
 |---|---|
@@ -160,7 +183,8 @@ como el de la captura, sino una **capitalización directa contra el gasto ya rec
 | Cuenta contable de **tránsito/clearing** («Almacén Transitorio» / *Landed Costs Allocation*) por tipo | **No implementado** (decisión de mapeo/circuito contable; no se promete). **Aclaración T1209:** el «almacén transitorio» del circuito operativo **no es una cuenta**: es un **almacén** elegido en las líneas (ver §13). |
 | **Provisión estimada** de aduana/landed costs y ajuste posterior | **No implementado.** El PDE capitaliza importes de gastos ya contabilizados (FCP) o manuales. |
 | Limpieza automática de la cuenta de tránsito con la factura del broker | **No aplica hoy**: no hay cuenta de tránsito; la FCP del gasto se acredita directamente. |
-| **Costeo por lote/serie** (F3.3) | **Pendiente** (§7.2, §15). |
+| **Costeo por lote/serie** (F3.3) | **Implementado en T1210**: reparto por **lote** (`StockBatch.avgCost`) o **serie** (`SerialNumber.purchaseCost`) con `planLandedCostTracking`; fallback agregado; kardex `LANDED_COST` por allocation; cancel/D8 por allocation; API `trackingAllocations`; panel «Costeo por lote / serie». Ver §17. |
+| **Backfill** de trazas de lote/serie en PDE históricos, override manual del reparto, recálculo de devoluciones/NC | **No implementado** (límites declarados en §17.12). |
 
 **Cómo verlo en pantalla:** en el PDE guardado, sección **«Asiento contable»** (§4.1). Borrador →
 aviso de lo que se generará; aplicado → entradas con líneas, totales y notas; anulado → original
@@ -481,12 +505,24 @@ las guardas T1206 extendidas a `LandedCost.purchaseInvoiceId`, el vecino `LANDED
 mapa, las columnas `purchaseInvoiceId/purchaseInvoiceCode` del informe F4 y la UI «Copiar a →
 Precio de Entrega» desde la FCP directa. Detalle en §10; límites en §15.
 
-### 7.2 F3.3 — costeo por lote/serie (PENDIENTE)
+### 7.2 F3.3 — costeo por lote/serie (IMPLEMENTADA en T1210; ver §17)
 
-El PDE sigue aplicando el costo al par **artículo + almacén** (`Stock.avgCost` y kardex); no hay
-reparto del capitalizado por **lote** ni por **serie**. La anulación D8 sincroniza costos de lote
-cuando `batchCostingEnabled` (`syncBatchCostsOnRevaluation`), pero eso es una consecuencia del
-mecanismo existente, no un costeo por lote del PDE. **No implementado en T1208 ni en T1209.**
+**Antes (T1208/T1209, histórico):** el PDE aplicaba el costo al par **artículo + almacén**
+(`Stock.avgCost` y kardex); no había reparto del capitalizado por **lote** ni por **serie**. La
+anulación D8 sincronizaba costos de lote cuando `batchCostingEnabled`
+(`syncBatchCostsOnRevaluation`), pero eso era una consecuencia del mecanismo existente, no un
+costeo por lote del PDE.
+
+**Desde T1210 (2026-12-21):** el PDE reparte el gasto por **lote** (`StockBatch.avgCost`; solo el
+lote si `batchCostingEnabled`) o por **serie** (`SerialNumber.purchaseCost`) cuando la línea de
+origen trae traza (`trackingAssignments` o legado `batchId`/`serialNumberId`); la partición
+Inventario/COGS se hace **por lote/serie**; hay **fallback** del grupo al reparto agregado cuando
+la traza falta o no cuadra; el kardex `LANDED_COST` es **por allocation** (cantidad 0); la
+anulación revierte por allocation y emite D8 si cambia la partición, conservando la traza
+(`LandedCostTrackingAllocation`). El asiento mantiene las mismas cuentas y ejes. **Migración aditiva**
+`20261221010000_t1210_f3_3_landed_cost_tracking_allocations` (**137 migraciones** en `erp_test`).
+Detalle, reglas, API, UI, ejemplos y límites en §17–§18; explicación contable en
+`ACCOUNTING_ENTRIES_GUIDE.md` §7.c.
 
 ### 7.3 Límites de F3.1
 
@@ -534,12 +570,18 @@ mecanismo existente, no un costeo por lote del PDE. **No implementado en T1208 n
    separadores) y **Importar CSV** lo sube. El resultado muestra creados/actualizados/total; si hay
    errores, el banner/ toast indica las filas y el motivo y **no se importa nada**. Para importar
    hace falta `landed-costs:create`.
+4. **Costeo por lote / serie (T1210):** si la recepción o la FCP directa trae **lotes o series**,
+   aplique el PDE y abra el documento guardado en la pestaña **Detalle**: la sección **«Costeo por
+   lote / serie»** (solo lectura) muestra, por allocation, ítem/línea, lote/serie, cantidad,
+   asignado, Inventario, COGS y costo antes → después. No hay tabla si el ítem no tiene traza o si el
+   grupo cayó al fallback. Ver §17.8 y `07-compras.md` §9.5.
 
 ---
 
-## 9. Mapa de lectura de T1209
+## 9. Mapa de lectura de T1209 y T1210
 
-Las secciones §1–§8 (y §5) describen **T1208** (F3.1). **T1209** (F3.2) está en §10–§16:
+Las secciones §1–§8 (y §5) describen **T1208** (F3.1) y el resumen común. **T1209** (F3.2) está en
+§10–§16; **T1210** (F3.3) está en §17–§18:
 
 | Si busca… | Vaya a |
 |---|---|
@@ -554,8 +596,14 @@ Las secciones §1–§8 (y §5) describen **T1208** (F3.1). **T1209** (F3.2) est
 | **Por qué 2 vs 3 líneas** (NIC 2/IAS 2, UAT `ASI-000010`) | §12 |
 | **Almacén transitorio operativo** (flujo y valores E2E) | §13 |
 | Evidencia/tests y criterios de aceptación de T1209 | §14 |
-| Límites honestos y siguiente F3.3 | §15 |
-| Referencias y logs | §16 |
+| Límites honestos de T1209 y lo que cerró F3.3 | §15 |
+| Referencias y logs T1208/T1209 | §16 |
+| **F3.3 (T1210): alcance, schema, helper `planLandedCostTracking`, fallback, API** | §17.1–§17.4 |
+| Apply/cancel/D8/kardex por lote/serie; preview y paridad | §17.5–§17.7 |
+| UI «Costeo por lote / serie» y ejemplos numéricos E2E | §17.8, §17.9 |
+| Evidencia, criterios de aceptación y límites de T1210 | §17.10–§17.12 |
+| **Explicación 3 líneas vs SAP B1 2** (canónica) | `ACCOUNTING_ENTRIES_GUIDE.md` §7.c; resumen §12.5 |
+| Referencias y logs T1210 | §18 |
 
 ---
 
@@ -960,7 +1008,7 @@ subestimaría el costo del período.
 
 ### 12.2 Evidencia UAT `erp_uat2` — PDE-1 → `ASI-000010`
 
-`POSTED`, 2026-12-12, USD, TC 1, notas «Asiento automático — PDE-1». **3 líneas** porque **una
+`POSTED`, 2026-12-12, USD, **TC 6,96**, notas «Asiento automático — PDE-1». **3 líneas** porque **una
 parte ya estaba vendida**:
 
 | Origen (línea del PDE) | Unidades | Tratamiento | Importe |
@@ -979,6 +1027,15 @@ Cuadra documento (45,83 + 4,17 = 50,00 USD) y base (318,98 + 29,02 = 348,00 Bs).
 de ART-00001 hubieran estado en stock al aplicar, el asiento habría tenido **2 líneas**
 (Dr Inventario 348,00 / Cr gasto 348,00); si se hubieran vendido todas, 2 líneas Dr COGS / Cr gasto.
 La evidencia E2E del mismo comportamiento sin ventas es el caso 1 del preview (200/200, 2 líneas).
+**Descripciones del asiento:** «Costo de importación PDE-1 — ART-00001 ART-LOTE-A» en los dos
+débitos (Inventario y COGS) y «Flete internacional UAT2 replay» en el crédito. **Precisión de
+redondeo:** el asiento se expresa en USD y cada línea se convierte a Bs al TC 6,96 (mayor residuo);
+el `LandedCostItem` guarda el split en Bs (ART-00001: 261,00 Inv + 29,00 COGS = 290,00; ART-00002:
+58,00; total 348,00) y la línea de COGS en USD (4,17) vuelve a base como 29,02 Bs (4,17 × 6,96):
+318,98 + 29,02 = 348,00 cuadra. Los 0,02 Bs son redondeo de la conversión de la línea en USD, no un
+descuadre. **Corrección de transcripción:** T1208/T1209 citaron esta evidencia con «TC 1»; el
+`exchangeRate` real de `ASI-000010` es **6,96** (`erp_uat2`: `JournalEntryLine.exchangeRate =
+6.960000`; 348,00 / 50,00 = 6,96).
 
 ### 12.3 SAP Business One y la captura del «Almacén Transitorio»
 
@@ -986,6 +1043,12 @@ La evidencia E2E del mismo comportamiento sin ventas es el caso 1 del preview (2
   cuenta de asignación de landed costs** (*Landed Costs Allocation Account*, una cuenta de
   *clearing*); la factura del broker luego **Dr asignación / Cr proveedor** y la cuenta queda en
   cero. Con **inventario no perpetuo** no genera asiento.
+- **Por qué suele mostrar 2 líneas:** el documento **no parte Inventario/COGS**; capitaliza el
+  costo al artículo (costo promedio / capa FIFO) y usa la asignación como contrapartida. Si la
+  mercadería **ya se vendió**, no reescribe el COGS ya emitido: SAP B1 se apoya en **Inventory
+  Revaluation** para el remanente/costos ya emitidos; con stock 0 el landed cost no se considera en
+  el precio. Con varias líneas de artículo o cuentas de gasto puede haber **más de un débito**:
+  «2» es el caso típico, no una regla dogmática.
 - **Nuestro circuito** acredita directamente la **cuenta de gasto ya contabilizada** por la FCP (que
   la había debitado): no usamos cuenta de tránsito/provisión ni *clearing*.
 - La captura **«Almacén Transitorio / Gastos de Importación»** era un **asiento manual de
@@ -1003,6 +1066,45 @@ La evidencia E2E del mismo comportamiento sin ventas es el caso 1 del preview (2
   calcula por artículo + almacén.
 - En el E2E del tránsito (§13) el PDE se aplica con 10 u en el almacén transitorio (0 vendidas) →
   **asiento 200/200 de 2 líneas** (`capitalizedTotal=200`, `cogsTotal=0`).
+
+### 12.5 Por qué SAP B1 muestra 2 líneas (y nuestro caso 3): comparación de circuitos
+
+La diferencia es de **diseño/circuito**, no de corrección contable. La explicación canónica, con la
+captura `ASI-000010` línea por línea, fuentes SAP y lectura NIC 2/IAS 2, está en
+[`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) **§7.c**. Resumen:
+
+| Pregunta | SAP B1 (inventario perpetuo) | Nuestro ERP (PDE, T1204–T1210) |
+|---|---|---|
+| Asiento típico al aplicar | **Dr Inventario / Cr cuenta de asignación de landed costs** (*clearing*) | **Dr Inventario + Dr COGS / Cr cuenta de gasto ya contabilizada** |
+| ¿Parte Inventario vs COGS? | **No** en el documento de Landed Costs: capitaliza todo al costo del artículo | **Sí**, al aplicar, según unidades en stock vs ya vendidas (por **lote/serie** si hay traza desde T1210) |
+| Contrapartida | Asignación (pasivo de *clearing*); la factura del broker la limpia (Dr asignación / Cr proveedor) | La cuenta de gasto que la FCP de gasto debitó (Dr gasto / Cr CxP); el PDE la acredita |
+| Si ya se vendió/consumió parte | El documento no reescribe el COGS ya emitido: **Inventory Revaluation** para el remanente/costos ya emitidos; con stock 0 el landed cost no se considera en el precio | La parte vendida va a **Dr COGS** en el mismo asiento (la 3.ª línea); el resto a Inventario |
+| Inventario no perpetuo | **No genera asiento** | No hay distinción: el PDE contabiliza si la contabilidad está activa |
+| Varias líneas/cuentas | Puede haber más de un débito de inventario o crédito de asignación (no es dogmáticamente «2») | Un Dr Inventario y un Dr COGS por grupo (se fusionan por cuenta+ejes); un Cr por cuenta de gasto |
+| Cuenta de tránsito/provisión | **Sí:** cuenta de asignación (clearing) | **No implementada** |
+| Efecto en el costo | Costo promedio (MA) o FIFO; Inventory Revaluation para ajustes | `Stock.avgCost` + **por lote** (`StockBatch.avgCost`) o **por serie** (`SerialNumber.purchaseCost`) si hay traza |
+
+**NIC 2 / IAS 2:** el costo de adquisición (precio, aranceles y otros impuestos no recuperables,
+transporte, manipulación, seguros y otros costos directamente atribuibles) se capitaliza en el
+inventario y se reconoce como gasto (**COGS**) cuando se vende. Ningún ERP *es* la norma: nuestro
+split al aplicar es más fiel al devengo cuando ya se vendió; SAP B1 lo resuelve capitalizando al
+inventario y, para lo ya vendido, con **Inventory Revaluation**. En el caso limpio (aplicar con la
+mercadería en stock) ambos muestran **2 líneas** y la misma economía.
+
+**Recomendación operativa:** aplique el PDE **con la mercadería en el almacén transitorio, antes de
+venderla o traspasarla** → `onHand = qtyRecibida` → todo a Inventario → 2 líneas. Si ya se vendió
+parte, la 3.ª línea es la correcta. Como **F3.3** hace la misma partición por lote/serie, el
+asiento sigue teniendo una línea Dr Inventario y una Dr COGS por grupo (o solo una si todo cayó de
+un lado): el número de líneas **no** crece con la cantidad de lotes. Detalle F3.3 en §17.
+
+**Fuentes SAP:** [SAP Learning — Managing Landed Costs During the Import Process](https://learning.sap.com/courses/discovering-sap-business-one-web-client-logistics/managing-landed-costs-during-the-import-process_a7dd5cce-1de6-4715-9a8d-130fbdf06248)
+(«Effect in Accounting»: débito a inventario / crédito a la cuenta de asignación; empresa no perpetua
+sin asiento; la asignación se limpia con la factura del broker) · [SAP Help — Defining G/L Accounts for Landed Costs (Perpetual Inventory Companies)](https://help.sap.com/docs/SAP_BUSINESS_ONE/68a2e87fb29941b5bf959a184d9c6727/ac8d58a730724fefb7d26fa1f79da34a.html) ·
+[SAP Help — Landed Costs - Setup](https://help.sap.com/docs/SAP_BUSINESS_ONE/68a2e87fb29941b5bf959a184d9c6727/4507dde4cc1a2462e10000000a1553f7.html) ·
+[SAP Help — Calculating Landed Costs for Imported Goods](https://help.sap.com/docs/SAP_BUSINESS_ONE/68a2e87fb29941b5bf959a184d9c6727/44f8c616445241aae10000000a114a6b.html) ·
+[SAP Help — How to Set Up and Manage a Nonperpetual Inventory System (PDF)](https://help.sap.com/doc/6cd92fc50750468b905af134f1141fdf/10.0/en-US/How_to_Set_Up_and_Manage_a_Nonperpetual_Inventory_System.pdf) ·
+[SAP Help — How to Set Up and Manage a Perpetual Inventory System (PDF)](https://help.sap.com/doc/b23e727e45434829a926e6ab06d4b69e/10.0/en-US/How_to_Set_Up_and_Manage_a_Perpetual_Inventory_System.pdf) ·
+NIC 2 / IAS 2.
 
 ---
 
@@ -1159,7 +1261,7 @@ panel, F4 «Origen» + CSV, y los casos de servicio `getInvoiceForCopy`/`fromInv
 
 ---
 
-## 15. Límites honestos de T1209 y siguiente F3.3
+## 15. Límites honestos de T1209 y lo que cerró F3.3 (T1210)
 
 - **No hay cuenta contable de tránsito/clearing ni provisión estimada.** El «almacén transitorio»
   es un **almacén operativo** (§13); el PDE acredita directamente la cuenta del gasto ya
@@ -1186,10 +1288,12 @@ panel, F4 «Origen» + CSV, y los casos de servicio `getInvoiceForCopy`/`fromInv
   mismo artículo tras el `apply` (H6) sigue como límite heredado.
 - **F4 sin G2:** el informe no cambia sus definiciones ni revaloriza; `purchaseInvoiceId/Code` solo
   publican el origen.
-- **F3.3 — costeo por lote/serie: PENDIENTE.** El costeo sigue aplicándose al par artículo+almacén
-  (`Stock.avgCost`); no hay reparto del capitalizado por lote ni por serie (la sincronización de
-  lotes con `batchCostingEnabled` en la revaluación es el mecanismo existente, no un costeo por
-  lote del PDE). **Siguiente paso natural** del plan G1; no se promete fecha.
+- **F3.3 — costeo por lote/serie: CERRADO en T1210 (2026-12-21).** El PDE reparte el gasto por
+  lote/serie cuando hay traza y hace la partición Inventario/COGS por lote/serie (§17). Límites
+  vigentes de F3.3: sin traza válida el grupo entero cae al **fallback** agregado (sin
+  allocations); **no hay backfill** de PDE históricos ni override manual del reparto; sin recálculo
+  de devoluciones/NC; la anulación conserva las allocations como traza histórica. Sigue sin haber
+  cuenta de tránsito/clearing ni provisión; G2 (y su enganche con F4) sigue pendiente.
 - **Siguen vigentes los límites de Fases 1–4:** UOM en multi; kardex con 2 líneas del mismo
   artículo (`unitCostAfter` de la última); legacy fallback de cuenta sin backfill; la FRC no
   aplica IVA no computable; el enganche con G2 de F4 sigue pendiente.
@@ -1199,10 +1303,12 @@ panel, F4 «Origen» + CSV, y los casos de servicio `getInvoiceForCopy`/`fromInv
 ## 16. Referencias
 
 - Pregunta contable, comparación SAP B1/NIC 2 y **2 vs 3 líneas**:
-  [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §7.b (T1208 y T1209) y
+  [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §7.b (T1208 y T1209),
+  **§7.c** (T1210: «¿Por qué 3 líneas? ¿Por qué SAP B1 2?» + costeo por lote/serie) y
   § «Resumen de Documentos y sus Asientos».
 - Manual de usuario: [`07-compras.md`](../user-manual/07-compras.md) §9 (PDE, origen FCP, almacén,
-  asiento preliminar, 2 vs 3 líneas), §10 (informe F4 «Origen») y §13 (errores).
+  asiento preliminar, 2 vs 3 líneas, **§9.5 costeo por lote/serie**), §10 (informe F4 «Origen») y
+  §13 (errores).
 - Flujos: [`FLUJOS_DOCUMENTOS.md`](../guides/FLUJOS_DOCUMENTOS.md) §3 C4 y §4.
 - Matriz de flujos: [`matriz-flujos.md`](matriz-flujos.md) §1, §2, §4.1, §6 y §7.6.
 - Plan G1: [`plan-g1-precio-entrega.md`](plan-g1-precio-entrega.md) §7, §9, §13.3, §13.8, §13.9.
@@ -1230,8 +1336,354 @@ panel, F4 «Origen» + CSV, y los casos de servicio `getInvoiceForCopy`/`fromInv
   `shared/journal-entry-preview/journal-entry-preview.service.ts`,
   `src/app/models/landed-cost.model.ts`, `e2e/landed-cost-f32-ui.spec.ts` (T1209),
   `e2e/landed-cost-f3-ui.spec.ts` (T1208).
-- Ledger: `AUDIT.md` **T1208** y **T1209**; CHANGELOG backend **#117** (T1208) y **#118** (T1209);
-  CHANGELOG frontend **#132** (T1208) y **#133** (T1209).
+- Ledger: `AUDIT.md` **T1208**, **T1209** y **T1210**; CHANGELOG backend **#117** (T1208), **#118**
+  (T1209) y **#119** (T1210); CHANGELOG frontend **#132** (T1208), **#133** (T1209) y **#134**
+  (T1210).
 - Logs T1208: `%TEMP%\purchase-audit-fase2\be-f3a-*`, `pw-f3a-20261220-run4.log`; `%TEMP%\fe-f3a-*`.
 - Logs T1209: `%TEMP%\purchase-audit-fase2\be-f3b-*`, `be-preview-*`, `be-transit-*`, `pw-f3b-*`;
   `%TEMP%\fe-f3b-*`.
+- Logs T1210: `%TEMP%\purchase-audit-fase2\be-f33-*` y `%TEMP%\fe-f33-*`; detalle en §17.10 y §18.
+
+---
+
+## 17. F3.3 (T1210, 2026-12-21) — costeo por lote / serie del Precio de Entrega
+
+> **Estado:** implementada y testeada en el árbol de trabajo; **cierre del root pendiente**
+> (backend **`380d5f64`** · frontend **`f24b7942`** · raíz **`PENDIENTE_HASH_ROOT`**; cierre verificado — ver §17.11 y `AUDIT.md` T1210).
+> **Explicación contable canónica** (por qué el asiento puede tener **3 líneas** y SAP B1 **2**, más
+> el costeo por lote/serie): [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md)
+> **§7.c**; aquí va el detalle técnico.
+
+### 17.1 Decisión y alcance
+
+T1210 cierra el pendiente **F3.3** del plan G1 (el último de F3) y responde con profundidad a la
+pregunta del usuario **«¿por qué nuestro asiento genera 3 líneas y por qué SAP B1 solo genera 2?»**
+(§12.5 y guía §7.c). Incluye:
+
+- **Reparto del PDE por lote o por serie** cuando la línea de origen (recepción o FCP directa) trae
+  traza: `planLandedCostTracking` es el **motor único** que consumen `apply`, `cancel` y el
+  **preview**.
+- **Partición Inventario/COGS por lote/serie** (`splitInventoryAndCogs` por lote; series
+  `AVAILABLE`→Inventario, `SOLD`→COGS), con el **mismo asiento** (Dr Inventario + Dr COGS / Cr
+  gasto; mismas cuentas y ejes) y la **misma suma total** que el reparto agregado.
+- **Fallback** del grupo entero al reparto agregado anterior si la traza falta o no cuadra (sin
+  allocations, kardex único de grupo, `syncBatchCostsOnRevaluation` si `batchCostingEnabled`).
+- **Kardex `LANDED_COST` por allocation** (cantidad 0; lote o serie; `unitCost = costAfter`).
+- **Anulación por allocation** + **D8** por línea + **traza histórica conservada** (las allocations
+  no se borran).
+- **API**: `items[].trackingAllocations[]` en `GET /landed-costs/:id`; `findAll` sin cambio.
+- **UI**: panel **«Costeo por lote / serie»** en la pestaña **Detalle** (solo lectura).
+
+**Fuera de alcance (no hecho):** cuenta de tránsito/clearing o provisión; backfill de PDE
+históricos; override manual del reparto por lote/serie; recálculo de devoluciones/NC; cuentas,
+`EntryType`, mapeos ni permisos nuevos; G2. El motor contable no cambia sus cuentas ni reglas de
+devengo (el preview aprende a leer el plan por lote/serie).
+
+### 17.2 Schema y migración
+
+- **Migración aditiva** `20261221010000_t1210_f3_3_landed_cost_tracking_allocations` (idempotente:
+  `IF NOT EXISTS` + guardas `pg_constraint`). **137 migraciones** en `erp_test` (medido en
+  `be-f33-preview-e2e-tracking.log`). `prisma generate` ejecutado; **root la aplica a `erp_uat2` y
+  on-prem al desplegar** (verificar el conteo de 137 en el cierre).
+- **Tabla nueva `LandedCostTrackingAllocation`**: `id`, `tenantId`, `landedCostId`,
+  `landedCostItemId`, `lineNum`, `trackingType TrackingType`, `batchId?`, `batchCode?`,
+  `serialNumberId?`, `serialNumberCode?`, `quantity DECIMAL(14,6)`, `allocatedAmount DECIMAL(14,2)`,
+  `allocatedToInventory DECIMAL(14,2)`, `allocatedToCogs DECIMAL(14,2)`, `costBefore?
+  DECIMAL(14,6)`, `costAfter? DECIMAL(14,6)`, `createdAt`.
+- **FK cascade** a `LandedCost` y `LandedCostItem`; **sin FK a `Batch`/`SerialNumber`** a propósito
+  (ids opcionales; la traza histórica sobrevive a los maestros). Índices por `tenantId` + PDE /
+  línea / lote / serie y **unique `(tenantId, id)`**.
+- No modifica ni borra datos existentes: los PDE anteriores (y los grupos no trazables) no tienen
+  filas. Sin backfill.
+
+### 17.3 Helper `planLandedCostTracking` — reglas del reparto
+
+`backend-erp/src/common/landed-cost-tracking.util.ts` (export `planLandedCostTracking`, ~919
+líneas; **solo lectura**: `stockBatch.findMany` y `serialNumber.findMany` con `tenantId`; no
+escribe ni bloquea). El `apply` persiste y aplica `batchUpdates`/`serialUpdates` en su transacción;
+el preview lo llama con un `tx` de lectura.
+
+1. **Agrupación:** `itemId:warehouseId`, igual que el `apply`. Un grupo es **trazable** solo si
+   **todas** sus líneas de costo lo son y **todos** sus lotes/series se resuelven. Si una línea o un
+   lote/serie falla, **el grupo entero** cae al fallback agregado:
+   `splitInventoryAndCogs(allocated, qtyRecibida, onHand)` +
+   `syncBatchCostsOnRevaluation` (si `batchCostingEnabled`) y **sin**
+   `LandedCostTrackingAllocation`; `fallbackReason` del plan lo explica.
+2. **Asignaciones del origen:** `trackingAssignments` es el JSON de la línea de origen
+   (`PurchaseReceiptItem` o `PurchaseInvoiceItem`): `[{ batchId?, serialNumberId?, quantity }]`. Si
+   viene vacío/ausente se usa el **legado singular** `batchId`/`serialNumberId`; las asignaciones
+   del otro tipo se ignoran. **LOT**: la suma de cantidades debe igualar la `quantity` de la línea
+   (asignaciones al mismo lote se agregan). **SERIAL**: cada asignación vale 1 y el número de
+   seriales debe igualar la cantidad; un serial repetido invalida el grupo.
+3. **Prorrateo del importe:** el `allocated` de cada línea se reparte entre sus asignaciones en
+   proporción a la cantidad con `prorateMoneyBy` (**mayor residuo**), sin perder céntimos.
+4. **LOT (por lote, agregando las líneas del grupo):** `receivedQty` = Σ asignado al lote en el
+   PDE; `onHand` = `StockBatch.stockPhysical` actual de `(batchId, warehouseId)`;
+   `splitInventoryAndCogs(Σ asignado al lote, receivedQty, onHand)` → `invLot`/`cogsLot`, que se
+   reparten de vuelta entre las asignaciones del lote en proporción a su importe (mayor residuo).
+   `avgAfter = revalueAverageCost(avgBefore, onHand, invLot)` y se actualiza **solo ese lote** si
+   `batchCostingEnabled` y `onHand > 0` (con `onHand = 0`: `costAfter = costBefore`). Con
+   `batchCostingEnabled = false` **no** se toca `StockBatch.avgCost` pero **sí** se reparte
+   Inventario/COGS. Los demás lotes del artículo/almacén **no se tocan**. Si falta la fila
+   `StockBatch` o el lote es de otro artículo → fallback.
+5. **SERIAL (por serie):** `AVAILABLE` → todo el asignado va a **Inventario**; `SOLD` → todo a
+   **COGS**; cualquier otro estado (`RETURNED`/`DAMAGED`/`TRANSFERRED`/`ASSEMBLED`) o inexistente →
+   fallback del grupo. `purchaseCostBefore = SerialNumber.purchaseCost`; base =
+   `purchaseCostBefore ?? unitCostBefore`; `purchaseCostAfter = round6(base + asignado)`; se
+   actualiza el `purchaseCost` de **todas** las series del PDE (tanto `AVAILABLE` como `SOLD`,
+   porque es su costo de adquisición histórico). `costBefore`/`costAfter` son el `avgCost` del lote
+   o el `purchaseCost` de la serie (pueden ser `null`).
+6. **Totales del grupo trazable:** `inventory = Σ allocatedToInventory`, `cogs = Σ
+   allocatedToCogs` (no el split agregado); `Stock.avgCost = revalueAverageCost(avgAntes,
+   stockFísicoTotal, inventory)`; **no** se llama a `syncBatchCostsOnRevaluation`;
+   `LandedCostItem.allocatedToInventory/ToCogs` = Σ de sus allocations; `LandedCostItem.batchId` =
+   el lote si la línea repartió en **un único** lote. En **fallback** el grupo aplica la conducta
+   agregada anterior y no genera allocations.
+
+**Motivos de fallback (`fallbackReason`):** `TRACKING_NONE`, `NO_TRACKING_DATA`, `MISSING_ID`,
+`INVALID_QUANTITY`, `QUANTITY_MISMATCH`, `SERIAL_QUANTITY_INVALID`, `DUPLICATE_SERIAL`,
+`MIXED_TRACKING_TYPES`, `BATCH_NOT_FOUND`, `BATCH_ITEM_MISMATCH`, `SERIAL_NOT_FOUND`,
+`SERIAL_ITEM_MISMATCH`, `SERIAL_STATUS`.
+
+### 17.4 API `GET /landed-costs/:id` — `trackingAllocations`
+
+`items[].trackingAllocations` es **siempre un array** (`[]` si el ítem no tiene traza: fallback, sin
+tracking o PDE anterior a T1210) con:
+
+```
+{ id, trackingType: 'LOT' | 'SERIAL', batchId, batchCode, serialNumberId, serialNumberCode,
+  quantity, allocatedAmount, allocatedToInventory, allocatedToCogs, costBefore, costAfter }
+```
+
+Números o `string|null` (`Decimal` serializado); `costBefore`/`costAfter` = `avgCost` del lote o
+`purchaseCost` de la serie (`null` posible). `findAll` **no cambia**. `LandedCostItem.batchId` se
+publica si la línea repartió en un único lote. En el PDE **anulado** las allocations se siguen
+mostrando (traza histórica). En `findOne`, las allocations se publican numéricas en la frontera API
+(`landed-costs.service.ts:376-395`); el detalle arma `items[].trackingAllocations`
+(`landed-costs.service.ts:360`).
+
+### 17.5 Apply: costos, kardex y asiento
+
+- `LandedCostsService.apply` (`landed-costs.service.ts:2033`) lee la traza de la línea de origen
+  (recepción o FCP directa), arma el plan con `planLandedCostTracking` y, si el grupo es trazable:
+  - actualiza `StockBatch.avgCost` **solo de los lotes** del plan (`batchUpdates`) y
+    `SerialNumber.purchaseCost` de las series (`serialUpdates`), en una sentencia por lote/serie;
+  - persiste `LandedCostTrackingAllocation` en **un solo `createMany`** (no por fila);
+  - actualiza `Stock.avgCost = revalueAverageCost(avgAntes, stockFísicoTotal, inventory)` y
+    **no** ejecuta `syncBatchCostsOnRevaluation`;
+  - crea **un `StockMovement LANDED_COST` (cantidad 0) por allocation** —con `batchId` o
+    `serialNumberId`, `unitCost = costAfter`, `landedCostId`,
+    `purchaseInvoiceId`/`purchaseReceiptId`— en lugar del movimiento único del grupo (fallback
+    conserva el de grupo y no usa `syncBatchCostsOnRevaluation` en grupos con allocations);
+  - el asiento se arma con `journalCostLines` por grupo (`inventory`/`cogs` = Σ de allocations):
+    **mismas cuentas y ejes** (Dr Inventario + Dr COGS / Cr gasto; proyecto y dims como
+    T1204/T1208); `capitalizedTotal`/`cogsTotal` = sumas. El número de líneas **no** crece con los
+    lotes: `_groupJournalLines` fusiona por cuenta+ejes.
+  - `LandedCostItem.allocatedToInventory/ToCogs` = Σ de sus allocations; `batchId` si un único lote.
+- **Fallback**: camino agregado anterior (split por artículo+almacén +
+  `syncBatchCostsOnRevaluation` proporcional si `batchCostingEnabled`; sin allocations; kardex de
+  grupo).
+- FCP directa con lote (E2E f): mismo reparto por lote; kardex `LANDED_COST` colgado de la factura
+  (`purchaseInvoiceId` + `batchId`).
+
+### 17.6 Cancel y D8 con allocations
+
+`cancel` (`landed-costs.service.ts:2924`) lee las allocations persistidas del PDE y revierte **por
+allocation**; **no borra** las allocations (traza histórica; el `findOne` de un anulado las
+muestra):
+
+- **LOT:** por lote, `reverseInv = splitInventoryAndCogs(allocatedLot, recibidoLot,
+  onHandNow).inventory` y `reverseCogs = resto`; `StockBatch.avgCost = round6((avgActual × onHandNow
+  − reverseInv) / onHandNow)` si `batchCostingEnabled` y `onHandNow > 0`, con clamp ≥ 0.
+- **SERIAL:** `AVAILABLE` → `reverseInv = allocated`; `SOLD`/otro → `reverseCogs = allocated`;
+  `purchaseCost = costBefore` (snapshot; `null` si era `null`).
+- **Grupo:** `Stock.avgCost = (avgActual × onHand − reverseInvGroup) / onHand` (clamp ≥ 0).
+- **D8:** `lineDelta = reverseCogsByLine − allocatedToCogs` **por línea** (dims de origen) → la
+  reversa y la reclasificación usan el builder existente (misma moneda/tasa del PDE).
+- **Kardex:** movimientos inversos `LANDED_COST` cantidad 0 **por allocation** (`unitCost` = el
+  `avgCost` restaurado del lote o el `purchaseCost` restaurado de la serie).
+- **Fallback** → camino agregado de siempre. No se usa `syncBatchCostsOnRevaluation` para grupos con
+  allocations.
+
+### 17.7 Preview y paridad DRAFT (T1210)
+
+`previewLandedCostJournalLines` (`src/common/landed-cost-preview.util.ts`) y
+`_previewLandedCostJournalEntry` (`src/common/accounting-engine.service.ts:2830`) llaman al
+**mismo helper** `planLandedCostTracking` con un `tx` de lectura: no escriben `Stock`,
+`StockBatch`/`SerialNumber`, `StockMovement` ni `LandedCostTrackingAllocation` (solo leen). El
+DRAFT simulado reproduce el reparto por lote/serie y la partición Inventario/COGS; `apply` → `posted`
+coincide 1:1 (mismos importes y líneas). E2E `landed-cost-preview-tracking` **3/3** (70,0 s):
+(1) LOT: DRAFT por lote (Dr Inventario 180 + Dr COGS 20 / Cr gasto 200), sin escribir; `apply` →
+`posted` coincide; (2) SERIAL: 2 `AVAILABLE` + 1 `SOLD` → Dr Inventario 60 + Dr COGS 30 / Cr gasto
+90, sin escribir; `apply` → `posted` coincide; (3) fallback sin tracking (artículo `NONE`): DRAFT
+agregado 200/0 y `apply` coincide, sin allocations. Unit: `landed-cost-preview.util.spec.ts`
+**7/7**; `accounting-engine.service.spec.ts` **11/11** LANDED_COST. El preview de un **anulado**
+sigue mostrando la **reversa** real (no la reclasificación D8), como T1209.
+
+### 17.8 Frontend — panel «Costeo por lote / serie»
+
+En el PDE guardado, pestaña **Detalle**, sección **«Costeo por lote / serie»**
+(`data-testid="pde-tracking-allocations"`, `landed-costs-form.component.html:643-732`): **solo
+lectura**, visible cuando hay allocations (`hasTrackingAllocations`; `get trackingAllocationRows`,
+`landed-costs-form.component.ts:929`); si no hay traza o el grupo cayó al fallback **no aparece**
+(no se pinta una tabla vacía). Una fila por allocation (`pde-tracking-row`,
+`data-tracking-type`, `data-tracking-code`):
+
+| Columna | `data-testid` / detalle |
+|---|---|
+| **Ítem / línea** | `pde-tracking-item` (código + descripción del artículo y línea de costo) |
+| **Lote / serie** | chip `Lote`/`Serie` (`pde-tracking-kind`) + código (`pde-tracking-code`) |
+| **Cantidad** | unidades asignadas (en series, 1 por serie) |
+| **Asignado (Bs)** | parte del gasto que le tocó (moneda base) |
+| **Inventario (Bs)** | parte capitalizada en ese lote/serie |
+| **COGS (Bs)** | parte ya vendida, a costo de ventas |
+| **Costo antes → después** | `pde-tracking-cost-before` → `pde-tracking-cost-after`; «—» si `null` |
+
+El panel es informativo (no edita el reparto ni crea documentos). Modelo:
+`LandedCostTrackingAllocation` en `erp-frontend/src/app/models/landed-cost.model.ts:120-135`;
+`LandedCostItem.trackingAllocations?` (opcional para tolerar respuestas/mocks anteriores). Texto de
+ayuda: el costo antes → después es el promedio del lote (`StockBatch.avgCost`) o el costo de compra
+de la serie (`SerialNumber.purchaseCost`). Karma focal **7 casos nuevos** (172 = 165 + 7).
+
+### 17.9 Ejemplos numéricos E2E (7 casos)
+
+`test/landed-cost-lot-serial.e2e-spec.ts` (**7/7 PASS**, 120,6 s; `be-f33-e2e-lot-serial.log`):
+
+| Caso | Escenario y valores medidos |
+|---|---|
+| **(a) LOT** | A 4 u / B 6 u @ 100; **1 u de A vendida antes**; PDE gasto **200**: A 3 u @ 120 (**Inv 60 / COGS 20**), B 6 u @ 120 (**Inv 120 / COGS 0**); `Stock` 9 u @ **120**; asiento **Dr Inv 180 + Dr COGS 20 / Cr gasto 200**; kardex `LANDED_COST` por lote @ 120; DRAFT preview con paridad; cancel → A/B **100**, `Stock.avgCost` **100**, kardex inverso, **traza conservada** |
+| **(b) lote viejo O** | O 10 u @ 50 en el mismo artículo/almacén, intacto: tras apply O **50**, A/B **120**, `Stock.avgCost` **84,473684** = (75×19 + 180)/19; solo A y B tienen allocation (O **no se toca**; el sync proporcional lo habría llevado a 56,315789); cancel → O 50, A/B 100, Stock **75** |
+| **(c) D8 LOT** | Vender 1 u de A **después** del apply: la anulación reclasifica **Dr Inventario 20 / Cr COGS 20** |
+| **(d) SERIAL** | 3 series @ 200, **1 SOLD** antes; PDE gasto 90: `purchaseCost` **230** en las 3; **Inv 60 / COGS 30**; asiento; `Stock.avgCost` **230**; kardex 230; cancel → `purchaseCost` **null** (snapshot), Stock **200**, kardex inverso |
+| **(e) D8 SERIAL** | Vender una serie **después** del apply: anulación reclasifica **Dr Inventario 30 / Cr COGS 30** |
+| **(f) FCP directa con lote** | Mismo reparto por lote desde la FCP; kardex colgado de la factura (`purchaseInvoiceId` + `batchId`): lote **110**, Stock **110**; cancel → 100 + inverso |
+| **(g) Fallback sin tracking** | Sin datos de tracking en la recepción: split agregado **200/0**; `syncBatchCostsOnRevaluation` proporcional **sí** toca O (**56,666667**); **sin** allocations; kardex **1 de grupo**; cancel → O=50, A/B=100, Stock=75 |
+
+Números del ejemplo canónico (a) explicados paso a paso en `ACCOUNTING_ENTRIES_GUIDE.md` §7.c.4.
+
+### 17.10 Evidencia, cierre y pendientes (T1210)
+
+| Suite / gate | Resultado | Log (`%TEMP%\purchase-audit-fase2\` si no se dice) |
+|---|---|---|
+| E2E `test/landed-cost-lot-serial.e2e-spec.ts` | **7/7 PASS** (120,6 s) | `be-f33-e2e-lot-serial.log` |
+| E2E de regresión: `purchase-import-invoice-origin`, `landed-costs`, `landed-cost-preview`, `batch-cost-revaluation`, `batch-serial-flow` | **5 suites / 29 tests PASS** (211,2 s) | `be-f33-e2e-regressions.log` |
+| E2E `test/landed-cost-preview-tracking.e2e-spec.ts` | **3/3 PASS** (70,0 s) | `be-f33-preview-e2e-tracking.log` |
+| unit `landed-cost-tracking.util.spec.ts` | **19/19** | (árbol de trabajo) |
+| unit `landed-costs.service.spec.ts` | **50/50** (incluye los casos nuevos de allocations/apply/cancel) | (árbol de trabajo) |
+| unit `landed-cost-preview.util.spec.ts` | **7/7** | (árbol de trabajo) |
+| unit `accounting-engine.service.spec.ts` | **11/11** LANDED_COST (incluye LOT y SERIAL) | (árbol de trabajo) |
+| build / typecheck / gate:rapido BE | OK (ver `be-f33-preview-build.log`, `be-f33-preview-final-typecheck.log` y `be-f33-preview-gate-audit-*.log`) | `be-f33-preview-gate-audit-*.log` |
+| FE Karma focal (form/service) | **172/172 SUCCESS** (165 + 7) | `%TEMP%\fe-f33-karma-165.log` |
+| FE `tsc` app/spec, `eslint`, `prettier`, `audit:ci`, `ng build` AOT | 0 errores / verdes | `%TEMP%\fe-f33-tsc.log`, `fe-f33-eslint.log`, `fe-f33-prettier.log`, `fe-f33-audit-ci-final.log`, `fe-f33-ng-build.log` |
+| **Pre-push backend completo, typecheck/lint** | **421 suites / 5.770 tests PASS** (136,37 s); `lint:ci` 0/0 (heap 8192); build/lint/typecheck OK; el primer intento falló por 2 specs POS con fechas fijas del 20/12 (fix reloj `380d5f64`), reintento verde | `root-be-push-t1210-2.log` |
+| **Pre-push FE: Karma completo y bundle** | **5.640 SUCCESS**; bundle **158,6 / 2.333,6 kB** (techos 163 / 2.335); `audit:ci` verde | `root-fe-push-t1210.log` |
+| **Playwright de la UI F3.3** | **No se corrió** (declarado): UI validada por Karma focal 172/172 + build AOT; lógica/paridad por E2E backend 7/7 + 3/3 | — |
+| **UAT (`erp_uat2`)** | migración 137 finalizadas (138 filas, 1 `rolled_back` histórica); tabla existe con 0 filas; API `:3000` pid 23892 y FE `:4200` pid 21316; smoke de solo lectura: PDE-1 `trackingAllocations=[]`, preview posted `ASI-000010` 3 líneas, sin mutar datos | `uat-migrate-t1210.log` |
+| **On-prem** | demo **b.30** (:4300, 247 s), TLS **b.31** (:8443, 92 s) sanos; migración T1210 en ambas DB `erp_onprem`; conteos idénticos | `onprem-demo-t1210.log`, `onprem-tls-t1210.log` |
+| **Hashes** backend / frontend / raíz | backend **`380d5f64`** (impl. `6c292870` + cierre `874b1384` + fix reloj; origin = deploy) / frontend **`f24b7942`** (impl. `97018850`; origin) / raíz **`PENDIENTE_HASH_ROOT`** | — |
+
+**Auditorías backend medidas en `be-f33-preview-gate-audit-*.log`** (los 8 logs presentes, verdes):
+`audit:money:check` (R1/R2a/R2b/R2c = 0), `audit:non-null:check` (**base 1093**, sin regresiones),
+`audit:fixtures:check` (277 ficheros / 505 pares), `audit:derived-invariants:check` (diana **82** /
+sin declarar **0**), `audit:branch-required:check`, `audit:single-engine:check` (5 conceptos / 0
+hallazgos), `audit:spec-clock:check` (0 hallazgos), `audit:collection-caps:check` (produccionSinCota
+= 0). Re-anclaje en `backend-erp/scripts/derived-invariants.declarations.json`:
+`totalExpenses` 1941→**1997** y `totalAllocated` 1943→**1999** (`landed-costs.service.ts`). El resto
+de auditorías/gates del backend los corre el root en el pre-push.
+**Ojo:** `audit:agents-figures` de la raíz pidió 3 cifras por T1210: `date-class-apariciones`
+**1737→1739**, `eslint-disable-generados` **234→235** (Prisma regenerado con
+`LandedCostTrackingAllocation`) y `comentario-generados-207` **234→235**
+(`backend-erp/scripts/audit-explicit-any.mjs:27`, fuera del write scope de docs). `AGENTS.md` y
+`scripts/audit-agents-figures.declarations.json` ya se actualizaron a 1739/235/235; el comentario
+del script backend (`backend-erp/scripts/audit-explicit-any.mjs:27`) ya subió a **235** en el lote
+de backend.
+
+**Cierre pendiente del root:** pre-push backend completo (suite completa), pre-push FE (Karma
+completo + bundle), Playwright de la UI de F3.3 (si no se corre, declararlo), migración 137 en
+`erp_uat2` y on-prem (b.30/b.31), smoke de lectura, `ci:local` y hashes/CHANGELOGs. **No se
+inventan cifras.**
+
+### 17.11 Criterios de aceptación (T1210, verificables)
+
+1. **LOT trazable:** el gasto se reparte por lote con `splitInventoryAndCogs` por lote; `StockBatch.avgCost`
+   se actualiza solo en los lotes de la traza; los demás lotes del artículo/almacén no se tocan; la
+   suma Inventario/COGS equivale al split agregado. (E2E a, b.)
+2. **SERIAL trazable:** `AVAILABLE`→Inventario, `SOLD`→COGS; `purchaseCost` se actualiza en todas
+   las series del PDE; estados distintos → fallback. (E2E d.)
+3. **Fallback:** sin tracking/traza inválida, el grupo entero cae al reparto agregado
+   (`splitInventoryAndCogs` + `syncBatchCostsOnRevaluation` si `batchCostingEnabled`), sin
+   allocations y con kardex único de grupo. (E2E g.)
+4. **Kardex:** `LANDED_COST` cantidad 0 por allocation con lote/serie, `unitCost = costAfter`, y
+   `purchaseInvoiceId`/`purchaseReceiptId` del origen. (E2E a, d, f.)
+5. **Asiento:** mismas cuentas/ejes que T1204–T1209; una línea Dr Inventario y una Dr COGS por
+   grupo (o solo una si todo cayó de un lado); totales `capitalizedTotal`/`cogsTotal` = Σ de
+   allocations; cuadrado en documento y base. (E2E a, d, preview.)
+6. **Preview:** DRAFT simulado por lote/serie con paridad 1:1 con `apply`; fallback coincide; no
+   escribe nada. (E2E `landed-cost-preview-tracking` 3/3; unit 7/7 + 11/11.)
+7. **Cancel/D8:** restaura lote/serie (`avgCost`/`purchaseCost`), `Stock.avgCost`, kardex inverso
+   por allocation; D8 por línea si la existencia cambió; allocations **no se borran** y se muestran
+   en el PDE anulado. (E2E a, c, d, e.)
+8. **API/UI:** `items[].trackingAllocations[]` siempre array con los campos acordados; panel «Costeo
+   por lote / serie» en Detalle, solo lectura, visible solo si hay allocations; columnas y
+   `data-testid`; sin tabla vacía en fallback. (Karma 172/172.)
+9. **Sin regresiones:** E2E nuevo 7/7, regresiones 5 suites / 29 tests, preview tracking 3/3; unit
+   19 + 50 + 7 + 11; build/typecheck/lint/audit:ci; `audit:encoding:check`, `audit:agents-figures`,
+   `git diff --check`; pre-push completo y cierre del root (pendiente, ver §17.10).
+
+### 17.12 Límites honestos de T1210
+
+- **Sin traza válida no hay allocations:** el grupo entero usa el fallback agregado. No es un
+  error; el panel no aparece. (No hay reparto «parcial» dentro de un grupo.)
+- **Sin backfill ni migración de PDE históricos:** solo los PDE aplicados desde T1210 generan
+  `LandedCostTrackingAllocation`; los anteriores no tienen traza y no se recalcula su costo.
+- **Sin override manual del reparto:** las cantidades y el prorrateo salen de la traza de la línea
+  de origen (recepción/FCP); no hay UI/API para editar allocations. Corregir la traza exige anular
+  el PDE y rehacerlo con las asignaciones correctas.
+- **Fallback no deja traza por lote:** no se pueden consultar allocations de un grupo fallback; su
+  costo/kardex sigue el camino agregado anterior.
+- **Lotes/series históricos:** la traza usa `batchId`/`serialNumberId` sin FK; si el maestro se
+  renombra/elimina, la traza conserva los ids/códigos guardados. `costBefore`/`costAfter` pueden ser
+  `null` si no había dato.
+- **Sin recálculo de devoluciones/NC** ni migración de legados; sin cuenta de tránsito/clearing ni
+  provisión; sin G2 ni enganche con F4. La anulación no borra allocations (traza histórica).
+- **Límites heredados de Fases 1–4/T1209 vigentes** (UOM en multi; kardex con 2 líneas del mismo
+  artículo; legacy fallback de cuenta sin backfill; FRC no aplica IVA no computable; D7 pre-fix; D8
+  con otras recepciones H6) — ver §15.
+- **Cierre:** verificado por el root: pre-push backend 421 suites / 5.770 tests PASS; pre-push FE Karma 5.640 SUCCESS y bundle 158,6 / 2.333,6 kB; UAT migración 137 + smoke; on-prem demo b.30/TLS b.31; **Playwright F3.3 no se corrió** (UI por Karma 172/172 + build AOT); hashes en §17.11 y `AUDIT.md` T1210.
+
+---
+
+## 18. Referencias T1210
+
+- **Explicación contable (canónica):** [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md)
+  §7.c — «La captura `ASI-000010` línea por línea», «¿Por qué nuestro asiento tiene 3 líneas?»,
+  «¿Por qué SAP Business One suele mostrar 2 líneas?» (tabla comparativa + fuentes SAP + NIC 2/IAS 2)
+  y «F3.3 — cómo se reparte el PDE por lote o por serie».
+- **Manual de usuario:** [`07-compras.md`](../user-manual/07-compras.md) §9.3 (2 vs 3 líneas y SAP
+  B1), §9.5 (costeo por lote / serie: dónde verlo, columnas, lotes vs series, fallback, ejemplo y
+  recomendación operativa), §13 (errores) y §14 (checklist).
+- **Flujos:** [`FLUJOS_DOCUMENTOS.md`](../guides/FLUJOS_DOCUMENTOS.md) §3 C4 y §4; matriz:
+  [`matriz-flujos.md`](matriz-flujos.md) §1, §2, §4.1, §6 y §7.7.
+- **Plan G1:** [`plan-g1-precio-entrega.md`](plan-g1-precio-entrega.md) §13.3 y §13.10.
+- **Código T1210:** `backend-erp/src/common/landed-cost-tracking.util.ts` (`planLandedCostTracking`
+  :599; `fallbackReason` :82-95), `src/common/landed-cost-tracking.util.spec.ts`,
+  `src/landed-costs/landed-costs.service.ts` (`findOne` :360, `trackingAllocations` API :376,
+  `apply` :2033, `cancel` :2924, persistencia :2764-2818), `src/common/landed-cost-preview.util.ts`
+  (`previewLandedCostJournalLines` :174), `src/common/accounting-engine.service.ts`
+  (`_previewLandedCostJournalEntry` :2830), `src/common/landed-cost.util.ts`
+  (`splitInventoryAndCogs` :174, `revalueAverageCost` :203),
+  `src/common/accounting/journal-entry-core.ts` (`_groupJournalLines` :770),
+  `prisma/schema.prisma` (`LandedCostTrackingAllocation`),
+  `prisma/migrations/20261221010000_t1210_f3_3_landed_cost_tracking_allocations/`,
+  `test/landed-cost-lot-serial.e2e-spec.ts`, `test/landed-cost-preview-tracking.e2e-spec.ts`.
+- **FE T1210:** `erp-frontend/src/app/models/landed-cost.model.ts:120-135`,
+  `src/app/pages/landed-costs/landed-costs-form.component.html:643-732` (`data-testid` del panel),
+  `landed-costs-form.component.ts:929` (`trackingAllocationRows`) y `:956`
+  (`hasTrackingAllocations`), `landed-costs-form.component.scss`, `landed-costs-form.component.spec.ts`.
+- **Ledger:** `AUDIT.md` **T1210**; CHANGELOG backend **#119** (T1210); CHANGELOG frontend **#134**
+  (T1210); `AGENTS.md` (date-class 1739, generados 235) y
+  `scripts/audit-agents-figures.declarations.json`.
+- **Logs T1210:** `%TEMP%\purchase-audit-fase2\be-f33-e2e-lot-serial.log`,
+  `be-f33-e2e-regressions.log`, `be-f33-preview-e2e-tracking.log`, `be-f33-preview-*.log`;
+  `%TEMP%\fe-f33-karma-165.log`, `fe-f33-audit-ci-final.log`, `fe-f33-ng-build.log`.
+- **Logs T1208/T1209:** ver §16.
