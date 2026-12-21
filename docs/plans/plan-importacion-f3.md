@@ -1,4 +1,4 @@
-# Plan — F3 del flujo de compras / importación: F3.1 (T1208) contabilidad visible del PDE, dimensiones por línea de gasto e import/export CSV de tipos · F3.2 (T1209) origen Factura de Compra directa, almacén transitorio operativo y asiento preliminar estándar · F3.3 (T1210) costeo por lote/serie del PDE · T1211 Playwright F3.3, lectura F4 × G2 y decisión contable pendiente
+# Plan — F3 del flujo de compras / importación: F3.1 (T1208) contabilidad visible del PDE, dimensiones por línea de gasto e import/export CSV de tipos · F3.2 (T1209) origen Factura de Compra directa, almacén transitorio operativo y asiento preliminar estándar · F3.3 (T1210) costeo por lote/serie del PDE · T1211 Playwright F3.3, lectura F4 × G2 y decisión contable pendiente · T1212 cuenta de tránsito/clearing configurable por tipo de gasto
 
 > **Estado:** **F3.1 implementada, testeada y documentada el 2026-12-20** (T1208), **F3.2
 > implementada, testeada y documentada el 2026-12-20** (T1209) y **F3.3 implementada y testeada el
@@ -7,6 +7,7 @@
 > **T1209:** backend **`5da446bc`** (implementación **`b5f8a7ad`** + fixes **`52b65539`** de mocks y **`5da446bc`** de heap lint; origin = deploy) · frontend **`a2d34c98`** · raíz **`2c3f698`**. **Cierre verificado (root):** pre-push backend 419 suites / 5.742 tests PASS; pre-push FE Karma 5.633 SUCCESS y bundle 158,6 / 2.332,6 kB; Playwright 2 passed (15,6 min; `pw-f3b-run3.log`); UAT y on-prem demo **b.28** / TLS **b.29**; detalle en `AUDIT.md` T1209 y §14. La línea base `!` quedó congelada en **1093**.
 > **T1210 (F3.3):** backend **`380d5f64`** · frontend **`f24b7942`** · raíz **`948ba8c`**. **Cierre verificado (root):** pre-push backend **421 suites / 5.770 tests PASS** (136,37 s; `root-be-push-t1210-2.log`), pre-push FE **Karma 5.640 SUCCESS** y bundle **158,6 / 2.333,6 kB** (`root-fe-push-t1210.log`); UAT `erp_uat2` migración 137 + smoke de lectura; on-prem demo **b.30** / TLS **b.31** sanos; **Playwright F3.3 no se corrió** al cierre de T1210 (UI por Karma 172/172 + build AOT; lógica/paridad por E2E 7/7 + 3/3) — **actualizado en T1211**: spec `e2e/landed-cost-f33-ui.spec.ts` (3 casos), corrida **4 passed (7,9 min; exit 0; `pw-f33-run1.log`)** (§19). Detalle en §17–§18 y §19.
 > **T1211 (2026-12-21) — Playwright F3.3, lectura F4 × G2 y decisión contable pendiente:** spec nuevo `erp-frontend/e2e/landed-cost-f33-ui.spec.ts` (**3 casos chromium: LOT, SERIAL y control NONE**); **4 passed (7,9 min; exit 0; `pw-f33-run1.log`; `auth.setup` + 3 casos)**. **Backend `47fb44a5`** · **frontend `2fbcbef5`** · **raíz `c9e19e4`**. El **enganche de lectura F4 × G2** se implementó en T1211 (plan F4 §9; `revaluationDelta` informativo, no se suma a `inventoryValue`; **sin generación automática de G2**). La **cuenta de tránsito/clearing o provisión estimada** sigue **no implementada**: es una **decisión contable pendiente del usuario, no un bug** (§19.3; `ACCOUNTING_ENTRIES_GUIDE.md` §7.d.6).
+> **T1212 (2026-12-21) — cuenta de tránsito/clearing configurable por tipo de gasto (opt-in):** `LandedCostType.clearingAccountId` (migración aditiva `20261221100000_t1212_landed_cost_clearing_account`; **1 migración nueva** en `erp_test` (total esperado **138** = 137 + 1; a verificar por el root al cierre) + API/maestro (validaciones 400: cuenta distinta/activa/de detalle, naturaleza **ASSET/LIABILITY**, ruteo sin ambigüedad) + UI `/landed-cost-types` (campo «Cuenta de tránsito / clearing (opcional)», columna y ayuda) + ruteo en **FCP/FRC de servicio → Dr clearing**, **PDE → Cr clearing**, **NC de servicio → clearing**; el PDE/NC espejan el **débito POSTED real** de la FCP (histórico, tipo inactivo, clearing cambiado); preview = apply, reversa espeja. **Sin `clearingAccountId` (`null`, default) no cambia nada.** La **provisión estimada** sigue **no implementada** (decisión contable pendiente, no un bug; §19.3). **Backend `1c543b0f`** · **frontend `d4a6fabf`** · **raíz `PENDIENTE_HASH_ROOT`**; **cierre verificado (root):** pre-push BE **422 suites / 5.837 tests PASS** (197,49 s; `root-be-push-t1212.log`; auditorías + `typecheck:all` + `lint:ci` 0/0 158 s), pre-push FE **Karma 5.654 SUCCESS** y bundle **158,6 / 2.335,2 kB** (techos 163 / 2345; `root-fe-push-t1212-2.log`; el 1.er intento falló por 0,2 kB sobre el techo 2335 y se subió a 2345 con razón en `d4a6fabf`, ver `scripts/audit-bundle-budget.mjs`); UAT `erp_uat2` migración **138** (138 finalizadas / 139 filas, 1 `rolled_back` histórica) + smoke de lectura (columna `clearingAccountId` existe; `LandedCostType` 0 filas; API :3000 pid 12944, FE :4200 pid 5332; report `notes=6`, `revaluationDelta=0`, `projects=1`; PDE-1 APPLIED 1 asiento; sin mutar datos); on-prem demo **b.34** (:4300, 332 s; `SaleInvoice=1`; migración 138/138; columna existe; GET tipos con `clearingAccountId:null`; report `notes=6`/`revaluationDelta=0`/`projects=0`) y TLS **b.35** (:8443, 106 s; `SaleInvoice=2`; migración 138/138; columna existe) sanos; `ci:local` **13 pasos en verde**; BE `1c543b0f` (origin = deploy), FE `d4a6fabf` (origin) (§20.9). Detalle: **§20**; contabilidad `ACCOUNTING_ENTRIES_GUIDE.md` **§7.e**; parametrización `guia-parametrizacion-cuentas.md` §2.5/§9/§10.
 > **F3.2 (T1209) — qué agrega:** PDE con **origen Factura de Compra directa (FCP)** (`isReserve='N'`,
 > sin recepción); **almacén transitorio operativo** (el almacén de la línea de origen, no una cuenta
 > contable); **asiento preliminar estándar** (`POST /journal-entries/preview` con
@@ -49,7 +50,8 @@
 | **Lógica 2 vs 3 líneas (pregunta del usuario) y SAP B1** | `splitInventoryAndCogs(allocated, qtyReceived, onHand)` parte lo capitalizado entre **Inventario** (existencia actual) y **COGS** (ya vendido); el crédito va a la(s) cuenta(s) de gasto ya contabilizadas por la FCP. Sin ventas → **2 líneas** (Dr Inventario / Cr gasto), como SAP B1 en el caso limpio; con parte ya vendida → **3 líneas** (Dr Inventario + Dr COGS + Cr gasto). `_groupJournalLines` fusiona por cuenta+lado+partner/sucursal/proyecto/dims/moneda/etc. **No es un error ni una línea de impuesto**: es la partición NIC 2/IAS 2. **SAP B1 (inventario perpetuo)** suele mostrar 2 líneas porque su documento *Landed Costs* debita Inventario y acredita una **cuenta de asignación** (*clearing*) que limpia la factura del broker; no parte Inventario/COGS y, si ya se vendió, se apoya en **Inventory Revaluation**. Nuestro split es más fiel al devengo cuando ya se vendió; si se aplica antes de vender/traspasar, ambos muestran 2 líneas. Evidencia UAT PDE-1 → `ASI-000010` (TC 6,96; Dr Inv 318,98 + Dr COGS 29,02 / Cr gasto 348,00 Bs) | §12; `ACCOUNTING_ENTRIES_GUIDE.md` **§7.c** (tabla comparativa y fuentes SAP); E2E `landed-cost-preview` caso 2 (8 de 10 en stock: Inv 160 / COGS 40 / Cr 200) |
 | **F3.3 — costeo por lote/serie (T1210)** | **IMPLEMENTADA.** `LandedCostTrackingAllocation` (migración aditiva `20261221010000_t1210_f3_3_landed_cost_tracking_allocations`; 137 migraciones en `erp_test`) y `planLandedCostTracking` (`landed-cost-tracking.util.ts`). El gasto se reparte por **lote** (`StockBatch.avgCost`; solo el lote si `batchCostingEnabled`) o por **serie** (`SerialNumber.purchaseCost`) cuando la línea de origen trae `trackingAssignments`/legado `batchId`/`serialNumberId`; la partición Inventario/COGS es **por lote/serie** (`splitInventoryAndCogs` por lote; serial `AVAILABLE`→Inv, `SOLD`→COGS); **fallback** del grupo entero al reparto agregado (`splitInventoryAndCogs` + `syncBatchCostsOnRevaluation` si `batchCostingEnabled`) si falta/descuadra la traza. Kardex `LANDED_COST` cantidad 0 **por allocation**; cancel por allocation + D8; allocations **no se borran**. API `items[].trackingAllocations[]`; UI panel **«Costeo por lote / serie»** en Detalle, solo lectura | §17; E2E `landed-cost-lot-serial` **7/7**; E2E `landed-cost-preview-tracking` **3/3**; regresiones **5 suites / 29 tests**; unit 19/19 + 50/50 + 7/7 + 11/11; Karma focal **172/172** |
 | **T1211 — Playwright F3.3, lectura F4 × G2 y decisión contable pendiente** | **Playwright F3.3:** `e2e/landed-cost-f33-ui.spec.ts` (3 casos chromium: LOT, SERIAL y control negativo NONE; pestaña Detalle, `data-testid` `pde-tracking-*`, contraste con `GET /landed-costs/:id`) — **4 passed (7,9 min; exit 0)** (`pw-f33-run1.log`; `erp_test` restaurada, huella `e32ebda2004d` en 228 tablas). **Lectura F4 × G2:** plan F4 §9 (`revaluationDelta`/`revaluations[]`; informativa, no se suma a `inventoryValue`; sin generación automática de G2). **Decisión contable:** tránsito/clearing o provisión estimada **no implementada** (decisión del usuario, no un bug; §19.3). | §19; plan F4 §9; `ACCOUNTING_ENTRIES_GUIDE.md` §7.d |
-| **Lo que NO se hizo** | Cuenta contable de **tránsito/clearing** por tipo ni **provisión estimada** de aduana/landed costs (**decisión contable pendiente del usuario, no implementada; no es un bug** — §19.3 y `ACCOUNTING_ENTRIES_GUIDE.md` §7.d.6; el «almacén transitorio» de T1209 es un **almacén operativo**, no una cuenta); **generación automática de G2** desde el PDE (la **lectura** F4 × G2 sí está desde T1211: plan F4 §9); dropdown/override de almacén en el PDE; edición manual del asiento del PDE; backfill de trazas de lote/serie en PDE históricos ni override manual del reparto; recálculo de devoluciones/NC; cuentas, `EntryType`, mapeos o permisos nuevos; recalcular o reescribir asientos históricos | §7.3, §15, §17.12, §19 |
+| **T1212 — cuenta de tránsito/clearing configurable por tipo de gasto (opt-in)** | `LandedCostType.clearingAccountId Int?` + `clearingAccount` (`SetNull`), migración aditiva `20261221100000_t1212_landed_cost_clearing_account`; API maestro con `clearingAccountId`/`clearingAccount`, validaciones 400 (distinta de `accountId`, activa/no bloqueada/de detalle, **ASSET/LIABILITY**, sin ambigüedad entre tipos ACTIVE); UI `/landed-cost-types` (campo opcional, columna, ayuda, validación misma cuenta); **FCP/FRC de servicio → Dr clearing**, **PDE → Cr clearing**, **NC de servicio → clearing**; PDE/NC espejan el **débito POSTED real** de la FCP; preview = apply; reversa espeja; F4 muestra la cuenta real. **Sin configurar, comportamiento actual.** La **provisión estimada** sigue pendiente. | §20; `ACCOUNTING_ENTRIES_GUIDE.md` **§7.e**; `guia-parametrizacion-cuentas.md` §2.5/§9/§10 |
+| **Lo que NO se hizo** | **Provisión estimada** de aduana/landed costs (**decisión contable pendiente del usuario, no implementada; no es un bug** — §19.3 y `ACCOUNTING_ENTRIES_GUIDE.md` §7.d.6; el «almacén transitorio» de T1209 es un **almacén operativo**, no una cuenta); **generación automática de G2** desde el PDE (la **lectura** F4 × G2 sí está desde T1211: plan F4 §9); reporte de saldo de clearing (E17/C7); ND de compra a clearing, fallback de devolución sin `acctCode` (declarados en §20.8); huecos de parametrización E1–E4/E6–E15 (guía §10); dropdown/override de almacén en el PDE; edición manual del asiento del PDE; backfill de trazas de lote/serie en PDE históricos ni override manual del reparto; recálculo de devoluciones/NC; cuentas, `EntryType`, mapeos o permisos nuevos; recalcular o reescribir asientos históricos | §7.3, §15, §17.12, §19, §20.8 |
 
 **Pruebas medidas (T1208):** backend unit 2 suites / **50/50** (`landed-costs` **37/37** + `landed-cost-types`
 CSV **13/13**); E2E `landed-costs` **11/11** y `landed-cost-types-csv` **5/5**; FE Karma focal **81
@@ -182,12 +184,13 @@ como el de la captura, sino una **capitalización directa contra el gasto ya rec
 | **Visibilidad** del asiento en el PDE | **Implementado en T1208**: `accountingEntries` + panel «Asiento contable» + «Ver asiento». |
 | **Asiento preliminar estándar** (borrador, sin escribir) | **Implementado en T1209**: botón «Asiento Preliminar» + `POST /journal-entries/preview` (`simulated` en DRAFT, `posted` en APPLIED/CANCELLED). Ver §11. |
 | Origen **Factura de Compra directa** (FCP) | **Implementado en T1209**: `LandedCost.purchaseInvoiceId`, endpoints `invoice/` y `from-invoice/`, ambos orígenes en create/update/preview/apply/cancel, guardas, mapa y F4. Ver §10. |
-| Cuenta contable de **tránsito/clearing** («Almacén Transitorio» / *Landed Costs Allocation*) por tipo | **No implementado — decisión contable pendiente del usuario, no un bug** (§19.3; guía §7.d.6). Exigiría que la FCP del gasto debite la cuenta de asignación desde su contabilización y que el PDE la acredite; la FCP actual ya postea Dr gasto / Cr CxP y el PDE reclasifica Dr Inv + Dr COGS / Cr gasto ⇒ cambiar solo el PDE no limpia nada. **Aclaración T1209:** el «almacén transitorio» del circuito operativo **no es una cuenta**: es un **almacén** elegido en las líneas (ver §13). |
+| Cuenta contable de **tránsito/clearing** («Almacén Transitorio» / *Landed Costs Allocation*) por tipo | **Implementado en T1212** (§20; guía §2.5; contabilidad §7.e): `LandedCostType.clearingAccountId` **opcional** (ASSET/LIABILITY); FCP/FRC de servicio **Dr clearing** · PDE **Cr clearing** · NC de servicio **clearing**; sin configurar (`null`) el comportamiento actual. **Aclaración T1209:** el «almacén transitorio» del circuito operativo **no es una cuenta**: es un **almacén** elegido en las líneas (ver §13). |
 | **Provisión estimada** de aduana/landed costs y ajuste posterior | **No implementado — decisión contable pendiente del usuario, no un bug** (§19.3; guía §7.d.6). Exigiría capturar la estimación al recibir/devengar (Dr Inventario / Cr provisión) y ajustar contra la factura real/PDE; hoy no hay campo ni proceso de estimación. El PDE capitaliza importes de gastos ya contabilizados (FCP) o manuales. |
-| Limpieza automática de la cuenta de tránsito con la factura del broker | **No aplica hoy**: no hay cuenta de tránsito; la FCP del gasto se acredita directamente. |
+| Limpieza de la cuenta de tránsito con la factura del broker | **No aplica con nuestro orden**: el clearing se debita en la **FCP del gasto** y se acredita en el **PDE** al capitalizar (inverso a SAP); el saldo deudor = gastos facturados pendientes de capitalizar. |
 | **Costeo por lote/serie** (F3.3) | **Implementado en T1210**: reparto por **lote** (`StockBatch.avgCost`) o **serie** (`SerialNumber.purchaseCost`) con `planLandedCostTracking`; fallback agregado; kardex `LANDED_COST` por allocation; cancel/D8 por allocation; API `trackingAllocations`; panel «Costeo por lote / serie». Ver §17. |
 | **Backfill** de trazas de lote/serie en PDE históricos, override manual del reparto, recálculo de devoluciones/NC | **No implementado** (límites declarados en §17.12). |
 | **Lectura F4 × G2** (revalorizaciones G2 del período en «Importación por proyecto») | **Implementado en T1211** (plan F4 §9): `revaluationDelta`/`revaluations[]` informativos; **no** genera G2 ni asientos; **sin generación automática de G2** desde el PDE. |
+| **Reporte de saldo de clearing** (C7/E17) y **provisión estimada / variación** | **No implementados** (T1212: pendientes declarados; §20.8; guía §10). |
 
 **Cómo verlo en pantalla:** en el PDE guardado, sección **«Asiento contable»** (§4.1). Borrador →
 aviso de lo que se generará; aplicado → entradas con líneas, totales y notas; anulado → original
@@ -1772,29 +1775,32 @@ atribuye por **par `(itemId, warehouseId)`** (G2 no tiene proyecto), `CANCELLED`
 regresión **4/4**, Karma FE **21/21**, Playwright F3.3 **4 passed (7,9 min)**; cierre verificado (root): pre-push BE 421 suites / 5.775 tests PASS, pre-push FE Karma 5.644 y bundle 158,6 / 2.334,5 kB; UAT sin migración nueva + smoke; on-prem b.32/b.33; `ci:local` 13/13. Contabilidad:
 `ACCOUNTING_ENTRIES_GUIDE.md` §7.d.
 
-### 19.3 Decisión contable pendiente: tránsito/clearing o provisión estimada (NO implementada)
+### 19.3 Decisión contable: clearing implementado en T1212; provisión estimada pendiente
 
-**No es un bug: es una decisión contable pendiente del usuario.** El circuito actual (capitalizar el
-gasto real al aplicar el PDE, con split Inventario/COGS y F3.3 por lote/serie; explicación 3 vs 2
-líneas en §12 y guía §7.c) es **válido y consistente** con NIC 2/IAS 2; el **almacén transitorio** de
-T1209 es un almacén operativo, no una cuenta. Las dos alternativas **no están implementadas**:
+**Al cierre de T1211** las dos alternativas estaban **no implementadas** y eran una decisión
+contable pendiente del usuario, no un bug. **T1212 (2026-12-21) implementa la cuenta de
+tránsito/clearing** por tipo de gasto (modelo SAP B1 *Landed Costs Allocation*): la FCP del gasto de
+servicio debita clearing, el PDE acredita clearing al capitalizar y la NC de servicio usa
+clearing; ver **§20** y `ACCOUNTING_ENTRIES_GUIDE.md` **§7.e**. **La provisión estimada sigue
+NO implementada** (decisión contable pendiente del usuario, no un bug): exigiría capturar una
+estimación al recibir o devengar (Dr Inventario / Cr provisión) y ajustar contra la factura
+real/PDE (reversa/ajuste de la diferencia), con política de estimación y de tratamiento de
+diferencias; hoy no hay campo ni proceso de estimación en recepción/FCP/PDE.
 
-1. **Cuenta de tránsito/clearing estilo SAP B1 (*Landed Costs Allocation*).** Exigiría que la **FCP
-   del gasto de importación** debite una cuenta de asignación/clearing desde su contabilización (no
-   la de gasto) y que el **PDE acredite esa cuenta**. Hoy la FCP postea **Dr gasto / Cr CxP** y el
-   PDE reclasifica **Dr Inventario + Dr COGS / Cr gasto**: cambiar solo el PDE no limpia nada.
-   Requiere decidir cuentas (por tipo de gasto), qué tipos de gasto entran, cómo se marca la línea de
-   la FCP (matriz de mapeo/flag) y el impacto en asientos (aplicar/anular/D8/reclasificación),
-   reportes y conciliación con la factura del broker.
-2. **Provisión estimada de aduana/landed cost.** Exigiría capturar la estimación al recibir o
-   devengar (Dr Inventario / Cr provisión) y ajustar luego contra la factura real/PDE
-   (reversa/ajuste), con política de estimación y tratamiento de diferencias. Hoy no hay campo ni
-   proceso de estimación.
+**El circuito sin clearing** (capitalizar el gasto real al aplicar el PDE, con split Inventario/COGS
+y F3.3 por lote/serie; explicación 3 vs 2 líneas en §12 y guía §7.c) es **válido y consistente** con
+NIC 2/IAS 2 y **sigue siendo el comportamiento por defecto** (`clearingAccountId = null`); el
+**almacén transitorio** de T1209 es un almacén operativo, no una cuenta. **Con clearing**, el
+circuito se alinea con SAP B1/Dynamics 365 (FCP Dr clearing → PDE Cr clearing) y el costo de
+importación no pasa por resultado.
 
-**Recomendación:** mantener el circuito actual; si se busca paridad SAP B1, un incremento específico
-con **decisión del usuario** sobre la opción y sus cuentas. Detalle: `ACCOUNTING_ENTRIES_GUIDE.md`
-**§7.d.6** y `plan-g1-precio-entrega.md` §13.11. **G2** tras T1211: la **lectura** sí está (§19.2);
-la **generación automática de G2 desde el PDE** no (fuera de T1211).
+**Recomendación:** mantener ambos circuitos (sin clearing por defecto; con clearing opt-in). Si se
+busca **provisión estimada** (devengo/variación, estimado al recibo, ajuste contra el real, G2
+automática si aplica), es un incremento específico con decisión del usuario. Detalle:
+`ACCOUNTING_ENTRIES_GUIDE.md` **§7.d.6** y **§7.e.5** (best practices SAP/Odoo/NetSuite/D365);
+`plan-g1-precio-entrega.md` §13.12; **huecos E1–E4/E17** en
+`guia-parametrizacion-cuentas.md` **§10**. **G2** tras T1211: la **lectura** sí está (§19.2); la
+**generación automática de G2 desde el PDE** no (fuera de T1211/T1212).
 
 ### 19.4 Gates de documentación y cierre
 
@@ -1812,3 +1818,202 @@ la **generación automática de G2 desde el PDE** no (fuera de T1211).
 `docs/user-manual/07-compras.md` §10.3; `docs/user-manual/11-contabilidad-y-reportes.md` §5.1;
 `docs/guides/FLUJOS_DOCUMENTOS.md` §3 C4/§4; `docs/plans/matriz-flujos.md` §7.8;
 `erp-frontend/e2e/landed-cost-f33-ui.spec.ts`; `%TEMP%\purchase-audit-fase2\pw-f33-*`.
+
+---
+
+## 20. T1212 (2026-12-21) — cuenta de tránsito/clearing configurable por tipo de gasto de importación
+
+> **Estado:** implementación backend (`be-clearing`) y frontend (`fe-clearing`) en árbol de trabajo;
+> documentación/ledger en curso. **Backend `1c543b0f`** · **frontend `d4a6fabf`** ·
+> **raíz `PENDIENTE_HASH_ROOT`**; **cierre verificado (root):** pre-push BE **422 suites / 5.837 tests PASS** (197,49 s; `root-be-push-t1212.log`; auditorías + `typecheck:all` + `lint:ci` 0/0 158 s), pre-push FE **Karma 5.654 SUCCESS** y bundle **158,6 / 2.335,2 kB** (techos 163 / 2345; `root-fe-push-t1212-2.log`; el 1.er intento falló por 0,2 kB sobre el techo 2335 y se subió a 2345 con razón en `d4a6fabf`, ver `scripts/audit-bundle-budget.mjs`); UAT `erp_uat2` migración **138** (138 finalizadas / 139 filas, 1 `rolled_back` histórica) + smoke de lectura (columna `clearingAccountId` existe; `LandedCostType` 0 filas; API :3000 pid 12944, FE :4200 pid 5332; report `notes=6`, `revaluationDelta=0`, `projects=1`; PDE-1 APPLIED 1 asiento; sin mutar datos); on-prem demo **b.34** (:4300, 332 s; `SaleInvoice=1`; migración 138/138; columna existe; GET tipos con `clearingAccountId:null`; report `notes=6`/`revaluationDelta=0`/`projects=0`) y TLS **b.35** (:8443, 106 s; `SaleInvoice=2`; migración 138/138; columna existe) sanos; `ci:local` **13 pasos en verde**; BE `1c543b0f` (origin = deploy), FE `d4a6fabf` (origin) (§20.9).
+> **Decisión del usuario:** parametrización contable flexible para «todos los asientos»; T1212 elige
+> el **clearing por tipo de gasto** (modelo SAP B1 *Landed Costs Allocation Account* / Dynamics 365
+> *Clearing account per cost type*) como primer paso. La **provisión estimada** (devengo/variación)
+> **sigue no implementada** (decisión contable pendiente, no un bug; §19.3). **Sin
+> `clearingAccountId` (`null`, default) no cambia nada.** Sin cuentas, `EntryType`, mapeos ni
+> permisos nuevos; **no** se reescriben asientos históricos.
+
+### 20.1 Alcance
+
+- **Qué agrega:** una **cuenta de tránsito/clearing opcional por `LandedCostType`** (`clearingAccountId`)
+  y su ruteo en el motor contable: la **FCP/FRC de una línea de servicio** debita clearing en vez de
+  la cuenta de gasto; el **PDE** acredita clearing al capitalizar (Dr Inventario + Dr COGS / Cr
+  clearing); la **NC de servicio** es la reversa que usa clearing (la rama financiera del builder de
+  devolución también, aunque el servicio fija `financialReversal=false`). Clearing = **débito FCP − crédito PDE**
+  → **cero al aplicar**; el costo de importación no pasa por resultado.
+- **Qué NO cambia:** importes, IVA, CxP, descuentos, retenciones, FX, débitos Inventario/COGS,
+  partición 2/3 líneas, F3.3 por lote/serie, reclasificación D8, guardas de estado, contrato de
+  filtros/totales del F4, `AccountingEngine._persist`, permisos.
+- **Qué NO se hace:** provisión estimada (devengo/variación, G2 automática), reporte de saldo de
+  clearing (C7/E17), ND de compra a clearing, fallback de devolución por asiento POSTED, validación
+  de ambigüedad en CSV (C6), preview de NC en borrador con fallback por débito POSTED (C8), huecos
+  E1–E4/E6–E15. Ver §20.8 y
+  `guia-parametrizacion-cuentas.md` §10.
+
+### 20.2 Schema y migración
+
+- **`prisma/schema.prisma`:** `LandedCostType.clearingAccountId Int?`; relación
+  `clearingAccount Account? @relation("LandedCostTypeClearingAccount", fields: [clearingAccountId],
+  references: [id], onDelete: SetNull, onUpdate: Cascade)`; inversa en `Account`
+  (`landedCostTypeClearingAccounts LandedCostType[] @relation("LandedCostTypeClearingAccount")`);
+  índice `@@index([tenantId, clearingAccountId])`. El `accountId` (cuenta de gasto) sigue siendo
+  obligatorio.
+- **Migración** `prisma/migrations/20261221100000_t1212_landed_cost_clearing_account/migration.sql`:
+  `ADD COLUMN IF NOT EXISTS "clearingAccountId" INTEGER`; `CREATE INDEX IF NOT EXISTS
+  "LandedCostType_tenantId_clearingAccountId_idx"`; FK con guarda `pg_constraint`
+  (`LandedCostType_clearingAccountId_fkey`, `ON DELETE SET NULL ON UPDATE CASCADE`). **Aditiva e
+  idempotente**; no toca datos; **sin default/seed/backfill** → los tipos existentes quedan `null`
+  (**opt-in**).
+- **`prisma generate`** ejecutado; **1 migración nueva** registrada en `erp_test` por `test:e2e:prepare`; total esperado **138** (137 + 1), a verificar por el root al cierre. `erp_db`/UAT/on-prem los prepara el root.
+
+### 20.3 Modelo contable y resolución de cuentas por flujo
+
+**Motor único:** `src/common/landed-cost-clearing.util.ts` (nuevo). Nadie más calcula la ruta.
+
+| Pieza | Qué hace |
+|---|---|
+| `loadLandedCostClearingLookup` | **Una** consulta por documento: `landedCostType.findMany({ tenantId, clearingAccountId: { not: null } }, take 1000)`; arma `byExpenseAccount` (cuenta de gasto → ruta; solo tipos **ACTIVE**, ruta **ambigua** = no se rutea) y `clearingAccountIds` (todas las cuentas de tránsito, **cualquier estado**, para reconocer el débito histórico). Defensivo: la cuenta debe ser del tenant |
+| `resolveLandedCostClearingRoute` / `resolvePurchaseLineAccountId` | solo si la línea es de **servicio** (`isServiceLine`); prueba `[capturada?, resuelta]`; si la cuenta es la de un tipo ACTIVO con clearing → devuelve `clearingAccountId` + ruta |
+| `loadPostedPurchaseLineDebits` | **Débito principal POSTED** de las líneas de FCP/FRC (`journalEntryLine` con `debit > 0`, `sourceTransactionLineId in (...)`, asiento `POSTED`, `sourceDocumentType in [PURCHASE_INVOICE, PURCHASE_RESERVE_INVOICE]`, orden `journalEntryId, lineNum`, `take ids*3+10`), + `acctCode` capturado y `isServiceLine` (`itemId == null` o `item.canBeInventoried !== true`) |
+| `postedDebitRoutedToClearing` | `true` si la línea es de servicio y (la cuenta debitada está en `clearingAccountIds` —aunque el tipo esté inactivo— **o** difiere de la cuenta de gasto esperada: clearing cambiado/quitado tras postear) |
+| `loadInvoiceClearingDebitsByItem` | **NC:** mapa `itemId → cuenta de clearing` de las líneas de servicio de la factura de origen cuyo débito POSTED fue clearing (ambiguo = no se rutea) |
+| `assertLandedCostClearingAccountUsable` | revalida al contabilizar: no bloqueada/activa, de detalle, naturaleza ASSET/LIABILITY (400 accionable). El builder añade **moneda** (`assertAccountAcceptsCurrency`) |
+| `EMPTY_LANDED_COST_CLEARING_LOOKUP` | sin clearing → mapa vacío (comportamiento actual, cero consultas cuando no hay líneas de servicio en FCP) |
+
+**Por flujo:**
+
+1. **FCP / FRC (`buildPurchaseInvoiceJournalEntryLines`).** Si hay alguna línea de servicio, carga el
+   lookup una vez; tras resolver `accountId` (capturada compatible o determinación), si la línea no
+   es inventariable y la cuenta es la de un tipo ACTIVO con clearing → **débito principal a
+   clearing**; valida la ruta (activa/hoja/naturaleza/moneda). IVA/CxP/descuento/retención/FX
+   **iguales**. La mercadería nunca se rutea. El **borrador** usa el mismo builder → **paridad**.
+2. **NC (`buildPurchaseCreditNoteJournalEntryLines`, rama sin retorno de stock).** `isServiceLine`
+   por `item.canBeInventoried` (C4); rutea si `[line.acctCode, creditAccountId]` es la cuenta de
+   gasto de un tipo con clearing; si la línea es de servicio, **sin `acctCode`** y con `itemId`, y
+   hay clearing configurado, **espeja el débito POSTED** de la factura de origen
+   (`loadInvoiceClearingDebitsByItem`) → **C1**. El crédito va a clearing; CxP/IVA/descuento/
+   retención iguales.
+3. **Devolución de compra (`buildPurchaseReturnJournalEntryLines`, rama financiera).** El servicio
+   de devoluciones fija **`financialReversal=false`**: la devolución es **logística** (GRIR /
+   INVENTARIO) y la reversa financiera del gasto es la **NC**, así que **en la práctica la
+   devolución no rutea a clearing**. La rama financiera del builder (no usada por el servicio) sí
+   rutea a clearing si `[line.acctCode, returnAccountId]` es la cuenta de gasto del tipo, solo para
+   líneas de servicio según `item.canBeInventoried`; **sin `acctCode` capturado no hay fallback por
+   asiento POSTED** (a diferencia de la NC): límite declarado. Una línea con costo de inventario
+   (mercadería) no se rutea.
+4. **ND de compra (`buildPurchaseDebitNoteJournalEntryLines`).** Documento **sin líneas**: **no
+   rutea** (Dr `PURCHASES` del documento); límite declarado.
+5. **PDE (`landed-costs.service.ts`).** `resolveExpenseAccountIds` (create/update): para
+   `purchaseInvoiceItemId` trazado lee `loadPostedPurchaseLineDebits`; si `postedDebitRoutedToClearing`
+   → la cuenta del gasto pasa a ser **el débito real** (prioridad sobre capturada/tipo/determinación)
+   → se persiste en `LandedCostExpense.accountId`. `findProjectExpenses` (`from-invoice`) hace lo
+   mismo: si el débito POSTED fue clearing (o distinto de la capturada) publica la cuenta real con
+   `accountSource: 'JOURNAL'`; sin clearing, `capturedAccountId ?? journalAccountId` con `LINE`/
+   `JOURNAL` como antes. `apply`/`cancel`/preview usan `expense.accountId` persistido; la reversa
+   espeja. `accountId` de `LandedCostType` **no** cambia (sigue siendo la cuenta de gasto que se
+   captura en la FCP).
+
+### 20.4 API maestro, validaciones y CSV
+
+- **DTO** `CreateLandedCostTypeDto` (y `UpdateLandedCostTypeDto`): `clearingAccountId?: number | null`
+  (`@IsOptional() @IsInt()`), `nullable: true` en Swagger.
+- **Lectura:** `findAll`/`findOne` incluyen `clearingAccount: { select: { id, code, name } }` y
+  exponen `clearingAccountId` (junto a `account`).
+- **Create/update:** persiste `clearingAccountId` (`dto.clearingAccountId ?? null` en create; en
+  update **`undefined` no toca**, **`null` limpia**; si cambia `accountId` o `clearingAccountId`,
+  revalida ruteo con `existing.status` y excluyéndose).
+- **Validaciones 400** (`_assertClearingAccount` / `_assertClearingRouting` / `_assertUsableAccount`):
+  existe en el tenant; activa; no bloqueada; **de detalle** (también se exige para la cuenta de
+  gasto); **distinta** de `accountId`; naturaleza **ASSET o LIABILITY** del clearing
+  (`LANDED_COST_CLEARING_ACCOUNT_TYPES`) y **EXPENSE o COST** de la cuenta de gasto
+  (`LANDED_COST_EXPENSE_ACCOUNT_TYPES`); **sin ambigüedad**: si otro tipo **ACTIVE** comparte
+  `accountId`, debe tener el mismo `clearingAccountId` (o ambos `null`); los tipos **INACTIVE** no
+  cuentan para la ambigüedad. Mensajes accionables (nombran cuenta/tipo).
+- **CSV:** sin cambios de cabecera (`codigo;nombre;descripcion;cuentaCodigo;metodoReparto;estado`).
+  `importCsv` no incluye `clearingAccountId` en el `INSERT` (nuevos `null`) ni en el `DO UPDATE`
+  (conserva el existente); `validateImportCsv` **sí** valida que la cuenta de gasto sea `EXPENSE`/
+  `COST` y **no** revalida la ambigüedad de ruteo (**C6**).
+- **Naturaleza:** `accounting-account-types.ts` agrega `LANDED_COST_CLEARING_ACCOUNT_TYPES =
+  ['ASSET','LIABILITY']`, `LANDED_COST_EXPENSE_ACCOUNT_TYPES = ['EXPENSE','COST']` e
+  `isLandedCostClearingAccountType` / `isLandedCostExpenseAccountType`; **no** se agrega un
+  `EntryType` ni `EXPECTED_ACCOUNT_TYPES`.
+
+### 20.5 Frontend (`/landed-cost-types`)
+
+- **Modelo** (`src/app/models/landed-cost.model.ts`): `LandedCostType.clearingAccountId?` /
+  `clearingAccount?: { id, code, name } | null`; `LandedCostTypePayload.clearingAccountId?: number |
+  null`.
+- **Formulario** (`landed-cost-types-form.component.{ts,html,scss}`): control `clearingAccountId`
+  (null por defecto), validador cruzado `clearingNotSameAsExpenseAccount` (misma cuenta → error
+  `sameAsExpenseAccount`, `form.invalid` bloquea guardar, `[error]` «La cuenta de tránsito/clearing
+  no puede ser la misma que la cuenta de gasto.»), reevaluación al cambiar `accountId` en ambos
+  sentidos, `load()` carga `type.clearingAccountId ?? null` y revalida tras `patchValue`,
+  `buildPayload()` envía `number` o **`null` explícito** siempre. Fila **«Cuenta de tránsito /
+  clearing (opcional)»** con `app-account-selector` (cuentas de la empresa; `[readonly]="!editable"`),
+  placeholder **«Sin cuenta de tránsito (comportamiento actual)»**, botón «Quitar selección» →
+  `null`; `data-testid="landed-cost-type-clearing-account"` y
+  `data-testid="landed-cost-type-clearing-hint"` (ayuda: FCP→clearing→PDE y NC/devoluciones).
+- **Listado** (`landed-cost-types.component.{ts,html}`): columna **«Cuenta de tránsito / clearing»**
+  (`código — nombre` o «—»); banner informativo actualizado (CSV sin columnas nuevas).
+- **Specs:** `landed-cost-types.component.spec.ts` (caso T1212: columna) y
+  `landed-cost-types-form.component.spec.ts` **nuevo** (9 casos: alta con/sin clearing, edición,
+  limpiar, misma cuenta, reevaluación, modo lectura, testids/ayuda).
+
+### 20.6 Preview, apply, cancel, histórico y F4
+
+- **Preview del PDE:** `DRAFT`/`APPLIED`/`CANCELLED` usan `expense.accountId` persistido (clearing
+  si la FCP lo debitó) y la misma ruta que el asiento real → **preview = apply**; la **reversa**
+  espeja clearing. FCP/NC/devolución borrador usan el mismo builder de compras → misma ruta, con
+  el límite **C8**: el **preview de una NC en borrador** no transporta `purchaseInvoiceId`
+  (`PreviewJournalEntryDraftDto`), así que una línea de servicio con `itemId` y sin `acctCode` puede
+  verse contra `PURCHASE_CREDIT` en el borrador aunque la NC **aplicada** acredite clearing.
+- **Anulación:** `reverseJournalEntry` + `CANCELLED`; el PDE anulado debita clearing y acredita
+  Inventario/COGS (+ D8 si cambió la partición); la FCP anulada acredita clearing; anular FCP/NC
+  con PDE aplicado **sigue bloqueado**. Anular el PDE devuelve el clearing al estado posterior a la
+  FCP.
+- **Histórico:** FCP previa que debitó gasto → PDE acredita gasto (aunque el tipo ya tenga
+  clearing); tipo INACTIVE o clearing cambiado/quitado tras postear → PDE/NC espejan el débito real
+  (C2); nunca se reescribe el asiento original.
+- **F4:** `expenses[].accountId/accountCode/accountName` = cuenta realmente acreditada (clearing);
+  `project-expenses` con `accountSource: 'JOURNAL'`; **no cambia el contrato** ni los importes.
+
+### 20.7 Pruebas y gates
+
+**Backend (árbol de trabajo; logs `%TEMP%\purchase-audit-fase2\be-clearing-*`):** unit **5 suites / 313 tests PASS** (`be-clearing-unit-final.log`): `landed-cost-clearing.util.spec.ts` (22 casos; incluye C5 por `baseLineId`), `purchases.journal-builder.spec.ts` (FCP/NC/devolución), `landed-cost-types.service.spec.ts` (maestro, validaciones, ambigüedad, CSV), `landed-costs.service.spec.ts` (8 casos T1212 de create/from-invoice) y `accounting-engine.service.spec.ts`. **E2E nuevo** `test/landed-cost-clearing.e2e-spec.ts` **8/8 PASS** (suite 116,164 s; `be-clearing-e2e-new-3.log`): contrato del maestro (GET/POST/PATCH/null), validaciones 400 (misma cuenta, inexistente/bloqueada/inactiva/agrupadora/naturaleza), ambigüedad entre tipos ACTIVE, FCP de gasto → Dr clearing · PDE DRAFT/APPLIED → Cr clearing · clearing neto 0 · cuenta de gasto sin movimiento · anular revierte (la reversa debita clearing), NC → Cr clearing, control sin clearing (Dr gasto/Cr gasto), histórico (FCP previa en gasto → PDE en gasto) y cambio posterior (quitar clearing/borrar tipo → el PDE acredita el débito real). **Regresiones E2E en serie:** **7 suites / 38 tests PASS** (508,764 s; `be-clearing-e2e-reg1.log`: `landed-cost-lot-serial` 7/7, `purchase-import-invoice-origin` 4/4, `purchase-import-report` 4/4, `landed-cost-types-csv` 5/5, `purchase-import-report-g2` 2/2, `landed-costs` 11/11, `landed-cost-preview` 5/5), y **3 suites / 30 tests PASS** (219,108 s; `be-clearing-e2e-reg2.log`: `purchase-flow`, `returns-and-credit-notes`, `service-credit-note-purchase`). **Gates BE:** `npm run build` **EXIT 0** (logs `be-clearing-gates-*`); `typecheck:all` **EXIT 0**; `lint:ci` **EXIT 0** y `eslint` focal **EXIT 0** (`be-clearing-gates-lint.log`); `audit:collection-caps` 0 (`produccionSinCota=0`, `visible=0`, `lookup=0`, `agregado=0`), `census:bulk` 282 sitios / 0 movibles, `census:inmemory` 107 → 109 sitios / 0 movibles, `audit:money` 0, `audit:non-null` 1093, `audit:explicit-any` 1, `audit:suppressions` 0 (`conRegla=35`), `audit:spec-clock` 0, `audit:branch-required` 0, `audit:single-engine` 0, `audit:fixtures` 0; `audit:derived-invariants` **VERDE** tras re-anclar `totalAllocated`/`totalExpenses` en `scripts/derived-invariants.declarations.json` (líneas 2053/2051; fichero restaurado a UTF-8, diff de 2 líneas) y re-ejecutado (OK — sin regresiones, diana=82 sinDeclarar=0). `prettier --check` de los 13 TS tocados **EXIT 0** (log `be-clearing-gates-*`; `schema.prisma` no lo formatea prettier)..
+
+### 20.8 Límites honestos
+
+1. **Provisión estimada** (devengo/variación al recibo; G2 automática): **no implementada**; es el
+   siguiente paso (§19.3; `ACCOUNTING_ENTRIES_GUIDE.md` §7.d.6).
+2. **ND de compra** (sin líneas) **no rutea** a clearing.
+3. **Devolución de compra:** es logística (`financialReversal=false`; la reversa financiera es la
+   **NC**) y **no rutea** en la práctica; la rama financiera del builder rutea por
+   `acctCode`/cuenta de determinación y **sin `acctCode` capturado en la FCP no tiene fallback por
+   asiento POSTED** (la **NC** sí lo tiene, C1).
+4. **FCP final nacida de FRC** (C5): **resuelto** — sin asiento POSTED propio, `loadPostedPurchaseLineDebits`
+   hereda el débito POSTED de su línea de FRC (`baseLineId`); el PDE y `project-expenses` usan esa
+   cuenta real (clearing o gasto).
+5. **CSV** (C6): no transporta clearing; conserva el existente; no revalida ambigüedad de ruteo
+   (dos tipos ACTIVE con la misma cuenta de gasto y clearing distinto ⇒ el motor no rutea).
+6. **Sin reporte de saldo de clearing** (C7/E17) ni aviso en el detalle del PDE; conciliación por
+   el mayor de la cuenta de tránsito (débitos FCP/FRC − créditos PDE − NC/devoluciones).
+7. **Un clearing por tipo** (no hay *Customs Group* separado como en SAP); **opt-in** (sin
+   default/seed); configurar clearing **después** de postear una FCP no cambia esa FCP histórica.
+8. **Huecos de parametrización E1–E4/E6–E15** siguen abiertos (`guia-parametrizacion-cuentas.md`
+   §10): T1212 cierra E5/C3 y C1/C2/C4/C5 (con la NC espejando el débito POSTED y la FCP final de
+   FRC por `baseLineId`), y deja C6/C7/E17 y **C8** (preview de NC en borrador) declarados.
+
+### 20.9 Evidencia, cierre y hashes
+
+- **Hashes:** backend **`1c543b0f`** (impl. `2d1df213`; origin = deploy) · frontend **`d4a6fabf`** (impl. `2a209926`; origin) · raíz
+  **`PENDIENTE_HASH_ROOT`**. **Cierre verificado (root):** pre-push BE **422 suites / 5.837 tests PASS** (197,49 s; `root-be-push-t1212.log`; auditorías + `typecheck:all` + `lint:ci` 0/0 158 s), pre-push FE **Karma 5.654 SUCCESS** y bundle **158,6 / 2.335,2 kB** (techos 163 / 2345; `root-fe-push-t1212-2.log`; el 1.er intento falló por 0,2 kB sobre el techo 2335 y se subió a 2345 con razón en `d4a6fabf`, ver `scripts/audit-bundle-budget.mjs`); UAT `erp_uat2` migración **138** (138 finalizadas / 139 filas, 1 `rolled_back` histórica) + smoke de lectura (columna `clearingAccountId` existe; `LandedCostType` 0 filas; API :3000 pid 12944, FE :4200 pid 5332; report `notes=6`, `revaluationDelta=0`, `projects=1`; PDE-1 APPLIED 1 asiento; sin mutar datos); on-prem demo **b.34** (:4300, 332 s; `SaleInvoice=1`; migración 138/138; columna existe; GET tipos con `clearingAccountId:null`; report `notes=6`/`revaluationDelta=0`/`projects=0`) y TLS **b.35** (:8443, 106 s; `SaleInvoice=2`; migración 138/138; columna existe) sanos; `ci:local` **13 pasos en verde**; BE `1c543b0f` (origin = deploy), FE `d4a6fabf` (origin).
+- **Frontend (árbol de trabajo):** Karma focal **24/24 SUCCESS** (9 nuevos del formulario + 15 del
+  listado; `%TEMP%\fe-clearing-karma.log`), `tsc` app/spec 0, `eslint` 0, `prettier` OK,
+  `audit:ci` exit 0, `ng build` AOT exit 0 (`%TEMP%\fe-clearing-*`).
+- **Gates de documentación (raíz):** `npm run audit:encoding:check`, `npm run audit:agents-figures`
+  y `git diff --check` — resultado en **§20.9.1** y en el reporte de `docs-t1212`.
+- **Referencias:** `AUDIT.md` **T1212**; CHANGELOG backend **#121**; CHANGELOG frontend **#136**;
+  `ACCOUNTING_ENTRIES_GUIDE.md` **§7.e**; `guia-parametrizacion-cuentas.md` **§2.5/§9/§10**;
+  `plan-compras-importacion-fase4.md` §10; `plan-g1-precio-entrega.md` §13.12;
+  `07-compras.md` §9.6; `FLUJOS_DOCUMENTOS.md` §3 C4/§4; `matriz-flujos.md` §7.9;
+  `%TEMP%\purchase-audit-fase2\audit-acct-report.md` (auditoría independiente).

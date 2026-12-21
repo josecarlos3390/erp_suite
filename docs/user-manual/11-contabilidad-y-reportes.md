@@ -126,6 +126,20 @@ cadena documental completa.
 > [guía de dimensiones automáticas](../guides/guia-dimensiones-automaticas.md); alcance y límites
 > en el [plan](../plans/plan-dimensiones-automaticas.md).
 
+> **Cuenta de tránsito/clearing de gastos de importación (T1212).** Los gastos de importación
+> (flete, seguro, aduana…) pueden usar una **cuenta de tránsito/clearing opcional por tipo de gasto**
+> (se configura en **Compras → Precios de Entrega → Tipos de Gasto**, campo **«Cuenta de tránsito /
+> clearing (opcional)»**; es una cuenta de **balance** `ASSET`/`LIABILITY`, de detalle, distinta de
+> la cuenta de gasto). Si está configurada: la **FCP/FRC del gasto** (línea de servicio) debita
+> clearing; el **PDE** acredita clearing al capitalizar (Dr Inventario + Dr COGS / Cr clearing); la
+> **NC/devolución de servicio** también usa clearing; el clearing queda en **cero** al aplicar y el
+> costo **no pasa por resultado**. Sin configurarla (`null`, default) el circuito es el de siempre
+> (FCP Dr gasto · PDE Cr gasto). El **informe «Importación por proyecto»** muestra en la cuenta del
+> gasto la cuenta **realmente acreditada** (clearing) para esas líneas. Detalle:
+> [cap. 07 §9.6](07-compras.md#96-cuenta-de-tránsito--clearing-del-gasto-de-importación-t1212) y
+> [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §7.e. **La provisión
+> estimada sigue pendiente** (no implementada).
+
 ---
 
 ## 3. Cierre de períodos y años fiscales
@@ -188,7 +202,7 @@ Los reportes se agrupan en operativos, fiscales y financieros.
 |---------|-------------|
 | **Ventas** | Resumen por período/cliente/artículo/sucursal/almacén, con filtros de fechas, cliente y **Agrupar por**. Gráfico + tabla + **totales** y **Exportar CSV**. |
 | **Compras** | Análogo, por proveedor/artículo/período. |
-| **Importación por proyecto** | Gastos de importación, capitalizado, COGS, landed en existencia (estimado) y existencia valorizada por proyecto (código de importación); **desde T1211**, revalorizaciones **G2 `APPLIED` del período** (`revaluationDelta`, informativas: no se suman a la existencia valorizada). Solo PDE aplicados; **no crea asientos ni revaloriza**; Exportar CSV. Ver [cap. 07 §10](07-compras.md#10-informe-importación-por-proyecto-t1207). |
+| **Importación por proyecto** | Gastos de importación, capitalizado, COGS, landed en existencia (estimado) y existencia valorizada por proyecto (código de importación); **desde T1211**, revalorizaciones **G2 `APPLIED` del período** (`revaluationDelta`, informativas: no se suman a la existencia valorizada). **Desde T1212**, la cuenta del gasto de las líneas con clearing es la **realmente acreditada** (la de tránsito/clearing). Solo PDE aplicados; **no crea asientos ni revaloriza**; Exportar CSV. Ver [cap. 07 §10](07-compras.md#10-informe-importación-por-proyecto-t1207). |
 | **Rentabilidad por Artículo** | **Cantidad, Ingresos, Costos, Utilidad y Margen %** por artículo en un período. Exportable a CSV. |
 | **Stock Valorizado** | Stock, costo y valoración por almacén (ver cap. 08). Exportable. |
 | **Balance de Clientes** | Crédito usado vs. límite por cliente. |
@@ -306,6 +320,10 @@ Dos caminos, según la pantalla:
 | **400** «El documento requiere «Dimensión 1 — Centro de costo» (líneas 1, 2)…» o «El documento requiere «Proyecto»…» al confirmar | La matriz de **Obligatoriedad** exige ese objetivo y ninguna regla ni valor capturado lo cubre; no se crea el documento ni el asiento. | Cree una regla en **Configuración de Dimensiones → Automatización** que lo cubra (o una *catch-all* / centro «por asignar») o desmarque la política ([guía de dimensiones automáticas](../guides/guia-dimensiones-automaticas.md)). |
 | **400** «La regla «X» apunta a … que ya no está activo; corríjala en Configuración de Dimensiones → Automatización» | Una regla ganadora apunta a un centro de costo o proyecto inactivo/inexistente. | Reactive el maestro o edite la regla y elija un valor activo. |
 | La factura de compra o la NC no llevan dimensiones al asiento | La compra resuelve al **confirmar** y solo con reglas de `PURCHASE_INVOICE`; la NC hereda de la factura origen (si la factura es anterior a v1 no tenía dims). | Revise la regla y el **Simulador**; confirme la compra y verifique el asiento. |
+| Una FCP de gasto de importación debita la **cuenta de gasto** aunque el tipo tenga **clearing** | La FCP es **histórica** (se posteó antes de configurar el clearing), el tipo está **inactivo**, la línea es **inventariable** o hay ruteo ambiguo (dos tipos activos con la misma cuenta de gasto y clearing distinto) | Es lo esperado en esos casos (T1212): el clearing rutea FCP nuevas de líneas de servicio de un tipo activo y sin ambigüedad. Revise tipo/estado/línea y el maestro tras importar CSV |
+| El **PDE** acredita gasto y no el clearing | La FCP de origen es histórica (debitó gasto) o la línea no está trazada a la FCP | El PDE **espeja la cuenta que realmente debitó la FCP**; si la FCP debitó clearing, verifique la traza de la línea de gasto |
+| El **saldo de la cuenta de tránsito** no vuelve a cero | Falta aplicar el PDE sobre la línea trazada, la ND de compra (no rutea), la FCP final de FRC (límite) o una NC/devolución de servicio sin postear | Concilie por el mayor de la cuenta: débitos FCP/FRC − créditos PDE − NC/devoluciones; no hay reporte dedicado de saldo (T1212) |
+| **400** al guardar el tipo de gasto por la cuenta de tránsito | Misma cuenta que la de gasto, cuenta inactiva/bloqueada/agrupadora/de otro tenant, naturaleza que no es `ASSET`/`LIABILITY`, o ruteo ambiguo entre tipos activos | Use una cuenta de balance distinta, activa y de detalle; o la misma cuenta de tránsito en los tipos activos que comparten gasto; o inhabilite uno. Detalle: cap. 07 §13 y guía de parametrización §2.5 |
 
 ---
 

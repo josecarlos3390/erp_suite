@@ -67,6 +67,30 @@ Herramienta de consulta: elija un **Artículo** y un **Rol contable** (Inventari
 
 **En UAT2:** plan generado con **319 cuentas y 83 mapeos** (lo reporta el Centro de configuración).
 
+### 2.3 Cuentas que **no** se configuran en Mapeos contables
+
+Mapeos contables es solo **una** de las fuentes. El mapa completo de «de dónde sale cada cuenta» de
+los asientos automáticos está en [`guia-parametrizacion-cuentas.md`](../guides/guia-parametrizacion-cuentas.md)
+**§9** (33 familias, con débito, crédito, fuente y fallback). Las otras fuentes:
+
+- **Artículo** (inventario, COGS, ingreso, compras, devoluciones, contrapartidas, WIP, merma,
+  revalorización, descuentos…): en la ficha del artículo y su **«Fijar Cuenta de Mayor según»**
+  (artículo/grupo/almacén); el mapeo **no** es respaldo en una línea de artículo.
+- **Socio** (CxC, CxP, anticipos) y **variantes por moneda**: en la ficha del socio → mapeo como
+  respaldo.
+- **Indicador de impuesto** (IVA débito/crédito): en el indicador → mapeo como respaldo.
+- **Cuenta de tránsito / clearing de gastos de importación (T1212)**: en **Compras → Precios de
+  Entrega → Tipos de Gasto**, campo **«Cuenta de tránsito / clearing (opcional)»** (cuenta de
+  balance `ASSET`/`LIABILITY`, de detalle, distinta de la cuenta de gasto del tipo). Si se configura,
+  la FCP/FRC del gasto de servicio debita clearing, el PDE lo acredita y la NC/devolución de servicio
+  también lo usa; sin configurarla, el comportamiento es el actual. Detalle:
+  [cap. 07 §9.6](07-compras.md#96-cuenta-de-tránsito--clearing-del-gasto-de-importación-t1212) y
+  [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §7.e.
+- **Cuentas de maestros** (banco, categorías de activo, tipos de retención, recursos) y **códigos
+  fijos** (apertura de inventario, resultado del cierre): son los **huecos E1–E4/E6–E15** de la
+  auditoría T1212; **no** todos están parametrizados todavía (ver guía §10). La **provisión
+  estimada** de importación sigue pendiente.
+
 ### Errores típicos
 
 | Síntoma | Causa | Solución |
@@ -74,6 +98,7 @@ Herramienta de consulta: elija un **Artículo** y un **Rol contable** (Inventari
 | Un documento confirmado genera error de cuenta | El concepto no tiene cuenta y el artículo tampoco la aporta. | Revisar la consulta «¿De dónde sale esta cuenta?» y completar el mapeo o la cuenta del artículo. |
 | El asiento usa una cuenta inesperada | El artículo declara un nivel de determinación distinto (grupo o almacén) que gana al mapeo. | Revisar la pestaña **Almacenes y cuentas** del artículo y la cascada de la consulta. |
 | El checklist marca «Plan de cuentas y mapeos» en rojo | Faltan cuentas o mapeos. | Usar **Completar / regenerar** en Parametrización o completar los mapeos a mano. |
+| **400** al guardar un tipo de gasto por la cuenta de tránsito/clearing (misma cuenta que gasto, inactiva/agrupadora, naturaleza que no es `ASSET`/`LIABILITY`, ruteo ambiguo) | El clearing es una cuenta de **balance** distinta de la de gasto; dos tipos activos con la misma cuenta de gasto deben usar la misma cuenta de tránsito (o ninguno) | Corrija la cuenta o el tipo (cap. 07 §9.6/§13; guía de parametrización §2.5) |
 
 ---
 

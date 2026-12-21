@@ -642,11 +642,12 @@ Los débitos de Inventario de ART-00001 (261,00 Bs) y ART-00002 (57,98 Bs) se fu
 partición **NIC 2 / IAS 2**: el costo de adquisición se capitaliza y se reconoce en resultado cuando
 la mercadería se vende; capitalizar lo vendido sobreestimaría el inventario y subestimaría el COGS.
 Si el PDE se aplica **antes** de vender o traspasar, verá **2 líneas**; si ya se vendió parte, **3
-líneas** es lo correcto (no se capitaliza a inventario lo vendido). Nuestro circuito acredita
-directamente la cuenta de gasto que la FCP ya había debitado (no usa cuenta de tránsito ni
-*clearing* como SAP B1 con inventario perpetuo; SAP con inventario no perpetuo no genera asiento).
-La captura «Almacén Transitorio / Gastos de Importación» es un asiento manual de reasignación, no el
-asiento automático de SAP.
+líneas** es lo correcto (no se capitaliza a inventario lo vendido). **Sin clearing configurado**
+(comportamiento por defecto), nuestro circuito acredita directamente la cuenta de gasto que la FCP
+ya había debitado. **Desde T1212** puede configurar una **cuenta de tránsito/clearing** opcional por
+tipo de gasto (§9.6): entonces la FCP debita clearing y el PDE lo acredita; el circuito por defecto
+no cambia. La captura «Almacén Transitorio / Gastos de Importación» es un asiento manual de
+reasignación, no el asiento automático de SAP.
 
 **SAP B1 y las 2 líneas (resumen).** Con inventario perpetuo, el documento *Landed Costs* de SAP B1
 debita **Inventario** y acredita la **cuenta de asignación de landed costs** (una cuenta de
@@ -679,7 +680,9 @@ con el almacén transitorio); `LANDED_COST` solo en el transitorio; traspaso **T
 **1 200/1 200**; PDE/asiento/kardex sin cambios.
 
 El PDE **no mueve** stock entre almacenes ni tiene dropdown de almacén: el traspaso es un documento
-aparte. No hay cuenta contable de tránsito ni provisión (ver §9.3 y la guía contable §7.b T1209).
+aparte. **El almacén transitorio no es una cuenta contable**: la cuenta de tránsito/clearing es
+otra cosa, opcional por tipo de gasto, y se explica en **§9.6** (T1212). La **provisión estimada**
+sigue sin implementarse.
 
 ### 9.5 Costeo por lote / serie (F3.3, T1210)
 
@@ -777,8 +780,10 @@ sección **«Asiento contable»** muestra lo que corresponde:
 
 > La captura de SAP Business One con **Dr Almacén Transitorio / Cr Gastos de Importación** es un
 > **asiento manual** de tránsito/clearing, no el asiento automático del documento Landed Costs de
-> SAP. Nuestro PDE capitaliza directo contra la cuenta del gasto ya contabilizado; no hay cuenta de
-> tránsito ni provisión estimada (no implementado). La comparación completa (SAP B1, NIC 2/IAS 2,
+> SAP. **Sin clearing configurado**, nuestro PDE capitaliza directo contra la cuenta del gasto ya
+> contabilizado; **desde T1212** puede configurar una cuenta de tránsito/clearing opcional por tipo
+> de gasto (§9.6), que cambia esa contrapartida. La **provisión estimada** sigue sin implementarse
+> (no implementado). La comparación completa (SAP B1, NIC 2/IAS 2,
 > ASI-000010 y qué falta) está en
 > [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §7.b (T1208).
 
@@ -927,7 +932,7 @@ factura. Ejemplo real **PDE-1**: gastos 348, a inventario 319, a costo de ventas
 > Los **tipos de gasto** se administran en **Compras → Precios de Entrega → Tipos de Gasto**. Un
 > gasto mal tipificado cambia el costo: revise el tipo antes de aplicar.
 
-> **Límites vigentes del Precio de Entrega (T1205/T1205b/T1206/T1207/T1208/T1209/T1210; T1205b añade la
+> **Límites vigentes del Precio de Entrega (T1205/T1205b/T1206/T1207/T1208/T1209/T1210/T1212; T1205b añade la
 > migración de datos `20261220030000_t1205b_remove_legacy_reserve_fcp_links`; T1209 añade la
 > migración aditiva `20261220050000_t1209_f3_2_landed_cost_invoice_origin` y T1210 la aditiva
 > `20261221010000_t1210_f3_3_landed_cost_tracking_allocations`; T1206, T1207 y T1208 no
@@ -945,11 +950,13 @@ factura. Ejemplo real **PDE-1**: gastos 348, a inventario 319, a costo de ventas
 > [`plan-importacion-f3.md`](../plans/plan-importacion-f3.md) §10–§14); **F3.3 (costeo por
 > lote/serie) quedó implementada en T1210** (§9.5; migración aditiva
 > `20261221010000_t1210_f3_3_landed_cost_tracking_allocations`: tabla `LandedCostTrackingAllocation`,
-> sin backfill de PDE históricos; sin traza válida el grupo cae al fallback agregado); **siguen sin
-> existir** la **cuenta contable** de tránsito/clearing por tipo y la
-> provisión estimada de aduana: son una **decisión contable pendiente, no implementada** (no es un
-> bug; ver §10.3 y guía contable §7.d.6); el «almacén transitorio» es un almacén operativo, no una cuenta; el
-> PDE no tiene dropdown de almacén ni lo mueve entre almacenes); la cuenta de gasto de facturas
+> sin backfill de PDE históricos; sin traza válida el grupo cae al fallback agregado); **sigue sin
+> existir** la **provisión estimada** de aduana: es una **decisión contable pendiente, no
+> implementada** (no es un bug; ver §10.3 y guía contable §7.d.6); la **cuenta contable de
+> tránsito/clearing por tipo** se implementó en **T1212** (§9.6; migración aditiva
+> `20261221100000_t1212_landed_cost_clearing_account`); el «almacén transitorio» es un almacén
+> operativo, no una cuenta; el
+> PDE no tiene dropdown de almacén ni lo mueve entre almacenes; la cuenta de gasto de facturas
 > contabilizadas **antes** del fix de la traza se
 > resuelve por (factura, artículo) solo si es único (sin backfill) y, si no, la línea no se puede
 > seleccionar; la anulación con otras recepciones del mismo artículo aplicadas después puede diferir
@@ -957,6 +964,86 @@ factura. Ejemplo real **PDE-1**: gastos 348, a inventario 319, a costo de ventas
 > [`plan-compras-importacion-fase3.md`](../plans/plan-compras-importacion-fase3.md) y
 > [`plan-compras-importacion-fase4.md`](../plans/plan-compras-importacion-fase4.md) §6 y
 > [`plan-importacion-f3.md`](../plans/plan-importacion-f3.md) §7.
+
+### 9.6 Cuenta de tránsito / clearing del gasto de importación (T1212)
+
+> **En una frase.** Si en el **tipo de gasto** de importación configura una **cuenta de tránsito /
+> clearing**, la **Factura de Compra del gasto** (línea de servicio) **debita esa cuenta** en vez de
+> la de gasto, y el **Precio de Entrega la acredita** al capitalizar. La cuenta queda en **cero** al
+> aplicar y el costo de importación **no pasa por resultado** (va a Inventario o a COGS). Es
+> **opcional**: si no la configura, todo funciona como siempre (**FCP Dr gasto · PDE Cr gasto**).
+
+**¿Para qué sirve?** Para separar «gasto de importación facturado» de «gasto capitalizado»: mientras
+el flete/seguro/aduana está facturado pero aún no se aplicó al costo de la mercadería, queda en una
+cuenta puente de **balance** (típicamente «Mercaderías en Tránsito»). Al aplicar el PDE, esa cuenta se
+limpia contra Inventario/COGS. Es el modelo de **SAP B1** (*Landed Costs Allocation Account*) y
+**Dynamics 365** (*Clearing account per cost type*).
+
+**Cómo configurarla** (solo con permiso de administrar tipos de gasto, `landed-costs:create`/`update`):
+
+1. Cree en el **plan de cuentas** una cuenta de **balance** (`ASSET` o `LIABILITY`), **de detalle**,
+   **activa**, de la empresa y **distinta** de la cuenta de gasto del tipo (p. ej. «Mercaderías en
+   Tránsito»). No use una cuenta de ingreso, gasto, costo o patrimonio.
+2. Vaya a **Compras → Precios de Entrega → Tipos de Gasto** y edite (o cree) el tipo. En **«Cuenta
+   de tránsito / clearing (opcional)»** elija la cuenta; deje el campo vacío (o use **Quitar
+   selección**) si no quiere clearing. El campo **no** puede repetir la cuenta de gasto.
+3. Guarde. En la lista, la columna **«Cuenta de tránsito / clearing»** muestra `código — nombre`
+   (o «—»). El **CSV** de tipos no lleva esta columna: al importar se **conserva** el clearing ya
+   configurado y los tipos nuevos nacen sin él; si un CSV cambia cuentas/estados, revise que no
+   queden dos tipos activos con la misma cuenta de gasto y clearing distinto (el motor no elige a
+   ciegas y no rutea esas líneas).
+
+**Qué cambia en los documentos** (solo si el tipo está **activo**, tiene clearing, y la línea es de
+**servicio** —no inventariable—):
+
+| Documento | Antes (sin clearing) | Con clearing |
+|---|---|---|
+| **Factura de Compra** del gasto (o FRC de servicio) | Dr cuenta de gasto / Cr CxP | **Dr cuenta de tránsito** / Cr CxP; IVA, retención, descuento y CxP iguales |
+| **Precio de Entrega** (aplicar) | Dr Inventario + Dr COGS / Cr cuenta de gasto | Dr Inventario + Dr COGS / **Cr cuenta de tránsito**; mismas 2 o 3 líneas |
+| **Nota de Crédito** de una línea de servicio | Cr cuenta de crédito/devolución | **Cr cuenta de tránsito** (espeja el débito real de la FCP; también si la línea no capturó cuenta) |
+| **Devolución de compra** | Cr cuenta de devolución (logística) | **No rutea en la práctica**: el servicio fija `financialReversal=false` (la devolución es logística; la reversa financiera es la **NC**). La rama financiera del builder, no usada por el servicio, sí usaría clearing por cuenta de línea/determinación |
+| **Nota de Débito de compra** | Dr compras | **No rutea** (documento sin líneas: no se sabe el tipo de gasto) |
+| **Mercadería** (línea inventariable) | Inventario / GRIR / ALLOCATION | **No se rutea**: el clearing es solo para gastos de servicio |
+
+**Histórico.** Si una FCP se contabilizó **antes** de configurar el clearing (debitó gasto), su PDE
+acredita **gasto**: no se rompen documentos anteriores. Si el tipo se inactiva o se le cambia/quita
+el clearing **después** de postear la FCP, el PDE y la NC **igual espejan la cuenta que realmente
+debitó la FCP** (el clearing queda en cero). Configurar el clearing no reescribe asientos ya hechos.
+
+**Ejemplo** (cifras redondas). Tipo «Flete internacional» con cuenta de gasto `6.1.1.01.011` y
+clearing «Mercaderías en Tránsito» `1.1.3.02.001`. FCP del flete: **1.000** + IVA 13 % (**130**):
+
+- **FCP:** Dr Mercaderías en Tránsito **1.000** + Dr IVA Crédito **130** / Cr CxP **1.130**.
+- **PDE** que capitaliza los 1.000 (60 % sigue en stock, 40 % ya vendido): Dr Inventario **600** +
+  Dr COGS **400** / Cr Mercaderías en Tránsito **1.000**.
+- **Saldo de la cuenta de tránsito tras aplicar: 0.** En resultado no queda gasto por el flete.
+
+**Cómo leerlo y conciliarlo.**
+
+- En **Contabilidad → Asientos** (o en el panel **«Asiento contable»** del PDE): la FCP del gasto
+  debe mostrar **Dr cuenta de tránsito** y el PDE **Cr cuenta de tránsito** (no la cuenta de gasto).
+  Si ve la cuenta de gasto en el PDE, revise si la FCP es histórica (debitó gasto) o si la línea es
+  de mercadería.
+- En el **mayor de la cuenta de tránsito**: débitos de FCP/FRC de servicio − créditos de PDE −
+  créditos de NC. **Saldo deudor = gastos de importación facturados aún no
+  capitalizados.** Un saldo que no vuelve a cero suele ser un PDE sin aplicar sobre esa línea, una
+  ND (no rutea) o una NC sin postear. **No hay todavía un reporte
+  dedicado** de saldo de clearing: concilie por el mayor de la cuenta y el detalle del PDE.
+- En el **informe «Importación por proyecto»** (§10), la columna **Cuenta** del gasto muestra la
+  cuenta **realmente acreditada** (la de tránsito/clearing) para las líneas con clearing; es lo
+  esperado y no cambia los importes del informe.
+
+**Errores típicos del clearing:** ver §13 (misma cuenta; cuenta inactiva/agrupadora; naturaleza;
+ruteo ambiguo; el PDE acredita gasto; saldo que no cierra; CSV).
+
+**Límites.** No hay **provisión estimada** (estimado al recibo, ajuste contra el real, G2
+automática); la **ND de compra** no rutea; la **devolución** es logística y no rutea (la rama
+financiera del builder, no usada por el servicio, no tiene fallback por el asiento si no hay
+cuenta capturada); el **preview de una NC en borrador** no aplica el fallback por débito POSTED
+(C8); la **FCP final nacida de una FRC** se resuelve
+heredando el débito de su línea de FRC (`baseLineId`); el **CSV** no revalida la ambigüedad; **no hay reporte de saldo de
+clearing**; es **un clearing por tipo** y **opt-in**. Detalle: `ACCOUNTING_ENTRIES_GUIDE.md` §7.e y
+[`guia-parametrizacion-cuentas.md`](../guides/guia-parametrizacion-cuentas.md) §2.5.
 
 ---
 
@@ -1038,6 +1125,10 @@ y **desde T1211 incluye la lectura de las revalorizaciones G2** del período (§
   `revaluationDelta` es informativa y no se suma a la existencia valorizada. Tampoco hay
   generación automática de G2 desde el PDE ni Playwright específico de G2. El CSV incluye el
   detalle del proyecto **seleccionado**, no el de todos.
+- **Cuenta del gasto con clearing (T1212):** en «Gastos del proyecto» (`expenses[]`) y en el CSV, la
+  **cuenta** de una línea capitalizada con clearing es la **realmente acreditada** por el PDE (la
+  cuenta de tránsito/clearing), no la cuenta de gasto que se capturó en la FCP. Es lo esperado y no
+  cambia los importes del informe (§9.6).
 
 ### 10.3 Revalorizaciones G2 del período (T1211)
 
@@ -1086,11 +1177,15 @@ publica `postingDate`; no es conciliación histórica ni imputación por proyect
 específico de G2. Detalle técnico: [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md)
 §7.d y [`plan-compras-importacion-fase4.md`](../plans/plan-compras-importacion-fase4.md) §9.
 
-**Decisión contable pendiente (no implementada).** La **cuenta contable de tránsito/clearing** y la
-**provisión estimada** de aduana/landed costs **no están implementadas**: son una **decisión
-contable pendiente** del usuario, no un bug (el circuito actual de capitalizar el gasto real al
-aplicar el PDE es válido; el «almacén transitorio» es un almacén operativo, no una cuenta). Detalle:
-guía contable §7.d.6.
+**Decisión contable — estado tras T1212.** La **cuenta de tránsito/clearing** por tipo de gasto **sí
+está implementada** desde T1212 (§9.6; migración aditiva
+`20261221100000_t1212_landed_cost_clearing_account`): es opcional y, si se configura, la FCP del
+gasto debita clearing y el PDE lo acredita. En el informe, la **cuenta** que muestra la línea de
+gasto con clearing es la **realmente acreditada** (la de tránsito), no la de gasto; los importes no
+cambian. La **provisión estimada** de aduana/landed costs **sigue sin implementarse**: es una
+**decisión contable pendiente** del usuario, no un bug (el circuito sin clearing —capitalizar el
+gasto real al aplicar el PDE— es válido; el «almacén transitorio» es un almacén operativo, no una
+cuenta). Detalle: guía contable §7.d.6 y §7.e.
 
 ---
 
@@ -1206,6 +1301,17 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
 | **«Asiento Preliminar» está deshabilitado** en un PDE nuevo | Sin documento guardado no hay `documentId` para el preview (T1209) | Guarde el borrador (o abra un PDE guardado) y vuelva a pulsar **«Asiento Preliminar»**; en borrador verá el asiento simulado, en aplicado el real `ASI-…` |
 | El preview de un PDE **anulado** muestra la **reversa** y no la reclasificación D8 | Por diseño (T1209): el preview de un anulado devuelve la reversa real contabilizada; la reclasificación D8 sigue en el detalle `accountingEntries` y en el panel «Asiento contable» | Revise la reclasificación en el panel **«Asiento contable»** (o en Asientos); el botón «Asiento Preliminar» muestra la reversa |
 | El PDE **no tiene un selector de almacén** | El almacén lo define la **línea de origen** (recepción o FCP directa): el PDE lo hereda por línea y lo muestra en solo lectura (columna «Almacén»; T1209) | Elija el almacén (p. ej. el transitorio) en la línea de la Recepción o de la FCP antes de copiar a Precio de Entrega; no hay override en el PDE |
+| **400** «La cuenta de tránsito/clearing no puede ser la misma que la cuenta de gasto del tipo…» | En el tipo de gasto eligió la misma cuenta para gasto y clearing (T1212) | Elija una cuenta de **balance** distinta (p. ej. «Mercaderías en Tránsito») o deje el clearing vacío («Quitar selección») |
+| **400** «…es de tipo INCOME/EXPENSE/EQUITY: la cuenta de tránsito/clearing debe ser de activo o pasivo…» | La cuenta de tránsito no es de balance (T1212) | Use una cuenta `ASSET` o `LIABILITY` de detalle; el clearing no es una cuenta de resultado |
+| **400** «La cuenta de tránsito/clearing … está bloqueada o inactiva / es agrupadora / no existe en este tenant» | La cuenta no es imputable o no es de la empresa (T1212) | Actívela/desbloquéela, elija una de detalle o cree la cuenta en el plan de la empresa |
+| **400** «La cuenta de gasto … es de tipo …: la cuenta de gasto del tipo de importación debe ser de resultado de gasto o costo (EXPENSE o COST)» | La cuenta de gasto del tipo no es de resultado de gasto/costo (T1212; también lo valida la importación CSV) | Elija una cuenta `EXPENSE` o `COST` activa y de detalle como cuenta de gasto del tipo |
+| **400** «Ruteo ambiguo: el tipo de gasto activo X ya usa la cuenta de gasto N pero …» | Dos tipos **activos** comparten cuenta de gasto y tienen clearing distinto (o uno no tiene) (T1212) | Use cuentas de gasto distintas, la **misma** cuenta de tránsito en ambos, o inhabilite uno de los tipos |
+| La **FCP del gasto** sigue debitando la cuenta de gasto aunque configuré clearing | La FCP se posteó **antes** de configurar el clearing (histórico), el tipo está **inactivo**, la línea es **inventariable**, o un CSV dejó ruteo ambiguo (T1212) | El clearing rutea solo FCP **nuevas** de líneas de **servicio** de un tipo **ACTIVE** con clearing y sin ambigüedad; revise el tipo/estado/línea y el maestro tras importar CSV |
+| El **PDE** acredita la cuenta de gasto y no el clearing | La FCP de origen es histórica (debitó gasto), el gasto no está trazado a la línea de la FCP, o la línea es de mercadería (T1212) | Es lo esperado si la FCP debitó gasto: el PDE **espeja el débito real**. Si la FCP sí debitó clearing, revise la traza de la línea de gasto y que sea de servicio |
+| El **saldo de la cuenta de tránsito** no queda en cero | Falta aplicar el PDE que capitaliza, la línea no está trazada, hay una **ND** (no rutea) o una NC de servicio sin postear (la devolución es logística y no rutea) (T1212) | Aplique el PDE sobre la línea trazada; emita la NC; si persiste, concilie por el mayor (débitos FCP/FRC − créditos PDE/NC); no hay reporte dedicado de saldo |
+| El **preview de una NC en borrador** muestra una contrapartida de gasto y no el clearing | El preview de la NC en borrador no transporta la factura de origen (`purchaseInvoiceId`), así que no aplica el fallback por débito POSTED para una línea de servicio con artículo y sin cuenta capturada (C8, T1212) | Es un límite declarado del **borrador**: la NC **aplicada** sí espeja el débito real y acredita clearing; revise el asiento real tras aplicarla |
+| El informe **F4** muestra la cuenta de **tránsito** en la cuenta del gasto | Es la cuenta **realmente acreditada** por el PDE (T1212) | Es lo esperado: `expenses[].accountId/accountCode/accountName` publica clearing para esas líneas; los importes no cambian |
+| **No veo el clearing en el CSV** de tipos de gasto | El CSV no transporta la cuenta de tránsito/clearing (cabecera sin cambios; T1212) | Configúrelo en el formulario del tipo («Cuenta de tránsito / clearing (opcional)») o por API; el CSV conserva el clearing ya configurado |
 
 ---
 
@@ -1231,6 +1337,9 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
    pestaña **Detalle** (§9.5) para ver cuánto costó cada lote/serie y cuánto fue a Inventario/COGS.
    Luego consulte el mapa en el panel **Trazabilidad → Ver mapa** y, si usó almacén transitorio,
    **traspase** la mercadería al almacén de venta (§9.4).
+   Si configuró **cuenta de tránsito/clearing** (§9.6), el borrador y el asiento del PDE mostrarán
+   **Cr cuenta de tránsito** (no la de gasto) y la FCP del gasto **Dr cuenta de tránsito**; verifique
+   que el saldo de la cuenta de tránsito quede en **cero** tras aplicar.
 7. Pago registrado y aplicado; anticipo si pagó antes de factura. El pago de la FRC **se permite con
    el PDE aplicado** (no altera el costo). Si necesita anular la recepción, una factura vinculada, o
    crear/anular una devolución/NC de un flujo con PDE aplicado, **anule primero el PDE** (T1206).

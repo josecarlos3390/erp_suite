@@ -84,6 +84,12 @@ cuentas **de cabecera** de documento (un descuento global no tiene artículo al 
 > `INCOMING_PAYMENT / BANK`), y para el resto de sus cuentas sigue los mismos orígenes de §1 y
 > §2. El detalle por uso está en **§3**.
 
+> **La cuenta de tránsito/clearing de los gastos de importación no es una cuarta fuente del
+> artículo, del socio ni del mapeo**: vive en el **tipo de gasto de importación**
+> (`LandedCostType.clearingAccountId`, **opcional**; ver **§2.5**). La cuenta de **gasto** del tipo
+> se elige en ese mismo maestro y es la que se captura (o determina) en la línea de la factura de
+> servicio. Ninguna de las dos se configura en `AccountMapping` ni en la ficha del artículo.
+
 ### 2.4 Cuentas de **diferencia de cambio** (ganancia / pérdida)
 
 La diferencia de cambio de **cobros, pagos, revaluación y asientos manuales automáticos** no se
@@ -108,6 +114,145 @@ En la revaluación y en el asiento manual la cuenta es **global** (no hay docume
 hubiera varias filas activas del mismo rol, se toma la de menor `id`. El **Centro de configuración**
 verifica esta parametrización y, si falta, enlaza a **Mapeos contables** (ya no a Parametrización →
 Contabilidad).
+
+### 2.5 Cuenta de **tránsito/clearing** de gastos de importación (tipos de gasto)
+
+> **Cuándo aplica.** Solo a **gastos de importación** (flete, seguro, aduana, agente, etc.) que se
+> facturan en una **Factura de Compra de servicio** y se capitalizan después con un **Precio de
+> Entrega (PDE)**. Es **opcional** (opt-in por tipo de gasto): sin cuenta de tránsito, el circuito
+> es el de siempre (**FCP Dr gasto · PDE Cr gasto**). No confundir con el **almacén transitorio**
+> (es un almacén operativo, no una cuenta) ni con la **provisión estimada** (no implementada).
+
+**Qué es.** Una **cuenta puente de balance** (modelo SAP B1 *Landed Costs Allocation Account*;
+ Dynamics 365 *Clearing account* por tipo de costo) que recibe el **débito** de la factura del gasto
+ y devuelve el **crédito** cuando el Precio de Entrega capitaliza ese gasto a Inventario o COGS. Al
+ aplicar el PDE, la cuenta de tránsito queda en **cero** y el costo de importación **no pasa por
+ resultado**: se capitaliza (o va a COGS). Sin ella, la factura del gasto debita la cuenta de gasto
+ (resultado) y el PDE la acredita al capitalizar.
+
+**Dónde se configura.** En **Configuración → Tipos de Gasto de Importación** (`/landed-cost-types`),
+ en el campo **«Cuenta de tránsito / clearing (opcional)»** de cada tipo (alta y edición; la lista
+ muestra la columna **«Cuenta de tránsito / clearing»**, con `código — nombre` o «—»). El selector
+ ofrece las cuentas de la empresa; para **quitarla** se usa el botón **«Quitar selección»** del
+ selector (el formulario envía `clearingAccountId: null`). No se configura en **Mapeos contables**,
+ ni en la ficha del artículo, ni en el proveedor: es un dato del **tipo de gasto**.
+
+**Requisitos de la cuenta** (el API responde **400** accionable si no se cumplen):
+
+- existe en la empresa (tenant), está **activa**, **no bloqueada** y es **de detalle** (imputable);
+- es **distinta** de la cuenta de gasto del tipo (`accountId`);
+- su naturaleza es **ASSET o LIABILITY** (cuenta de balance; p. ej. «Mercaderías en Tránsito»). No
+  puede ser INCOME, EXPENSE, COST ni EQUITY: una cuenta de resultado reconocería el gasto en cada
+  paso y rompería el puente.
+- la cuenta de **gasto** del tipo (`accountId`) debe ser de resultado **EXPENSE o COST** (lo validan
+  el alta/edición por API **y** la importación CSV; antes solo se comprobaba que existiera,
+  estuviera activa y fuera de detalle).
+
+**Ruteo sin ambigüedad.** Dos tipos **activos** que comparten la misma cuenta de gasto deben
+ declarar la **misma** cuenta de tránsito/clearing (o ninguno). Si uno tiene clearing y el otro no,
+ o apuntan a cuentas distintas, el débito de la FCP no sabría a qué cuenta ir: el alta/edición
+ responde **400** con el tipo en conflicto. Los tipos **inactivos** no se consideran para la
+ ambigüedad ni rutean líneas nuevas.
+
+**El CSV del maestro no transporta el clearing.** **Exportar CSV** e **Importar CSV** conservan la
+ cabecera `codigo;nombre;descripcion;cuentaCodigo;metodoReparto;estado`: la importación **conserva**
+ el `clearingAccountId` ya configurado de cada tipo existente y los códigos **nuevos nacen sin
+ clearing**; se configura por la pantalla o el API. Un cambio de `cuentaCodigo`/`estado` por CSV no
+ revalida la ambigüedad de ruteo: si deja dos tipos activos con la misma cuenta de gasto y clearing
+ distinto, el motor **no elige a ciegas** y no rutea esas líneas (se conserva el comportamiento
+ actual: gasto). Revise el maestro después de un CSV. La importación **sí** valida que la cuenta de
+ gasto del tipo sea `EXPENSE`/`COST` (C3), pero **no** revalida la ambigüedad de ruteo.
+
+**Flujo con clearing configurado en un tipo activo:**
+
+| Documento / línea | Asiento | Cambia respecto de sin clearing |
+|---|---|---|
+| **FCP de servicio** (o FRC de servicio) cuya cuenta de gasto (capturada o determinada) es la del tipo | **Dr clearing** · Dr IVA crédito (si aplica) · Cr CxP · retenciones/descuentos/FX **iguales** | Solo la cuenta del débito principal (gasto → clearing). Importe y bases **no** cambian |
+| **PDE** (recepción o FCP directa; aplicar) | Dr Inventario (lo que queda en stock) + Dr COGS (lo ya vendido) / **Cr clearing** | Solo la contrapartida (gasto → clearing); sigue en **2 o 3 líneas** |
+| **NC de compra** de una línea de servicio (sin retorno de stock) | **Cr clearing** (contrapartida) | La reversa del gasto va a clearing, no a la cuenta de crédito/devolución. Si la línea de la FCP no capturó `acctCode` (artículo de servicio resuelto por su maestro), la NC **espeja el débito POSTED** de esa línea de la factura de origen (T1212, C1) |
+| **Devolución de compra** | **No rutea en la práctica** | El servicio de devoluciones fija `financialReversal=false`: la devolución es **logística** (GRIR/INVENTARIO) y la reversa financiera es la **NC**. La rama financiera del builder (no usada por el servicio) sí rutea a clearing por `acctCode`/cuenta determinada y no tiene fallback por asiento POSTED |
+| **Nota de Débito de compra** | **No rutea** | Es un documento sin líneas (solo cabecera): no se sabe a qué tipo de gasto corresponde. Queda **Dr PURCHASES** (límite declarado) |
+| **Mercadería** (línea inventariable: Inventario, GRIR, ALLOCATION) | **No rutea** | El clearing es solo para gastos de servicio; la mercadería no se toca |
+| **Tipo inactivo / sin clearing** | Igual que la FCP: Dr gasto | Una FCP nueva no rutea si el tipo no está activo o no tiene clearing |
+
+**Histórico y cambios de configuración.** El PDE y la NC miran la **cuenta realmente debitada por
+ el asiento POSTED de la FCP** (traza `purchaseInvoiceItemId`), no la configuración actual del tipo.
+ Por eso:
+
+- una **FCP histórica** que debitó **gasto** (posteada antes de configurar el clearing) hace que su
+ PDE acredite **gasto** (no rompe PDE históricos ni descuadra nada);
+- si el tipo se **inactiva**, o se le **cambia/quita** el clearing **después** de postear la FCP, el
+ PDE y la NC **igual espejan el débito real** (clearing): el tránsito queda en cero;
+- una **FCP nueva** con clearing va a clearing; el PDE que la capitalice también.
+
+**Preview, aplicar y anular.** El asiento preliminar del PDE **DRAFT/APPLIED/CANCELLED** usa la
+ cuenta `expense.accountId` persistida (la que resolvió el create/update: clearing si la FCP lo
+ debitó) y comparte la ruta del asiento real: **preview = apply**. La **reversa espeja** la cuenta:
+ anular el PDE debita clearing y acredita Inventario/COGS (más la reclasificación D8 si hubo parte
+ vendida); anular la FCP acredita clearing y debita CxP. El clearing vuelve al estado posterior a la
+ FCP (neto = gasto facturado aún no capitalizado). **Cancelar una FCP o NC con PDE aplicado sigue
+ bloqueado** por las guardas de estado: primero se anula el PDE. **La anulación no reescribe** el
+ asiento original: lo marca `CANCELLED` y emite el espejo `REVERSAL`.
+
+**Reporte F4 «Importación por proyecto».** Para una línea de gasto con clearing,
+ `expenses[].accountId/accountCode/accountName` muestra la cuenta **realmente acreditada** (la de
+ tránsito/clearing), porque es la contrapartida del PDE. Es lo esperado y **no cambia el contrato**;
+ si antes veía la cuenta de gasto en esa columna, con clearing verá la de tránsito. Los importes del
+ informe (`expenseTotalBase`, `capitalizedTotal`, `cogsTotal`, `landedInInventory`,
+ `inventoryValue`) no cambian.
+
+**Qué pasa si NO se configura.** Comportamiento actual, sin cambios: la FCP debita la cuenta de
+ gasto del tipo y el PDE la acredita al capitalizar. El gasto aparece en resultado desde la FCP y
+ se reclasifica a Inventario/COGS al aplicar el PDE. **No hay default ni seed** que active el
+ clearing: nace `null` en todos los tipos.
+
+**Cómo verificarlo y conciliar.** (1) En **Contabilidad → Asientos**, la FCP del gasto debe mostrar
+ **Dr cuenta de tránsito** (no la de gasto) y el PDE **Cr cuenta de tránsito** (no la de gasto).
+ (2) En el **mayor de la cuenta de tránsito**, el saldo después de aplicar el PDE debe ser **cero**
+ para ese gasto: débitos de FCP/FRC de servicio − créditos de PDE − créditos de NC. Un
+ saldo deudor significa «gastos de importación **facturados y aún no capitalizados**» (neto de
+ NC); es el espejo del saldo de *allocation* de SAP, que en SAP es «landed costs
+ pendientes de facturar». (3) Si el saldo no vuelve a cero, revise: PDE aplicado sobre la línea
+ trazada, NC de servicio posteada, tipo inactivo/cambiado (el PDE igual espeja el débito
+ real), y que la línea de la FCP sea de **servicio** (no inventariable). **No hay todavía un reporte
+ dedicado** de saldo de clearing por tipo/cuenta (E17/C7, pendiente): hasta entonces se concilia por
+ el mayor de la cuenta y el detalle del PDE.
+
+**Ejemplo ilustrativo** (cifras redondas; ver el caso medido en
+[`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) §7.e). Tipo «Flete internacional»:
+ cuenta de gasto `6.1.2.01.011` y clearing `1.1.3.02.001` «Mercaderías en Tránsito». FCP del flete
+ por **1.000** + IVA 13 % (**130**):
+
+| Asiento de la FCP | Debe | Haber |
+|---|---|---|
+| Cuenta de tránsito `1.1.3.02.001` | 1.000,00 | — |
+| IVA — Crédito Fiscal | 130,00 | — |
+| Cuentas por Pagar | — | 1.130,00 |
+
+El PDE capitaliza los **1.000**: 60 % sigue en stock y 40 % ya se vendió:
+
+| Asiento del PDE | Debe | Haber |
+|---|---|---|
+| Inventario | 600,00 | — |
+| Costo de Ventas (COGS) | 400,00 | — |
+| Cuenta de tránsito `1.1.3.02.001` | — | 1.000,00 |
+
+Saldo de la cuenta de tránsito tras aplicar: **1.000 − 1.000 = 0**. En resultado **no** queda gasto
+por el flete: 600 al activo (Inventario) y 400 al costo de ventas. Si en lugar de aplicar el PDE se
+emite una **NC** del flete por 1.000: **Dr CxP 1.130 / Cr clearing 1.000 / Cr IVA crédito 130** y el
+tránsito queda en 0.
+
+**Límites declarados.** No hay **provisión estimada** (devengo/variación) ni **generación
+automática de G2**; no hay **reporte de clearing** (E17/C7); la **ND de compra** no rutea; la **FCP
+final nacida de una FRC** hereda el débito de su línea de FRC (`baseLineId`; C5 resuelto); la
+**devolución** es logística y no rutea (la rama financiera del builder, no usada por el servicio,
+no tiene fallback por asiento POSTED); el **preview de la NC en borrador** no transporta la factura
+origen y no aplica el fallback por débito POSTED (C8); el
+clearing es **uno por tipo** (no hay *Customs Group* separado como en
+SAP); el CSV no revalida la ambigüedad (C6); y la **cobertura de parametrización** sigue siendo
+ parcial en los huecos E1–E4/E6–E15 descritos en §10. El detalle contable completo, con la
+ comparación SAP B1 / Odoo / NetSuite / Dynamics 365, está en
+ [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) **§7.e**.
 
 ---
 
@@ -249,6 +394,13 @@ contable no interviene en esta decisión.
    qué campo configurar** (política de «sin cuentas de respaldo»). Es a propósito: un asiento con una
    cuenta de relleno **cuadra y miente**.
 
+> **La cuenta de tránsito/clearing no se decide aquí.** «Fijar Cuenta de Mayor según» elige de dónde
+> salen las cuentas **de artículo** (inventario, COGS, ingreso, compras, contrapartidas…). La cuenta
+> de tránsito/clearing de un gasto de importación es un dato del **tipo de gasto** (§2.5), no del
+> artículo ni de su almacén: no se hereda del nivel del artículo y no se captura en la línea para
+> elegirla (la línea captura la cuenta de **gasto** del tipo; el motor la sustituye por la de
+> clearing si el tipo la tiene configurada). Tampoco es un rol de `AccountMapping`.
+
 ---
 
 ## 5. Orden de parametrización (con verificación en cada paso)
@@ -262,7 +414,10 @@ Debe existir y tener las cuentas con su **naturaleza correcta** (`ASSET`, `LIABI
 cuando un mapeo apunta a una cuenta que no corresponde al rol.
 
 > **Verificar**: la cuenta que usará como ingreso debe ser `INCOME`; la de costo, `COST` o
-> `EXPENSE`; la de inventario, `ASSET`; la de proveedores, `LIABILITY`.
+> `EXPENSE`; la de inventario, `ASSET`; la de proveedores, `LIABILITY`. Si va a usar **cuenta de
+> tránsito/clearing** de importación (Paso 6.b), cree una cuenta de **balance** (`ASSET` o
+> `LIABILITY`), de detalle y activa, distinta de la cuenta de gasto (p. ej. «Mercaderías en
+> Tránsito»).
 
 ### Paso 2 — Gestión contable
 
@@ -276,7 +431,8 @@ redondeos, retenciones, y las cuentas de cabecera. **No** cargue aquí cuentas d
 no las consulta y la pantalla se lo advierte.
 
 > **Verificar**: cada fila del grupo de documento tiene una cuenta y la insignia **«Se toma del
-> artículo»** aparece solo donde corresponde.
+> artículo»** aparece solo donde corresponde. La cuenta de **tránsito/clearing** de importación
+> **no** se carga aquí: va en el **tipo de gasto** (Paso 6.b).
 
 ### Paso 4 — Socios
 
@@ -303,6 +459,31 @@ cambia el nivel después).
 > `COGS`, `SALES_REVENUE`, `INVENTORY_OFFSET` e `INVENTORY_OFFSET_EXIT` estén cargadas **en el nivel
 > que el artículo declara**.
 
+### Paso 6.b — Tipos de gasto de importación (cuenta de gasto y clearing opcional)
+
+Si va a usar **Precio de Entrega** (importación), cargue en **Configuración → Tipos de Gasto de
+Importación** cada tipo (flete, seguro, aduana, agente…):
+
+1. La **cuenta de gasto** (`accountId`): la cuenta de **resultado** que se debita en la FCP del
+   servicio y que el PDE acredita al capitalizar (si no hay clearing). Debe existir, estar activa,
+   no bloqueada y ser de detalle.
+2. **Opcional — «Cuenta de tránsito / clearing»** (`clearingAccountId`): una cuenta de **balance**
+   (`ASSET`/`LIABILITY`), de detalle, activa, **distinta** de la cuenta de gasto. Si la define, la
+   FCP del gasto debita el clearing y el PDE lo acredita (ver §2.5). Déjela **vacía** si quiere el
+   comportamiento actual (FCP Dr gasto · PDE Cr gasto).
+3. **Sin ambigüedad**: si dos tipos **activos** comparten la misma cuenta de gasto, deben usar la
+   misma cuenta de tránsito/clearing (o ninguno). El alta/edición lo valida con **400**.
+4. El **CSV** del maestro (Exportar/Importar) **no** lleva el clearing: la importación conserva el
+   que ya tenía cada tipo y los códigos nuevos nacen sin él. Configúrelo por la pantalla/API y, si
+   importa un CSV que cambia cuentas o estados, revise que no queden dos tipos activos con la misma
+   cuenta de gasto y clearing distinto (el motor no elige a ciegas: no rutea).
+
+> **Verificar**: en la lista de tipos, la columna **«Cuenta de tránsito / clearing»** muestra
+> `código — nombre` en los tipos que la tienen y «—» en los que no; el formulario muestra la ayuda
+> «Si definís una cuenta de tránsito/clearing, las facturas de compra del gasto se debitan a esta
+> cuenta y el Precio de Entrega la acredita al aplicar…». Prueba de humo: FCP de servicio del tipo
+> → **Dr clearing**; PDE que capitaliza esa línea → **Cr clearing**; saldo del clearing = **0**.
+
 ### Paso 7 — Prueba de humo (obligatoria)
 
 Emita, en un ambiente de prueba, **un documento por familia** y **lea el asiento**:
@@ -317,6 +498,9 @@ Emita, en un ambiente de prueba, **un documento por familia** y **lea el asiento
 5. **Ajuste de inventario negativo** — debe debitar **mermas**.
 6. **Cobro y pago** — caja/banco contra clientes/proveedores.
 7. **Compra y su factura** — GRIR, IVA crédito y proveedores.
+8. **Importación con clearing** (si lo configuró) — FCP de servicio: **Dr cuenta de tránsito** (no
+   la de gasto); PDE aplicado sobre esa línea: **Dr Inventario/COGS / Cr cuenta de tránsito**; el
+   saldo del clearing queda en **cero** y en resultado no queda gasto por ese costo.
 
 **Cómo se lee un asiento** (y qué se busca): que **cuadre** es lo mínimo; lo que se revisa es
 **la naturaleza de cada cuenta** y que **ninguna sea de relleno**. Un asiento puede cuadrar y estar
@@ -333,9 +517,13 @@ mal.
 | **Cuenta sugerida (T815)** | sugiere la cuenta de buena práctica para el rol, con su razón | al crear/editar un mapeo |
 | **Origen del rol (T816/T817)** | dice si la cuenta es **de documento** o **de artículo**, y en este caso que el mapeo es **respaldo** | fila del mapeo |
 | **Ayuda por rol (T817)** | «Cuándo se usa · Dónde aparece» | fila del mapeo |
+| **Alta/edición del tipo de gasto (T1212)** | **bloquea con 400** si la cuenta de tránsito/clearing no existe en el tenant, está inactiva/bloqueada, es agrupadora, es igual a la cuenta de gasto, no es ASSET/LIABILITY, o si deja **ruteo ambiguo** entre dos tipos activos con la misma cuenta de gasto | al guardar el tipo de gasto |
+| **Al contabilizar con clearing (T1212)** | **bloquea con 400** si la cuenta de tránsito dejó de ser usable (inactiva/bloqueada/agrupadora/naturaleza) o no admite la moneda del documento; **no** cae en silencio a la cuenta de gasto | al confirmar FCP/FRC/NC (la devolución logística no usa clearing) |
 
-**Ninguno de estos avisos bloquea salvo el primero.** La razón: la decisión de plan de cuentas es del
-negocio; el sistema informa, no sustituye al contador.
+**Ninguno de estos avisos bloquea salvo el primero y los del clearing.** La razón: la decisión de
+plan de cuentas es del negocio; el sistema informa, no sustituye al contador. En cambio, el clearing
+es una cuenta **puente** que debe volver a cero: si no es usable, o si el débito de la FCP no sabría
+a qué cuenta ir, el sistema **falla con un mensaje accionable** en vez de dejar un saldo abierto.
 
 ---
 
@@ -350,6 +538,16 @@ Los cinco salieron de medir asientos reales en este repositorio; sirven de catá
 | Un **sobrante de ajuste** va contra **Proveedores** | la contrapartida se leyó de un nivel del artículo que tiene una cuenta de proveedores | corregir `inventoryOffsetAccountId` **en el nivel que el artículo declara** |
 | Los **ajustes** caen en **Costo de Ventas** | contrapartidas de inventario apuntando a la cuenta de costo de ventas | usar las cuentas propias: «Compensación de Inventario» y «Mermas y Desperdicios» |
 | Un **mapeo** no cambia nada | el rol es **de artículo**: el mapeo es solo respaldo | configurar en el artículo/grupo/almacén |
+| **400** «La cuenta de tránsito/clearing no puede ser la misma que la cuenta de gasto del tipo…» | se eligió la misma cuenta para gasto y clearing | elija una cuenta de **balance** distinta (p. ej. «Mercaderías en Tránsito») o deje el clearing vacío |
+| **400** «…es de tipo INCOME/EXPENSE/EQUITY: la cuenta de tránsito/clearing debe ser de activo o pasivo…» | la cuenta puente no es de balance | use una cuenta `ASSET` o `LIABILITY` de detalle; el clearing no es una cuenta de resultado |
+| **400** «La cuenta de tránsito/clearing … está bloqueada o inactiva / es agrupadora / no existe en este tenant» | la cuenta no es imputable o no es de la empresa | active/desbloquee la cuenta, elija una de detalle o cree la cuenta en el plan de la empresa |
+| **400** «Ruteo ambiguo: el tipo de gasto activo X ya usa la cuenta de gasto N pero …» | dos tipos **activos** comparten cuenta de gasto y tienen clearing distinto (o uno no tiene) | use cuentas de gasto distintas, la **misma** cuenta de tránsito en ambos, o inhabilite uno de los tipos |
+| La **FCP del gasto** sigue debitando la cuenta de gasto aunque configuré clearing | la FCP se posteó **antes** de configurar el clearing (histórico), el tipo está **inactivo**, la línea es **inventariable**, o el CSV dejó ruteo ambiguo (el motor no elige a ciegas) | el clearing rutea solo **FCP nuevas** de líneas de **servicio** de un tipo **ACTIVE** con clearing y sin ambigüedad; revise el tipo/estado/línea y el maestro tras un CSV |
+| El **PDE** acredita la cuenta de gasto y no el clearing | la FCP de origen es histórica (debitó gasto), el gasto no está trazado a la línea de la FCP, o la línea es de mercadería | es lo esperado si la FCP debitó gasto: el PDE **espeja el débito real**. Si la FCP sí debitó clearing, revise la traza `purchaseInvoiceItemId` y que la línea sea de servicio |
+| El **saldo de la cuenta de tránsito** no queda en cero | falta aplicar el PDE que capitaliza, la línea no está trazada, hay una **ND** (no rutea) o una NC de servicio sin postear (la devolución es logística y no rutea) | aplique el PDE sobre la línea trazada; emita la NC; si persiste, concilie por el mayor: débitos FCP/FRC − créditos PDE/NC (no hay reporte dedicado: E17/C7) |
+| El informe **F4** muestra la cuenta de **tránsito** en la columna de cuenta del gasto | es la cuenta realmente acreditada por el PDE | es lo esperado (T1212): `expenses[].accountId/accountCode/accountName` publica clearing para esas líneas; los importes no cambian |
+| **No veo el clearing en el CSV** de tipos de gasto | el CSV no transporta la cuenta de tránsito/clearing (cabecera sin cambios) | configúrelo en el formulario del tipo (campo «Cuenta de tránsito / clearing (opcional)») o por API; el CSV conserva el clearing ya configurado |
+| La **NC** de un gasto con clearing no revierte contra el clearing | la línea de la FCP no capturó `acctCode`, la factura de origen no está POSTED/trazada, o la NC no es de una línea de servicio | desde T1212 la NC de servicio **espeja el débito POSTED** de la línea de la FCP; confirme la factura de gasto y que la línea no sea inventariable |
 
 **Y una falsa alarma que conviene conocer**: en una **NC de venta** el IVA se revierte contra una
 cuenta de **IVA — Crédito Fiscal** y no contra el débito. **No es un error**: es la convención
@@ -373,9 +571,152 @@ está ahí.**
       `INVENTORY_OFFSET` e `INVENTORY_OFFSET_EXIT`.
 - [ ] La **matriz artículo-almacén** está cargada para los pares que se van a operar (o se acepta
       conscientemente el respaldo del maestro).
-- [ ] Los siete documentos de la **prueba de humo** se emitieron y **se leyó su asiento**.
+- [ ] Si usa **importación con clearing**: cada tipo de gasto tiene su cuenta de **gasto** y, si
+      corresponde, una cuenta de **tránsito/clearing** de balance (`ASSET`/`LIABILITY`), de detalle,
+      activa, **distinta** de la de gasto; no hay dos tipos activos con la misma cuenta de gasto y
+      clearing distinto; el CSV (que no lleva clearing) se revisó tras importar.
+- [ ] Los **ocho** documentos de la **prueba de humo** se emitieron y **se leyó su asiento** (incluida
+      la importación con clearing: FCP Dr clearing · PDE Cr clearing · saldo 0).
 - [ ] Ningún asiento de la prueba tiene cuentas de «relleno» ni de naturaleza inesperada **sin
       explicación documentada**.
+
+---
+
+## 9. Matriz de fuentes de cuentas de los asientos automáticos (auditoría T1212)
+
+> **Origen.** Auditoría independiente de T1212, de solo lectura
+> (`%TEMP%\purchase-audit-fase2\audit-acct-report.md` §2; 33 familias, revisada contra el árbol de
+> T1212). Es el **mapa de dónde sale cada cuenta** de los asientos automáticos; las líneas de
+> código de la auditoría son orientativas. Resumen de reglas: (1) **socio** →
+> `ACCOUNT_RECEIVABLE/PAYABLE`/anticipos del socio → `AccountMapping(documentType, entryType)` → 400;
+> (2) **artículo** (20 roles `ENTRY_TYPE_TO_ITEM_FIELD`) → cuenta capturada en la línea si es
+> compatible por naturaleza → cascada según `Item.accountDeterminationLevel` (matriz
+> artículo-almacén → maestro → grupo → almacén) → **400 accionable**, **sin fallback al mapeo**
+> (servicios: solo campos permitidos y del maestro); (3) **impuestos** →
+> `TaxIndicator.salesAccountId/purchaseAccountId` → mapeo → 400; (4) **solo mapeo** (`BANK`, `CASH`,
+> `CREDIT_CARD`, redondeos, IT, retenciones, pronto pago, ICE, IVA de descuento, comisiones, FX de
+> signo, `DISPOSAL_*` si la categoría no lo trae) → `AccountMapping` exacto → 400, sin respaldo
+> «cualquier entryType»; (5) **variantes de moneda**: cuentas de socio y Caja cambian a su hermana
+> M/E y la cuenta debe admitir la moneda; `resolveAccount` exige hoja/activa/no bloqueada.
+> **T1212** agrega una fuente propia del **tipo de gasto de importación**: `clearingAccountId`
+> (§2.5) sustituye a la cuenta de gasto en la línea de servicio (FCP/NC) y en la
+> contrapartida del PDE.
+
+| # | Familia / documento(s) | Débito | Crédito | Fuente de la cuenta, fallback / default |
+|---|---|---|---|---|
+| 1 | **Factura de Venta** (FV, FRV, POS venta, final desde FRV) | CxC; COGS (por línea); descuento cabecera (`SALES_DISCOUNT`); IVA descuento (`SALES_DISCOUNT_TAX`); redondeo (`ROUNDING_EXPENSE/INCOME`); IT (`TRANSACTION_TAX`); propina: cobro (Caja/Banco/Tarjeta); **FRV:** no COGS | Ingresos por línea (`SALES_REVENUE`, bruto−ICE); IVA (`TAX_OUTPUT`); ICE (`ICE_PAYABLE`); Inventario (`INVENTORY`); IT (`TRANSACTION_TAX_PAYABLE`); propina: `SALES_REVENUE` (doc-level) | CxC: socio → mapeo `SALE_INVOICE/ACCOUNTS_RECEIVABLE`; ingreso: capt. compatible → jerarquía `SALES_REVENUE` → (sin art.) mapeo; IVA: indicador → mapeo; `SALES_DISCOUNT`: primer art. jerarquía → mapeo si no hay art.; `SALES_DISCOUNT_TAX`, `ICE_PAYABLE`, `ROUNDING_*`, IT: mapeo; COGS/INVENTORY: jerarquía; **propina**: cobro `INCOMING_PAYMENT/CASH`, `BANK` o `CREDIT_CARD` (CASH→Caja, resto→Banco) y `SALE_INVOICE/SALES_REVENUE` doc-level (no usa `acctCode` de línea) |
+| 2 | **Entrega** (DV) | COGS (por línea, costo base convertido una vez) | INVENTORY | COGS: capt. compatible → jerarquía; INVENTORY: jerarquía |
+| 3 | **Nota de Crédito Venta** (NCV) | `SALES_CREDIT` (devolución sobre ventas, por línea); `TAX_OUTPUT`; INVENTORY si `returnsStock`; `SALES_DISCOUNT`/`ROUNDING_*` (plug) | CxC (deuda cubierta); `ADVANCE_RECEIVABLE` (reembolsable); COGS si `returnsStock` | `SALES_CREDIT`: capt. compatible → jerarquía `salesCreditAccountId`; `TAX_OUTPUT`: indicador → mapeo; INVENTORY/COGS: jerarquía; CxC/anticipo: socio → mapeo; plug: `SALES_DISCOUNT` (primer art.) o `ROUNDING_*` mapeo |
+| 4 | **Nota de Débito Venta** (NDV, sin líneas) | CxC; `SALES_DISCOUNT`/`SALES_DISCOUNT_TAX` o `ROUNDING_EXPENSE` (plug); IT (`TRANSACTION_TAX`) | `SALES_REVENUE` (doc-level); `TAX_OUTPUT`; IT pagar | CxC: socio → mapeo; ingreso/descuento: mapeo `SALES_DEBIT_NOTE/…` (sin artículos); impuesto: indicador → mapeo; redondeo/IT: mapeo |
+| 5 | **Devolución Venta** (DEV) | `SALES_RETURN` (por línea); `TAX_OUTPUT`; INVENTORY (re-ingreso, excluye servicios); plug `SALES_DISCOUNT`/`ROUNDING_*` | CxC; COGS (reversa) | `SALES_RETURN`: capt. compatible → jerarquía `returnAccountId`; impuesto: indicador → mapeo; INVENTORY/COGS: jerarquía; CxC: socio → mapeo; plug: mapeo/art. |
+| 6 | **Factura de Compra** (FCP directa, FRC, FC desde recepción) | Por línea: `INVENTORY` (directa) / `GRIR` (desde recepción) / `ALLOCATION` (FRC sin recepción) / `PURCHASES` (servicio no inventariable); **T1212:** servicio con tipo+clearing → **clearing**; `PRICE_VARIANCE`; `TAX_INPUT`; `PURCHASE_DISCOUNT_TAX`; FX pérdida | `PURCHASE_DISCOUNT` (descuento cabecera); CxP (total−retenciones); `WITHHOLDING_TAX_PAYABLE` (por retención); FX ganancia | Débito ppal.: capt. compatible → jerarquía `entryType` (`ALLOCATION` literal en FRC) → **T1212** clearing si es línea de servicio y la cuenta es de un tipo ACTIVE con clearing; `PURCHASE_DISCOUNT`: primer art. jerarquía → mapeo si sin art.; IVA: indicador → mapeo; `PURCHASE_DISCOUNT_TAX`: mapeo; CxP: socio → mapeo; retención: `WithholdingTaxType.accountId` → mapeo; FX: mapeo signo → (fallback art. `exchangeDiffAccountId`) → Ajustes legacy → `EXCHANGE_DIFFERENCE` |
+| 7 | **Recepción de Compra** (FRC/desde FRC) | `INVENTORY` (por línea) | `GRIR` o `ALLOCATION` si la línea viene de FRC; FX ganancia/pérdida | INVENTORY: capt. compatible → jerarquía; GRIR/ALLOCATION: jerarquía; FX: mapeo signo → art. → legacy |
+| 8 | **Nota de Débito Compra** (NDC, sin líneas) | `PURCHASES` (neto); `TAX_INPUT` | CxP | CxP: socio → mapeo; `PURCHASES`: mapeo `PURCHASE_DEBIT_NOTE/PURCHASES` (doc-level; **no rutea a clearing**, T1212); IVA: indicador → mapeo |
+| 9 | **Nota de Crédito Compra** (NCC) | CxP; `ADVANCE_PAYABLE` (reembolsable); reversa retenciones; si retorna stock: `INVENTORY` + `PURCHASE_DISCOUNT` + `PURCHASE_CREDIT` (neto); si no: `GRIR` (FRC) o `PURCHASE_CREDIT` (**T1212:** servicio con tipo+clearing → **clearing**; sin `acctCode` → espeja débito POSTED de la FCP de origen) | `INVENTORY` (retorno stock); `GRIR`/`PURCHASE_CREDIT`/clearing (sin retorno); `TAX_INPUT`; `PURCHASE_DISCOUNT`/`PURCHASE_DISCOUNT_TAX` | CxP/anticipo: socio → mapeo; INVENTORY/PURCHASE_CREDIT/GRIR/PURCHASE_DISCOUNT: capt. compatible → jerarquía; retención: cuenta original del motor; IVA: indicador → mapeo; clearing: ruteo T1212 |
+| 10 | **Devolución Compra** (sin reversa financiera: solo `GRIR`/`INVENTORY`) | `GRIR` | `INVENTORY` | jerarquía |
+| 10b | **Devolución Compra** (con reversa financiera; rama del builder **no usada por el servicio**, que fija `financialReversal=false`) | CxP; `PURCHASE_DISCOUNT` (parte descuento); `PURCHASE_RETURN` neto (**T1212:** servicio sin costo + tipo+clearing → **clearing**) | `TAX_INPUT` (reversa IVA); `INVENTORY` (costo) | CxP: socio → mapeo; PURCHASE_DISCOUNT/PURCHASE_RETURN: capt. compatible → jerarquía; INVENTORY: jerarquía; IVA: indicador → mapeo; clearing: ruteo T1212 (solo si se usa esa rama) |
+| 11 | **Entrada de Stock** | INVENTORY | `INVENTORY_OFFSET` | INVENTORY: jerarquía; offset: capt. compatible → jerarquía |
+| 12 | **Salida de Stock** | `INVENTORY_OFFSET_EXIT` | INVENTORY | offset: capt. compatible → jerarquía; INVENTORY: jerarquía |
+| 13 | **Ajuste de Stock** (INCREASE / DECREASE) | Inc: INVENTORY; Dec: `INVENTORY_OFFSET_EXIT` | Inc: `INVENTORY_OFFSET`; Dec: INVENTORY | Inc offset: capt. compatible (`INVENTORY_OFFSET`) → jerarquía; **Dec:** capt. se valida igual contra `INVENTORY_OFFSET` (no `_EXIT`, E6) → jerarquía `INVENTORY_OFFSET_EXIT`; INVENTORY: jerarquía |
+| 14 | **Traspaso de Stock** | INVENTORY destino (jerarquía por almacén destino) | INVENTORY origen (jerarquía por almacén origen) | jerarquía por almacén; sucursal por almacén |
+| 15 | **Ensamblaje** (ASSEMBLE/DISASSEMBLE/CANCEL_*) | INVENTORY kit; INVENTORY componentes | INVENTORY kit; INVENTORY componentes | `order.kitAcctCode ?? jerarquía`; `component.acctCode ?? jerarquía` (**sin** chequeo de naturaleza/moneda del capturado, E7) |
+| 16 | **Emisión Producción** | WIP (artículo fabricado) | INVENTORY componente (capt. compatible → jerarquía) | WIP: jerarquía del fabricado; INVENTORY: capt. o jerarquía componente |
+| 17 | **Recibo Producción** | INVENTORY (MAIN/BYPRODUCT); `SCRAP` (merma) | WIP | destino: capt. compatible → jerarquía `INVENTORY`/`SCRAP`; WIP: jerarquía del fabricado |
+| 18 | **Recursos Producción** (parte de horas) | WIP | cuenta de cada `ResourceCostComponent` | WIP: jerarquía; componentes: `accountId` del maestro del recurso (snapshot en el parte; valida existe/activa/hoja, sin naturaleza) |
+| 19 | **Cierre de Producción** | WIP (si residuo acreedor) / `WIP_VARIANCE` (si deudor) | WIP / `WIP_VARIANCE` | ambos jerarquía del artículo de la orden |
+| 20 | **Precio de Entrega (PDE)** | INVENTORY (parte en existencia) y/o COGS (parte ya vendida), jerarquía por art./almacén | cuenta de gasto de cada línea = capturada → tipo (`LandedCostType.accountId`) → determinación `LANDED_COST/PURCHASES`; **T1212:** si la FCP trazada debitó clearing → **clearing** | Débitos: jerarquía `INVENTORY`/`COGS`; créditos: `resolveExpenseAccountIds`; cancelación: reversa + reclasificación INVENTORY↔COGS (D8) |
+| 21 | **Revalorización de Stock (G2)** | Inc: INVENTORY; Dec: `STOCK_REVALUATION_DECREASE` | Inc: `STOCK_REVALUATION_INCREASE`; Dec: INVENTORY | INVENTORY: jerarquía; contrapartida: capturada (`increaseAccountId`/`decreaseAccountId`) → jerarquía `STOCK_REVALUATION_*` (**sin** chequeo naturaleza/moneda del capturado, E8) |
+| 22 | **Cobro** (`INCOMING_PAYMENT`; también POS efectivo/tarjeta/QR) | Banco/Caja/Tarjeta (por método, neto de retención); retención sufrida; pronto pago concedido; FX pérdida | CxC (aplicado); excedente CxC; anticipo cliente; cuenta(s) capturadas (cobro a cuenta); FX ganancia | Método: `BankAccount.accountId` → mapeo `INCOMING_PAYMENT/BANK`, `CASH` o `CREDIT_CARD` (CASH con hermana M/E); retención: `WithholdingTaxType.receivableAccountId` → mapeo; pronto pago/FX: mapeo (FX signo → legacy → histórico); CxC/anticipo: socio → mapeo; a cuenta: `accountId`/`accountLines` capturados (validación parcial, E12) |
+| 23 | **Pago** (`OUTGOING_PAYMENT`) | CxP (aplicado); anticipo proveedor; pronto pago obtenido; FX pérdida; cuenta(s) capturadas | Retención saliente (cuenta del tipo → mapeo); Banco/Caja; FX ganancia | CxP/anticipo: socio → mapeo; pronto pago/FX/banco: mapeo; retención: `WithholdingTaxType.accountId` → mapeo; método: `BankAccount.accountId` → mapeo `OUTGOING_PAYMENT/BANK` o `CASH` |
+| 24 | **Aplicación de anticipo** | INCOMING: `ADVANCE_RECEIVABLE`; OUTGOING: CxP | INCOMING: CxC; OUTGOING: `ADVANCE_PAYABLE` | socio → mapeo (`INCOMING_PAYMENT`/`OUTGOING_PAYMENT`) |
+| 25 | **Devolución / reclasificación de anticipo** | Cliente: `ADVANCE_RECEIVABLE` / Proveedor: Caja-Banco | Cliente: Caja/Banco / Proveedor: `ADVANCE_PAYABLE` | anticipo: socio → mapeo; Caja: mapeo `INCOMING_PAYMENT/CASH` (o banco `_resolveBankAccountId` con `BankAccount.accountId` → mapeo); salida: `OUTGOING_PAYMENT` |
+| 26 | **Movimiento de caja POS** (INCOME/EXPENSE/WITHDRAWAL/HANDOVER) | INCOME: Caja; resto: contrapartida | INCOME: contrapartida; resto: Caja | Caja: `resolvePosCashAccountId` = `resolveAccount('CASH', {documentType:'INCOMING_PAYMENT'})` (mapeo); contrapartida: elegida por el usuario, validada (existe/activa/hoja/`allowAutomaticEntry`/sin ejes obligatorios; **sin** naturaleza, por diseño) |
+| 27 | **Activos fijos:** alta / depreciación / baja | Alta: `category.assetAccountId`; Dep.: `category.depreciationExpenseAccountId`; Baja: caja (`dto.cashAccountId`) + `category.accumulatedDepreciationAccountId` (+ pérdida `DISPOSAL_LOSS`) | Alta: `dto.contraAccountId` → mapeo `FIXED_ASSET/ACCOUNTS_PAYABLE`; Dep.: `category.accumulatedDepreciationAccountId`; Baja: `category.assetAccountId` + ganancia `DISPOSAL_GAIN` | Cuentas de **categoría** (maestro; sin validación en `asset-categories`, E3); ganancia/pérdida: `category.disposalGain/LossAccountId` → mapeo `FIXED_ASSET/DISPOSAL_*` (400 accionable); `contraAccountId` capturado (sin validar, E3); `cashAccountId` validado hoja/activa (sin naturaleza) |
+| 28 | **Cierre / apertura de ejercicio** | Apertura: cuentas de balance del año anterior; Cierre: cuentas de resultado | Apertura: cuentas de balance + resultado a `3.1.3.02.001`; Cierre: `3.1.3.02.001` (ganancia) / `3.1.3.02.002` (pérdida) | Cuentas del mayor; **resultado y apertura por CÓDIGO FIJO** (E1/E2) |
+| 29 | **Saldos iniciales de inventario** | INVENTORY (jerarquía) | `3.1.4.01.001` «Saldos Iniciales» **por código fijo** | INVENTORY: jerarquía; contrapartida: `account.findFirst({code:'3.1.4.01.001'})` (409 si falta; E1) |
+| 30 | **Extracto bancario** (un asiento por línea) | Lado débito según línea: `statement.bankAccount.accountId` o contrapartida | Lado crédito según línea | Banco: `BankAccount.accountId` (sin validar); contrapartida: `line.accountId` capturada o, si `chargeType='ITF'`, `AccountMapping(BANK_STATEMENT/FINANCIAL_TRANSACTION_TAX)` (lectura directa, E10) |
+| 31 | **Ajuste de conciliación bancaria** | Líneas del DTO (DRAFT) | Líneas del DTO (DRAFT) | `line.accountId` capturado por el usuario; solo `@IsInt` (E11) |
+| 32 | **Revaluación FX / remediación de tasa** (`EXCHANGE_RATE_REVALUATION`) | Cuentas monetarias revaluadas; FX pérdida neta | Cuentas monetarias revaluadas; FX ganancia neta | Cuentas revaluadas: seleccionadas (cuentas de balance en divisa); ganancia/pérdida: `AccountMapping(EXCHANGE_GAIN` / `EXCHANGE_LOSS)` global (primer activo) → claves legacy de Ajustes → mapeo histórico `EXCHANGE_DIFFERENCE` (un solo sentido) (E14) |
+| 33 | **Comisiones** (devengo y liquidación) | `COMMISSION_EXPENSE` | `COMMISSION_PAYABLE` | mapeo `COMMISSION_ACCRUAL/COMMISSION_EXPENSE` y `PAYABLE` vía `resolveAccount` (hoja/activa/moneda) |
+
+**Cobertura de defaults.** `DEFAULT_MAPPINGS_BO` tiene **91 filas**; el spec de cobertura exige **59**
+pares documento/entry type y **40** entry types usados, todos con fila o fuente. De los **48**
+`EntryType`, **10 no tienen fila de mapeo**: 9 de artículo (`INVENTORY`, `COGS`, `SALES_RETURN`,
+`PURCHASE_RETURN`, `WIP`, `WIP_VARIANCE`, `SCRAP`, `STOCK_REVALUATION_INCREASE/_DECREASE`) y
+`ICE_EXPENSE` (rol muerto, E15). Las cuentas de artículo tienen default de pre-carga en
+`DEFAULT_ACCOUNT_CODES`; `ensureMasterAccountsForTenant` siembra artículos/grupos/almacenes/matriz y
+socios, pero **no** crea indicadores de impuesto, bancos, categorías de activo, tipos de gasto ni
+tipos de retención (esos: seed demo o alta manual; los dos primeros tienen fallback de mapeo, los
+demás son maestros obligatorios/opcionales); `ensureAccountMappingsForTenant` crea plan + 91 mapeos
++ cuentas maestras.
+
+> **Lectura honesta de «¿todos los asientos usan cuentas parametrizables?».**
+> **Mayoritariamente sí**: los caminos principales (ventas, compras, stock, pagos, cobros, impuestos,
+> producción, comisiones, revaluación G2, y desde T1212 el clearing del PDE) resuelven por socio /
+> artículo / indicador / mapeo / tipo de gasto y **fallan con 400** si falta la cuenta. **No es
+> total**: quedan códigos fijos (E1/E2), cuentas de maestros leídas en crudo (E3), huecos de
+> validación (E6–E8, E10–E14), cobertura de parametrización parcial (E4) y roles muertos (E15). El
+> detalle y el estado de cada uno están en **§10**; lo que T1212 **no** tocó no debe leerse como
+> resuelto.
+
+## 10. Huecos, excepciones y próximos pasos (E1–E17 / C1–C8)
+
+**Qué es esto.** La auditoría T1212 (§3–§4 del informe) inventarió **17 excepciones E1–E17** de la
+parametrización y **7 hallazgos C1–C7** de la revisión del clearing; T1212 agrega un **C8**
+(límite declarado: preview de NC en borrador). La tabla dice **qué quedó** tras
+T1212: **`RESUELTO EN T1212`**, **`PENDIENTE`** (declarado, no implementado) o **`LÍMITE
+DECLARADO`** (decisión de alcance). **No afirmar que E1–E4/E17 están resueltos: no lo están.**
+
+| ID | Hallazgo (resumen) | Estado tras T1212 | Próximo paso recomendado |
+|---|---|---|---|
+| **E1** | Apertura de inventario contra código fijo `3.1.4.01.001` (409 si el plan no lo tiene) | **PENDIENTE** | sacar a `AccountMapping` (`OPENING_BALANCE/INVENTORY_OFFSET` o similar) con default BO |
+| **E2** | Cierre/apertura de ejercicio con códigos fijos `3.1.3.02.001/002`; en apertura, si falta la cuenta de resultado, se omite la pata en silencio y luego falla «no balancea» | **PENDIENTE** | mapear `YEAR_CLOSING/UTILIDAD_ACUMULADA` y `PERDIDA_ACUMULADA`; en apertura, **400 accionable** si falta |
+| **E3** | Cuentas de maestros usadas «en crudo» sin las validaciones del motor: `AssetCategory.*AccountId`, `BankAccount.accountId`, `WithholdingTaxType.accountId/receivableAccountId`, `dto.contraAccountId` | **PENDIENTE** | helper `assertPostingAccounts` (existe/tenant/hoja/activa/no bloqueada/moneda) aplicado en los maestros |
+| **E4** | Cobertura de parametrización parcial: `AccountMappingsService.coverage` solo recorre roles de artículo; la pantalla de mapeos solo dibuja placeholders de `STOCK_ENTRY/EXIT/ADJUSTMENT` y no de `FIXED_ASSET`, `LANDED_COST`, `BANK_STATEMENT`, `COMMISSION_ACCRUAL`, `PURCHASE_DEBIT_NOTE`, `SALES_DEBIT_NOTE` | **PENDIENTE** | extender `coverage`/`accounting-setup/check` a mapeos por documento, socios, indicadores, bancos/caja, categorías, retenciones, tipos de gasto, recursos; publicar `expectedEntryTypes` desde backend |
+| **E5** | Naturaleza de la cuenta de clearing no restringida (se aceptaba INCOME/EXPENSE/EQUITY) | **RESUELTO EN T1212 (C3)**: el maestro y el builder exigen `ASSET`/`LIABILITY` en el clearing (`LANDED_COST_CLEARING_ACCOUNT_TYPES`) y `EXPENSE`/`COST` en la cuenta de gasto (`LANDED_COST_EXPENSE_ACCOUNT_TYPES`; también en CSV) | — |
+| **E6** | Ajuste de inventario DECREASE: la cuenta capturada se valida contra `INVENTORY_OFFSET` (que admite INCOME/EQUITY) también en el decremento; solo el fallback usa `INVENTORY_OFFSET_EXIT` | **PENDIENTE** | validar el capturado del decremento contra el rol `INVENTORY_OFFSET_EXIT` (COST/EXPENSE) |
+| **E7** | Ensamblaje: `kitAcctCode`/`acctCode` capturados se usan directos (`?? resolve`), sin naturaleza/moneda | **PENDIENTE** | `capturedAccountIfCompatible` + moneda en ensamblaje |
+| **E8** | Revalorización G2: `increaseAccountId`/`decreaseAccountId` capturados sin naturaleza/moneda | **PENDIENTE** | validar el capturado con la misma regla que `resolveAccount` |
+| **E9** | `persistManualJournalEntry` no valida cuentas; lo usan familias automáticas (activos, extractos, conciliación, FX, reclasificación D8, anticipos) | **PENDIENTE** (causa raíz de E3/E10/E11/E14) | `assertPostingAccounts` compartido o validación opcional para `documentType` automáticos |
+| **E10** | Extracto bancario: `line.accountId` capturado no se valida; el mapeo ITF se lee directo (`accountMapping.findFirst`); `statement.bankAccount.accountId` en crudo | **PENDIENTE** | validar con el helper; resolver ITF con `resolveAccount` |
+| **E11** | Ajuste de conciliación: `line.accountId` solo `@IsInt`; puede quedar un id de otro tenant en un DRAFT | **PENDIENTE** | validar tenant/hoja/activa en la generación del ajuste |
+| **E12** | Cobros/pagos «a cuenta» (`accountId`/`accountLines`): validación parcial (existe+tenant; `accountId` legacy hoja pero no activa/bloqueada) | **PENDIENTE** | validación completa con el helper |
+| **E13** | Indicador de impuesto: `create/update` aceptan `salesAccountId/purchaseAccountId` sin validar (el posteo sí exige imputable) | **PENDIENTE** | validar al guardar el indicador para dar 400 en configuración |
+| **E14** | FX global (revaluación/remediación): cuentas de ganancia/pérdida por lectura directa de mapeos (primer activo), sin hoja/activa/naturaleza | **PENDIENTE** | `resolveAccount`/helper para `EXCHANGE_GAIN/LOSS` |
+| **E15** | `ICE_EXPENSE` en la unión `EntryType` y en `EXPECTED_ACCOUNT_TYPES`, sin builder ni mapeo default (rol muerto) | **PENDIENTE** | retirar el rol del catálogo (o usarlo si se decide) |
+| **E16** | Drift de comentarios: `resolveExpenseAccountIds` dice que si falta el mapeo `LANDED_COST/PURCHASES` cae al «genérico de PURCHASES» (desde T248 no hay respaldo genérico); `accounting-settings.util.ts` describe Ajustes→mapeo cuando el orden real es mapeo→Ajustes→histórico | **PENDIENTE (nit P3)**: T1212 solo agregó el párrafo del clearing; **ambos** comentarios siguen | corregir los dos comentarios (doc drift; no cambia comportamiento) |
+| **E17** | Sin trazabilidad PDF/CSV ni reporte del saldo de clearing pendiente de capitalizar | **PENDIENTE** (= C7) | reporte «Clearing de importación por tipo/cuenta: débitos FCP/FRC − créditos PDE/NC» con detalle de documentos |
+
+**Hallazgos del clearing tras T1212 (C1–C7 de la auditoría + C8 declarado en T1212):**
+
+| ID | Hallazgo (resumen) | Estado tras T1212 |
+|---|---|---|
+| **C1** | NC (y devolución) de una línea de servicio con `itemId` resuelta por determinación, sin `acctCode`, no ruteaba a clearing | **RESUELTO (NC)**: la NC espeja el débito POSTED de la FCP de origen por artículo (`loadInvoiceClearingDebitsByItem`). **Devolución:** el servicio fija `financialReversal=false` (es logística; la reversa financiera es la NC) y **no rutea**; la rama financiera del builder (no usada por el servicio) rutea por `acctCode`/determinación sin fallback por asiento POSTED. **Límite declarado.** |
+| **C2** | Inactivar el tipo o cambiar/quitar el clearing entre la FCP y el PDE dejaba el clearing abierto y acreditaba gasto | **RESUELTO**: el PDE (y la NC) espejan el **débito real** de la FCP POSTED (`loadPostedPurchaseLineDebits` + `postedDebitRoutedToClearing`); `clearingAccountIds` incluye tipos inactivos |
+| **C3** (= E5) | El maestro no restringía la naturaleza del clearing (ni la de la cuenta de gasto del tipo) | **RESUELTO**: `ASSET`/`LIABILITY` en el clearing y `EXPENSE`/`COST` en la cuenta de gasto, en el maestro, el builder y el CSV (400 accionable) |
+| **C4** | Servicio inferido por la rama (`{isServiceLine:true}` en NC; `!lineCost.gt(0)` en devolución) en vez del artículo | **RESUELTO**: la condición de servicio sale de `item.canBeInventoried` (`itemId == null` o no inventariable) en NC y devolución; la mercadería no se rutea |
+| **C5** | La **FCP final nacida de una FRC** (`baseDocType='PURCHASE_RESERVE_INVOICE'`, `baseLineId`) no tiene asiento POSTED propio → el PDE acreditaba gasto y el clearing de la FRC quedaba abierto | **RESUELTO**: `loadPostedPurchaseLineDebits` hereda el débito POSTED de la línea de la FRC por `baseLineId`; `findProjectExpenses` y `resolveExpenseAccountIds` usan esa cuenta (clearing o gasto real). Test unitario dedicado en `landed-cost-clearing.util.spec.ts` |
+| **C6** | La importación CSV (y datos legados) puede dejar dos tipos ACTIVE con la misma cuenta de gasto y clearing distinto; el helper lo trata como ambiguo y **no rutea** | **LÍMITE DECLARADO**: `importCsv` no revalida la ambigüedad; el motor no elige a ciegas (cae al comportamiento actual). Revisar el maestro tras importar |
+| **C7** (= E17) | No hay reporte/conciliación del saldo de clearing ni aviso en el detalle del PDE de que la cuenta vino de clearing | **PENDIENTE** (el F4 sí publica la cuenta real con `accountSource: 'JOURNAL'` en `project-expenses`) |
+| **C8** (T1212) | El **preview de una NC en borrador** no transporta `purchaseInvoiceId` (`PreviewJournalEntryDraftDto`/`journal-entries.service`): una línea de servicio con `itemId` y sin `acctCode` puede verse en el preview contra `PURCHASE_CREDIT` (gasto) mientras la NC aplicada acredita clearing | **LÍMITE DECLARADO**: el asiento real de la NC aplicada sí espeja el débito POSTED y acredita clearing; solo el borrador/preview no aplica ese fallback |
+
+**Próximos incrementos recomendados (auditoría §6; no bloquean T1212):**
+
+1. **P1 — parametrización total / integridad:** sacar los códigos fijos a `AccountMapping` (E1/E2);
+   validar cuentas en los maestros que hoy se leen en crudo (E3/E9); extender la cobertura de
+   parametrización (E4); reporte de saldo de clearing (C7/E17).
+2. **P2 — endurecimiento y evolución:** C4/C5 resueltos y C6/C8 como límites declarados; E6/E7/E8, E10/E11/E12/E14
+   (validar capturadas/mapeadas con el helper); E13/E15/E16; **provisión estimada / devengo y
+   variación** (`accrualAccountId` + `varianceAccountId` por tipo, estimado al recibo, ajuste
+   contra el real, G2 automática si se pide); separación estándar/moving-average.
+
+**Best practices y encaje.** La comparación con **SAP Business One** (*Landed costs allocation
+account* por *landed cost code*; *customs allocation account* por *Customs Group*; estimados),
+**Odoo** (stock input/interim como contrapartida; sin clearing dedicado), **NetSuite** (holding
+account por categoría; costo *Estimated/Actual* y re-valoración de COGS) y **Dynamics 365 Supply
+Chain** (*Clearing account per cost type*, *Charge accrual account*, *variance account*) está en
+[`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) **§7.e.5**, con las URLs de las
+fuentes públicas.
 
 ---
 
