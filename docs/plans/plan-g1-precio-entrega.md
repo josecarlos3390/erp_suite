@@ -54,7 +54,7 @@
 > del maestro + ruteo **FCP/FRC de servicio → Dr clearing**, **PDE → Cr clearing**, **NC de
 > servicio → clearing** (la devolución es logística); el PDE/NC espejan el **débito POSTED real**; preview = apply;
 > reversa espeja. **Sin `clearingAccountId` (`null`, default) no cambia nada.** **Backend
-> `1c543b0f`** · **frontend `d4a6fabf`** · **raíz `PENDIENTE_HASH_ROOT`**; cierre
+> `1c543b0f`** · **frontend `d4a6fabf`** · **raíz `9c46e60`**; cierre
 > verificado (root): pre-push BE **422 suites / 5.837 tests PASS** (197,49 s; `root-be-push-t1212.log`; auditorías + `typecheck:all` + `lint:ci` 0/0 158 s), pre-push FE **Karma 5.654 SUCCESS** y bundle **158,6 / 2.335,2 kB** (techos 163 / 2345; `root-fe-push-t1212-2.log`; el 1.er intento falló por 0,2 kB sobre el techo 2335 y se subió a 2345 con razón en `d4a6fabf`, ver `scripts/audit-bundle-budget.mjs`); UAT `erp_uat2` migración **138** (138 finalizadas / 139 filas, 1 `rolled_back` histórica) + smoke de lectura (columna `clearingAccountId` existe; `LandedCostType` 0 filas; API :3000 pid 12944, FE :4200 pid 5332; report `notes=6`, `revaluationDelta=0`, `projects=1`; PDE-1 APPLIED 1 asiento; sin mutar datos); on-prem demo **b.34** (:4300, 332 s; `SaleInvoice=1`; migración 138/138; columna existe; GET tipos con `clearingAccountId:null`; report `notes=6`/`revaluationDelta=0`/`projects=0`) y TLS **b.35** (:8443, 106 s; `SaleInvoice=2`; migración 138/138; columna existe) sanos; `ci:local` **13 pasos en verde**; BE `1c543b0f` (origin = deploy), FE `d4a6fabf` (origin) (§13.12). La **provisión estimada** sigue **no
 > implementada** (decisión contable pendiente del usuario, no un bug; §13.12).
 > **Origen:** `docs/plans/plan-gaps-deuda-2026-09.md` §G1 (prioridad ALTA) y petición del usuario:
@@ -816,7 +816,7 @@ Plan y detalle: [`plan-importacion-f3.md`](plan-importacion-f3.md) **§20**; con
 [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) **§7.e**; parametrización:
 [`guia-parametrizacion-cuentas.md`](../guides/guia-parametrizacion-cuentas.md) **§2.5/§9/§10**;
 manual: [`07-compras.md`](../user-manual/07-compras.md) §9.6. **Backend `1c543b0f`** ·
-**frontend `d4a6fabf`** · **raíz `PENDIENTE_HASH_ROOT`**; **cierre verificado (root):**
+**frontend `d4a6fabf`** · **raíz `9c46e60`**; **cierre verificado (root):**
 pre-push BE **422 suites / 5.837 tests PASS** (197,49 s; `root-be-push-t1212.log`; auditorías + `typecheck:all` + `lint:ci` 0/0 158 s), pre-push FE **Karma 5.654 SUCCESS** y bundle **158,6 / 2.335,2 kB** (techos 163 / 2345; `root-fe-push-t1212-2.log`; el 1.er intento falló por 0,2 kB sobre el techo 2335 y se subió a 2345 con razón en `d4a6fabf`, ver `scripts/audit-bundle-budget.mjs`); UAT `erp_uat2` migración **138** (138 finalizadas / 139 filas, 1 `rolled_back` histórica) + smoke de lectura (columna `clearingAccountId` existe; `LandedCostType` 0 filas; API :3000 pid 12944, FE :4200 pid 5332; report `notes=6`, `revaluationDelta=0`, `projects=1`; PDE-1 APPLIED 1 asiento; sin mutar datos); on-prem demo **b.34** (:4300, 332 s; `SaleInvoice=1`; migración 138/138; columna existe; GET tipos con `clearingAccountId:null`; report `notes=6`/`revaluationDelta=0`/`projects=0`) y TLS **b.35** (:8443, 106 s; `SaleInvoice=2`; migración 138/138; columna existe) sanos; `ci:local` **13 pasos en verde**; BE `1c543b0f` (origin = deploy), FE `d4a6fabf` (origin).
 
 - **Decisión y alcance.** T1212 implementa la **cuenta de tránsito/clearing** por tipo de gasto
