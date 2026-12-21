@@ -434,6 +434,10 @@ indica. Para cerrar el ciclo, ejecuta la **prueba end-to-end por familia** (crea
    pone en cero las cuentas de resultado y traslada el neto a Resultados Acumulados
    (Utilidad `3.1.3.02.001` / Pérdida `3.1.3.02.002`); idempotente; resultado 0 crea
    comprobación. Plan: `docs/plans/plan-cierre-ejercicio.md`.
+   > **Actualización T1213 (2026-12-21):** esos códigos son el **default/legado** de las filas
+   > `YEAR_CLOSING/RETAINED_EARNINGS` y `YEAR_CLOSING/ACCUMULATED_LOSS` de **Configuración → Mapeos
+   > contables**; se puede configurar otra cuenta EQUITY. Ver `ACCOUNTING_ENTRIES_GUIDE.md` §7.f y
+   > `guia-parametrizacion-cuentas.md` §2.6.
 3. Cerrar el último período y la gestión. La **apertura** del año siguiente arrastra saldos
    sin duplicar el resultado.
 

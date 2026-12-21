@@ -295,8 +295,9 @@ criterio + el redondeo exacto y el cálculo del nuevo `avgCost`; la persistencia
 > queda implementada (§13.12; plan F3 §20; contabilidad §7.e): FCP/FRC de servicio **Dr clearing**,
 > PDE **Cr clearing**, NC de servicio **clearing**; sin configurar (`null`) el
 > comportamiento actual. La **provisión estimada** (devengo/variación) sigue **pendiente** (decisión
-> del usuario, no un bug). Siguen abiertos los huecos de parametrización E1–E4/E6–E15
-> (`guia-parametrizacion-cuentas.md` §10).
+> del usuario, no un bug). **T1213 (2026-12-21)** resuelve **E1/E2/E4** (apertura/cierre
+> paramétricos y catálogo/cobertura): [`plan-parametrizacion-contable.md`](plan-parametrizacion-contable.md).
+> **E3/E9** los resuelve **T1214** en el mismo cierre; siguen abiertos **E6–E8/E10–E17** (`guia-parametrizacion-cuentas.md` §10).
 
 ## 10. Estado del arte en el ERP (lo que ya existe y se reutiliza)
 
@@ -824,7 +825,8 @@ pre-push BE **422 suites / 5.837 tests PASS** (197,49 s; `root-be-push-t1212.log
   primer paso de parametrización contable. **Opt-in**: `LandedCostType.clearingAccountId` nace `null`;
   sin configurar, todo queda como antes (FCP Dr gasto · PDE Cr gasto). **No** implementa provisión
   estimada (devengo/variación), G2 automática, reporte de saldo de clearing (C7/E17) ni los huecos
-  E1–E4/E6–E15 de parametrización.
+  E1–E4/E6–E15 de parametrización (T1212 no los toca; **T1213 resuelve E1/E2/E4** y **T1214**
+  (mismo cierre) **E3/E9**; quedan **E6–E8/E10–E17** pendientes: [`plan-parametrizacion-contable.md`](plan-parametrizacion-contable.md)).
 - **Schema/migración.** `LandedCostType.clearingAccountId Int?` + `clearingAccount Account?`
   (`ON DELETE SET NULL`), inversa en `Account`, índice `(tenantId, clearingAccountId)`; migración
   aditiva e idempotente `20261221100000_t1212_landed_cost_clearing_account`; **sin default, seed ni
@@ -872,4 +874,9 @@ pre-push BE **422 suites / 5.837 tests PASS** (197,49 s; `root-be-push-t1212.log
   en borrador sin fallback por débito POSTED (C8); CSV no revalida ambigüedad (C6); FRC final
   resuelta por `baseLineId` (C5);
   sin reporte de clearing (C7/E17); un clearing por tipo (sin *Customs Group*); opt-in; no se
-  reescriben históricos. Detalle y estado E1–E17/C1–C7: `guia-parametrizacion-cuentas.md` §10.
+  reescriben históricos. Detalle y estado E1–E17/C1–C7: `guia-parametrizacion-cuentas.md` §10;
+  **T1213** (E1/E2/E4 resueltos): [`plan-parametrizacion-contable.md`](plan-parametrizacion-contable.md).
+
+> **Continúa en** [`plan-parametrizacion-contable.md`](plan-parametrizacion-contable.md) (T1213,
+> 2026-12-21): E1/E2/E4 resueltos (T1213) y E3/E9 (T1214); quedan E6–E8/E10–E17, la provisión estimada y el reporte de saldo
+> de clearing siguen pendientes.

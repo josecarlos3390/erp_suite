@@ -836,7 +836,8 @@ de diferencias; hoy no hay campo ni proceso. **Recomendación:** mantener ambos 
 por defecto; con clearing opt-in); modelar la provisión (devengo/variación, G2 automática si aplica)
 en un incremento específico con decisión del usuario. Detalle: `ACCOUNTING_ENTRIES_GUIDE.md` §7.d.6,
 §7.e.5; `plan-g1-precio-entrega.md` §13.11–§13.12; `plan-importacion-f3.md` §19.3 y §20; huecos
-E1–E4/E17 en `guia-parametrizacion-cuentas.md` §10.
+E1–E4/E17 en `guia-parametrizacion-cuentas.md` §10; **T1213** resuelve **E1/E2/E4** y **T1214**
+(mismo cierre) **E3/E9**; quedan **E6–E8/E10–E17** pendientes: [`plan-parametrizacion-contable.md`](plan-parametrizacion-contable.md).
 
 **G2 tras T1211:** la **lectura** de G2 en F4 está implementada (esta sección); **lo que no hay** es
 **generación automática de G2 desde el PDE** (fuera de T1211). No confundir con el clearing/provisión:
@@ -925,3 +926,7 @@ rutea (la rama financiera del builder no tiene fallback por asiento POSTED si no
 el **preview de NC en borrador** no aplica el fallback por débito POSTED (**C8**) y el **CSV**
 de tipos no revalida ambigüedad (C6); la **FCP final de FRC** se resuelve por `baseLineId` (C5). La FCP histórica en gasto y su PDE en gasto siguen siendo
 válidos. Detalle: `ACCOUNTING_ENTRIES_GUIDE.md` §7.e.8 y `guia-parametrizacion-cuentas.md` §10.
+
+> **Continúa en** [`plan-parametrizacion-contable.md`](plan-parametrizacion-contable.md) (T1213,
+> 2026-12-21): E1/E2/E4 resueltos (T1213) y E3/E9 (T1214); quedan E6–E8/E10–E17, la provisión estimada y el reporte de saldo
+> de clearing siguen pendientes.

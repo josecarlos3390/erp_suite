@@ -39,6 +39,12 @@ Hoy el sistema permite: generar períodos, **cerrar/reabrir períodos** (`POST
   patrimonio dentro del ejercicio, la apertura NO duplica (las cuentas 4.x/5.x/6.x quedan en
   cero y el patrimonio ya lo incluye).
 
+> **Actualización T1213 (2026-12-21):** las cuentas de destino del resultado ya no son códigos
+> fijos: se resuelven por `AccountMapping` en `YEAR_CLOSING/RETAINED_EARNINGS` y
+> `YEAR_CLOSING/ACCUMULATED_LOSS` (y `OPENING_BALANCE/RETAINED_EARNINGS`/`ACCUMULATED_LOSS` para la
+> apertura), con `3.1.3.02.001/002` como **default/legado**. Ver `plan-parametrizacion-contable.md` §2
+> y `ACCOUNTING_ENTRIES_GUIDE.md` §7.f.
+
 ## 3. Flujo propuesto (secuencia de fin de gestión)
 
 1. Se cierran los períodos del ejercicio salvo el **último** (normalmente diciembre) o se

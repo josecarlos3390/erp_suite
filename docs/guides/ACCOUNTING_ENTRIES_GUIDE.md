@@ -234,6 +234,34 @@
 > nuestro asiento muestra 3 líneas y SAP B1 2** está en **§7.c**. Ver
 > [`plan-importacion-f3.md`](../plans/plan-importacion-f3.md) §17.
 
+> **Parametrización contable P1 (T1213, 2026-12-21):** **apertura de saldos, apertura de
+> ejercicio y cierre sin códigos fijos** (E1/E2) y **catálogo + cobertura de mapeos** (E4). Los
+> ÚLTIMOS códigos fijos del motor (`3.1.4.01.001` y `3.1.3.02.001/002`) pasan a **5 filas de
+> `AccountMapping`** (`OPENING_BALANCE`/`YEAR_CLOSING` × `INVENTORY_OPENING`/`RETAINED_EARNINGS`/
+> `ACCUMULATED_LOSS`) con **fallback legado** por esos códigos y **400 accionable** si no hay
+> cuenta; la pata del resultado de la apertura ya **no se omite en silencio**. `GET
+> /account-mappings/document-entry-types` publica todos los documentos y roles esperados y
+> `GET /account-mappings/coverage` suma `documentos[]` y `maestros[]` (conserva `items`/`porRol`);
+> `/account-mappings` estrena la tarjeta **«Cobertura de parametrización»** y placeholders creables
+> para todos los documentos. **Sin schema, sin migración, sin cuentas ni permisos nuevos**; en
+> T1213 **no** se implementan **E3/E9** (los implementa **T1214**, §7.g) ni **E6–E8/E10–E17**; la
+> **provisión estimada** y el **reporte de saldo de clearing** siguen pendientes. Detalle: **§7.f**;
+> guía de parametrización **§2.6/§2.7/§9/§10**; plan
+> [`plan-parametrizacion-contable.md`](../plans/plan-parametrizacion-contable.md).
+
+> **Parametrización contable P1 — T1214 (E3/E9, 2026-12-21, mismo cierre; solo backend):**
+> **validación central de cuentas** (`account-usage-validation.util.ts`): existe en el tenant, de
+> detalle, activa, no bloqueada y —cuando el uso lo pide— de la naturaleza esperada. Se aplica al
+> guardar **categorías de activo** (`ASSET`/`ASSET`/`EXPENSE|COST`; baja `INCOME`/`EXPENSE|COST`),
+> **cuentas bancarias** (`ASSET|LIABILITY`), **tipos de retención** (`LIABILITY`/`ASSET`) y el
+> **`contraAccountId`** del alta de activo (cualquier cuenta imputable); y a los **asientos**:
+> `persistManualJournalEntry` (todas las líneas y contra-cuentas, también DRAFT, sin exigir
+> naturaleza) y `POST/PATCH /journal-entries`. **400 accionable** con maestro/campo o asiento/línea.
+> **Cierra E3/E9**; **no** toca E13 (`tax-indicators` al guardar), E6–E8, E10–E12, E14–E17,
+> provisión ni reporte de saldo de clearing. **Sin schema, sin migración, sin cuentas ni permisos
+> nuevos; sin cambios de frontend.** Detalle: **§7.g**; guía de parametrización **§2.8/§10**;
+> CHANGELOG backend **#123**; `AUDIT.md` **T1214**.
+
 ---
 
 > **¿Dónde se carga cada cuenta?** Esta guía dice **cómo** se arma el asiento. Para
@@ -1321,6 +1349,8 @@ reclasificación.
 | Costeo por lote/serie (F3.3) | **Implementado en T1210** (ver §7.c). |
 | **Lectura F4 × G2** (revalorizaciones G2 del período en «Importación por proyecto») | **Implementado en T1211 (solo lectura)**: ver **§7.d**. Publica `revaluationDelta`/`revaluations[]` informativos; **no** genera G2 ni asientos. |
 | **Generación automática de G2** desde el PDE | **No implementado** (fuera de T1211; la revalorización G2 se crea en su módulo). |
+| **Apertura y cierre sin códigos fijos (E1/E2) + catálogo y cobertura (E4)** | **Implementado en T1213**: ver **§7.f**. 5 filas `OPENING_BALANCE`/`YEAR_CLOSING` con mapeo → fallback legado → 400 accionable; catálogo por documento, cobertura extendida y tarjeta en `/account-mappings`. **E6–E8/E10–E17 siguen pendientes** (E3/E9, en T1214 §7.g). |
+| **Validación de cuentas en maestros y asientos manuales (E3/E9)** | **Implementado en T1214** (mismo cierre; solo backend): ver **§7.g**. Validador central en categorías de activo, cuentas bancarias, tipos de retención, `contraAccountId` del alta y en `persistManualJournalEntry` / `POST/PATCH /journal-entries`. **E6–E8, E10–E17 y la provisión siguen pendientes.** |
 
 **Cómo verlo en la UI (T1208).** En el PDE guardado, sección **«Asiento contable»**: borrador →
 aviso de lo que se generará; aplicado → código, estado («Contabilizado»), fecha contable, moneda/TC,
@@ -1966,8 +1996,13 @@ el PDE** no (fuera de T1211).
 
 **Siguiente paso (fuera de T1212):** modelar la **provisión estimada / devengo y variación**
 (`accrualAccountId` + `varianceAccountId` por tipo, estimado al recibo, ajuste contra el real y, si
-se pide, G2 automática cuando el real cambie tras la venta), además de los huecos E1–E4/E17
-descritos en [`guia-parametrizacion-cuentas.md`](guia-parametrizacion-cuentas.md) **§10**.
+se pide, G2 automática cuando el real cambie tras la venta). **T1213** resolvió los huecos
+**E1/E2** (apertura/cierre paramétricos) y **E4** (catálogo/cobertura), ver **§7.f**; **T1214**
+resolvió **E3/E9** (validación de cuentas de maestros y asientos), ver **§7.g**; siguen
+pendientes **E6–E8**, **E10–E17** (incluido **E17/C7**, reporte de saldo de clearing) y la
+provisión, en
+[`guia-parametrizacion-cuentas.md`](guia-parametrizacion-cuentas.md) **§10**.
+Plan de T1213: [`plan-parametrizacion-contable.md`](../plans/plan-parametrizacion-contable.md).
 
 #### 7.d.7 Evidencia, Playwright F3.3, hashes y pendientes
 
@@ -2202,24 +2237,28 @@ La **matriz completa de fuentes de cuentas** de los asientos automáticos (33 fa
 crédito, fuente y fallback) y los **huecos E1–E17/C1–C7** con su estado están en
 [`guia-parametrizacion-cuentas.md`](guia-parametrizacion-cuentas.md) **§9–§10**. En una línea:
 
-- **E1–E4 siguen abiertos**: apertura de inventario por código fijo `3.1.4.01.001`; resultado de
-  cierre/apertura por códigos fijos; cuentas de maestros leídas en crudo sin validación; cobertura
-  de parametrización parcial. **T1212 no los resuelve.**
+- **E1/E2/E4 — resueltos en T1213** (**§7.f**): apertura de inventario y resultado de
+  cierre/apertura por `AccountMapping` + fallback legado; catálogo por documento, cobertura
+  extendida y tarjeta de cobertura. **E3/E9 — resueltos en T1214** (**§7.g**): validador central en
+  maestros de cuentas y asientos (`persistManualJournalEntry` / `journal-entries`). **T1212 no los
+  resuelve; T1213 resuelve E1/E2/E4 y T1214 E3/E9.**
 - **E5/C3 se corrige** (naturaleza ASSET/LIABILITY del clearing); **C1, C2, C4 y C5 se corrigen**
   en el ámbito del clearing; **C6 y C7/E17 quedan como límite/pendiente**; **E6–E16** siguen
   pendientes (E16: el drift de comentarios de `resolveExpenseAccountIds` y de
   `accounting-settings.util.ts` sigue; T1212 solo agregó el párrafo del clearing).
 - **«¿Todos los asientos usan cuentas parametrizables?»** Mayoritariamente sí en los caminos
-  principales (socio / artículo / indicador / mapeo / tipo de gasto, con 400 si falta); **no es
-  total**: quedan los huecos E1–E4/E6–E15 y la provisión. No se afirma que estén resueltos.
+  principales (socio / artículo / indicador / mapeo / tipo de gasto, desde T1213 la apertura y el
+  cierre y desde T1214 las cuentas de maestros y de asientos, con 400 si falta o no es usable);
+  **no es total**: quedan los huecos E6–E8, E10–E17 y la provisión. No se afirma que estén
+  resueltos.
 - **C8 — preview de NC en borrador:** `PreviewJournalEntryDraftDto`/`journal-entries.service` no
   transporta `purchaseInvoiceId`; una NC en **borrador** de una línea de servicio con `itemId` y sin
   `acctCode` puede previsualizarse contra `PURCHASE_CREDIT` (gasto) aunque la NC **aplicada** acredite
   clearing (el asiento real sí espeja el débito POSTED). Es un **límite declarado**, no un fallo del
   asiento aplicado.
-- **Próximos incrementos (auditoría §6):** P1 — E1/E2 a `AccountMapping`, validar maestros (E3/E9),
-  coverage (E4), reporte de clearing (C7/E17); P2 — E6–E8/E10–E15, C6, provisión estimada y G2
-  automática.
+- **Próximos incrementos (auditoría §6):** T1213 cierra **E1/E2/E4** y T1214 **E3/E9**; queda P1 —
+  reporte de clearing (**C7/E17**)—; P2 —E6–E8/E10–E15 (incluida E13), C6, provisión estimada y
+  G2 automática.
 
 #### 7.e.7 Evidencia, pruebas, gates y cierre
 
@@ -2254,7 +2293,422 @@ crédito, fuente y fallback) y los **huecos E1–E17/C1–C7** con su estado est
    en gasto y su PDE acredita gasto.
 4. **No se reescriben asientos históricos** ni se migran FCP/PDE anteriores; la reversa cae en el
    período original (mecanismo de `reverseJournalEntry`).
-5. **E1–E4/E6–E15** siguen abiertos (matriz §9–§10 de la guía de parametrización).
+5. **E1/E2/E4 — resueltos en T1213** (**§7.f**) y **E3/E9 — resueltos en T1214** (**§7.g**).
+   **E6–E8, E10–E17** (incluida E17/C7) siguen abiertos (matriz §9–§10 de la guía de
+   parametrización); la **provisión estimada** y el **reporte de saldo de clearing** también siguen
+   pendientes.
+
+### **7.f T1213 — APERTURA/CIERRE PARAMÉTRICOS (E1/E2) Y CATÁLOGO/COBERTURA DE MAPEOS (E4) (2026-12-21)**
+
+> **Respuesta corta.** T1213 saca los **últimos códigos fijos** del motor contable —la
+> contrapartida de la apertura de inventario (`3.1.4.01.001`) y las cuentas de resultado de la
+> apertura/cierre (`3.1.3.02.001/002`)— y los convierte en **5 filas de `AccountMapping`**
+> (`OPENING_BALANCE` / `YEAR_CLOSING`) con **fallback legado** por esos mismos códigos y **400
+> accionable** si no hay cuenta. Además publica el **catálogo de roles por documento** y una
+> **cobertura de parametrización** (documentos + maestros) que la pantalla `/account-mappings`
+> muestra en una tarjeta y usa para ofrecer placeholders creables de **todos** los documentos.
+> **Sin schema, sin migración, sin cuentas nuevas ni permisos nuevos.** **E3/E9 NO se implementan
+> en T1213** (los implementa **T1214**, §7.g, en el mismo cierre); **E6–E8/E10–E17**, la
+> **provisión estimada** y el **reporte de saldo de clearing** siguen pendientes.
+
+#### 7.f.1 Decisión, alcance y estado
+
+La auditoría T1212 (§6, P1) priorizó: (5) sacar los códigos fijos a parametrización (E1/E2),
+(6) validar cuentas de maestros en crudo (E3/E9), (7) cobertura de parametrización (E4),
+(8) reporte de saldo de clearing (C7/E17). **T1213 toma 5 y 7**; **T1214 (mismo cierre, §7.g) toma
+6**; el 8 sigue pendiente:
+
+| Pieza | Antes (T1212) | Ahora (T1213) | Estado |
+|---|---|---|---|
+| **E1** apertura de saldos de inventario | `findFirst({ code: '3.1.4.01.001' })`; si falta → **409** genérico | fila `OPENING_BALANCE / INVENTORY_OPENING` (mapeo activo → legado `3.1.4.01.001` → **400 accionable**); sin kardex ni asiento si falla | **RESUELTO** |
+| **E2** apertura de ejercicio | `findFirst({ code: '3.1.3.02.001' })`; si falta y resultado ≠ 0, **la pata se omitía en silencio** y luego «no balancea»; pérdida → Dr a la misma Utilidad Acumulada | resultado > 0 → Cr `OPENING_BALANCE / RETAINED_EARNINGS`; < 0 → Dr `OPENING_BALANCE / ACCUMULATED_LOSS` (mapeo o legado `002`) y, si no, **fallback** a `RETAINED_EARNINGS` debitada; 0 → sin pata; sin cuenta → **400 accionable** | **RESUELTO** |
+| **E2** cierre de ejercicio | `findMany({ code: { in: ['3.1.3.02.001','3.1.3.02.002'] } })`; error «Genere el plan de cuentas en Parametrización → Contabilidad» | utilidad → Cr `YEAR_CLOSING / RETAINED_EARNINGS` (se exige **siempre**, también con resultado 0); pérdida → Dr `YEAR_CLOSING / ACCUMULATED_LOSS` (solo si resultado < 0); sin cuenta → **400 accionable** con fila, legado y pantalla | **RESUELTO** |
+| **E4** catálogo y cobertura | `coverage` solo recorría roles de artículo; la pantalla solo dibujaba placeholders de `STOCK_ENTRY/EXIT/ADJUSTMENT`; 6 documentos inalcanzables sin fila | `GET /account-mappings/document-entry-types` (catálogo derivado de `DEFAULT_MAPPINGS_BO`); `coverage` extendido (`documentos[]`, `maestros[]`, resúmenes, faltantes; `items`/`porRol` intactos); tarjeta **«Cobertura de parametrización»** y placeholders creables en `/account-mappings` | **RESUELTO** |
+| **E3/E9** | cuentas de maestros en crudo y `persistManualJournalEntry` sin validar | **no se tocan en T1213**; **T1214** (§7.g, mismo cierre) valida maestros y asientos con el validador central | **RESUELTO EN T1214** |
+| **E6–E8/E10–E17** | huecos de validación, rol muerto `ICE_EXPENSE`, sin reporte de saldo de clearing | **no se tocan** por T1213/T1214 | **PENDIENTES** |
+| **Provisión estimada** / **reporte de saldo de clearing** | no implementados | **siguen pendientes** (§7.d.6, §7.e.8) | **PENDIENTES** |
+
+**Datos y cuentas:** `DEFAULT_MAPPINGS_BO` pasa de **91 a 96 filas** (5 nuevas: sección «Apertura
+de saldos y cierre de ejercicio»), **20 documentos** (18 + 2: `OPENING_BALANCE`, `YEAR_CLOSING`),
+**41 entry types con fila** (38 + 3) y el union `EntryType` de **47 a 50** (`INVENTORY_OPENING`,
+`RETAINED_EARNINGS`, `ACCUMULATED_LOSS`). **No hay cuentas nuevas ni migración**: los cinco códigos
+por defecto ya existían en el plan BO; los `EntryType`/`documentType` son strings. **Sin permisos
+nuevos.** El spec T243 sigue midiendo **59 pares / 40 entry types usados** por los builders: las 5
+filas nuevas se resuelven con `resolveParametricAccount`, no por `resolveAccount`.
+
+#### 7.f.2 Modelo contable: resolución única y asientos
+
+**Roles y filas** (`src/common/accounting-entry-types.ts`, `src/common/accounting-account-types.ts`,
+`src/common/account-mappings.util.ts`):
+
+| Documento | Rol | Etiqueta | Default = legado | Uso |
+|---|---|---|---|---|
+| `OPENING_BALANCE` | `INVENTORY_OPENING` | Saldos iniciales de inventario | `3.1.4.01.001` «Saldos Iniciales» | **Cr** de la apertura de inventario |
+| `OPENING_BALANCE` | `RETAINED_EARNINGS` | Utilidad / resultado acumulado | `3.1.3.02.001` «Utilidad Acumulada» | **Cr** si resultado > 0; **fallback Dr** de pérdida |
+| `OPENING_BALANCE` | `ACCUMULATED_LOSS` | Pérdida acumulada | `3.1.3.02.002` «Pérdida Acumulada» | **Dr** si resultado < 0 (si se resuelve) |
+| `YEAR_CLOSING` | `RETAINED_EARNINGS` | Utilidad / resultado acumulado | `3.1.3.02.001` «Utilidad Acumulada» | **Cr** del cierre; se exige siempre |
+| `YEAR_CLOSING` | `ACCUMULATED_LOSS` | Pérdida acumulada | `3.1.3.02.002` «Pérdida Acumulada» | **Dr** del cierre con pérdida |
+
+Los tres roles nuevos esperan **`['EQUITY']`** en `EXPECTED_ACCOUNT_TYPES`. La resolución vive en un
+solo motor, `src/common/parametric-account.util.ts` (`resolveParametricAccount`,
+`parametricLegacyCode`, `PARAMETRIC_LEGACY_CODES`):
+
+1. **Mapeo activo** (`AccountMapping` por `tenantId + documentType + entryType`, `isActive !== false`):
+   manda; la cuenta se busca **dentro del tenant** y se valida (existe, activa, no bloqueada, de
+   detalle, naturaleza **`EQUITY`**). Si no cumple → **400 accionable** (`mappingAccountError`); un
+   mapeo activo roto **no** cae al legado.
+2. **Sin fila activa** (ausente o inactiva) → **fallback legado** por `code` (`3.1.4.01.001`,
+   `3.1.3.02.001`, `3.1.3.02.002`), validado con las mismas reglas; si existe pero no sirve →
+   **400 accionable** (`legacyAccountError`).
+3. Si tampoco existe la legada → `null`; el llamador lanza **400** nombrando la fila, el código
+   legado y **«Configuración → Mapeos contables»**.
+
+**E1 — apertura de saldos de inventario** (`AccountingEngineService.createOpeningJournalEntry`,
+`POST /api/opening-balances`): **Dr Inventario** por la cuenta del artículo/almacén (sin cambios) /
+**Cr** la cuenta resuelta de `OPENING_BALANCE / INVENTORY_OPENING`, todo en la misma transacción. Si
+no hay cuenta → **400** (antes 409): «No se encontró la cuenta de contrapartida de la apertura de
+saldos de inventario (fila OPENING_BALANCE / INVENTORY_OPENING). Configure una cuenta de patrimonio
+(EQUITY) en Configuración → Mapeos contables, o cree la cuenta legada 3.1.4.01.001 (Saldos
+Iniciales) en el plan de cuentas.» El fallo **revierte**: no queda kardex ni asiento.
+
+**E2 — apertura de ejercicio** (`FiscalYearsService.generateOpeningEntry`,
+`POST /api/fiscal-years/:id/generate-opening-entry`): el resultado del ejercicio anterior se lleva
+según el signo — **> 0** Cr `OPENING_BALANCE / RETAINED_EARNINGS`; **< 0** Dr
+`OPENING_BALANCE / ACCUMULATED_LOSS` si se resuelve, y si no **fallback** a
+`OPENING_BALANCE / RETAINED_EARNINGS` debitada (comportamiento previo; conserva planes que solo
+tienen Utilidad Acumulada); **= 0** sin pata y sin exigir cuentas. Si resultado ≠ 0 y no se resuelve
+ninguna cuenta → **400** (positivo: nombra `OPENING_BALANCE / RETAINED_EARNINGS` y el legado
+`3.1.3.02.001`; negativo: nombra **ambas** filas `ACCUMULATED_LOSS` y `RETAINED_EARNINGS` y los
+legados `3.1.3.02.002`/`3.1.3.02.001`) y **nunca** «no balancea». El resto del asiento de apertura
+(arrastre de cuentas de balance, balance, período, idempotencia) no cambia.
+
+**E2 — cierre de ejercicio** (`FiscalYearsService.generateClosingEntry`,
+`POST /api/fiscal-years/:id/generate-closing-entry`): se ponen en cero las cuentas de resultado y
+el neto va a **Cr** `YEAR_CLOSING / RETAINED_EARNINGS` (ganancia) o **Dr**
+`YEAR_CLOSING / ACCUMULATED_LOSS` (pérdida). La cuenta de utilidad se exige **siempre** (también
+con resultado 0: sin movimientos de resultado crea el asiento de comprobación D2 con una línea 0/0
+en esa cuenta); la de pérdida solo si el resultado es negativo. Sin cuenta → **400**: «No se encontró la cuenta de
+destino de la utilidad del cierre (fila YEAR_CLOSING / RETAINED_EARNINGS). Configure una cuenta de
+patrimonio (EQUITY) en Configuración → Mapeos contables, o cree la cuenta legada 3.1.3.02.001
+(Utilidad Acumulada) en el plan de cuentas.» (análogamente «…de la pérdida del cierre (fila
+YEAR_CLOSING / ACCUMULATED_LOSS) … 3.1.3.02.002 (Pérdida Acumulada)…»). El resto del cierre
+(cuentas de resultado a cero, período abierto que cubra el cierre, idempotencia, T149/T121) no
+cambia.
+
+**No cambia:** el asiento de apertura de inventario sigue debitando INVENTORY por jerarquía/mapeo
+del artículo; el clearing de T1212; la determinación de cuentas del resto de familias; las
+exclusiones T149/T121; la idempotencia; la provisión estimada y el reporte de saldo de clearing.
+
+#### 7.f.3 Ejemplo con cuentas mapeadas
+
+**E1 — apertura de saldos de inventario.** Plan con «Saldos Iniciales» en `3.5.1.01.001` (EQUITY)
+y la fila `OPENING_BALANCE / INVENTORY_OPENING` apuntando allí. Carga de 10 u a costo 100:
+
+| Asiento de apertura | Debe | Haber |
+|---|---|---|
+| Inventario (cuenta del artículo/almacén) | 1.000,00 | — |
+| `3.5.1.01.001` — Saldos Iniciales (cuenta mapeada) | — | 1.000,00 |
+
+Si la fila no existe (o está inactiva) y el plan tiene `3.1.4.01.001`, el Cr va a `3.1.4.01.001`
+(legado). Si la fila está activa apuntando a una cuenta `EXPENSE` → **400** que nombra la fila, la
+cuenta, `EXPENSE`/`EQUITY` y la pantalla; **no** se crea kardex ni asiento. Si no hay fila ni cuenta
+legada → **400** que nombra `OPENING_BALANCE / INVENTORY_OPENING`, `3.1.4.01.001` y «Configuración →
+Mapeos contables» (ya no el 409 «Falta la cuenta de apertura…»).
+
+**E2 — apertura de ejercicio.** Resultado del ejercicio anterior **+250** y fila
+`OPENING_BALANCE / RETAINED_EARNINGS` apuntando a `3.1.3.05.001` «Resultados Acumulados» (EQUITY):
+la pata del resultado va **Cr `3.1.3.05.001` 250,00**. Con resultado **−120**: **Dr** la cuenta de
+`OPENING_BALANCE / ACCUMULATED_LOSS` (p. ej. `3.1.3.05.002`) por 120,00; si no hay cuenta de
+pérdida (mapeo ni legado) pero sí la de utilidad mapeada → **Dr `3.1.3.05.001` 120,00** (fallback).
+Con resultado **0** no hay pata de resultado y no se exige ninguna cuenta. Sin cuenta de resultado y
+resultado +250 → **400** (fila `OPENING_BALANCE / RETAINED_EARNINGS`, legado `3.1.3.02.001`), sin
+asiento y sin «no balancea».
+
+**E2 — cierre de ejercicio.** Cierre con utilidad **+400**: cuentas de resultado a cero (Dr) y
+**Cr** la cuenta mapeada de `YEAR_CLOSING / RETAINED_EARNINGS` por 400. Cierre con pérdida
+**−90**: cuentas de resultado a cero (Cr) y **Dr** la cuenta mapeada de
+`YEAR_CLOSING / ACCUMULATED_LOSS` por 90. Cierre con resultado 0 y sin movimientos de resultado:
+asiento de comprobación con una línea 0/0 en la cuenta mapeada de `YEAR_CLOSING /
+RETAINED_EARNINGS`. Si el mapeo de utilidad apunta a una cuenta `INCOME` → **400** accionable
+(naturaleza esperada `EQUITY`).
+
+#### 7.f.4 Catálogo, cobertura y pantalla
+
+**Catálogo (`GET /account-mappings/document-entry-types`).** Deriva de `DEFAULT_MAPPINGS_BO` en
+cada llamada (no es copia): `{ documents: [{ documentType, label, roles: [{ entryType, label,
+defaultAccountCode, legacyFallbackCode, mappingOnly, resolvedBy }] }] }`, ordenado por negocio
+(ventas → compras → inventario → cobros/pagos → activos → importación → comisiones → bancos →
+apertura/cierre). **`mappingOnly`** = rol que no es de artículo, ni de socio, ni indicador de
+impuesto (los únicos que la cobertura cuenta como faltantes si no tienen fila activa; en la
+plantilla son **47 de 96 roles**);
+**`resolvedBy`** = `ITEM` | `PARTNER` | `TAX_INDICATOR` | `MAPPING`; **`defaultAccountCode`** es
+informativo; **`legacyFallbackCode`** solo en apertura/cierre.
+
+**Cobertura (`GET /account-mappings/coverage`).** Conserva `items`/`porRol` (informe de artículo
+de T819) y agrega:
+
+- `documentos[]`: `{ documentType, documentLabel, entryType, roleLabel, mappingOnly,
+  defaultAccountCode, legacyFallbackCode, estado, accountId, code, name, isActive }` con estados
+  **`MAPEADO`** (mapeo activo + cuenta usable), **`LEGADO`** (sin fila activa + legado válido en
+  apertura/cierre), **`FALTA`**, **`INACTIVO`** (fila apagada y sin legado válido), **`INVALIDO`**
+  (mapeo activo o legado a cuenta inexistente/inactiva/bloqueada/agrupadora o de naturaleza
+  incorrecta en lo paramétrico), **`RESUELTO_POR_MAESTRO`** (rol no `mappingOnly` sin fila) y
+  **`OPCIONAL`** (rol no `mappingOnly` con fila inactiva).
+- `resumenDocumentos` (`total`, `mapeados`, `legado`, `faltan`, `requiereMapeo`,
+  `resueltosPorMaestro`, `opcionales`, `invalidos`, `inactivos`): **`faltan` cuenta solo filas
+  `mappingOnly` en `FALTA`/`INACTIVO`/`INVALIDO`**; `requiereMapeo` = total `mappingOnly`;
+  `invalidos`/`inactivos` son informativos.
+- `faltantesDocumentos[]` (`documentType`, `entryType`, `documentLabel`, `roleLabel`, `estado`):
+  solo `mappingOnly` sin resolver, accionable.
+- `maestros[]` (7 grupos, solo **activos**, `count` + `take: 10`, `nota`, `ejemplosFaltantes[] {
+  id, codigo, nombre, detalle? }`): `cuentasBancarias` (cuenta vinculada), `categoriasActivo` (las
+  3 cuentas obligatorias), `tiposRetencion` (`accountId`; `receivableAccountId` opcional,
+  `conReceivable`), `tiposGastoImportacion` (`accountId`; `clearingAccountId` opcional,
+  `conClearing`), `indicadoresImpuesto` (los **gravados** `rate > 0` exigen ambas cuentas; exentos
+  no), `socios` (cuentas **genéricas** por tipo; variantes M/N–M/E no evaluadas) y
+  `recursosProduccion` (al menos un componente de costo activo).
+- `resumenMaestros` (`total`, `configurados`, `faltan`, `grupos: 7`).
+
+**Pantalla `/account-mappings`.** Consume el catálogo (etiquetas del backend preferidas; mapas
+locales de respaldo) y pinta **todos** los documentos: Ventas suma `SALES_DEBIT_NOTE`; Compras suma
+`PURCHASE_DEBIT_NOTE`; **General** reúne `FIXED_ASSET`, `LANDED_COST`, `BANK_STATEMENT`,
+`COMMISSION_ACCRUAL`, `OPENING_BALANCE`, `YEAR_CLOSING`, todo documento del catálogo fuera de
+Ventas/Compras/Inventario y los documentos viejos fuera de catálogo. Cada rol sin fila tiene
+placeholder creable; al crear un mapeo se refresca la cobertura. La tarjeta **«Cobertura de
+parametrización»** (solo lectura, arriba del listado, `data-testid="account-mappings-coverage"`)
+muestra los 5 totales (`account-mappings-coverage-count-total/-mapeados/-legado/-faltan/-
+requiere-mapeo`), la lista de faltantes con estado legible y botón **«Ver en <pestaña>»**
+(`account-mappings-coverage-missing-<DOCTIPO>-<ROL>`), y los maestros con
+`configurados / total`, insignia *Faltan N*/*Completo*/*Sin registros*, `nota`, ejemplos y enlace a
+su pantalla (`account-mappings-coverage-master-<clave>`, `-master-count-<clave>`,
+`-master-faltan-<clave>`, `-master-ok-<clave>`, `-master-examples-<clave>`, `-masters-summary`).
+Se carga en una llamada **aparte** (no bloquea la lista; estado `account-mappings-coverage-loading`);
+si falla o el backend no trae los campos extendidos, **se oculta sin toast** y la lista sigue viva.
+
+> **Medido en `erp_test` (smoke de lectura, `be-coverage-smoke-erp_test.log`):** catálogo **20 docs /
+> 96 roles** (`mappingOnly` **47**); `96 = 91 MAPEADO + 5 LEGADO + 0 FALTAN` (las 5 filas de
+> apertura/cierre aún sin `AccountMapping` propio → legado), `requiereMapeo: 47`; maestros **29 / 28
+> configurados / 1 falta** (`indicadoresImpuesto` 3/4: falta `IVA13SIN`). En el FE,
+> `DELIVERY_ORDER`/`STOCK_TRANSFER`/`ASSEMBLY_ORDER` y reservas no están en el catálogo (no tienen
+> fila en `DEFAULT_MAPPINGS_BO`): siguen visibles en **Inventario** con el comportamiento previo.
+
+#### 7.f.5 Evidencia, pruebas, gates y cierre
+
+> **Medido en árbol (2026-12-21):** backend unit `be-opening-unit-engine.log` **174/174**;
+> `be-coverage-unit-3.log` **4 suites / 50/50** (19,979 s); E2E
+> `opening-closing-parametric.e2e-spec.ts` **15/15 PASS** (154,589 s;
+> `be-opening-e2e-parametric.log`); regresiones E2E **2 suites / 13/13 PASS** (96,695 s;
+> `be-opening-e2e-regresiones.log`: `opening-balances` + `fiscal-years-reopen`); smoke de lectura
+> `erp_test` (`be-coverage-smoke-erp_test.log`): catálogo 20 docs / 96 roles, `mappingOnly` 47,
+> `96 = 91 MAPEADO + 5 LEGADO + 0 FALTAN`, maestros 29/28/1. **FE (árbol; `%TEMP%\fe-mappings-*`):**
+> Karma focal **30/30** (28 + 2; 1,825 s; `fe-mappings-karma.log`); `tsc` app/spec 0; eslint 0/0;
+> prettier OK (6 archivos); `audit:ci` exit 0; `ng build` AOT exit 0 (165,379 s);
+> `audit:bundle:check` exit 0: arranque **158,6 kB** / total **2.338,3 kB** (techos 163 / 2.345; sin
+> cambiar budgets). **Cierre verificado (root):** pre-push BE **427 suites / 5.977 tests PASS** (178,19 s; `root-be-push-t1213.log`; auditorías + `typecheck:all` + `lint:ci` 0/0; origin = deploy), pre-push FE **Karma 5.665 SUCCESS** y bundle **158,6 / 2.338,3 kB** (techos 163 / 2345; `root-fe-push-t1213.log`; sin subir techo); UAT `erp_uat2` sin migración nueva (138 finalizadas / 139 filas, 1 `rolled_back` histórica) + smoke de lectura: catálogo 20/96, cobertura **89 MAPEADO + 5 LEGADO + 2 FALTAN** (`FIXED_ASSET/DISPOSAL_GAIN` y `DISPOSAL_LOSS`) y maestros 13/15 (`indicadoresImpuesto` 2/4: `IVA13`, `IVA13SIN`), report `notes=6`/`revaluationDelta=0`/`projects=1`, API :3000 pid 20876 y FE :4200 pid 12548, sin mutar datos; on-prem demo **b.36** (:4300, 339 s; `SaleInvoice=1`; migración 138/138; catálogo 20/96, 91 MAPEADO + 5 LEGADO + 0 FALTAN, maestros 28/29, report `notes=6`/`revaluationDelta=0`/`projects=0`) y TLS **b.37** (:8443, 92 s; `SaleInvoice=2`; migración 138/138; health 200; smoke autenticado no ejecutado: las credenciales por defecto no son válidas en ese stack), `ci:local` **13 pasos en verde** (ver `root-push-t1213.log`); BE `c87ec3c2` (impl. `e79a858a`; origin = deploy), FE `6acfd629` (impl. `869d6303`; origin).
+
+- **Backend (árbol de trabajo):** unit focal `parametric-account.util.spec.ts`,
+  `accounting-engine.service.spec.ts` (E1), `fiscal-years.service.spec.ts` (E2 apertura/cierre),
+  `document-entry-types.util.spec.ts`, `account-mappings-coverage.spec.ts`,
+  `account-mappings.service.spec.ts`, `account-mappings.controller.spec.ts`; **E2E nuevo**
+  `test/opening-closing-parametric.e2e-spec.ts` (E1: mapeo a una cuenta EQUITY distinta de
+  `3.1.4.01.001` → Cr mapeada; fila inactiva/ausente → legado; mapeo a `EXPENSE` → 400 y sin kardex
+  ni asiento; sin mapeo ni legado → 400 accionable, no 409. E2 apertura: resultado +1000 → Cr
+  mapeada; pérdida 300 → Dr `ACCUMULATED_LOSS`; pérdida sin cuenta de pérdida → fallback a
+  `RETAINED_EARNINGS` debitada; resultado 0 sin cuentas; 400 sin cuenta y con ambas filas. E2
+  cierre: utilidad 1000 → Cr mapeada; pérdida → Dr `ACCUMULATED_LOSS`; sin `RETAINED_EARNINGS` → 400;
+  sin `ACCUMULATED_LOSS` con pérdida → 400; resultado 0 sin movimientos → comprobación en la cuenta
+  mapeada). Regresiones E2E de apertura/cierre y contabilidad vigentes (ver cierre).
+- **Frontend (árbol de trabajo):** Karma focal `account-mappings` (catálogo, etiquetas backend,
+  documentos nuevos alcanzables, placeholders creables, cobertura y testids, carga paralela, fallo
+  de cobertura y backend viejo → tarjeta oculta, refresco tras crear); `account-mappings.service.
+  spec.ts`; `tsc`, `eslint`, `prettier`, `ng build`, `audit:ci`.
+- **Gates BE:** `build`, `typecheck:all`, `lint:ci`, auditorías del pre-push; **gates de
+  documentación (raíz):** `audit:encoding:check`, `audit:agents-figures`, `git diff --check`.
+- **Cierre (root):** pre-push BE **427 suites / 5.977 tests PASS** (178,19 s; `root-be-push-t1213.log`; auditorías + `typecheck:all` + `lint:ci` 0/0; origin = deploy), pre-push FE **Karma 5.665 SUCCESS** y bundle **158,6 / 2.338,3 kB** (techos 163 / 2345; `root-fe-push-t1213.log`; sin subir techo); UAT `erp_uat2` sin migración nueva (138 finalizadas / 139 filas, 1 `rolled_back` histórica) + smoke de lectura: catálogo 20/96, cobertura **89 MAPEADO + 5 LEGADO + 2 FALTAN** (`FIXED_ASSET/DISPOSAL_GAIN` y `DISPOSAL_LOSS`) y maestros 13/15 (`indicadoresImpuesto` 2/4: `IVA13`, `IVA13SIN`), report `notes=6`/`revaluationDelta=0`/`projects=1`, API :3000 pid 20876 y FE :4200 pid 12548, sin mutar datos; on-prem demo **b.36** (:4300, 339 s; `SaleInvoice=1`; migración 138/138; catálogo 20/96, 91 MAPEADO + 5 LEGADO + 0 FALTAN, maestros 28/29, report `notes=6`/`revaluationDelta=0`/`projects=0`) y TLS **b.37** (:8443, 92 s; `SaleInvoice=2`; migración 138/138; health 200; smoke autenticado no ejecutado: las credenciales por defecto no son válidas en ese stack), `ci:local` **13 pasos en verde** (ver `root-push-t1213.log`); BE `c87ec3c2` (impl. `e79a858a`; origin = deploy), FE `6acfd629` (impl. `869d6303`; origin). **Hashes:** backend **`c87ec3c2`** (impl. `e79a858a`; origin = deploy), frontend **`6acfd629`** (impl. `869d6303`; origin), raíz **`PENDIENTE_HASH_ROOT`**.
+- **Detalle completo:** [`plan-parametrizacion-contable.md`](../plans/plan-parametrizacion-contable.md);
+  [`guia-parametrizacion-cuentas.md`](guia-parametrizacion-cuentas.md) **§2.6/§2.7/§9/§10**;
+  `AUDIT.md` **T1213**; CHANGELOG backend **#122** y frontend **#137**;
+  [`03-contabilidad-e-impuestos.md`](../user-manual/03-contabilidad-e-impuestos.md) §2.3–2.5;
+  [`11-contabilidad-y-reportes.md`](../user-manual/11-contabilidad-y-reportes.md) §2.4/§3/§6.
+
+#### 7.f.6 Límites declarados de T1213
+
+1. **E3/E9 — resueltos en T1214 (mismo cierre, §7.g)**, no en T1213: el validador central
+   `account-usage-validation.util.ts` valida al guardar `asset-categories`, `banks`,
+   `withholding-taxes`, el `contraAccountId` del alta de activo y las líneas/contra-cuentas de
+   `persistManualJournalEntry` y `POST/PATCH /journal-entries`. La cobertura (E4) sigue siendo la
+   foto de lo que falta; no corrige. **No** entra E13 (`tax-indicators` al guardar).
+2. **E6–E8, E10–E17 siguen abiertos** (matriz §9–§10 de la guía de parametrización); la
+   **provisión estimada** y el **reporte de saldo de clearing** siguen pendientes.
+3. **Fallback de pérdida en la apertura:** si no hay `OPENING_BALANCE / ACCUMULATED_LOSS` (mapeo ni
+   legado `3.1.3.02.002`), la pérdida se debita a `OPENING_BALANCE / RETAINED_EARNINGS` (se conserva
+   el comportamiento previo). Si se quiere la cuenta de pérdida propia, configurarla.
+4. **Mapeo activo inválido no cae al legado** (es una configuración a corregir); una fila
+   **inactiva** sí equivale a ausencia.
+5. **Tenants existentes:** las 5 filas nuevas no se backfillean ni se seedean; sin fila se usa el
+   legado. Aparecen al correr `ensure-defaults` / **Generar maestros base** (solo crea faltantes),
+   **Restaurar Defaults** (crea y pisa; destructivo) o al crear la fila a mano en **General**.
+6. **Cobertura de solo lectura y con límites heredados:** el informe de artículos usa el **almacén
+   por defecto** del artículo (T819); los maestros se evalúan solo sobre **activos**; los socios
+   miran las cuentas **genéricas** (no las variantes M/N–M/E); los indicadores exentos no exigen
+   cuentas; los ejemplos se cortan en **10**; la tarjeta no bloquea ni corrige y se oculta si falla.
+7. **Catálogo/etiquetas:** si se agrega una fila a `DEFAULT_MAPPINGS_BO` con un `documentType`
+   nuevo, hay que agregar su etiqueta en `DOCUMENT_TYPE_LABELS` (un spec lo vigila); un rol nuevo
+   sin etiqueta cae a su código crudo. **No hay endpoint de escritura de cobertura.**
+8. **Sin cambios de asientos fuera de apertura/cierre ni de los códigos legados**; sin migración
+   de asientos históricos; la idempotencia, T149/T121 y el período se conservan.
+
+### **7.g T1214 — VALIDACIÓN DE CUENTAS EN MAESTROS Y ASIENTOS MANUALES (E3/E9) (2026-12-21, mismo cierre; solo backend)**
+
+> **Respuesta corta.** T1214 cierra **E3/E9**: una **regla única** (`account-usage-validation.util.ts`)
+> decide si una cuenta se puede usar —**existe en la empresa, es de detalle, está activa, no
+> bloqueada y, cuando el uso lo pide, es de la naturaleza esperada**— y se aplica al **guardar los
+> maestros de cuentas** (categorías de activo, cuentas bancarias, tipos de retención y la
+> contrapartida capturada del alta de activo) y a los **asientos** (`persistManualJournalEntry` y
+> `POST/PATCH /journal-entries`). Un 400 accionable nombra el maestro/campo o el asiento/línea, la
+> cuenta y el motivo. **Sin schema, sin migración, sin cuentas ni permisos nuevos; sin cambios de
+> frontend.** No toca **E13** (`tax-indicators` al guardar) ni **E6–E8, E10–E12, E14–E17**, la
+> provisión estimada ni el reporte de saldo de clearing. Detalle:
+> [`plan-parametrizacion-contable.md`](../plans/plan-parametrizacion-contable.md) **§7**; guía de
+> parametrización **§2.8/§10**; `AUDIT.md` **T1214**; CHANGELOG backend **#123**.
+
+#### 7.g.1 Decisión, alcance y estado
+
+La auditoría T1212 separó dos huecos: **E3** (cuentas de maestros usadas «en crudo») y **E9**
+(`persistManualJournalEntry` no valida cuentas). El motor ya validaba la cuenta que **determina**
+(`account-determination`: imputable + naturaleza del rol) y las cuentas **capturadas en líneas** de
+documentos (`captured-account.util`); faltaba la otra mitad. **T1214** la cierra con un validador
+central (solo `backend-erp`; CHANGELOG **#123**):
+
+| Pieza | Antes (T1213) | Ahora (T1214) | Estado |
+|---|---|---|---|
+| **E3** maestros de cuentas | categorías de activo sin validar; bancos y retenciones solo existencia/tenant; `contraAccountId` del alta sin validar | `account-usage-validation.util.ts` en `asset-categories`, `banks`, `withholding-taxes` y `fixed-assets.create` (`contraAccountId`); 400 accionable; sin escribir el maestro | **RESUELTO** |
+| **E9** asientos | `persistManualJournalEntry` no validaba cuentas; `POST/PATCH /journal-entries` tampoco (persiste directo, sin pasar por el motor) | valida en lote todas las líneas y contra-cuentas en `persistManualJournalEntry` (también DRAFT) y en `create`/`update` de `journal-entries` | **RESUELTO** |
+| **E13** `tax-indicators` al guardar | sin validar `salesAccountId`/`purchaseAccountId` (el posteo sí exige imputable) | **no se toca** | **PENDIENTE** |
+| **E6–E8, E10–E12, E14–E17** | huecos propios | **no se tocan** (el extracto/conciliación/etc. quedan cubiertos por la defensa central en lo que persiste, pero conservan sus huecos específicos) | **PENDIENTES** |
+| Provisión estimada / reporte de saldo de clearing | pendientes | **siguen pendientes** | **PENDIENTES** |
+
+**Sin schema, sin migración, sin cuentas nuevas ni permisos nuevos.** `erp_test` sigue en **138**
+migraciones. **Sin cambios de frontend.**
+
+#### 7.g.2 Validador central (`src/common/account-usage-validation.util.ts`, NUEVO; + `.spec.ts`)
+
+- `accountUsageProblem(account, accountId, opts)` — regla pura (sin BD): devuelve el motivo o `null`.
+- `assertUsableAccountingAccount(db, tenantId, accountId, opts)` — una cuenta; devuelve
+  `{ id, code, name, type }` o lanza **400 accionable**.
+- `assertUsableAccountingAccounts(db, tenantId, refs, opts)` — **lote en una sola consulta**
+  (`findMany` con `in:` de los ids únicos), dedupe por id, contexto de la **primera aparición**,
+  `Map<id, cuenta>`; ignora `accountId` nulos/indefinidos; id no entero o ≤ 0 → 400.
+- **Opciones:** `contexto` (obligatorio; nombra maestro/campo o asiento/línea), `expectedTypes` (si
+  se declara, la naturaleza `Account.type` debe estar entre las aceptadas; si no, no se opina),
+  `requireLeaf` (por defecto `true`), `allowInactive` (por defecto `false`), `allowBlocked` (por
+  defecto `false`).
+- **Reglas:** existe en el **tenant** (una cuenta de otra empresa se trata como inexistente, sin
+  filtrar datos de otro inquilino); es de **detalle** (hoja/imputable) salvo `requireLeaf:false`;
+  está **activa** y **no bloqueada** salvo que el uso lo permita; si hay `expectedTypes`, la
+  naturaleza corresponde. En mocks, booleanos `undefined` son válidos (solo los explícitos
+  invalidan); `type` sí se exige cuando se declara `expectedTypes`.
+- **Mensajes** (400): «<contexto>: la cuenta <código> — <nombre> es agrupadora / está inactiva /
+  está bloqueada / es de tipo X, pero se requiere una cuenta de tipo …» o «<contexto>: la cuenta
+  contable <id> no existe en el plan de cuentas de esta empresa o pertenece a otra empresa». El
+  contexto es p. ej. «La cuenta bancaria «Banco X» (campo accountId)», «La categoría de activo «…»
+  (campo assetAccountId, cuenta del activo)», «El tipo de retención «…» (campo accountId)» o «El
+  asiento manual ASI-…, línea 2» / «… (contra-cuenta)».
+- **Lo que NO valida (declarado):** la **moneda** de la cuenta respecto de la línea (sigue en
+  `validateAccountCurrencies`/determinación; `persistManualJournalEntry` no conoce una moneda por
+  línea antes de resolver las tasas) ni `requiresPartner`. **No restringe naturaleza** en asientos
+  manuales ni en `contraAccountId`.
+
+#### 7.g.3 Maestros que validan al guardar (E3)
+
+| Maestro / campo | Naturalezas aceptadas | Alta / edición |
+|---|---|---|
+| **Categoría de activo** (`asset-categories.service.ts`) — `assetAccountId` | `ASSET` | obligatoria; `null`/ausencia → 400 |
+| — `accumulatedDepreciationAccountId` | `ASSET` (contra-activo; p. ej. `1.2.1.02.002`) | obligatoria; `null`/ausencia → 400 |
+| — `depreciationExpenseAccountId` | `EXPENSE` o `COST` | obligatoria; `null`/ausencia → 400 |
+| — `disposalGainAccountId` | `INCOME` | opcional; `null` la limpia sin validar |
+| — `disposalLossAccountId` | `EXPENSE` o `COST` | opcional; `null` la limpia sin validar |
+| **Cuenta bancaria** (`banks.service.ts`, `createAccount`/`updateAccount`) — `accountId` | `ASSET` o `LIABILITY` (se admite pasivo por línea de crédito/sobregiro) | no-null se valida; `undefined` no toca; `null` limpia el vínculo sin validar (vuelve al default del mapeo); en el PATCH el mensaje usa el nombre nuevo o el actual |
+| **Tipo de retención** (`withholding-taxes.service.ts`, `create`/`update`) — `accountId` | `LIABILITY` (retención practicada/pasivo) | no-null se valida; null/undefined se omite (se conserva el default del mapeo) |
+| — `receivableAccountId` | `ASSET` (retención sufrida/activo) | no-null se valida; null/undefined se omite |
+| **Alta de activo fijo** (`fixed-assets.service.ts`, `create`) — `dto.contraAccountId` | **sin restricción de naturaleza** (CxP, banco/caja o aporte de capital) | si viene no-null se valida **solo usabilidad** (existe/tenant/activa/hoja/no bloqueada) antes de abrir la transacción; si falla no nace ni el activo ni su asiento. Sin `contraAccountId` la contrapartida sale de determinación (`FIXED_ASSET/ACCOUNTS_PAYABLE`), que ya valida naturaleza |
+
+- En **edición parcial** (`asset-categories.update`) solo se validan los campos **presentes**:
+  `undefined` no toca; en las **obligatorias** `null` → 400; en las **opcionales** `null` limpia. El
+  mensaje usa el nombre nuevo del PATCH si viene; si no, el actual.
+- **Antes:** se guardaban sin validar (categoría de activo) o con comprobación parcial de
+  existencia/tenant (bancos, retenciones); una cuenta agrupadora/inactiva/bloqueada/de otra empresa o
+  de naturaleza equivocada llegaba tal cual al asiento del alta/depreciación/baja, del cobro/pago o
+  de la retención. Ahora el alta/edición responde **400** y no escribe el maestro.
+
+#### 7.g.4 Asientos manuales y persistencia automática (E9)
+
+- **`persistManualJournalEntry`** (`accounting-engine.service.ts`): antes de validar el balance, y
+  **también para DRAFT**, valida en lote todas las cuentas de las líneas (`accountId` y
+  `contraAccountId` no-null) con `assertUsableAccountingAccounts(tx, tenantId, refs)` —**una consulta
+  para todo el asiento**, sin `expectedTypes` (cualquier cuenta imputable sirve)—. Cubre a **todos**
+  los llamadores: familias automáticas (activos fijos, extractos, conciliación, FX, landed costs,
+  remediación, anticipos…) y asientos manuales. Mensaje: «El asiento manual <código>, línea N: …» (o
+  «… (contra-cuenta)»). Un borrador con cuenta inválida tampoco se persiste.
+- **`POST /api/journal-entries` y `PATCH /api/journal-entries/:id`** (`journal-entries.service.ts`):
+  el API de asientos manuales no pasa por `persistManualJournalEntry`; por eso **también** valida con
+  el mismo validador en `create` (dentro de la transacción, después de generar el código y antes de
+  escribir) y en `update` de un borrador (antes de validar monedas). Ordena las referencias: primero
+  las cuentas principales de todas las líneas y después las contra-cuentas (que
+  `autoAssignContraAccounts` copia de otra línea), para que el error nombre la línea donde el usuario
+  escribió la cuenta inválida (p. ej. línea 2, no la contra-cuenta asignada de la línea 1).
+  `validateAccountCurrencies` sigue siendo la regla de moneda.
+- **Efecto en familias automáticas:** un extracto bancario que intenta postear con una cuenta
+  inactiva/agrupadora/ajena recibe **400** y el extracto sigue en `DRAFT`; activos fijos,
+  conciliación, FX y los demás callers de `persistManualJournalEntry` quedan cubiertos por la misma
+  regla. La determinación de cuentas del resto de familias mantiene sus validaciones propias (no
+  cambia).
+
+#### 7.g.5 Pruebas, gates y evidencia (T1214)
+
+> **Medido en árbol (2026-12-21; logs `%TEMP%\purchase-audit-fase2\be-validations-*`):** unit focal
+> `account-usage-validation.util.spec.ts` **19** + `asset-categories.service.spec.ts` **20** (2
+> suites / 39; `be-validations-unit-util-asset-1.log`), `banks.service.spec.ts` **22**,
+> `withholding-taxes.service.spec.ts` **21**, `fixed-assets.service.spec.ts` **13**,
+> `journal-entries.service.spec.ts` **42** (34 previos + 8 T1214), `accounting-engine.service.spec.ts`
+> **181** (174 previos + 7 T1214; `be-validations-unit-engine-full-1.log`); **callers del motor 237
+> en 8 suites** (`bank-statements`, `bank-reconciliation`, `exchange-rate-adjustments`,
+> `landed-costs`, `incoming/outgoing-payments`, `depreciation-math`, `fixed-assets-totals`). **E2E nuevo**
+> `test/account-master-validation.e2e-spec.ts` **11/11 PASS** (62,88 s;
+> `be-validations-e2e-new-2.log`: bancos, categorías de activo, tipos de retención, asiento manual
+> create/update, `contraAccountId` de activo fijo y extracto bancario como caller de la defensa
+> central). **Regresiones E2E 7 suites / 21/21 PASS** (396,862 s;
+> `be-validations-e2e-reg-1.log`: `fixed-asset-acquisition`, `fixed-asset-disposal`,
+> `bank-statements`, `bank-reconciliation`, `t270-enters-purchase-books`,
+> `exchange-rate-adjustments`, `uat2-p2-n11-base-column`). **Gates BE (medidos, verdes):**
+> `build` 0; `typecheck:all` 0; `lint:ci` 0/0; `audit:money` 0; `non-null` 0; `explicit-any` 0; `collection-caps` 0; `census:inmemory` 0 movibles (107→109); `census:bulk` 0 movibles; `spec-clock` 0; `branch-required` 0; `single-engine` 0; `fixtures` 0; `suppressions` 0; `derived-invariants` **VERDE** (diana 83, `sinDeclarar` 0; citas reancladas).
+> **Pre-push/UAT/on-prem/ci:local:** pre-push BE **427 suites / 5.977 tests PASS** (178,19 s; `root-be-push-t1213.log`; auditorías + `typecheck:all` + `lint:ci` 0/0; origin = deploy), pre-push FE **Karma 5.665 SUCCESS** y bundle **158,6 / 2.338,3 kB** (techos 163 / 2345; `root-fe-push-t1213.log`; sin subir techo); UAT `erp_uat2` sin migración nueva (138 finalizadas / 139 filas, 1 `rolled_back` histórica) + smoke de lectura: catálogo 20/96, cobertura **89 MAPEADO + 5 LEGADO + 2 FALTAN** (`FIXED_ASSET/DISPOSAL_GAIN` y `DISPOSAL_LOSS`) y maestros 13/15 (`indicadoresImpuesto` 2/4: `IVA13`, `IVA13SIN`), report `notes=6`/`revaluationDelta=0`/`projects=1`, API :3000 pid 20876 y FE :4200 pid 12548, sin mutar datos; on-prem demo **b.36** (:4300, 339 s; `SaleInvoice=1`; migración 138/138; catálogo 20/96, 91 MAPEADO + 5 LEGADO + 0 FALTAN, maestros 28/29, report `notes=6`/`revaluationDelta=0`/`projects=0`) y TLS **b.37** (:8443, 92 s; `SaleInvoice=2`; migración 138/138; health 200; smoke autenticado no ejecutado: las credenciales por defecto no son válidas en ese stack), `ci:local` **13 pasos en verde** (ver `root-push-t1213.log`); BE `c87ec3c2` (impl. `e79a858a`; origin = deploy), FE `6acfd629` (impl. `869d6303`; origin). **Sin migración nueva**
+> (`erp_test` 138). **Hashes:** backend **`c87ec3c2`** (T1213 #122 + T1214 #123), frontend
+> **`6acfd629`** (#137), raíz **`PENDIENTE_HASH_ROOT`**. Detalle: [`plan-parametrizacion-contable.md`](../plans/plan-parametrizacion-contable.md)
+> **§7**; `AUDIT.md` **T1214**; CHANGELOG backend **#123**; guía de parametrización **§2.8/§10**.
+
+#### 7.g.6 Límites declarados de T1214
+
+1. **Moneda y `requiresPartner`** quedan fuera: la moneda sigue en `validateAccountCurrencies` /
+   determinación (`persistManualJournalEntry` no conoce una moneda por línea antes de resolver
+   tasas); `requiresPartner` no se chequea en este validador.
+2. **E13 (`tax-indicators` al guardar)** no entra; el alta/edición del indicador sigue sin validar
+   sus dos cuentas (el posteo sí exige imputable). **Pendiente.**
+3. **E6–E8, E10–E12, E14–E17** (ajuste DECREASE, ensamblaje, G2 capturadas, extracto/conciliación
+   más allá de la defensa central, cobros a cuenta, FX global, `ICE_EXPENSE`, drift de comentarios,
+   reporte de saldo de clearing) **siguen pendientes**; la provisión estimada también.
+4. **Datos existentes:** no hay migración/backfill que corrija maestros ya guardados con cuentas
+   inválidas; la validación actúa al **crear/editar** el maestro y al **postear/persistir** el
+   asiento. `ensureDefaultForTenant` (backfill por códigos del plan) no revalida; los mapeos siguen
+   con **aviso** de naturaleza T803 (no bloquean; E4 los muestra). Los **defaults del mapeo** de
+   bancos/retenciones no se validan al guardar el maestro (sí al postear); las cuentas de una
+   **categoría de activo** se validan al guardarla y, en el punto de uso (alta/depreciación/baja),
+   otra vez al postear vía `persistManualJournalEntry`.
+5. **Naturalezas conservadoras:** `banks` admite `LIABILITY`; `contraAccountId` del alta y los
+   asientos manuales no restringen naturaleza (cualquier cuenta imputable). Una política más estricta
+   sería otro cambio de regla.
+6. **Sin schema/migración/cuentas/permisos nuevos; sin cambios de frontend**; CHANGELOG backend
+   **#123**.
 
 ## 📦 Documentos de Stock
 
@@ -4312,6 +4766,26 @@ crear). Al **entregar**:
    de cambio del ARTÍCULO (`exchangeDiffAccountId`, por línea) → 400 del
    documento. Un error de una cuenta que sí existe no se tapa con la del
    artículo. La línea de FX lleva importe documental 0 y solo base local.
+
+8. APERTURA Y CIERRE (T1213 E1/E2):
+   `OPENING_BALANCE`/`YEAR_CLOSING` → AccountMapping activo (cuenta EQUITY
+   validada: existe en el tenant, activa, no bloqueada, de detalle, EQUITY) →
+   si no hay fila activa, fallback legado por código (`3.1.4.01.001`,
+  `3.1.3.02.001`/`002`) → 400 accionable que nombra fila, legado y
+   «Configuración → Mapeos contables». Un mapeo activo inválido NO cae al
+   legado. La apertura con pérdida sin `ACCUMULATED_LOSS` cae a
+   `RETAINED_EARNINGS` debitada; resultado 0 no exige cuenta de resultado.
+
+9. CUENTAS DE MAESTROS Y ASIENTOS (T1214 E3/E9):
+   Una sola regla (`account-usage-validation.util.ts`): la cuenta existe en el
+   tenant, es de detalle, está activa, no bloqueada y (si el uso declara
+   `expectedTypes`) tiene la naturaleza esperada. Se aplica al guardar
+   categorías de activo (`ASSET`/`ASSET`/`EXPENSE|COST`; baja
+   `INCOME`/`EXPENSE|COST`), cuentas bancarias (`ASSET|LIABILITY`), tipos de
+   retención (`LIABILITY`/`ASSET`) y `contraAccountId` del alta (cualquier
+   cuenta imputable); y a las líneas y contra-cuentas de
+   `persistManualJournalEntry` (también DRAFT) y `POST/PATCH /journal-entries`
+   (sin exigir naturaleza). No valida moneda ni `requiresPartner`.
 ```
 
 ### **Dimensiones y proyecto en el asiento automático (2026-12-19):**
@@ -4368,6 +4842,7 @@ Cada línea de asiento DEBE incluir:
 | **Precio de Entrega (LANDED_COST / PDE)** | ✅ Sí (al aplicar); ❌ en borrador | Dr Inventario + Dr COGS / Cr cuenta de gasto (reparto por mayor residuo; proyecto y dims). **Asiento visible en el PDE desde T1208** (`accountingEntries` + panel «Asiento contable»; ver §7.b T1208 y la comparación con SAP B1). **T1209:** origen **FCP directa** (además de recepción), **asiento preliminar estándar** `POST /journal-entries/preview` (`simulated` en DRAFT, `posted` en APPLIED/CANCELLED → reversa real) y **2 vs 3 líneas** = partición Inventario/COGS (NIC 2; ver §7.b T1209). **T1210 (F3.3):** la misma partición se hace **por lote/serie** cuando hay traza (`trackingAllocations`; `StockBatch.avgCost`/`SerialNumber.purchaseCost`; Dr Inventario + Dr COGS con las mismas cuentas y ejes); fallback al reparto agregado; cancel/D8 por allocation; explicación ampliada 3 vs 2 líneas y SAP B1 en **§7.c** | Inventario, COGS, cuenta de gasto del proyecto, proyecto/dimensiones. El **almacén transitorio** es operativo (almacén de la línea), no una cuenta |
 | **Stock Transfer** | ✅ Sí | Inv. destino ↔ Inv. origen | Inventario (x2) |
 | **Stock Adjustment** | ✅ Sí | Inventario ↔ Compensación | Inventario, Compensación |
+| **Apertura de saldos y cierre de ejercicio** (`OPENING_BALANCE` / `YEAR_CLOSING`) | ✅ Sí (apertura de inventario; apertura y cierre de ejercicio) | **E1:** Dr Inventario / Cr `OPENING_BALANCE / INVENTORY_OPENING`; **apertura E2:** resultado a `OPENING_BALANCE / RETAINED_EARNINGS` (Cr) o `ACCUMULATED_LOSS` (Dr; fallback a `RETAINED_EARNINGS`); **cierre E2:** `YEAR_CLOSING / RETAINED_EARNINGS` (Cr) o `ACCUMULATED_LOSS` (Dr) | Cuentas del mayor + **5 filas de mapeo** (o legado `3.1.4.01.001`, `3.1.3.02.001/002`); **T1213 §7.f** |
 | **Incoming Payment** | ✅ Sí | Banco ↔ CxC | Banco, CxC |
 | **Outgoing Payment** | ✅ Sí | CxP ↔ Banco | CxP, Banco |
 | **POS Cash Movement** (Ingreso/Egreso/Retiro/Entrega de turno) | ✅ Sí, solo con contabilidad activa | Caja ↔ Contrapartida: Ingreso Dr Caja / Cr contrapartida; Egreso, Retiro y Entrega Dr contrapartida / Cr Caja | Caja (mapeo `INCOMING_PAYMENT / CASH`), cuenta de contrapartida |

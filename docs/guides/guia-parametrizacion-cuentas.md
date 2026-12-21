@@ -249,10 +249,210 @@ final nacida de una FRC** hereda el débito de su línea de FRC (`baseLineId`; C
 no tiene fallback por asiento POSTED); el **preview de la NC en borrador** no transporta la factura
 origen y no aplica el fallback por débito POSTED (C8); el
 clearing es **uno por tipo** (no hay *Customs Group* separado como en
-SAP); el CSV no revalida la ambigüedad (C6); y la **cobertura de parametrización** sigue siendo
- parcial en los huecos E1–E4/E6–E15 descritos en §10. El detalle contable completo, con la
- comparación SAP B1 / Odoo / NetSuite / Dynamics 365, está en
- [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) **§7.e**.
+SAP); el CSV no revalida la ambigüedad (C6); y tras T1213 la **cobertura de parametrización** ya
+es visible en la tarjeta de Mapeos contables (§2.7); T1214 valida las cuentas de los maestros
+principales y de los asientos (§2.8); siguen abiertos los huecos
+**E6–E8/E10–E17** descritos en §10. El detalle contable completo, con la
+comparación SAP B1 / Odoo / NetSuite / Dynamics 365, está en
+[`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) **§7.e**.
+
+### 2.6 Apertura de saldos y cierre de ejercicio: cuentas de patrimonio (T1213, E1/E2)
+
+> **Cuándo aplica.** A la **apertura de saldos de inventario** (pantalla **Saldos iniciales**,
+> `POST /api/opening-balances`), a la **apertura de ejercicio** y al **cierre de ejercicio**
+> (**Finanzas → Años Fiscales** → «Generar asiento de apertura» / «Generar asiento de cierre»).
+> Hasta T1212 estas eran las últimas cuentas **fijas** del motor: `3.1.4.01.001` (Saldos Iniciales)
+> y `3.1.3.02.001/002` (Utilidad/Pérdida Acumulada). Desde T1213 se resuelven como **mapeos
+> contables** con **fallback legado** por esos mismos códigos.
+
+**Dónde se configuran.** En **Configuración → Mapeos contables** (`/account-mappings`), pestaña
+**General**, en los documentos **Apertura / Saldos Iniciales** (`OPENING_BALANCE`) y **Cierre de
+Ejercicio** (`YEAR_CLOSING`). Son **5 filas** (2 documentos × roles), todas de naturaleza
+**`EQUITY`** (patrimonio):
+
+| Documento (`documentType`) | Rol (`entryType`) | Etiqueta | Cuenta por defecto = código legado | Cuándo se usa |
+|---|---|---|---|---|
+| `OPENING_BALANCE` | `INVENTORY_OPENING` | Saldos iniciales de inventario | `3.1.4.01.001` «Saldos Iniciales» | **Cr** de la apertura de saldos de inventario |
+| `OPENING_BALANCE` | `RETAINED_EARNINGS` | Utilidad / resultado acumulado | `3.1.3.02.001` «Utilidad Acumulada» | resultado **> 0** (Cr) de la apertura de ejercicio; **fallback** de pérdida (Dr) |
+| `OPENING_BALANCE` | `ACCUMULATED_LOSS` | Pérdida acumulada | `3.1.3.02.002` «Pérdida Acumulada» | resultado **< 0** (Dr) de la apertura de ejercicio, si se resuelve |
+| `YEAR_CLOSING` | `RETAINED_EARNINGS` | Utilidad / resultado acumulado | `3.1.3.02.001` «Utilidad Acumulada» | **Cr** del cierre (ganancia); se exige siempre (también con resultado 0) |
+| `YEAR_CLOSING` | `ACCUMULATED_LOSS` | Pérdida acumulada | `3.1.3.02.002` «Pérdida Acumulada» | **Dr** del cierre (pérdida) |
+
+**Orden de resolución (idéntico para las cinco filas):**
+
+1. **Mapeo activo del tenant** (`AccountMapping(documentType, entryType)` con `isActive=true`): manda.
+   La cuenta apuntada se valida: existe en la empresa, está **activa**, **no bloqueada**, es **de
+   detalle** (imputable) y su naturaleza es **`EQUITY`**. Si el mapeo activo apunta a una cuenta que
+   no cumple → **400 accionable** (nombra la fila, la cuenta y «Configuración → Mapeos contables»);
+   **un mapeo activo roto no cae al legado**.
+2. **Sin fila activa** (no existe o está desactivada) → **fallback legado**: la cuenta del plan con
+   el código legado de la tabla (`3.1.4.01.001`, `3.1.3.02.001`/`002`), validada con las mismas
+   reglas. Si la cuenta legada existe pero no es válida → **400 accionable**.
+3. Si tampoco existe la cuenta legada → **400 accionable** del llamador, que nombra la fila de
+   mapeo, el código legado y «Configuración → Mapeos contables» (en la apertura con pérdida nombra
+   **ambas** filas: `ACCUMULATED_LOSS` y `RETAINED_EARNINGS`).
+
+**Tenants existentes y nuevos.** Un tenant ya configurado **sin** estas 5 filas sigue funcionando:
+cae al **código legado** (por eso la cobertura las marca **«Con cuenta legada» / `LEGADO`** y no
+como faltantes). Un tenant nuevo —o que corre **Generar maestros base** / `ensure-defaults`— recibe
+las 5 filas apuntando a las cuentas BO (la operación **solo crea las que faltan**). **Restaurar
+Defaults** las crea y devuelve las existentes a su cuenta por defecto (acción destructiva que la
+pantalla confirma). También puede crearlas a mano desde **General**: las 5 filas aparecen como
+placeholders aunque no existan.
+
+**Qué hace cada asiento (y qué no cambia):**
+
+- **Apertura de saldos de inventario (E1):** **Dr Inventario** (cuenta de la jerarquía/mapeo del
+  artículo, igual que antes) / **Cr** la cuenta resuelta de `OPENING_BALANCE / INVENTORY_OPENING`.
+  Ya no se busca `3.1.4.01.001` por código; si no hay cuenta, el error es **400 accionable** (antes
+  era un **409** genérico «Falta la cuenta de apertura…») y **no queda kardex ni asiento**.
+  *Ejemplo:* plan con «Saldos Iniciales» en `3.5.1.01.001` y la fila apuntando allí; 10 u a 100 →
+  **Dr Inventario 1.000 / Cr `3.5.1.01.001` 1.000**. Si la fila no existe (o está inactiva) y el plan
+  tiene `3.1.4.01.001`, el Cr va a `3.1.4.01.001`.
+- **Apertura de ejercicio (E2):** el resultado del ejercicio anterior se lleva a:
+  **> 0** → **Cr** `OPENING_BALANCE / RETAINED_EARNINGS`; **< 0** → **Dr**
+  `OPENING_BALANCE / ACCUMULATED_LOSS` si se resuelve (mapeo o legado `3.1.3.02.002`) y, si no,
+  **fallback** a `OPENING_BALANCE / RETAINED_EARNINGS` **debitada** (conserva los planes que solo
+  tienen Utilidad Acumulada); **= 0** → sin pata de resultado y sin exigir cuentas. Antes, si faltaba
+  la Utilidad Acumulada, **la pata se omitía en silencio** y el asiento fallaba después con «no
+  balancea»; ahora, resultado ≠ 0 sin cuenta resoluble → **400 accionable** que nombra la fila y el
+  código legado.
+- **Cierre de ejercicio (E2):** se ponen en cero las cuentas de resultado y el neto va a **Cr**
+  `YEAR_CLOSING / RETAINED_EARNINGS` (ganancia) o **Dr** `YEAR_CLOSING / ACCUMULATED_LOSS`
+  (pérdida). La cuenta de utilidad se exige **siempre** (también con resultado 0: si no hay
+  movimientos de resultado se crea el asiento de comprobación D2 con una línea 0/0 en esa cuenta);
+  la de pérdida solo si el resultado es negativo. Antes el error decía
+  solo «No existe la cuenta 3.1.3.02.001… Genere el plan de cuentas en Parametrización →
+  Contabilidad»; ahora nombra la fila (`YEAR_CLOSING / RETAINED_EARNINGS` o `… / ACCUMULATED_LOSS`),
+  el código legado (`3.1.3.02.001`/`002`) y **Configuración → Mapeos contables**.
+  El resto del cierre (período abierto, idempotencia, T149/T121) no cambia.
+
+**No cambia:** el asiento de apertura de inventario sigue debitando INVENTORY por la cuenta del
+artículo/almacén; balance, período, exclusiones T149/T121, idempotencia; el clearing de T1212, la
+provisión estimada y el reporte de saldo de clearing (siguen como en §2.5/§10).
+
+**Errores típicos de estas filas:**
+
+| Síntoma | Causa | Cómo se corrige |
+|---|---|---|
+| **400** «No se encontró la cuenta de contrapartida de la apertura de saldos de inventario (fila OPENING_BALANCE / INVENTORY_OPENING)…» | no hay fila activa ni cuenta legada `3.1.4.01.001` | cree la fila en **Configuración → Mapeos contables → General → Apertura / Saldos Iniciales** con una cuenta `EQUITY`, o cree la cuenta legada `3.1.4.01.001` |
+| **400** «El mapeo OPENING_BALANCE / … apunta a la cuenta …, que está inactiva / es agrupadora / es de tipo EXPENSE, pero … espera EQUITY» | el mapeo activo apunta a una cuenta que no es patrimonio imputable | corrija la fila en **Mapeos contables** y elija una cuenta `EQUITY` activa, de detalle y no bloqueada |
+| **400** «No se encontró la cuenta de destino del resultado de la apertura (fila OPENING_BALANCE / RETAINED_EARNINGS)…» (o la de pérdida con **ambas** filas) | resultado ≠ 0 sin mapeo activo ni cuenta legada válida (la fila inactiva no cuenta) | cree/active la fila `OPENING_BALANCE / RETAINED_EARNINGS` (y `ACCUMULATED_LOSS` si hay pérdida) o las cuentas legadas |
+| **400** «No se encontró la cuenta de destino de la utilidad del cierre (fila YEAR_CLOSING / RETAINED_EARNINGS)…» | falta la cuenta de utilidad del cierre (o está inactiva/agrupadora/no es EQUITY) | configure `YEAR_CLOSING / RETAINED_EARNINGS` en **General → Cierre de Ejercicio** con una cuenta `EQUITY`, o cree `3.1.3.02.001` |
+| **400** «No se encontró la cuenta de destino de la pérdida del cierre (fila YEAR_CLOSING / ACCUMULATED_LOSS)…» | el cierre da pérdida y no hay `ACCUMULATED_LOSS` (mapeo ni legado `002`) | configure `YEAR_CLOSING / ACCUMULATED_LOSS` o cree `3.1.3.02.002` |
+| La pata del resultado de la apertura «desaparece» y el error habla de «no balancea» | comportamiento **anterior a T1213**; ya no ocurre: hoy falta de cuenta → **400 accionable** | si lo ve, está en una versión previa a T1213 |
+
+### 2.7 Catálogo de roles por documento y tarjeta «Cobertura de parametrización» (T1213, E4)
+
+**Qué resuelve.** Antes la pantalla solo conocía los roles de artículo y dibujaba placeholders de
+`STOCK_ENTRY/EXIT/ADJUSTMENT`; un documento sin fila (`FIXED_ASSET`, `LANDED_COST`,
+`BANK_STATEMENT`, `COMMISSION_ACCRUAL`, `PURCHASE_DEBIT_NOTE`, `SALES_DEBIT_NOTE`, la apertura y el
+cierre) no se veía y no había control para crear su mapeo faltante. Desde T1213:
+
+- **Catálogo único derivado del backend** (`GET /account-mappings/document-entry-types`): la
+  pantalla pinta **todos** los documentos y roles esperados, tengan o no fila, con su etiqueta y su
+  orden. No es una copia local: sale de `DEFAULT_MAPPINGS_BO` en cada llamada.
+- **Categorías de la pantalla:** **Ventas** incluye ahora la **Nota de Débito Venta**
+  (`SALES_DEBIT_NOTE`); **Compras** la **Nota de Débito Compra** (`PURCHASE_DEBIT_NOTE`);
+  **General** reúne **Activo Fijo**, **Precio de Entrega**, **Extracto Bancario**, **Comisión por
+  Venta**, **Apertura / Saldos Iniciales** y **Cierre de Ejercicio**, más cualquier documento del
+  catálogo que no sea de Ventas/Compras/Inventario y los documentos viejos fuera de catálogo (no se
+  pierde un mapeo personalizado).
+- **Placeholders creables:** cada rol del catálogo sin fila aparece con su selector de cuenta y se
+  puede crear el mapeo desde ahí (mismo flujo que los de stock); al crearlo se refresca la cobertura.
+- **Tarjeta «Cobertura de parametrización»** (solo lectura; arriba del listado; **no bloquea** la
+  lista: se pide en una llamada aparte y, si falla o el backend es viejo, se oculta sin toast):
+  - **Roles por documento:** *Roles esperados*, *Mapeados*, *Con cuenta legada*, *Faltan por
+    mapear*, *Requieren mapeo*. **«Faltan por mapear»** cuenta solo los roles que **solo** se
+    resuelven por mapeo (`mappingOnly`: banco, caja, IVA, redondeos, retención, apertura/cierre,
+    etc.) en estado `FALTA`, `INACTIVO` o `INVALIDO` — no los roles de artículo, socio o indicador
+    de impuesto, que tienen su propio maestro.
+  - **Documentos con roles faltantes:** cada faltante con su documento, rol, `DOCUMENTO / ROL`,
+    estado (*Sin mapeo*, *Mapeo inactivo*, *Cuenta inválida*) y botón **«Ver en <pestaña>»** que
+    lleva a la pestaña donde se configura.
+  - **Cuentas en maestros:** cuántas fichas activas tienen su cuenta y cuántas faltan, con hasta
+    10 ejemplos y enlace a la pantalla del maestro: **cuentas bancarias** (`accountId`), **categorías
+    de activo fijo** (las tres cuentas obligatorias: activo, depreciación acumulada y gasto de
+    depreciación), **tipos de retención** (cuenta de retención practicada; la de sufrida es
+    opcional), **tipos de gasto de importación** (cuenta de gasto; cuántos tienen *clearing*),
+    **indicadores de impuesto** (los **gravados** exigen sus dos cuentas; exentos/tasa cero no),
+    **socios** (cuentas **genéricas** CxC/CxP según el tipo; las variantes M/N–M/E no se evalúan) y
+    **recursos de producción** (al menos un componente de costo activo).
+  - **Estados:** `MAPEADO` (mapeo activo con cuenta usable), `LEGADO` (sin fila activa, cuenta
+    legada válida en apertura/cierre), `FALTA`, `INACTIVO` (fila apagada y sin legado válido),
+    `INVALIDO` (mapeo activo o legado que apunta a cuenta inexistente/inactiva/bloqueada/agrupadora
+    o —en apertura/cierre— de naturaleza incorrecta), `RESUELTO_POR_MAESTRO` (rol no `mappingOnly`
+    sin fila; lo resuelve su maestro) y `OPCIONAL` (rol no `mappingOnly` con fila inactiva; el
+    maestro resuelve igual).
+  - **La tarjeta no corrige ni inventa defaults**: lee los mapeos y maestros reales (los mismos que
+    usa el motor). Crear un mapeo faltante o corregir la cuenta en el maestro se hace en su
+    pantalla; después se recarga la cobertura.
+
+La cobertura **no bloquea** el guardado ni el posteo: es un autodiagnóstico. Desde **T1214** (§2.8)
+los maestros principales **sí validan** la cuenta al guardar (existe, activa, no bloqueada, de
+detalle y naturaleza esperada) y los asientos manuales/automáticos validan sus líneas; la cobertura
+sigue siendo la foto de lo que falta, incluidas las cuentas de maestros y los huecos E6–E8/E10–E17 que
+**siguen pendientes** (§10).
+
+---
+
+### 2.8 Validación de cuentas en maestros y asientos manuales (T1214, E3/E9)
+
+**Qué cambia.** Hasta T1213, las cuentas que se elegían en los **maestros** (categoría de activo,
+cuenta bancaria, tipo de retención, contrapartida del alta de activo) y las que llegaban a los
+asientos por `persistManualJournalEntry` o por el API de asientos manuales se guardaban con poca o
+ninguna validación: una cuenta agrupadora, inactiva, bloqueada, de otra empresa o de naturaleza
+equivocada podía terminar en el asiento. Desde **T1214** hay una **regla única**
+(`account-usage-validation.util.ts`): la cuenta debe **existir en la empresa**, ser **de detalle**
+(imputable), estar **activa**, **no bloqueada** y —cuando el uso lo pide— ser de la **naturaleza**
+esperada. Si no, el guardado o el posteo responde **400** con un mensaje que nombra el maestro/campo
+o el asiento/línea, la cuenta y el motivo. **Sin schema, sin migración, sin cuentas ni permisos
+nuevos.**
+
+**Maestros que validan al guardar (alta y edición):**
+
+| Maestro / campo | Cuenta que espera |
+|---|---|
+| **Categoría de activo** → cuenta del activo | `ASSET` |
+| Categoría de activo → depreciación acumulada | `ASSET` (contra-activo) |
+| Categoría de activo → gasto por depreciación | `EXPENSE` o `COST` |
+| Categoría de activo → ganancia / pérdida por baja (opcionales) | `INCOME` / `EXPENSE` o `COST` |
+| **Cuenta bancaria** → `accountId` | `ASSET` o `LIABILITY` (línea de crédito/sobregiro) |
+| **Tipo de retención** → cuenta de retención practicada (`accountId`) | `LIABILITY` |
+| Tipo de retención → retención sufrida (`receivableAccountId`, opcional) | `ASSET` |
+| **Alta de activo fijo** → `contraAccountId` (opcional) | **cualquier cuenta imputable** (CxP, banco/caja o aporte); sin restricción de naturaleza |
+
+- En una **edición parcial** solo se validan los campos que se envían; en las cuentas obligatorias
+  la categoría no se puede quedar vacía (`null` → 400); en las opcionales `null` limpia.
+- En **cuenta bancaria**, `accountId` vacío (`null`/`undefined`) no se valida: se usa el default del
+  mapeo `INCOMING_PAYMENT/BANK` o se limpia el vínculo; un id presente sí se valida. En
+  **retenciones**, si no se envía cuenta se conserva el default del mapeo.
+- **Asientos manuales** (`POST/PATCH /journal-entries`): todas las líneas y sus contra-cuentas se
+  validan en lote (existencia/tenant, detalle, activa, no bloqueada; **sin** exigir naturaleza: un
+  asiento manual puede usar cualquier cuenta imputable) también en **borrador**; `PATCH` de un
+  borrador revalida las líneas nuevas. El error nombra el asiento y la línea (p. ej. «El asiento
+  manual ASI-…, línea 2: la cuenta … está inactiva»).
+- **Asientos automáticos que persisten por `persistManualJournalEntry`** (activos fijos, extractos,
+  conciliación, FX, landed costs, remediación, anticipos…): la misma validación central en lote antes
+  de escribir, también para borradores. Un extracto bancario con cuenta inactiva responde **400** y
+  el extracto sigue en `DRAFT`; no queda un asiento con una cuenta agrupadora/ajena.
+- **No valida:** la **moneda** de la cuenta respecto de la línea (sigue en la validación de monedas
+  / determinación) ni `requiresPartner`. **No** restringe la naturaleza en asientos manuales ni en
+  `contraAccountId`. Los maestros ya guardados con cuentas inválidas no se migran: se corrigen al
+  editarlos y el posteo los rechaza. Los **defaults del mapeo** de bancos/retenciones no se validan
+  al guardar el maestro (se validan al postear); las cuentas de una **categoría de activo** se
+  validan al guardarla y, al usarse en un asiento (alta/depreciación/baja), otra vez al postear.
+- **No entra en T1214:** el indicador de impuesto al guardar (E13) ni los demás huecos E6–E8 y
+  E10–E17; siguen pendientes
+  (§10). Los mapeos siguen con el **aviso** de naturaleza (T803), sin bloquear; la cobertura (§2.7)
+  los muestra.
+
+**Qué hacer si aparece un 400 al guardar un maestro o un asiento:** lea el mensaje (nombra la cuenta
+y el motivo), vaya al maestro/campo o a la línea del asiento y elija una cuenta **activa**, **de
+detalle**, **no bloqueada**, de la empresa y de la naturaleza que pide la tabla. Si la cuenta estaba
+inactiva o bloqueada, actívela/desbloquéela en el plan; si es agrupadora, use una hoja; si es de
+otra empresa, no corresponde a este tenant. Para el alta de activo, `contraAccountId` puede ser
+CxP/banco/aporte (cualquier cuenta imputable).
 
 ---
 
@@ -363,6 +563,10 @@ esto. Para el POS se le agregaron ayuda y un resumen:
   documental** (el motor no hace fallback automático a ellas cuando hay línea de artículo), y la
   CxC del socio se usa antes que el mapeo. Si el mapeo no cambia el asiento de una venta, revise
   primero el nivel del artículo (§4) y el indicador de impuesto.
+- **Cobertura de parametrización (T1213):** arriba del listado, la tarjeta homónima resume roles por
+  documento y cuentas de maestros. Los documentos antes invisibles (activos fijos, precio de
+  entrega, extracto bancario, comisiones, notas de débito, apertura y cierre) ya tienen tarjeta y
+  placeholder creable; las etiquetas vienen del catálogo del backend. Detalle en **§2.7**.
 
 Para el recorrido operativo, los campos del modal y los errores:
 [cap. 13 · POS §4](../user-manual/13-pos.md#4-movimientos-de-caja); para las cuentas y asientos:
@@ -400,6 +604,10 @@ contable no interviene en esta decisión.
 > artículo ni de su almacén: no se hereda del nivel del artículo y no se captura en la línea para
 > elegirla (la línea captura la cuenta de **gasto** del tipo; el motor la sustituye por la de
 > clearing si el tipo la tiene configurada). Tampoco es un rol de `AccountMapping`.
+>
+> **La apertura y el cierre tampoco se deciden aquí.** Las **5 cuentas de apertura/cierre** (E1/E2,
+> §2.6) son **mapeos de documento** (`OPENING_BALANCE` / `YEAR_CLOSING`, pestaña **General**), no
+> cuentas de artículo: «Fijar Cuenta de Mayor según» no las toca.
 
 ---
 
@@ -429,6 +637,12 @@ detiene la contabilización con un error explícito.
 Cargue aquí **solo** las cuentas de documento: banco, caja, tarjeta, IVA débito, IVA crédito,
 redondeos, retenciones, y las cuentas de cabecera. **No** cargue aquí cuentas de artículo: el motor
 no las consulta y la pantalla se lo advierte.
+
+Incluya, si su plan lo requiere, las **5 filas de apertura y cierre** (`OPENING_BALANCE` /
+`YEAR_CLOSING`, roles `INVENTORY_OPENING`, `RETAINED_EARNINGS`, `ACCUMULATED_LOSS`) en la pestaña
+**General** (§2.6). Un tenant nuevo las recibe en la plantilla; uno existente que no las tenga cae
+al **código legado** (`3.1.4.01.001`, `3.1.3.02.001/002`). Si su plan no usa esos códigos, créelas
+aquí con cuentas `EQUITY` activas, de detalle y no bloqueadas.
 
 > **Verificar**: cada fila del grupo de documento tiene una cuenta y la insignia **«Se toma del
 > artículo»** aparece solo donde corresponde. La cuenta de **tránsito/clearing** de importación
@@ -501,10 +715,47 @@ Emita, en un ambiente de prueba, **un documento por familia** y **lea el asiento
 8. **Importación con clearing** (si lo configuró) — FCP de servicio: **Dr cuenta de tránsito** (no
    la de gasto); PDE aplicado sobre esa línea: **Dr Inventario/COGS / Cr cuenta de tránsito**; el
    saldo del clearing queda en **cero** y en resultado no queda gasto por ese costo.
+9. **Apertura y cierre** — cargue un saldo inicial de inventario: **Dr Inventario / Cr** la cuenta
+   de `OPENING_BALANCE / INVENTORY_OPENING` (la mapeada o, si no hay fila, la legada
+   `3.1.4.01.001`); genere la apertura de ejercicio: el resultado va a
+   `OPENING_BALANCE / RETAINED_EARNINGS` (ganancia) o `ACCUMULATED_LOSS` (pérdida); genere el
+   cierre: el neto va a `YEAR_CLOSING / RETAINED_EARNINGS` o `ACCUMULATED_LOSS`. Si su plan usa
+   otros códigos, configúrelos en **General** antes de emitir.
 
 **Cómo se lee un asiento** (y qué se busca): que **cuadre** es lo mínimo; lo que se revisa es
 **la naturaleza de cada cuenta** y que **ninguna sea de relleno**. Un asiento puede cuadrar y estar
 mal.
+
+---
+
+### Paso 8 — Cobertura de parametrización (autodiagnóstico, T1213)
+
+Con la parametrización cargada, abra **Configuración → Mapeos contables** (`/account-mappings`) y
+lea la tarjeta **«Cobertura de parametrización»** (solo lectura; arriba del listado). No bloquea la
+pantalla ni el guardado: si tarda, muestra «Cargando cobertura de parametrización…»; si falla, se
+oculta.
+
+1. **Roles por documento:** *Faltan por mapear* debería quedar en **0** (o explicar cada faltante).
+   Un rol **de artículo/socio/indicador** sin fila no cuenta como faltante: lo resuelve su maestro.
+   Un rol **`mappingOnly`** (banco, caja, IVA, redondeos, retención, apertura/cierre…) sin fila
+   activa sí; ojo con `LEGADO`: las filas de apertura/cierre sin mapeo pero con la cuenta legada
+   válida **no** son faltantes.
+2. **Documentos con roles faltantes:** cada fila dice el documento, el rol, el estado (*Sin mapeo*,
+   *Mapeo inactivo*, *Cuenta inválida*) y el botón **«Ver en <pestaña>»**; úselo, corrija la fila
+   (o cree el mapeo en el placeholder) y vuelva a mirar la tarjeta.
+3. **Cuentas en maestros:** revise los grupos con *Faltan N* (cuentas bancarias, categorías de
+   activo fijo, tipos de retención, tipos de gasto de importación, indicadores de impuesto
+   gravados, socios con cuentas genéricas, recursos de producción). El enlace de cada tarjeta abre
+   el maestro; la nota de cada grupo dice qué se considera «configurado». Las variantes M/N–M/E de
+   socios y las cuentas opcionales (clearing, retención sufrida, baja de activos) **no** se cuentan
+   como faltantes: son informativas. La tarjeta **no corrige** el maestro; abra su pantalla para
+   completar la cuenta. Desde **T1214** (§2.8) los maestros principales ya **no guardan** una cuenta
+   agrupadora/inactiva/bloqueada/ajena ni de naturaleza incorrecta (400 accionable al guardar), y
+   los asientos validan sus líneas; la cobertura no reemplaza esa validación.
+4. **Cerrar el ciclo:** cuando *Faltan por mapear* sea 0 y los maestros con cuentas obligatorias
+   estén completos, la parametrización contable está cubierta. Si un documento falla al
+   contabilizar con un **400** que nombra una fila, vuelva aquí: la cobertura debe mostrarla en
+   `FALTA`, `INACTIVO` o `INVALIDO`.
 
 ---
 
@@ -519,11 +770,19 @@ mal.
 | **Ayuda por rol (T817)** | «Cuándo se usa · Dónde aparece» | fila del mapeo |
 | **Alta/edición del tipo de gasto (T1212)** | **bloquea con 400** si la cuenta de tránsito/clearing no existe en el tenant, está inactiva/bloqueada, es agrupadora, es igual a la cuenta de gasto, no es ASSET/LIABILITY, o si deja **ruteo ambiguo** entre dos tipos activos con la misma cuenta de gasto | al guardar el tipo de gasto |
 | **Al contabilizar con clearing (T1212)** | **bloquea con 400** si la cuenta de tránsito dejó de ser usable (inactiva/bloqueada/agrupadora/naturaleza) o no admite la moneda del documento; **no** cae en silencio a la cuenta de gasto | al confirmar FCP/FRC/NC (la devolución logística no usa clearing) |
+| **Apertura/cierre paramétricos (T1213)** | **bloquea con 400** si la fila activa de `OPENING_BALANCE`/`YEAR_CLOSING` apunta a una cuenta inexistente, inactiva, bloqueada, agrupadora o que no es **`EQUITY`**; sin fila activa valida la cuenta legada; sin mapeo ni legado → **400 accionable** que nombra la fila, el código legado y «Configuración → Mapeos contables» | al abrir saldos iniciales, generar la apertura o el cierre |
+| **Cobertura de parametrización (T1213)** | **solo lectura**: publica estados (`MAPEADO`/`LEGADO`/`FALTA`/`INACTIVO`/`INVALIDO`/`RESUELTO_POR_MAESTRO`/`OPCIONAL`) y faltantes de maestros; **no bloquea ni corrige** | tarjeta «Cobertura de parametrización» en `/account-mappings` |
+| **Alta/edición de maestros de cuentas (T1214)** | **bloquea con 400** si la cuenta no existe en el tenant, es agrupadora, está inactiva/bloqueada o no es de la naturaleza esperada: categorías de activo (`ASSET`/`ASSET`/`EXPENSE\|COST`; baja `INCOME`/`EXPENSE\|COST`), cuentas bancarias (`ASSET\|LIABILITY`), tipos de retención (`LIABILITY`/`ASSET`) y `contraAccountId` del alta de activo (cualquier cuenta imputable) | al guardar el maestro |
+| **Asientos manuales y `persistManualJournalEntry` (T1214)** | **bloquea con 400** si una línea (o contra-cuenta) usa una cuenta inexistente/ajena, agrupadora, inactiva o bloqueada; **sin** exigir naturaleza; también en borradores; nombra el asiento y la línea | al crear/editar un asiento manual o al persistir un asiento automático |
 
-**Ninguno de estos avisos bloquea salvo el primero y los del clearing.** La razón: la decisión de
-plan de cuentas es del negocio; el sistema informa, no sustituye al contador. En cambio, el clearing
-es una cuenta **puente** que debe volver a cero: si no es usable, o si el débito de la FCP no sabría
-a qué cuenta ir, el sistema **falla con un mensaje accionable** en vez de dejar un saldo abierto.
+**Ninguno de estos avisos bloquea salvo el primero, los del clearing, los de apertura/cierre y las
+validaciones de cuentas de maestros/asientos de T1214.** La razón: la decisión de plan de cuentas es
+del negocio; el sistema informa, no sustituye al contador. En cambio, el clearing es una cuenta
+**puente** que debe volver a cero, las cuentas de apertura/cierre son el destino del resultado y una
+cuenta **agrupadora/inactiva/bloqueada/ajena** en un maestro o en una línea no es imputable: si no
+son usables, o si el débito de la FCP no sabría a qué cuenta ir, el sistema **falla con un mensaje
+accionable** en vez de dejar un saldo abierto, omitir una pata o escribir una cuenta inválida. Los
+mapeos siguen con **aviso** de naturaleza (T803), no bloqueo.
 
 ---
 
@@ -548,6 +807,12 @@ Los cinco salieron de medir asientos reales en este repositorio; sirven de catá
 | El informe **F4** muestra la cuenta de **tránsito** en la columna de cuenta del gasto | es la cuenta realmente acreditada por el PDE | es lo esperado (T1212): `expenses[].accountId/accountCode/accountName` publica clearing para esas líneas; los importes no cambian |
 | **No veo el clearing en el CSV** de tipos de gasto | el CSV no transporta la cuenta de tránsito/clearing (cabecera sin cambios) | configúrelo en el formulario del tipo (campo «Cuenta de tránsito / clearing (opcional)») o por API; el CSV conserva el clearing ya configurado |
 | La **NC** de un gasto con clearing no revierte contra el clearing | la línea de la FCP no capturó `acctCode`, la factura de origen no está POSTED/trazada, o la NC no es de una línea de servicio | desde T1212 la NC de servicio **espeja el débito POSTED** de la línea de la FCP; confirme la factura de gasto y que la línea no sea inventariable |
+| **400** al abrir saldos iniciales nombrando `OPENING_BALANCE / INVENTORY_OPENING`, o al generar el cierre/apertura nombrando `RETAINED_EARNINGS`/`ACCUMULATED_LOSS` | no hay fila activa ni cuenta legada válida; o el mapeo/cuenta legada apunta a una cuenta inactiva, bloqueada, agrupadora o que no es `EQUITY` | cree o corrija la fila en **Configuración → Mapeos contables → General** (Apertura / Saldos Iniciales, Cierre de Ejercicio) con una cuenta `EQUITY` activa, de detalle y no bloqueada; o cree la cuenta legada (`3.1.4.01.001`, `3.1.3.02.001/002`) — §2.6 |
+| La pata del resultado de la **apertura** no aparece y el error dice «no balancea» | versión anterior a T1213 (se omitía en silencio); hoy es un **400 accionable** | actualice o configure la fila `OPENING_BALANCE / RETAINED_EARNINGS` |
+| La tarjeta de **cobertura** no aparece | el backend no trae los campos extendidos, la llamada falló o está cargando | es solo lectura y no bloquea: recargue; si persiste, revise la conexión/versión del backend (no afecta a la lista ni al guardado) |
+| Un documento no tiene fila y no sé dónde crearla | antes solo se dibujaban placeholders de stock | desde T1213 todos los documentos del catálogo tienen tarjeta (Ventas/Compras/Inventario/**General**) y su placeholder creable; use **«Ver en <pestaña>»** de la cobertura — §2.7 |
+| **400** al guardar una categoría de activo, cuenta bancaria o tipo de retención (o la contrapartida de un alta), nombrando la cuenta | la cuenta no existe en la empresa, es agrupadora, está inactiva/bloqueada o no es de la naturaleza esperada (`ASSET`/`LIABILITY`/`EXPENSE\|COST`/`INCOME`) | elija una cuenta **imputable, activa y no bloqueada** de la naturaleza que pide el maestro; vea §2.8 |
+| **400** al crear/editar un asiento manual o al postear un extracto/otro asiento automático, con «El asiento manual …, línea N» | la línea o su contra-cuenta usa una cuenta agrupadora, inactiva, bloqueada, ajena o inexistente | corrija la línea; un borrador tampoco admite una cuenta inválida; §2.8 |
 
 **Y una falsa alarma que conviene conocer**: en una **NC de venta** el IVA se revierte contra una
 cuenta de **IVA — Crédito Fiscal** y no contra el débito. **No es un error**: es la convención
@@ -575,8 +840,16 @@ está ahí.**
       corresponde, una cuenta de **tránsito/clearing** de balance (`ASSET`/`LIABILITY`), de detalle,
       activa, **distinta** de la de gasto; no hay dos tipos activos con la misma cuenta de gasto y
       clearing distinto; el CSV (que no lleva clearing) se revisó tras importar.
-- [ ] Los **ocho** documentos de la **prueba de humo** se emitieron y **se leyó su asiento** (incluida
-      la importación con clearing: FCP Dr clearing · PDE Cr clearing · saldo 0).
+- [ ] Las **5 filas de apertura y cierre** (`OPENING_BALANCE` / `YEAR_CLOSING`) tienen una cuenta
+      **`EQUITY`** activa, de detalle y no bloqueada —o el plan conserva los códigos legados
+      `3.1.4.01.001` / `3.1.3.02.001/002`— y un saldo inicial/apertura/cierre de prueba usa la
+      cuenta mapeada (o la legada).
+- [ ] La tarjeta **«Cobertura de parametrización»** no marca roles de documento faltantes y los
+      maestros con cuentas obligatorias pendientes (bancos, categorías de activo, retenciones,
+      gastos de importación, indicadores gravados, socios, recursos) están revisados.
+- [ ] Los **nueve** documentos de la **prueba de humo** se emitieron y **se leyó su asiento** (incluida
+      la importación con clearing: FCP Dr clearing · PDE Cr clearing · saldo 0, y la
+      apertura/cierre contra la cuenta mapeada o legada).
 - [ ] Ningún asiento de la prueba tiene cuentas de «relleno» ni de naturaleza inesperada **sin
       explicación documentada**.
 
@@ -631,53 +904,65 @@ está ahí.**
 | 24 | **Aplicación de anticipo** | INCOMING: `ADVANCE_RECEIVABLE`; OUTGOING: CxP | INCOMING: CxC; OUTGOING: `ADVANCE_PAYABLE` | socio → mapeo (`INCOMING_PAYMENT`/`OUTGOING_PAYMENT`) |
 | 25 | **Devolución / reclasificación de anticipo** | Cliente: `ADVANCE_RECEIVABLE` / Proveedor: Caja-Banco | Cliente: Caja/Banco / Proveedor: `ADVANCE_PAYABLE` | anticipo: socio → mapeo; Caja: mapeo `INCOMING_PAYMENT/CASH` (o banco `_resolveBankAccountId` con `BankAccount.accountId` → mapeo); salida: `OUTGOING_PAYMENT` |
 | 26 | **Movimiento de caja POS** (INCOME/EXPENSE/WITHDRAWAL/HANDOVER) | INCOME: Caja; resto: contrapartida | INCOME: contrapartida; resto: Caja | Caja: `resolvePosCashAccountId` = `resolveAccount('CASH', {documentType:'INCOMING_PAYMENT'})` (mapeo); contrapartida: elegida por el usuario, validada (existe/activa/hoja/`allowAutomaticEntry`/sin ejes obligatorios; **sin** naturaleza, por diseño) |
-| 27 | **Activos fijos:** alta / depreciación / baja | Alta: `category.assetAccountId`; Dep.: `category.depreciationExpenseAccountId`; Baja: caja (`dto.cashAccountId`) + `category.accumulatedDepreciationAccountId` (+ pérdida `DISPOSAL_LOSS`) | Alta: `dto.contraAccountId` → mapeo `FIXED_ASSET/ACCOUNTS_PAYABLE`; Dep.: `category.accumulatedDepreciationAccountId`; Baja: `category.assetAccountId` + ganancia `DISPOSAL_GAIN` | Cuentas de **categoría** (maestro; sin validación en `asset-categories`, E3); ganancia/pérdida: `category.disposalGain/LossAccountId` → mapeo `FIXED_ASSET/DISPOSAL_*` (400 accionable); `contraAccountId` capturado (sin validar, E3); `cashAccountId` validado hoja/activa (sin naturaleza) |
-| 28 | **Cierre / apertura de ejercicio** | Apertura: cuentas de balance del año anterior; Cierre: cuentas de resultado | Apertura: cuentas de balance + resultado a `3.1.3.02.001`; Cierre: `3.1.3.02.001` (ganancia) / `3.1.3.02.002` (pérdida) | Cuentas del mayor; **resultado y apertura por CÓDIGO FIJO** (E1/E2) |
-| 29 | **Saldos iniciales de inventario** | INVENTORY (jerarquía) | `3.1.4.01.001` «Saldos Iniciales» **por código fijo** | INVENTORY: jerarquía; contrapartida: `account.findFirst({code:'3.1.4.01.001'})` (409 si falta; E1) |
+| 27 | **Activos fijos:** alta / depreciación / baja | Alta: `category.assetAccountId`; Dep.: `category.depreciationExpenseAccountId`; Baja: caja (`dto.cashAccountId`) + `category.accumulatedDepreciationAccountId` (+ pérdida `DISPOSAL_LOSS`) | Alta: `dto.contraAccountId` → mapeo `FIXED_ASSET/ACCOUNTS_PAYABLE`; Dep.: `category.accumulatedDepreciationAccountId`; Baja: `category.assetAccountId` + ganancia `DISPOSAL_GAIN` | Cuentas de **categoría** (maestro; **T1214**: validadas al guardar —`ASSET`/`ASSET`/`EXPENSE\|COST`; baja `INCOME`/`EXPENSE\|COST`); ganancia/pérdida: `category.disposalGain/LossAccountId` → mapeo `FIXED_ASSET/DISPOSAL_*` (400 accionable); `contraAccountId` capturado (**T1214**: validado como imputable del tenant, sin restringir naturaleza); `cashAccountId` validado hoja/activa (sin naturaleza) |
+| 28 | **Cierre / apertura de ejercicio** | Apertura: cuentas de balance del año anterior; Cierre: cuentas de resultado | Apertura: cuentas de balance + resultado a **`OPENING_BALANCE / RETAINED_EARNINGS`** (legado `3.1.3.02.001`) o **`OPENING_BALANCE / ACCUMULATED_LOSS`** (legado `3.1.3.02.002`; si falta, fallback a `RETAINED_EARNINGS` debitada); Cierre: **`YEAR_CLOSING / RETAINED_EARNINGS`** (legado `001`, ganancia) / **`YEAR_CLOSING / ACCUMULATED_LOSS`** (legado `002`, pérdida) | Cuentas del mayor; **resultado y apertura por `AccountMapping` con fallback legado (T1213 E2)**; sin cuenta → 400 accionable. Ver §2.6 |
+| 29 | **Saldos iniciales de inventario** | INVENTORY (jerarquía) | **`OPENING_BALANCE / INVENTORY_OPENING`** (legado `3.1.4.01.001` «Saldos Iniciales») | INVENTORY: jerarquía; contrapartida: mapeo activo (`EQUITY`) → fallback legado por código → **400 accionable** (antes 409; **T1213 E1**). Ver §2.6 |
 | 30 | **Extracto bancario** (un asiento por línea) | Lado débito según línea: `statement.bankAccount.accountId` o contrapartida | Lado crédito según línea | Banco: `BankAccount.accountId` (sin validar); contrapartida: `line.accountId` capturada o, si `chargeType='ITF'`, `AccountMapping(BANK_STATEMENT/FINANCIAL_TRANSACTION_TAX)` (lectura directa, E10) |
 | 31 | **Ajuste de conciliación bancaria** | Líneas del DTO (DRAFT) | Líneas del DTO (DRAFT) | `line.accountId` capturado por el usuario; solo `@IsInt` (E11) |
 | 32 | **Revaluación FX / remediación de tasa** (`EXCHANGE_RATE_REVALUATION`) | Cuentas monetarias revaluadas; FX pérdida neta | Cuentas monetarias revaluadas; FX ganancia neta | Cuentas revaluadas: seleccionadas (cuentas de balance en divisa); ganancia/pérdida: `AccountMapping(EXCHANGE_GAIN` / `EXCHANGE_LOSS)` global (primer activo) → claves legacy de Ajustes → mapeo histórico `EXCHANGE_DIFFERENCE` (un solo sentido) (E14) |
 | 33 | **Comisiones** (devengo y liquidación) | `COMMISSION_EXPENSE` | `COMMISSION_PAYABLE` | mapeo `COMMISSION_ACCRUAL/COMMISSION_EXPENSE` y `PAYABLE` vía `resolveAccount` (hoja/activa/moneda) |
 
-**Cobertura de defaults.** `DEFAULT_MAPPINGS_BO` tiene **91 filas**; el spec de cobertura exige **59**
-pares documento/entry type y **40** entry types usados, todos con fila o fuente. De los **48**
-`EntryType`, **10 no tienen fila de mapeo**: 9 de artículo (`INVENTORY`, `COGS`, `SALES_RETURN`,
-`PURCHASE_RETURN`, `WIP`, `WIP_VARIANCE`, `SCRAP`, `STOCK_REVALUATION_INCREASE/_DECREASE`) y
-`ICE_EXPENSE` (rol muerto, E15). Las cuentas de artículo tienen default de pre-carga en
-`DEFAULT_ACCOUNT_CODES`; `ensureMasterAccountsForTenant` siembra artículos/grupos/almacenes/matriz y
-socios, pero **no** crea indicadores de impuesto, bancos, categorías de activo, tipos de gasto ni
-tipos de retención (esos: seed demo o alta manual; los dos primeros tienen fallback de mapeo, los
-demás son maestros obligatorios/opcionales); `ensureAccountMappingsForTenant` crea plan + 91 mapeos
-+ cuentas maestras.
+**Cobertura de defaults.** `DEFAULT_MAPPINGS_BO` tiene **96 filas** (91 + 5 de T1213) en **20
+documentos** (18 + 2) y **41 entry types con fila** (38 + 3); el spec T243 sigue exigiendo **59**
+pares documento/entry type y **40** entry types usados por los builders, todos con fila o fuente
+(las 5 filas nuevas se resuelven con `resolveParametricAccount`, no por `resolveAccount`). De los
+**50 `EntryType`** del union (47 + 3), **10 no tienen fila de mapeo**: 9 de artículo (`INVENTORY`,
+`COGS`, `SALES_RETURN`, `PURCHASE_RETURN`, `WIP`, `WIP_VARIANCE`, `SCRAP`,
+`STOCK_REVALUATION_INCREASE/_DECREASE`) e `ICE_EXPENSE` (rol muerto, E15). Las cuentas de artículo
+tienen default de pre-carga en `DEFAULT_ACCOUNT_CODES`; `ensureMasterAccountsForTenant` siembra
+artículos/grupos/almacenes/matriz y socios, pero **no** crea indicadores de impuesto, bancos,
+categorías de activo, tipos de gasto ni tipos de retención (esos: seed demo o alta manual; los dos
+primeros tienen fallback de mapeo, los demás son maestros obligatorios/opcionales);
+`ensureAccountMappingsForTenant` crea plan + los mapeos que falten (**96** con la plantilla nueva)
++ cuentas maestras. **T1213** agrega el catálogo `document-entry-types` (derivado de la misma
+plantilla: **20 documentos / 96 roles**, de los cuales **47 son `mappingOnly`** —los únicos que
+cuentan como faltantes—) y la cobertura extendida (`documentos[]`, `maestros[]`) — ver §2.7.
+**Smoke de lectura en `erp_test`** (`be-coverage-smoke-erp_test.log`): `96 = 91 MAPEADO + 5 LEGADO
++ 0 FALTAN` (las 5 filas de apertura/cierre aún sin fila propia → legado), `requiereMapeo: 47`;
+maestros **29 / 28 configurados / 1 falta** (`indicadoresImpuesto` 3/4: falta `IVA13SIN`).
 
 > **Lectura honesta de «¿todos los asientos usan cuentas parametrizables?».**
 > **Mayoritariamente sí**: los caminos principales (ventas, compras, stock, pagos, cobros, impuestos,
-> producción, comisiones, revaluación G2, y desde T1212 el clearing del PDE) resuelven por socio /
-> artículo / indicador / mapeo / tipo de gasto y **fallan con 400** si falta la cuenta. **No es
-> total**: quedan códigos fijos (E1/E2), cuentas de maestros leídas en crudo (E3), huecos de
-> validación (E6–E8, E10–E14), cobertura de parametrización parcial (E4) y roles muertos (E15). El
-> detalle y el estado de cada uno están en **§10**; lo que T1212 **no** tocó no debe leerse como
-> resuelto.
+> producción, comisiones, revaluación G2, desde T1212 el clearing del PDE, **desde T1213 la
+> apertura y el cierre** y **desde T1214 las cuentas de maestros y los asientos**) resuelven por
+> socio / artículo / indicador / mapeo / tipo de gasto o cuenta validada y **fallan con 400** si
+> falta o no es usable la cuenta. **No es total**: quedan huecos de validación (E6–E8, E10–E14),
+> roles muertos (E15), drift de comentarios (E16), sin reporte de saldo de clearing (E17) y la
+> provisión estimada. La **cobertura (E4)** muestra el estado de mapeos y maestros, pero no los
+> corrige. El detalle y el estado de cada uno están en **§10**; lo que T1213/T1214 **no** tocaron no
+> debe leerse como resuelto.
 
 ## 10. Huecos, excepciones y próximos pasos (E1–E17 / C1–C8)
 
 **Qué es esto.** La auditoría T1212 (§3–§4 del informe) inventarió **17 excepciones E1–E17** de la
 parametrización y **7 hallazgos C1–C7** de la revisión del clearing; T1212 agrega un **C8**
-(límite declarado: preview de NC en borrador). La tabla dice **qué quedó** tras
-T1212: **`RESUELTO EN T1212`**, **`PENDIENTE`** (declarado, no implementado) o **`LÍMITE
-DECLARADO`** (decisión de alcance). **No afirmar que E1–E4/E17 están resueltos: no lo están.**
+(límite declarado: preview de NC en borrador). La tabla dice **qué quedó** tras **T1213 + T1214**
+(mismo cierre, 2026-12-21): **`RESUELTO EN T1214`** (E3/E9), **`RESUELTO EN T1213`** (E1/E2/E4),
+**`RESUELTO EN T1212`**, **`PENDIENTE`** (declarado, no implementado) o **`LÍMITE DECLARADO`**
+(decisión de alcance). **No afirmar que E6–E8/E10–E17 están resueltos: no lo están**; **la provisión
+estimada y el reporte de saldo de clearing siguen pendientes.**
 
-| ID | Hallazgo (resumen) | Estado tras T1212 | Próximo paso recomendado |
+| ID | Hallazgo (resumen) | Estado tras T1213 + T1214 | Próximo paso recomendado |
 |---|---|---|---|
-| **E1** | Apertura de inventario contra código fijo `3.1.4.01.001` (409 si el plan no lo tiene) | **PENDIENTE** | sacar a `AccountMapping` (`OPENING_BALANCE/INVENTORY_OFFSET` o similar) con default BO |
-| **E2** | Cierre/apertura de ejercicio con códigos fijos `3.1.3.02.001/002`; en apertura, si falta la cuenta de resultado, se omite la pata en silencio y luego falla «no balancea» | **PENDIENTE** | mapear `YEAR_CLOSING/UTILIDAD_ACUMULADA` y `PERDIDA_ACUMULADA`; en apertura, **400 accionable** si falta |
-| **E3** | Cuentas de maestros usadas «en crudo» sin las validaciones del motor: `AssetCategory.*AccountId`, `BankAccount.accountId`, `WithholdingTaxType.accountId/receivableAccountId`, `dto.contraAccountId` | **PENDIENTE** | helper `assertPostingAccounts` (existe/tenant/hoja/activa/no bloqueada/moneda) aplicado en los maestros |
-| **E4** | Cobertura de parametrización parcial: `AccountMappingsService.coverage` solo recorre roles de artículo; la pantalla de mapeos solo dibuja placeholders de `STOCK_ENTRY/EXIT/ADJUSTMENT` y no de `FIXED_ASSET`, `LANDED_COST`, `BANK_STATEMENT`, `COMMISSION_ACCRUAL`, `PURCHASE_DEBIT_NOTE`, `SALES_DEBIT_NOTE` | **PENDIENTE** | extender `coverage`/`accounting-setup/check` a mapeos por documento, socios, indicadores, bancos/caja, categorías, retenciones, tipos de gasto, recursos; publicar `expectedEntryTypes` desde backend |
+| **E1** | Apertura de inventario contra código fijo `3.1.4.01.001` (409 si el plan no lo tiene) | **RESUELTO EN T1213**: fila `OPENING_BALANCE / INVENTORY_OPENING` (mapeo activo → legado `3.1.4.01.001` → **400 accionable**, ya no 409); sin kardex ni asiento si falla. E2E `opening-closing-parametric` | — |
+| **E2** | Cierre/apertura de ejercicio con códigos fijos `3.1.3.02.001/002`; en apertura, si falta la cuenta de resultado, se omite la pata en silencio y luego falla «no balancea» | **RESUELTO EN T1213**: filas `OPENING_BALANCE`/`YEAR_CLOSING` × `RETAINED_EARNINGS`/`ACCUMULATED_LOSS` (mapeo → legado → 400); la apertura ya no omite la pata (400 accionable; pérdida sin `ACCUMULATED_LOSS` → fallback a `RETAINED_EARNINGS`); el cierre exige utilidad siempre y pérdida con resultado < 0 | — |
+| **E3** | Cuentas de maestros usadas «en crudo» sin las validaciones del motor: `AssetCategory.*AccountId`, `BankAccount.accountId`, `WithholdingTaxType.accountId/receivableAccountId`, `dto.contraAccountId` | **RESUELTO EN T1214** (mismo cierre; solo backend): validador central `account-usage-validation.util.ts` aplicado al guardar `asset-categories` (`ASSET`/`ASSET`/`EXPENSE\|COST`; baja `INCOME`/`EXPENSE\|COST`), `banks` (`ASSET\|LIABILITY`), `withholding-taxes` (`LIABILITY`/`ASSET`) y `contraAccountId` del alta de activo (cualquier cuenta imputable); 400 accionable; sin schema/migración | — (E13 `tax-indicators` al guardar sigue pendiente) |
+| **E4** | Cobertura de parametrización parcial: `AccountMappingsService.coverage` solo recorre roles de artículo; la pantalla de mapeos solo dibuja placeholders de `STOCK_ENTRY/EXIT/ADJUSTMENT` y no de `FIXED_ASSET`, `LANDED_COST`, `BANK_STATEMENT`, `COMMISSION_ACCRUAL`, `PURCHASE_DEBIT_NOTE`, `SALES_DEBIT_NOTE` | **RESUELTO EN T1213**: catálogo `GET /account-mappings/document-entry-types` derivado de `DEFAULT_MAPPINGS_BO`; `coverage` extendido (`documentos[]` con 7 estados, `resumenDocumentos`, `faltantesDocumentos`, `maestros[]` de 7 grupos, `resumenMaestros`), conservando `items`/`porRol`; tarjeta **«Cobertura de parametrización»** y placeholders creables para todos los documentos en `/account-mappings` | — |
 | **E5** | Naturaleza de la cuenta de clearing no restringida (se aceptaba INCOME/EXPENSE/EQUITY) | **RESUELTO EN T1212 (C3)**: el maestro y el builder exigen `ASSET`/`LIABILITY` en el clearing (`LANDED_COST_CLEARING_ACCOUNT_TYPES`) y `EXPENSE`/`COST` en la cuenta de gasto (`LANDED_COST_EXPENSE_ACCOUNT_TYPES`; también en CSV) | — |
 | **E6** | Ajuste de inventario DECREASE: la cuenta capturada se valida contra `INVENTORY_OFFSET` (que admite INCOME/EQUITY) también en el decremento; solo el fallback usa `INVENTORY_OFFSET_EXIT` | **PENDIENTE** | validar el capturado del decremento contra el rol `INVENTORY_OFFSET_EXIT` (COST/EXPENSE) |
 | **E7** | Ensamblaje: `kitAcctCode`/`acctCode` capturados se usan directos (`?? resolve`), sin naturaleza/moneda | **PENDIENTE** | `capturedAccountIfCompatible` + moneda en ensamblaje |
 | **E8** | Revalorización G2: `increaseAccountId`/`decreaseAccountId` capturados sin naturaleza/moneda | **PENDIENTE** | validar el capturado con la misma regla que `resolveAccount` |
-| **E9** | `persistManualJournalEntry` no valida cuentas; lo usan familias automáticas (activos, extractos, conciliación, FX, reclasificación D8, anticipos) | **PENDIENTE** (causa raíz de E3/E10/E11/E14) | `assertPostingAccounts` compartido o validación opcional para `documentType` automáticos |
+| **E9** | `persistManualJournalEntry` no valida cuentas; lo usan familias automáticas (activos, extractos, conciliación, FX, reclasificación D8, anticipos) | **RESUELTO EN T1214** (mismo cierre): `persistManualJournalEntry` valida en lote las cuentas de todas las líneas y contra-cuentas (existe/tenant, hoja, activa, no bloqueada; sin exigir naturaleza; también en borradores) y `POST/PATCH /journal-entries` hace lo mismo (el API de asientos manuales no pasa por el motor). Un extracto con cuenta inactiva responde 400 y queda en DRAFT. **Límite:** moneda y `requiresPartner` fuera del validador | — (E10–E14 conservan sus huecos propios) |
 | **E10** | Extracto bancario: `line.accountId` capturado no se valida; el mapeo ITF se lee directo (`accountMapping.findFirst`); `statement.bankAccount.accountId` en crudo | **PENDIENTE** | validar con el helper; resolver ITF con `resolveAccount` |
 | **E11** | Ajuste de conciliación: `line.accountId` solo `@IsInt`; puede quedar un id de otro tenant en un DRAFT | **PENDIENTE** | validar tenant/hoja/activa en la generación del ajuste |
 | **E12** | Cobros/pagos «a cuenta» (`accountId`/`accountLines`): validación parcial (existe+tenant; `accountId` legacy hoja pero no activa/bloqueada) | **PENDIENTE** | validación completa con el helper |
@@ -700,15 +985,18 @@ DECLARADO`** (decisión de alcance). **No afirmar que E1–E4/E17 están resuelt
 | **C7** (= E17) | No hay reporte/conciliación del saldo de clearing ni aviso en el detalle del PDE de que la cuenta vino de clearing | **PENDIENTE** (el F4 sí publica la cuenta real con `accountSource: 'JOURNAL'` en `project-expenses`) |
 | **C8** (T1212) | El **preview de una NC en borrador** no transporta `purchaseInvoiceId` (`PreviewJournalEntryDraftDto`/`journal-entries.service`): una línea de servicio con `itemId` y sin `acctCode` puede verse en el preview contra `PURCHASE_CREDIT` (gasto) mientras la NC aplicada acredita clearing | **LÍMITE DECLARADO**: el asiento real de la NC aplicada sí espeja el débito POSTED y acredita clearing; solo el borrador/preview no aplica ese fallback |
 
-**Próximos incrementos recomendados (auditoría §6; no bloquean T1212):**
+**Próximos incrementos recomendados (auditoría §6; T1213 cierra E1/E2/E4 y T1214 cierra E3/E9; lo demás sigue pendiente):**
 
-1. **P1 — parametrización total / integridad:** sacar los códigos fijos a `AccountMapping` (E1/E2);
-   validar cuentas en los maestros que hoy se leen en crudo (E3/E9); extender la cobertura de
-   parametrización (E4); reporte de saldo de clearing (C7/E17).
-2. **P2 — endurecimiento y evolución:** C4/C5 resueltos y C6/C8 como límites declarados; E6/E7/E8, E10/E11/E12/E14
-   (validar capturadas/mapeadas con el helper); E13/E15/E16; **provisión estimada / devengo y
+1. **P1 restante:** reporte de saldo de clearing (C7/E17).
+2. **P2 — endurecimiento y evolución:** C4/C5 resueltos y C6/C8 como límites declarados; E6/E7/E8,
+   E10/E11/E12/E14 (validar capturadas/mapeadas con el helper; el extracto y la conciliación aún
+   tienen sus huecos propios más allá de la defensa central de T1214); E13 (indicador de impuesto al
+   guardar), E15 (`ICE_EXPENSE`), E16 (drift de comentarios); **provisión estimada / devengo y
    variación** (`accrualAccountId` + `varianceAccountId` por tipo, estimado al recibo, ajuste
    contra el real, G2 automática si se pide); separación estándar/moving-average.
+3. **Planes:** [`plan-parametrizacion-contable.md`](../plans/plan-parametrizacion-contable.md)
+   (T1213 §1–§6, T1214 §7: alcance, modelo, API/UI, evidencia y próximos pasos); contabilidad:
+   [`ACCOUNTING_ENTRIES_GUIDE.md`](ACCOUNTING_ENTRIES_GUIDE.md) **§7.f** (T1213) y **§7.g** (T1214).
 
 **Best practices y encaje.** La comparación con **SAP Business One** (*Landed costs allocation
 account* por *landed cost code*; *customs allocation account* por *Customs Group*; estimados),

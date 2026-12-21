@@ -51,7 +51,7 @@
 | **F3.3 — costeo por lote/serie (T1210)** | **IMPLEMENTADA.** `LandedCostTrackingAllocation` (migración aditiva `20261221010000_t1210_f3_3_landed_cost_tracking_allocations`; 137 migraciones en `erp_test`) y `planLandedCostTracking` (`landed-cost-tracking.util.ts`). El gasto se reparte por **lote** (`StockBatch.avgCost`; solo el lote si `batchCostingEnabled`) o por **serie** (`SerialNumber.purchaseCost`) cuando la línea de origen trae `trackingAssignments`/legado `batchId`/`serialNumberId`; la partición Inventario/COGS es **por lote/serie** (`splitInventoryAndCogs` por lote; serial `AVAILABLE`→Inv, `SOLD`→COGS); **fallback** del grupo entero al reparto agregado (`splitInventoryAndCogs` + `syncBatchCostsOnRevaluation` si `batchCostingEnabled`) si falta/descuadra la traza. Kardex `LANDED_COST` cantidad 0 **por allocation**; cancel por allocation + D8; allocations **no se borran**. API `items[].trackingAllocations[]`; UI panel **«Costeo por lote / serie»** en Detalle, solo lectura | §17; E2E `landed-cost-lot-serial` **7/7**; E2E `landed-cost-preview-tracking` **3/3**; regresiones **5 suites / 29 tests**; unit 19/19 + 50/50 + 7/7 + 11/11; Karma focal **172/172** |
 | **T1211 — Playwright F3.3, lectura F4 × G2 y decisión contable pendiente** | **Playwright F3.3:** `e2e/landed-cost-f33-ui.spec.ts` (3 casos chromium: LOT, SERIAL y control negativo NONE; pestaña Detalle, `data-testid` `pde-tracking-*`, contraste con `GET /landed-costs/:id`) — **4 passed (7,9 min; exit 0)** (`pw-f33-run1.log`; `erp_test` restaurada, huella `e32ebda2004d` en 228 tablas). **Lectura F4 × G2:** plan F4 §9 (`revaluationDelta`/`revaluations[]`; informativa, no se suma a `inventoryValue`; sin generación automática de G2). **Decisión contable:** tránsito/clearing o provisión estimada **no implementada** (decisión del usuario, no un bug; §19.3). | §19; plan F4 §9; `ACCOUNTING_ENTRIES_GUIDE.md` §7.d |
 | **T1212 — cuenta de tránsito/clearing configurable por tipo de gasto (opt-in)** | `LandedCostType.clearingAccountId Int?` + `clearingAccount` (`SetNull`), migración aditiva `20261221100000_t1212_landed_cost_clearing_account`; API maestro con `clearingAccountId`/`clearingAccount`, validaciones 400 (distinta de `accountId`, activa/no bloqueada/de detalle, **ASSET/LIABILITY**, sin ambigüedad entre tipos ACTIVE); UI `/landed-cost-types` (campo opcional, columna, ayuda, validación misma cuenta); **FCP/FRC de servicio → Dr clearing**, **PDE → Cr clearing**, **NC de servicio → clearing**; PDE/NC espejan el **débito POSTED real** de la FCP; preview = apply; reversa espeja; F4 muestra la cuenta real. **Sin configurar, comportamiento actual.** La **provisión estimada** sigue pendiente. | §20; `ACCOUNTING_ENTRIES_GUIDE.md` **§7.e**; `guia-parametrizacion-cuentas.md` §2.5/§9/§10 |
-| **Lo que NO se hizo** | **Provisión estimada** de aduana/landed costs (**decisión contable pendiente del usuario, no implementada; no es un bug** — §19.3 y `ACCOUNTING_ENTRIES_GUIDE.md` §7.d.6; el «almacén transitorio» de T1209 es un **almacén operativo**, no una cuenta); **generación automática de G2** desde el PDE (la **lectura** F4 × G2 sí está desde T1211: plan F4 §9); reporte de saldo de clearing (E17/C7); ND de compra a clearing, fallback de devolución sin `acctCode` (declarados en §20.8); huecos de parametrización E1–E4/E6–E15 (guía §10); dropdown/override de almacén en el PDE; edición manual del asiento del PDE; backfill de trazas de lote/serie en PDE históricos ni override manual del reparto; recálculo de devoluciones/NC; cuentas, `EntryType`, mapeos o permisos nuevos; recalcular o reescribir asientos históricos | §7.3, §15, §17.12, §19, §20.8 |
+| **Lo que NO se hizo** | **Provisión estimada** de aduana/landed costs (**decisión contable pendiente del usuario, no implementada; no es un bug** — §19.3 y `ACCOUNTING_ENTRIES_GUIDE.md` §7.d.6; el «almacén transitorio» de T1209 es un **almacén operativo**, no una cuenta); **generación automática de G2** desde el PDE (la **lectura** F4 × G2 sí está desde T1211: plan F4 §9); reporte de saldo de clearing (E17/C7); ND de compra a clearing, fallback de devolución sin `acctCode` (declarados en §20.8); huecos de parametrización E6–E8/E10–E17 (guía §10; T1213 resolvió E1/E2/E4 y T1214 E3/E9); dropdown/override de almacén en el PDE; edición manual del asiento del PDE; backfill de trazas de lote/serie en PDE históricos ni override manual del reparto; recálculo de devoluciones/NC; cuentas, `EntryType`, mapeos o permisos nuevos; recalcular o reescribir asientos históricos | §7.3, §15, §17.12, §19, §20.8 |
 
 **Pruebas medidas (T1208):** backend unit 2 suites / **50/50** (`landed-costs` **37/37** + `landed-cost-types`
 CSV **13/13**); E2E `landed-costs` **11/11** y `landed-cost-types-csv` **5/5**; FE Karma focal **81
@@ -1799,7 +1799,8 @@ busca **provisión estimada** (devengo/variación, estimado al recibo, ajuste co
 automática si aplica), es un incremento específico con decisión del usuario. Detalle:
 `ACCOUNTING_ENTRIES_GUIDE.md` **§7.d.6** y **§7.e.5** (best practices SAP/Odoo/NetSuite/D365);
 `plan-g1-precio-entrega.md` §13.12; **huecos E1–E4/E17** en
-`guia-parametrizacion-cuentas.md` **§10**. **G2** tras T1211: la **lectura** sí está (§19.2); la
+`guia-parametrizacion-cuentas.md` **§10**; **T1213 resuelve E1/E2/E4** y **T1214** (mismo cierre) **E3/E9** →
+[`plan-parametrizacion-contable.md`](plan-parametrizacion-contable.md). **G2** tras T1211: la **lectura** sí está (§19.2); la
 **generación automática de G2 desde el PDE** no (fuera de T1211/T1212).
 
 ### 19.4 Gates de documentación y cierre
@@ -1847,7 +1848,8 @@ automática si aplica), es un incremento específico con decisión del usuario. 
 - **Qué NO se hace:** provisión estimada (devengo/variación, G2 automática), reporte de saldo de
   clearing (C7/E17), ND de compra a clearing, fallback de devolución por asiento POSTED, validación
   de ambigüedad en CSV (C6), preview de NC en borrador con fallback por débito POSTED (C8), huecos
-  E1–E4/E6–E15. Ver §20.8 y
+  E1–E4/E6–E15. **T1213** resuelve **E1/E2/E4** y **T1214** (mismo cierre) **E3/E9**; quedan **E6–E8/E10–E17** pendientes:
+  [`plan-parametrizacion-contable.md`](plan-parametrizacion-contable.md). Ver §20.8 y
   `guia-parametrizacion-cuentas.md` §10.
 
 ### 20.2 Schema y migración
@@ -1999,9 +2001,11 @@ automática si aplica), es un incremento específico con decisión del usuario. 
    el mayor de la cuenta de tránsito (débitos FCP/FRC − créditos PDE − NC/devoluciones).
 7. **Un clearing por tipo** (no hay *Customs Group* separado como en SAP); **opt-in** (sin
    default/seed); configurar clearing **después** de postear una FCP no cambia esa FCP histórica.
-8. **Huecos de parametrización E1–E4/E6–E15** siguen abiertos (`guia-parametrizacion-cuentas.md`
-   §10): T1212 cierra E5/C3 y C1/C2/C4/C5 (con la NC espejando el débito POSTED y la FCP final de
-   FRC por `baseLineId`), y deja C6/C7/E17 y **C8** (preview de NC en borrador) declarados.
+8. **Huecos de parametrización:** T1212 cierra E5/C3 y C1/C2/C4/C5 (con la NC espejando el débito
+   POSTED y la FCP final de FRC por `baseLineId`), y deja C6/C7/E17 y **C8** (preview de NC en
+   borrador) declarados. **T1213** resuelve **E1/E2/E4** (apertura/cierre paramétricos y
+   catálogo/cobertura): [`plan-parametrizacion-contable.md`](plan-parametrizacion-contable.md);
+   **E6–E8/E10–E17** siguen abiertos (`guia-parametrizacion-cuentas.md` §10); **E3/E9** los resolvió **T1214** (mismo cierre, §7 de [`plan-parametrizacion-contable.md`](plan-parametrizacion-contable.md)).
 
 ### 20.9 Evidencia, cierre y hashes
 
@@ -2017,3 +2021,7 @@ automática si aplica), es un incremento específico con decisión del usuario. 
   `plan-compras-importacion-fase4.md` §10; `plan-g1-precio-entrega.md` §13.12;
   `07-compras.md` §9.6; `FLUJOS_DOCUMENTOS.md` §3 C4/§4; `matriz-flujos.md` §7.9;
   `%TEMP%\purchase-audit-fase2\audit-acct-report.md` (auditoría independiente).
+
+> **Continúa en** [`plan-parametrizacion-contable.md`](plan-parametrizacion-contable.md) (T1213,
+> 2026-12-21): E1/E2/E4 resueltos (T1213) y E3/E9 (T1214); quedan E6–E8/E10–E17, la provisión estimada y el reporte de saldo
+> de clearing siguen pendientes.

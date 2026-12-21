@@ -103,6 +103,15 @@ El pie muestra **Cuadrado** y los **Totales Débito, Crédito y Diferencia**. Un
 > comercial. Anule el documento origen y vuelva a generarlo». Un asiento **manual en borrador** sí se
 > puede editar o cancelar; una vez **posteado**, no se edita: se corrige con un **asiento manual de
 > reversa** (los mismos importes con débito y crédito invertidos), nunca borrándolo.
+>
+> **Validación de cuentas (T1214).** Al crear o editar un asiento manual, el sistema valida todas
+> las líneas y sus contra-cuentas: la cuenta debe existir en la empresa, ser **de detalle**, estar
+> **activa** y **no bloqueada** (sin exigir una naturaleza concreta: un asiento manual admite
+> cualquier cuenta imputable). **También en borrador**: un borrador no puede guardar una cuenta
+> agrupadora/inactiva/bloqueada/ajena. El 400 nombra el asiento y la línea («El asiento manual
+> ASI-…, línea 2: …»), y se corrige la línea. Lo mismo rige para los asientos automáticos que
+> persisten por el motor (p. ej. un extracto bancario con cuenta inactiva queda rechazado y sigue en
+> borrador). Detalle: [cap. 03 §2.6](03-contabilidad-e-impuestos.md#26-validación-de-cuentas-en-maestros-y-asientos-t1214-e3e9).
 
 ### 2.4 Asientos automáticos y trazabilidad
 
@@ -140,6 +149,24 @@ cadena documental completa.
 > [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) §7.e. **La provisión
 > estimada sigue pendiente** (no implementada).
 
+> **Apertura y cierre sin códigos fijos (T1213).** Las cuentas de la **apertura de saldos de
+> inventario**, la **apertura de ejercicio** y el **cierre de ejercicio** ya no se buscan por
+> código: son **5 filas de Mapeos contables** en la pestaña **General** —**Apertura / Saldos
+> Iniciales** (`OPENING_BALANCE`) y **Cierre de Ejercicio** (`YEAR_CLOSING`), roles *Saldos
+> iniciales de inventario*, *Utilidad / resultado acumulado* y *Pérdida acumulada*—, con cuentas
+> **`EQUITY`**. Si no hay fila activa, el motor usa la cuenta del **código legado**
+> (`3.1.4.01.001`, `3.1.3.02.001/002`): una empresa ya configurada sigue funcionando sin tocar
+> nada. Si no hay ni fila ni cuenta legada, responde **400** con un mensaje que nombra la fila, el
+> código y **Configuración → Mapeos contables** (la pata del resultado de la apertura ya **no** se
+> omite en silencio). Cómo configurarlo y corregirlo: [cap. 03 §2.4](03-contabilidad-e-impuestos.md#24-apertura-de-saldos-y-cierre-de-ejercicio-dónde-se-configuran-t1213).
+> La tarjeta **«Cobertura de parametrización»** de Mapeos contables muestra qué roles y maestros
+> faltan (solo lectura): [cap. 03 §2.5](03-contabilidad-e-impuestos.md#25-cobertura-de-parametrización-cómo-leerla-y-crear-lo-que-falta-t1213-e4).
+> **T1214** valida las cuentas al guardar los maestros principales (categorías de activo, cuentas
+> bancarias, tipos de retención y la contrapartida del alta) y las líneas de los asientos manuales y
+> automáticos ([cap. 03 §2.6](03-contabilidad-e-impuestos.md#26-validación-de-cuentas-en-maestros-y-asientos-t1214-e3e9)).
+> **E6–E8, E10–E17**, el **reporte de saldo de clearing** y la **provisión estimada** siguen
+> pendientes.
+
 ---
 
 ## 3. Cierre de períodos y años fiscales
@@ -163,6 +190,24 @@ Al abrir un año fiscal (**Ver detalle**) se ve la tabla de **Períodos contable
 > diferencias de cambio resueltas; (3) **revisar los reportes** (libro IVA, retenciones, EEFF); (4)
 > **cerrar el período**; (5) recién entonces operar el período siguiente. Un período cerrado no se
 > reabre sin decisión del administrador.
+
+> **Qué cuentas usa la apertura/cierre (T1213) y qué hacer si falla.**
+> - **Generar asiento de cierre:** pone en cero las cuentas de resultado y lleva el neto a la cuenta
+>   de `YEAR_CLOSING / RETAINED_EARNINGS` (**Cr**, ganancia) o `YEAR_CLOSING / ACCUMULATED_LOSS`
+>   (**Dr**, pérdida). La cuenta de **utilidad se exige siempre** (también con resultado 0: asiento
+>   de comprobación en esa cuenta); la de **pérdida**, solo si el resultado es negativo. Si falta →
+>   **400** que nombra la fila y el código legado (`3.1.3.02.001`/`002`).
+> - **Generar asiento de apertura:** arrastra los saldos de balance y lleva el resultado del
+>   ejercicio anterior a `OPENING_BALANCE / RETAINED_EARNINGS` (**Cr** si es ganancia) o
+>   `OPENING_BALANCE / ACCUMULATED_LOSS` (**Dr** si es pérdida; si no hay cuenta de pérdida, se
+>   debita `RETAINED_EARNINGS`). Con resultado 0 no hay pata de resultado ni se exige cuenta.
+> - **Saldos iniciales** (carga de inventario): **Dr Inventario / Cr** la cuenta de
+>   `OPENING_BALANCE / INVENTORY_OPENING` (o la legada `3.1.4.01.001`).
+> - **Corrección:** en **Configuración → Mapeos contables → General**, documentos **Apertura /
+>   Saldos Iniciales** y **Cierre de Ejercicio**, elija cuentas **`EQUITY`** activas, de detalle y no
+>   bloqueadas; si su plan no usa los códigos legados, cree la fila o la cuenta. Detalle:
+>   [cap. 03 §2.4](03-contabilidad-e-impuestos.md#24-apertura-de-saldos-y-cierre-de-ejercicio-dónde-se-configuran-t1213) y
+>   [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) **§7.f**.
 
 ---
 
@@ -324,6 +369,10 @@ Dos caminos, según la pantalla:
 | El **PDE** acredita gasto y no el clearing | La FCP de origen es histórica (debitó gasto) o la línea no está trazada a la FCP | El PDE **espeja la cuenta que realmente debitó la FCP**; si la FCP debitó clearing, verifique la traza de la línea de gasto |
 | El **saldo de la cuenta de tránsito** no vuelve a cero | Falta aplicar el PDE sobre la línea trazada, la ND de compra (no rutea), la FCP final de FRC (límite) o una NC/devolución de servicio sin postear | Concilie por el mayor de la cuenta: débitos FCP/FRC − créditos PDE − NC/devoluciones; no hay reporte dedicado de saldo (T1212) |
 | **400** al guardar el tipo de gasto por la cuenta de tránsito | Misma cuenta que la de gasto, cuenta inactiva/bloqueada/agrupadora/de otro tenant, naturaleza que no es `ASSET`/`LIABILITY`, o ruteo ambiguo entre tipos activos | Use una cuenta de balance distinta, activa y de detalle; o la misma cuenta de tránsito en los tipos activos que comparten gasto; o inhabilite uno. Detalle: cap. 07 §13 y guía de parametrización §2.5 |
+| **400** al generar la apertura o el cierre, o al cargar saldos iniciales, nombrando `OPENING_BALANCE`/`YEAR_CLOSING` | falta la fila activa y la cuenta legada, o el mapeo/cuenta legada apunta a una cuenta inactiva, bloqueada, agrupadora o que no es `EQUITY` | En **Mapeos contables → General** cree o corrija la fila (Apertura / Saldos Iniciales, Cierre de Ejercicio) con una cuenta `EQUITY` activa, de detalle y no bloqueada, o cree la cuenta legada (`3.1.4.01.001`, `3.1.3.02.001/002`). Ver cap. 03 §2.4 y guía contable §7.f |
+| La **cobertura de parametrización** marca faltantes o no aparece | la tarjeta es solo lectura; muestra roles `mappingOnly` sin mapeo activo y maestros sin cuenta. Si falla la llamada, se oculta | Corrija los roles con **«Ver en <pestaña>»** y los maestros desde su enlace; recargue. No bloquea la lista ni el guardado. Ver cap. 03 §2.5 |
+| **400** al crear/editar un asiento manual nombrando «El asiento manual …, línea N» | la línea o su contra-cuenta usa una cuenta agrupadora, inactiva, bloqueada, ajena o inexistente | corrija la línea (elija una cuenta imputable, activa y no bloqueada); el borrador tampoco admite una cuenta inválida. Ver cap. 03 §2.6 |
+| **400** al guardar una categoría de activo, cuenta bancaria, tipo de retención o la contrapartida de un alta | la cuenta no existe en la empresa, es agrupadora, está inactiva/bloqueada o no es de la naturaleza esperada | elija una cuenta imputable, activa y no bloqueada de la naturaleza que pide el maestro. Ver cap. 03 §2.6 |
 
 ---
 
@@ -340,6 +389,13 @@ Dos caminos, según la pantalla:
 6. **Aging CxC/CxP** revisado y **ventas/compras** conciliados con los libros.
 7. **Cierre del período** en **Años Fiscales** (después de todo lo anterior).
 8. **Salud del tenant** sin desvíos (cap. 12) y **bitácora** revisada si hubo correcciones.
+9. **Cobertura de parametrización** (Mapeos contables): *Faltan por mapear* en 0 (o justificado) y
+   las 5 filas de **Apertura / Saldos Iniciales** y **Cierre de Ejercicio** con cuenta `EQUITY`
+   válida —o el plan con los códigos legados—; si se va a cerrar el ejercicio, verifique que las
+   filas `YEAR_CLOSING / RETAINED_EARNINGS` y `ACCUMULATED_LOSS` resuelvan.
+10. **Maestros y asientos (T1214):** las cuentas de categorías de activo, cuentas bancarias, tipos
+    de retención y la contrapartida del alta son imputables, activas, no bloqueadas y de la
+    naturaleza correcta; un asiento manual de prueba con una cuenta inválida es rechazado.
 
 ---
 
