@@ -1305,7 +1305,8 @@ reclasificación.
 | Cuenta de **tránsito/clearing** («Almacén Transitorio» / *Landed Costs Allocation*) por tipo | **No implementado**: decisión de mapeo/circuito contable; siguiente mejora. |
 | **Provisión estimada** de aduana/landed costs y ajuste posterior | **No implementado**. |
 | Limpieza automática de tránsito con la factura del broker | **No aplica hoy**: no hay cuenta de tránsito. |
-| Origen Factura de Compra (F3.2) y lote/serie (F3.3) | **Pendientes** (ver [`plan-importacion-f3.md`](../plans/plan-importacion-f3.md)). |
+| Origen Factura de Compra (F3.2) | **Implementado en T1209** (ver la subsección T1209 de abajo). |
+| Costeo por lote/serie (F3.3) | **Pendiente** (ver [`plan-importacion-f3.md`](../plans/plan-importacion-f3.md)). |
 
 **Cómo verlo en la UI (T1208).** En el PDE guardado, sección **«Asiento contable»**: borrador →
 aviso de lo que se generará; aplicado → código, estado («Contabilizado»), fecha contable, moneda/TC,
@@ -1334,13 +1335,148 @@ dims). Detalle y pruebas: [`plan-importacion-f3.md`](../plans/plan-importacion-f
 [`plan-compras-importacion-fase4.md`](../plans/plan-compras-importacion-fase4.md) §6 y
 [`plan-importacion-f3.md`](../plans/plan-importacion-f3.md) §7): kardex con 2 líneas del mismo
 artículo (`unitCostAfter`); sin recálculo automático de devoluciones/NC ni migración de legados;
-**F3.1 (visibilidad contable, dims por línea, CSV de tipos) implementada en T1208**; **siguen
-pendientes F3.2 (origen Factura de Compra) y F3.3 (costeo por lote/serie)**; el enganche con G2 de
+**F3.1 (visibilidad contable, dims por línea, CSV de tipos) implementada en T1208**; **F3.2
+(origen Factura de Compra) implementada en T1209** (subsección siguiente); **sigue pendiente F3.3
+(costeo por lote/serie)**; el enganche con G2 de
 F4 (el **informe** de F4 quedó implementado en T1207); la FRC no aplica IVA no computable; legacy
 fallback de cuenta sin backfill; D8 con otras recepciones del mismo artículo tras el `apply` (H6);
 D7 en documentos aplicados antes del fix; UOM en multi; el bypass de T865 quedó cerrado en
 `/manual` (revisar si aparece otra puerta de alta directa). **No hay cuenta de tránsito/clearing ni
 provisión estimada** (ver T1208 arriba).
+
+#### **T1209 (F3.2 de importación, 2026-12-20) — origen Factura de Compra directa, asiento preliminar estándar y por qué 2 vs 3 líneas**
+
+**Qué cambia en contabilidad: nada del motor, de las cuentas ni de los mapeos.** El PDE sigue
+generando el mismo asiento al aplicar (**Dr Inventario + Dr COGS / Cr cuentas de gasto**; reversa +
+reclasificación D8 al anular). T1209 agrega **un origen más** (Factura de Compra directa), una
+**vista previa estándar** del asiento y la validación contable de la partición **2 vs 3 líneas**.
+Migración aditiva `20261220050000_t1209_f3_2_landed_cost_invoice_origin` (`LandedCost.purchaseInvoiceId`,
+`LandedCostItem.purchaseInvoiceItemId`; la recepción pasa a nullable). **Sin cuentas, `EntryType`,
+mapeos ni permisos nuevos.** Detalle: [`plan-importacion-f3.md`](../plans/plan-importacion-f3.md)
+§10–§14.
+
+**Origen Factura de Compra directa (FCP).** Es la factura de compra **sin reserva y sin recepción**
+que mueve el stock al confirmarse: `isReserve='N'`, `purchaseReceiptId=null`, ninguna línea con
+`purchaseReceiptItemId` ni `baseDocType='PURCHASE_RESERVE_INVOICE'` (excluye la FCP legada de una
+FRC), **`OPEN`/`CLOSED`** y con al menos una **línea inventariable** (`canBeInventoried`, cantidad
+> 0). El PDE puede nacer de una **recepción** o de una **FCP directa** (exactamente un origen; el
+origen no se cambia al editar ni se mezclan líneas). Endpoints nuevos:
+`GET /landed-costs/invoice/:invoiceId` (`landed-costs:view`) y
+`POST /landed-costs/from-invoice/:invoiceId` (`landed-costs:create`); `create`, `update`,
+`preview`, `apply` y `cancel` aceptan ambos orígenes (`purchaseInvoiceId` /
+`purchaseInvoiceItemId`).
+
+- **Al aplicar** (`apply`): exige la FCP elegible (si está `CANCELLED` → 400
+  `No se puede aplicar el Precio de Entrega: la factura de compra {CÓDIGO} está anulada.`), los
+  gastos `OPEN`/`CLOSED`, sin devolución/NC activas en el flujo y sin duplicar la línea de gasto.
+  Actualiza `PurchaseInvoiceItem.unitCost/cost/totalCost` y `PurchaseInvoice.totalCost` (moneda del
+  documento), revaloriza el `StockMovement` de compra (`PURCHASE_INVOICE`) al costo final en base,
+  crea el movimiento `LANDED_COST` con `purchaseInvoiceId`, `purchaseReceiptId=null`, cantidad 0 y
+  el almacén de la línea, y actualiza `Stock.avgCost` **solo del almacén de la línea**.
+- **D7 (tasa histórica):** el costo de inventario de la FCP se convierte con la **tasa de la FCP**
+  (`PurchaseInvoice.exchangeRate`); el **asiento del PDE** usa la **tasa del PDE**
+  (`LandedCost.exchangeRate`). Ejemplo E2E: FCP USD a 6,50 y gasto USD 10 a 6,96 (69,60 Bs); 4 de
+  10 en existencia → capitalizado 27,84 Bs / COGS 41,76 Bs; `avgCost` base 656,96; línea FCP
+  `unitCost` 101,070769 USD / `totalCost` 1 010,70769; asiento Dr Inventario 4,00 USD (27,84 Bs) +
+  Dr COGS 6,00 USD (41,76 Bs) / Cr gasto 10,00 USD (69,60 Bs).
+- **D8 (anulación):** si la partición inventario/COGS cambió (existencia distinta a la del apply),
+  se emite la **reclasificación** Dr Inventario / Cr COGS (o inverso) por Δ, en la moneda/tasa del
+  PDE y con las dims de la línea de la FCP en la pata COGS; el original queda `CANCELLED` y su
+  espejo `REVERSAL` `POSTED`. Se restauran `PurchaseInvoiceItem.unitCost/cost/totalCost` y
+  `PurchaseInvoice.totalCost`, el `StockMovement` de compra, `Stock.avgCost` y el movimiento inverso
+  `LANDED_COST` (con `purchaseInvoiceId`). Después la FCP origen se puede anular.
+- **Guardas T1206 extendidas:** con un PDE `APPLIED` cuyo origen es la FCP
+  (`LandedCost.purchaseInvoiceId`), **anular la FCP** o **crear una NC** sobre ella responde 400
+  `No se puede anular la factura porque está vinculada al Precio de Entrega {PDE} aplicado. Anule
+  primero el Precio de Entrega.` / `No se puede crear la nota de crédito: el documento está
+  vinculado al Precio de Entrega {PDE} aplicado. Anule primero el Precio de Entrega.` Tras anular
+  el PDE, la FCP vuelve a operarse.
+- **Mapa e informe:** el PDE se conecta a la FCP por la FK `LandedCost.purchaseInvoiceId` (sin
+  `DocumentLink` de cabecera; `via.field='LandedCost.purchaseInvoiceId'`); el informe F4 publica
+  `purchaseInvoiceId/purchaseInvoiceCode` (el que no aplica en `null`) y la UI/CSV muestra el
+  **Origen** (`REC-…` o `FCP-…`).
+
+**Asiento preliminar estándar (`POST /journal-entries/preview`, T1209).** El PDE usa el **mismo
+botón y modal** que los demás documentos (`documentType:'LANDED_COST'`); el endpoint responde
+**HTTP 201** y tiene tres modos:
+
+| Estado del PDE | `mode` | Qué devuelve |
+|---|---|---|
+| **DRAFT** | `simulated` | El asiento que se generará al aplicar, **sin escribir nada** (sin asiento, sin stock, sin tocar el PDE). `entryId`/`entryCode` nulos. Reproduce el reparto (`allocateAmount`), la partición (`splitInventoryAndCogs`) y el `landedCostBuilder` del `apply`; usa la existencia **actual** (`Stock.stockPhysical`, lectura sin lock). **No valida** las guardas de estado del `apply` (es una simulación) |
+| **APPLIED** | `posted` | El asiento `POSTED` **real** (`entryId`, `entryCode` `ASI-…`, `entryStatus`), con las mismas líneas e importes que `accountingEntries` del detalle |
+| **CANCELLED** | `posted` | La **reversa real** `REVERSAL` `POSTED` (buscada por `transactionId` del original **antes** del query genérico). **No** devuelve la reclasificación D8; si no hay reversa (legado/sin asiento), cae al comportamiento normal |
+
+Errores: PDE inexistente **404**, sin gastos **400**, sin token **401**. El panel propio «Asiento
+contable» (T1208) se mantiene como detalle del documento. Paridad 1:1 verificada en E2E: DRAFT de
+recepción sin ventas → 2 líneas (Dr Inventario 200 / Cr gasto 200); aplicar → `posted` coincide;
+anular → reversa; DRAFT con 8 de 10 en stock → **3 líneas** Dr Inventario 160 + Dr COGS 40 / Cr
+gasto 200; anulado con D8 → preview de la reversa; FCP directa DRAFT → `posted` coincide.
+
+**¿Por qué 2 vs 3 líneas? (la pregunta del usuario).** Al aplicar, el importe asignado a cada grupo
+artículo+almacén se parte con `splitInventoryAndCogs(allocated, qtyReceived, onHand)`
+(`src/common/landed-cost.util.ts:174-194`):
+
+- **Inventario** = parte proporcional a las unidades que **siguen en existencia** (`effective =
+  min(onHand, qtyReceived)`; `inventory = prorratear(allocated, effective, qtyReceived)`).
+- **COGS** = `allocated − inventory` → la parte de las unidades **ya vendidas**.
+
+El builder emite **Dr Inventario si `inventory > 0`**, **Dr COGS si `cogs > 0`** y **un Cr por
+cuenta de gasto**; `_groupJournalLines` (`src/common/accounting/journal-entry-core.ts:770`) fusiona
+las líneas con la misma **cuenta + lado + partner + sucursal + proyecto + `dimension1..5` + moneda
++ tasa + …**. Por eso:
+
+- **Sin ventas → 2 líneas** (Dr Inventario / Cr gasto), exactamente como SAP B1 en el caso limpio.
+- **Con parte ya vendida → 3 líneas** (Dr Inventario + Dr COGS + Cr gasto).
+- **Todo vendido → 2 líneas** (Dr COGS / Cr gasto). Varias líneas de costo del mismo artículo y
+  almacén **fusionan** sus débitos de inventario en uno; varias cuentas de gasto dan un Cr por
+  cuenta (no es una línea de impuesto).
+
+**No es un error ni una línea de impuesto:** es la partición **inventario / COGS** de **NIC 2 /
+IAS 2** (el costo de adquisición se capitaliza y se reconoce en resultado cuando la mercadería se
+vende; capitalizar lo vendido sobreestimaría el activo y subestimaría el COGS). Evidencia UAT
+`erp_uat2` **PDE-1 → ASI-000010** (`POSTED`, USD, TC 1; había **1 de 10** unidades de ART-00001 ya
+vendida y 2 de ART-00002 en stock):
+
+| Línea | Cuenta | Debe USD | Haber USD | Base Bs |
+|---|---|---|---|---|
+| Dr | Inventario General `1.1.3.01.001` | 45,83 | — | 318,98 (debe) |
+| Dr | Costos de Mercaderías Vendidas `5.1.1.01.001` | 4,17 | — | 29,02 (debe) |
+| Cr | Otros Gastos de Administración `6.1.1.01.011` | — | 50,00 | 348,00 (haber) |
+
+ART-00001 aporta 261,00 Bs (37,50 USD) a Inventario y 29,02 Bs (4,17 USD) a COGS; ART-00002, 57,98
+Bs (8,33 USD) a Inventario; `_groupJournalLines` fusiona los dos débitos de inventario en **318,98
+Bs / 45,83 USD**. Cuadra documento (45,83 + 4,17 = 50,00) y base (318,98 + 29,02 = 348,00). Si
+todo hubiera estado en stock serían **2 líneas** (Dr Inventario 348,00 / Cr gasto 348,00). En el
+circuito de almacén transitorio: si el PDE se aplica antes de vender/traspasar → 2 líneas; si ya se
+vendió parte → 3 líneas es lo correcto (no se capitaliza a inventario lo vendido).
+
+**SAP Business One y la captura «Almacén Transitorio».** SAP B1 con inventario perpetuo genera al
+documento Landed Costs **Dr Inventario / Cr cuenta de asignación** (*clearing*), que luego se limpia
+con la factura del broker (Dr asignación / Cr proveedor); con inventario no perpetuo **no** genera
+asiento. Nuestro circuito **no usa cuenta de tránsito/provisión**: acredita directamente la cuenta
+de gasto ya contabilizada por la FCP. La captura «Almacén Transitorio / Gastos de Importación» era
+un **asiento manual de reasignación operativa** (origen DI), no el asiento automático de SAP.
+
+**Almacén transitorio ≠ cuenta contable.** El «almacén transitorio» (p. ej. `ALM-TRANS…`) es un
+**almacén operativo** elegido en las líneas de la Recepción o de la FCP directa; sirve para no
+mezclar la mercadería de importación con la existencia de venta. El PDE **hereda el almacén por
+línea** (no hay dropdown de almacén en el PDE; `warehouse` es solo lectura) y revaloriza **solo ese
+almacén**; el traspaso posterior al almacén de venta conserva el costo. Valores E2E: venta previa 5
+u @ 80 intacta; recepción transitoria 10 u @ 100; PDE gasto 200 → transitorio **10 u @ 120**,
+venta 5 u @ 80; asiento 200/200 de 2 líneas (`capitalizedTotal=200`, `cogsTotal=0`, Dr Inventario
+con el almacén transitorio); kardex `LANDED_COST` solo en el transitorio; traspaso **TRA-1** → venta
+**15 u @ 106,666667** = (5×80 + 10×120) / 15, movimientos OUT/IN 10 u @ 120, asiento del traspaso
+1 200/1 200; el PDE, su asiento y su kardex quedan sin cambios.
+
+**Límites de T1209.** No hay cuenta contable de tránsito/clearing ni provisión estimada; no hay
+dropdown/override de almacén en el PDE ni traspaso automático; el preview de borrador es una
+simulación con la existencia **actual** y no valida las guardas del `apply`; el preview de anulado
+muestra la reversa, **no** la reclasificación D8 (que sigue en `accountingEntries`); origen único e
+inmutable; **F3.3 (costeo por lote/serie) sigue pendiente**; sin G2. Evidencia: E2E
+`purchase-import-invoice-origin` 4/4, serie 3 suites/19 tests, `landed-cost-preview` 5/5,
+`landed-cost-transit-warehouse` 1/1; unit focal 128/128 y 202/202; Karma focal 165/165;
+Playwright `e2e/landed-cost-f32-ui.spec.ts` y cierre de pre-push/UAT/on-prem: **pendiente del root**
+(`plan-importacion-f3.md` §14).
 
 ## 📦 Documentos de Stock
 
@@ -3447,7 +3583,7 @@ Cada línea de asiento DEBE incluir:
 | **Purchase Credit Note** | ✅ Sí | CxP ↔ Inventario reversa + IVA | CxP, Inventario, IVA |
 | **Purchase Receipt desde FRC** (flujo A, T1204) | ✅ Sí | Inventario ↔ ALLOCATION (a tasa histórica de la FRC; diferencia → FX) | Inventario, Mercaderías en Tránsito, `EXCHANGE_GAIN`/`EXCHANGE_LOSS` |
 | **Purchase Invoice = FRC desde recepción** (flujo B, T1204) | ✅ Sí | GRIR (costo recibido) + IVA + `PRICE_VARIANCE` + FX / CxP | GRIR, IVA, CxP M/N o M/E, `PRICE_VARIANCE`, `EXCHANGE_GAIN`/`EXCHANGE_LOSS` |
-| **Precio de Entrega (LANDED_COST / PDE)** | ✅ Sí (al aplicar); ❌ en borrador | Dr Inventario + Dr COGS / Cr cuenta de gasto (reparto por mayor residuo; proyecto y dims). **Asiento visible en el PDE desde T1208** (`accountingEntries` + panel «Asiento contable»; ver §7.b T1208 y la comparación con SAP B1) | Inventario, COGS, cuenta de gasto del proyecto, proyecto/dimensiones |
+| **Precio de Entrega (LANDED_COST / PDE)** | ✅ Sí (al aplicar); ❌ en borrador | Dr Inventario + Dr COGS / Cr cuenta de gasto (reparto por mayor residuo; proyecto y dims). **Asiento visible en el PDE desde T1208** (`accountingEntries` + panel «Asiento contable»; ver §7.b T1208 y la comparación con SAP B1). **T1209:** origen **FCP directa** (además de recepción), **asiento preliminar estándar** `POST /journal-entries/preview` (`simulated` en DRAFT, `posted` en APPLIED/CANCELLED → reversa real) y **2 vs 3 líneas** = partición Inventario/COGS (NIC 2; ver §7.b T1209) | Inventario, COGS, cuenta de gasto del proyecto, proyecto/dimensiones. El **almacén transitorio** es operativo (almacén de la línea), no una cuenta |
 | **Stock Transfer** | ✅ Sí | Inv. destino ↔ Inv. origen | Inventario (x2) |
 | **Stock Adjustment** | ✅ Sí | Inventario ↔ Compensación | Inventario, Compensación |
 | **Incoming Payment** | ✅ Sí | Banco ↔ CxC | Banco, CxC |

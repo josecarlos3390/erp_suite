@@ -9,6 +9,10 @@
 > **Continuación:** el límite **F4** (informe «Importación por proyecto») que esta fase dejó pendiente
 > se implementó después en **T1207** — ver
 > [`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md).
+> **F3.2** (origen Factura de Compra directa, almacén transitorio operativo y asiento preliminar)
+> se implementó después en **T1209** — ver [`plan-importacion-f3.md`](plan-importacion-f3.md)
+> §10–§14; **F3.3 (costeo por lote/serie) sigue pendiente**. Las guardas T1206 de esta fase se
+> extendieron a la FCP de origen en T1209 (`LandedCost.purchaseInvoiceId`).
 > **Evidencia:** `%TEMP%\purchase-audit-fase2\` (`be-lifecycle-e2e-spec-1/2/3.log`,
 > `be-lifecycle-e2e-regression-1/2.log`, `be-lifecycle-gates-1.log`, `be-lifecycle-INFORME.md`).
 
@@ -25,7 +29,8 @@
 
 **Lo que NO se hizo:** recálculo automático de devoluciones/NC; migración de datos legados; cambios
 de frontend (la UI ya muestra el 400 del backend); cambios de schema; UOM en multi; kardex con dos
-líneas del mismo artículo; F3 (sigue como en la Fase 2, §7) y **F4** (informe «Importación por
+líneas del mismo artículo; F3 (en la Fase 2, §7; **F3.2 se implementó después en T1209** y F3.3
+sigue pendiente) y **F4** (informe «Importación por
 proyecto»: **resuelto después en T1207**, ver
 [`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md); su enganche con G2 sigue
 pendiente).
@@ -289,9 +294,11 @@ fabrica por Prisma (todas las altas por API autoconfirman, T1204): cubre la guar
    `PURCHASE_RECEIPT`) y **NC activas de las facturas del flujo** (facturas ligadas + gastos);
    devoluciones que solo referencien facturas no bloquean `apply` por sí mismas.
 6. **Siguen pendientes de Fase 2 (no se tocaron):** UOM en multi; kardex con dos líneas del mismo
-   artículo; **F3.2 (origen Factura de Compra) y F3.3 (lotes/serie)** — **F3.1** (visibilidad
+   artículo; **F3.3 (lotes/serie)** — **F3.1** (visibilidad
    contable del PDE, dimensiones por línea de gasto, import/export CSV de tipos) quedó implementada
-   después en **T1208**, ver [`plan-importacion-f3.md`](plan-importacion-f3.md); **F4 (`informe «Importación por proyecto»`) → RESUELTO en Fase 4 / T1207** (informe
+   después en **T1208** y **F3.2** (origen Factura de Compra directa, almacén transitorio operativo
+   y asiento preliminar estándar) en **T1209**, ver
+   [`plan-importacion-f3.md`](plan-importacion-f3.md) §10–§14; **F4 (`informe «Importación por proyecto»`) → RESUELTO en Fase 4 / T1207** (informe
    implementado; ver [`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md); el
    **enganche con G2** sigue pendiente); legacy
    fallback de cuenta sin backfill; D8 con otras recepciones del mismo artículo tras el `apply` (H6);

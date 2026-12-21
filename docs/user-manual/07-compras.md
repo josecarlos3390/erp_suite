@@ -472,6 +472,13 @@ en el **libro de retenciones practicadas** (capítulo 11).
 Con la factura guardada, **Copiar a** ofrece **Pago**, **Nota de Crédito** y **Nota de Débito**, y
 los tooltips explican cuándo cada uno está disponible (p. ej. «anular o acreditar»).
 
+**Desde T1209 (F3.2)**, una **Factura de Compra directa** confirmada (`Abierta`/`Cerrada`) con
+al menos una línea de artículo inventariable ofrece también **«Precio de Entrega»** en **Copiar a**
+(ver §9). No se ofrece en una **FRC** (`Factura de Reserva`), ni en una FCP ligada a una recepción,
+ni en borrador, anulada o con cambios sin guardar; el tooltip dice el motivo. La FCP directa es la
+compra **sin recepción** (`isReserve='N'`): la mercadería entró al almacén elegido en su línea (p.
+ej. un almacén transitorio) y el PDE capitaliza los gastos de importación sobre ella.
+
 ![Menú Copiar a de una factura de compra](img/07-factura-copiar-a.png)
 
 ---
@@ -497,12 +504,20 @@ total y estado, y consulta del detalle en solo lectura.
 ## 9. Precios de entrega (landed cost)
 
 Capitaliza los gastos de una importación (flete, seguro, aduana, despacho) en el costo de la
-mercancía recibida.
+mercancía recibida o facturada. **Nace de una recepción o —desde T1209 (F3.2)— de una Factura de
+Compra directa (FCP)**; en ambos casos el costo se aplica al **almacén elegido en la línea de
+origen** (puede ser un almacén transitorio, §9.3).
 
-1. **Nace de una recepción**: abra la recepción y use **Copiar a → Precio de Entrega**. También está
-   disponible cuando la recepción **nació de una FRC** (circuito A: OC → FRC → Recepción), no solo en
-   el circuito B. El documento hereda el **Proyecto** de la recepción (puede cambiarlo por uno
-   activo de la empresa; un proyecto ajeno responde 400).
+1. **Nace de una recepción o de una FCP directa:**
+   - **Recepción:** abra la recepción y use **Copiar a → Precio de Entrega**. También está
+     disponible cuando la recepción **nació de una FRC** (circuito A: OC → FRC → Recepción), no solo
+     en el circuito B.
+   - **Factura de Compra directa (T1209):** abra la FCP confirmada (`Abierta`/`Cerrada`) con líneas
+     inventariables y use **Copiar a → Precio de Entrega** (o `/landed-costs/new?invoiceId=<id>`).
+     No aplica a FRC ni a FCP ligadas a recepción.
+   El documento hereda el **Proyecto** del origen (puede cambiarlo por uno activo de la empresa; un
+   proyecto ajeno responde 400). El **origen no se cambia** después (ni al editar el borrador): un
+   PDE es de recepción **o** de factura directa, no de ambos.
 2. **Gastos:** use **«Cargar gastos del proyecto»** para traer los gastos ya facturados del proyecto
    o **«Agregar gasto»** para una línea manual (aún sin factura). Cada línea lleva tipo de gasto,
    cuenta contable, descripción, importe, **moneda del gasto**, criterio de reparto
@@ -534,14 +549,127 @@ mercancía recibida.
 6. **Reparto:** el sistema calcula cuánto va **a inventario** (mercadería aún en stock) y cuánto **a
    costo de ventas** (ya vendida) según la existencia al aplicar. Puede revisar el reparto en el
    **preview** antes de guardar; la diferencia debe dar 0.
-7. **Aplicar:** actualiza el costo de la recepción, el costo promedio del inventario y el kardex, y
-   contabiliza *D Inventario + D Costo de Ventas / C cuenta de gasto*. La **cabecera de la recepción**
-   queda con su costo total actualizado (suma de sus líneas). El Precio de Entrega queda **Aplicado**
-   y solo se puede **anular** con motivo (revierte costo, kardex y asiento, y devuelve el total de la
-   recepción a la suma de sus líneas).
+7. **Aplicar:** actualiza el costo del **documento de origen** (recepción o FCP directa), el costo
+   promedio **del almacén de la línea** y el kardex, y contabiliza *D Inventario + D Costo de Ventas
+   / C cuenta de gasto*. La **cabecera de la recepción** (o `PurchaseInvoice.totalCost` de la FCP)
+   queda con su costo total actualizado (suma de sus líneas); el movimiento de compra se revaloriza
+   al costo final. El Precio de Entrega queda **Aplicado** y solo se puede **anular** con motivo
+   (revierte costo, kardex y asiento, y devuelve el total del origen a la suma de sus líneas).
 8. **No se puede capitalizar dos veces el mismo gasto:** una línea de factura ya usada en otro
    Precio de Entrega activo (aunque sea otro borrador) es rechazada también por el backend al
    crear, editar o aplicar, con un error que nombra la factura, la línea y el PDE que la aplicó.
+
+### 9.1 Factura de Compra directa como origen (F3.2, T1209)
+
+**Requisitos** (el backend los valida en todas las puertas; la UI deshabilita el botón con un
+tooltip que explica el motivo): la factura debe ser una **FCP directa** (`isReserve='N'`, sin
+recepción de cabecera ni líneas ligadas a recepción o a una FRC), estar **confirmada**
+(`Abierta`/`Cerrada`; un borrador se confirma antes y una anulada no se costea) y tener **al menos
+una línea de artículo inventariable** (cantidad > 0). No sirve una **FRC** (`Factura de Reserva`) ni
+una FCP ligada a recepción: esas usan la recepción como origen del PDE. Si algo no cumple, la
+respuesta es 400 con el motivo (p. ej. «La factura FCP-… está en estado DRAFT; confírmela antes de
+costearla.»).
+
+**Cómo se usa:**
+
+1. En la **Factura de Compra** confirmada, abra **Copiar a → Precio de Entrega**
+   (`data-testid="copy-to-landed-cost"`). Se abre `/landed-costs/new?invoiceId=<id>`.
+2. El formulario muestra en **Origen** «Factura de Compra FCP-…» con fecha y estado
+   (`pde-origin-invoice`), y hereda proyecto, proveedor, moneda/tasa y almacén.
+3. La grilla **Mercadería a costear** lista **solo las líneas inventariables** de la FCP, cada una
+   con su **Almacén** (`pde-item-warehouse`, **solo lectura**): es el almacén elegido en la línea
+   de la factura (p. ej. el transitorio). **No hay dropdown de almacén en el PDE**; para cambiarlo,
+   edite la línea de la FCP/recepción de origen antes de costear.
+4. Cargue los gastos (auto-carga del proyecto o «Agregar gasto»), revise el reparto y **guarde**.
+   Al editar un borrador el origen se mantiene; el backend rechaza cambiarlo o mezclar orígenes.
+5. **Aplique**: se actualizan `unitCost/cost/totalCost` de las líneas y el `totalCost` de la FCP,
+   el `StockMovement` de compra, el costo promedio **del almacén de la línea** y el kardex
+   (`LANDED_COST` con `purchaseInvoiceId`), y se contabiliza el asiento. Si la FCP está en moneda
+   extranjera, el inventario usa la **tasa histórica de la FCP** y el asiento la **tasa del PDE**.
+6. Al **anular** con motivo se restauran costo/stock/kardex/asiento y, si cambió la existencia, se
+   emite la reclasificación D8. Después la FCP puede anularse o acreditarse con NC.
+
+**Guarda con PDE aplicado (T1206/T1209):** mientras el PDE esté **Aplicado**, no se puede anular la
+FCP origen ni crear una NC sobre ella: el 400 nombra el PDE («…está vinculada al Precio de Entrega
+PDE-… aplicado. Anule primero el Precio de Entrega.»). Anule primero el PDE.
+
+### 9.2 Asiento Preliminar estándar (T1209)
+
+En el formulario del PDE, el botón superior **«Asiento Preliminar»** (el mismo de los demás
+documentos contables) abre el modal compartido con `documentType='LANDED_COST'`. **Sin documento
+guardado el botón está deshabilitado**: guarde el borrador para usarlo. El endpoint es
+`POST /journal-entries/preview` con `{documentType:'LANDED_COST', documentId}` (HTTP 201; requiere
+`journal-entries:view`, como el resto de documentos).
+
+| Estado del PDE | Qué muestra |
+|---|---|
+| **Borrador** | Asiento **simulado** (`mode:'simulated'`): lo que se generará al aplicar, 2 líneas (Dr Inventario / Cr gasto) o 3 (Dr Inventario + Dr COGS / Cr gasto). **No escribe nada** (ni asiento, ni stock, ni toca el PDE). Usa la **existencia actual** del almacén de la línea; no valida las guardas del aplicar |
+| **Aplicado** | Asiento **real** `ASI-…` (`mode:'posted'`), con las mismas cuentas, importes y dimensiones que el panel «Asiento contable» y que `accountingEntries` |
+| **Anulado** | La **reversa real** contabilizada (su código `ASI-…`), no la reclasificación D8; ésta se sigue viendo en el panel «Asiento contable» |
+
+El panel propio **«Asiento contable»** (T1208: código, estado, fecha, líneas, totales, «Ver
+asiento») se mantiene como detalle del documento.
+
+### 9.3 ¿Por qué a veces 2 y a veces 3 líneas? (T1209)
+
+El asiento del PDE **no siempre tiene el mismo número de líneas** y eso **no es un error**. Al
+aplicar, el importe capitalizado de cada artículo+almacén se parte según la **existencia actual**
+(`splitInventoryAndCogs(allocated, qtyReceived, onHand)`): la parte de las unidades que **siguen en
+stock** va a **Inventario** (activo); la de las unidades **ya vendidas** va a **Costo de Ventas
+(COGS)** (gasto). El **Crédito** va a la(s) cuenta(s) de gasto de las líneas del PDE.
+
+| Situación | Líneas del asiento |
+|---|---|
+| **Sin ventas** (todo en stock) | **2:** Dr Inventario / Cr gasto — como SAP B1 en el caso limpio |
+| **Con parte ya vendida** | **3:** Dr Inventario + Dr COGS / Cr gasto |
+| **Todo vendido** | **2:** Dr COGS / Cr gasto |
+| Varias líneas de costo del mismo artículo+almacén | sus débitos de Inventario se **fusionan** en una línea (misma cuenta y dimensiones); ídem COGS |
+| Varias cuentas de gasto | un **Cr por cuenta** (no es una línea de impuesto) |
+
+**Evidencia UAT `erp_uat2`, PDE-1 → `ASI-000010`** (USD, TC 1; ART-00001: 10 u con **1 ya
+vendida**; ART-00002: 2 u en stock):
+
+| Línea | Cuenta | Debe USD | Haber USD | Base Bs |
+|---|---|---|---|---|
+| Dr | Inventario General `1.1.3.01.001` | 45,83 | — | 318,98 (debe) |
+| Dr | Costos de Mercaderías Vendidas `5.1.1.01.001` | 4,17 | — | 29,02 (debe) |
+| Cr | Otros Gastos de Administración `6.1.1.01.011` | — | 50,00 | 348,00 (haber) |
+
+Los débitos de Inventario de ART-00001 (261,00 Bs) y ART-00002 (57,98 Bs) se fusionan en **318,98 Bs
+/ 45,83 USD**; el de COGS es **29,02 Bs / 4,17 USD**; el Crédito a Otros Gastos, **348,00 Bs /
+50,00 USD**. Cuadra en documento (45,83 + 4,17 = 50,00) y base (318,98 + 29,02 = 348,00). Es la
+partición **NIC 2 / IAS 2**: el costo de adquisición se capitaliza y se reconoce en resultado cuando
+la mercadería se vende; capitalizar lo vendido sobreestimaría el inventario y subestimaría el COGS.
+Si el PDE se aplica **antes** de vender o traspasar, verá **2 líneas**; si ya se vendió parte, **3
+líneas** es lo correcto (no se capitaliza a inventario lo vendido). Nuestro circuito acredita
+directamente la cuenta de gasto que la FCP ya había debitado (no usa cuenta de tránsito ni
+*clearing* como SAP B1 con inventario perpetuo; SAP con inventario no perpetuo no genera asiento).
+La captura «Almacén Transitorio / Gastos de Importación» es un asiento manual de reasignación, no el
+asiento automático de SAP.
+
+### 9.4 Almacén transitorio: circuito recomendado (T1209)
+
+El «almacén transitorio» (por ejemplo `ALM-TRANS…` o `ALM-02`) **es un almacén operativo**, no una
+cuenta contable ni una cuenta de *clearing*. Sirve para recibir/facturar la importación **sin
+mezclarla con la existencia destinada a venta**.
+
+1. Dé de alta el almacén (o use uno existente) y elíjalo **en la línea** de la Recepción o de la
+   FCP directa (la cabecera también puede llevarlo).
+2. **Copie a → Precio de Entrega** y aplique: el PDE revaloriza **solo ese almacén**; la existencia
+   de venta no cambia.
+3. **Traspase** la mercadería al almacén de venta en **Inventario → Traspasos** (`TRANSFER`). El
+   traspaso mueve las unidades al costo promedio del transitorio y el almacén de venta pondera su
+   existencia previa con el costo nuevo. El PDE, su asiento y su kardex **no cambian**.
+
+Valores medidos (E2E `landed-cost-transit-warehouse`): venta previa **5 u @ 80** (intacta);
+recepción transitoria **10 u @ 100**; PDE gasto **200** → transitorio **10 u @ 120**, venta sigue
+**5 u @ 80**; asiento **200/200** (2 líneas, `capitalizedTotal=200`, `cogsTotal=0`, Dr Inventario
+con el almacén transitorio); `LANDED_COST` solo en el transitorio; traspaso **TRA-1** → venta
+**15 u @ 106,666667** = (5×80 + 10×120)/15, movimientos OUT/IN 10 u @ 120, asiento del traspaso
+**1 200/1 200**; PDE/asiento/kardex sin cambios.
+
+El PDE **no mueve** stock entre almacenes ni tiene dropdown de almacén: el traspaso es un documento
+aparte. No hay cuenta contable de tránsito ni provisión (ver §9.3 y la guía contable §7.b T1209).
 
 **Asiento contable visible (T1208).** ¿El Precio de Entrega genera asiento? **Sí**: al **aplicar** se
 genera automáticamente el asiento **Dr Inventario** (lo que queda en stock) + **Dr COGS** (lo ya
@@ -650,10 +778,14 @@ a 100 + PDE 400, vender 6, anular → promedio 100, Inventario 400, Costo de Ven
 asiento original se revierte con su espejo; las dimensiones de la línea de recepción van solo en la
 pata de Costo de Ventas y el proyecto en ambas.
 
-**Tasa de la recepción vs tasa del PDE (D7, T1205).** Al aplicar o anular el PDE, el costo de
+**Tasa de la recepción vs tasa del PDE (D7, T1205/T1209).** Al aplicar o anular el PDE, el costo de
 inventario de la recepción se convierte con la **tasa histórica de la recepción** (la de su
-documento), no con la del PDE; el asiento del PDE sigue usando la tasa del PDE. La vista previa
-valora con la misma moneda y tasa que guardará el PDE.
+documento), no con la del PDE; el asiento del PDE sigue usando la tasa del PDE. **Con origen FCP
+(T1209)** la regla es la misma: el costo de inventario de la FCP se convierte con la **tasa
+histórica de la FCP** (`PurchaseInvoice.exchangeRate`) y el asiento usa la tasa del PDE
+(`LandedCost.exchangeRate`). Ejemplo: FCP en USD a 6,50 y PDE a 6,96 → el stock queda en base a
+6,50 y el asiento (Dr Inventario/COGS / Cr gasto) se expresa en USD a 6,96. La vista previa del
+reparto valora con la misma moneda y tasa que guardará el PDE.
 
 **Qué se puede y qué no con el PDE aplicado (T1206).** Mientras el Precio de Entrega esté
 **Aplicado**, su flujo queda congelado: primero se anula el PDE y después se corrige. Los rechazos
@@ -662,14 +794,17 @@ son **400** y nombran el PDE.
 | Acción | ¿Se puede con el PDE aplicado? | Mensaje / qué hacer |
 |---|---|---|
 | Anular la **recepción** | **No** | `No se puede cancelar la recepción porque tiene el Precio de Entrega {PDE} aplicado. Anule primero el Precio de Entrega.` |
-| Anular la **FRC de mercadería** o la **FCP/FRC de gasto** vinculada | **No** | `No se puede anular la factura porque está vinculada al Precio de Entrega {PDE} aplicado. Anule primero el Precio de Entrega.` Si la factura tiene un **pago activo**, primero aparece el aviso de pagos (anule el pago) |
+| Anular la **FRC de mercadería**, la **FCP/FRC de gasto** vinculada o la **FCP directa de origen** (T1209) | **No** | `No se puede anular la factura porque está vinculada al Precio de Entrega {PDE} aplicado. Anule primero el Precio de Entrega.` Si la factura tiene un **pago activo**, primero aparece el aviso de pagos (anule el pago) |
 | Crear o anular una **devolución** del flujo | **No** | `No se puede {crear/anular} la devolución de compra: el documento está vinculado al Precio de Entrega {PDE} aplicado. Anule primero el Precio de Entrega.` |
 | Crear o anular una **nota de crédito** del flujo | **No** | `No se puede {crear/anular} la nota de crédito: el documento está vinculado al Precio de Entrega {PDE} aplicado. Anule primero el Precio de Entrega.` |
 | **Pagar la FRC** o anular el pago | **Sí** | El pago queda `POSTED`, baja el saldo y **no toca** el costo promedio ni el asiento del PDE; el mapa muestra **Pago** junto al **Precio de Entrega**. Anular el pago también se permite |
 | Anular el **PDE** | **Sí**, con motivo | Restaura stock/costo/asiento; luego recepción, facturas, devoluciones y NC vuelven a operarse. No se bloquea por devoluciones/NC existentes (es el camino de regularización) |
-| **Aplicar** el PDE | Solo si cumple los requisitos | Recepción **Cerrada**, facturas de gasto **Abierta/Cerrada** (confirme el borrador), **sin devolución ni NC activas** en el flujo; la recepción debe existir y no estar anulada |
+| **Aplicar** el PDE | Solo si cumple los requisitos | Origen recepción: recepción **Cerrada** (existe y no anulada); origen FCP: FCP directa **Abierta/Cerrada** (no anulada, con inventariables). Facturas de gasto **Abierta/Cerrada** (confirme el borrador), **sin devolución ni NC activas** en el flujo |
 
-**Al aplicar, el sistema valida:** recepción existente y `CLOSED` (si faltó o está anulada/abierta:
+**Al aplicar, el sistema valida:** con origen **FCP directa**, que la factura exista, no esté
+anulada y siga siendo una FCP directa contabilizada (`OPEN`/`CLOSED`) con líneas inventariables
+(si no: 400 `No se puede aplicar el Precio de Entrega: la factura de compra {CÓDIGO} está
+anulada.` o el mensaje de elegibilidad). Con origen **recepción**, recepción existente y `CLOSED` (si faltó o está anulada/abierta:
 400 con `…la recepción vinculada ya no existe.` / `…está anulada.` / `…está en estado {ESTADO}; solo se
 costea una recepción cerrada.`); facturas de gasto existentes y **contabilizadas** (`OPEN`/`CLOSED`;
 si están en `DRAFT`/`CANCELLED`: `…la factura de gasto {FACTURA} está en estado {ESTADO}; solo se
@@ -693,8 +828,10 @@ no computable no aplica: la FRC siempre entra al libro.
 > los débitos sumaban 14,36 contra un crédito de 14,37 y el sistema respondía «Asiento
 > desbalanceado».
 
-La lista muestra **Nº, Fecha, Proyecto, Recepción, Proveedor, Gastos (Bs), A inventario (Bs), A costo
-ventas (Bs), Estado**. Ejemplo real **PDE-1**: gastos 348, a inventario 319, a costo de ventas 29.
+La lista muestra **Nº, Fecha, Proyecto, Origen, Proveedor, Gastos (Bs), A inventario (Bs), A costo
+ventas (Bs), Estado**. La columna **Origen** (antes «Recepción») muestra `REC-…` si el PDE nace de
+una recepción o `FCP-…` si nace de una Factura de Compra directa (T1209); la búsqueda incluye la
+factura. Ejemplo real **PDE-1**: gastos 348, a inventario 319, a costo de ventas 29.
 
 ![Lista de precios de entrega](img/07-landed-lista.png)
 
@@ -703,17 +840,22 @@ ventas (Bs), Estado**. Ejemplo real **PDE-1**: gastos 348, a inventario 319, a c
 > Los **tipos de gasto** se administran en **Compras → Precios de Entrega → Tipos de Gasto**. Un
 > gasto mal tipificado cambia el costo: revise el tipo antes de aplicar.
 
-> **Límites vigentes del Precio de Entrega (T1205/T1205b/T1206/T1207/T1208; T1205b añade la migración
-> de datos `20261220030000_t1205b_remove_legacy_reserve_fcp_links`; T1206, T1207 y T1208 no añaden
-> migración ni cambio de schema):** no convierte UOM en consolidaciones multi; el
+> **Límites vigentes del Precio de Entrega (T1205/T1205b/T1206/T1207/T1208/T1209; T1205b añade la
+> migración de datos `20261220030000_t1205b_remove_legacy_reserve_fcp_links`; T1209 añade la
+> migración aditiva `20261220050000_t1209_f3_2_landed_cost_invoice_origin`; T1206, T1207 y T1208 no
+> añaden migración ni cambio de schema):** no convierte UOM en consolidaciones multi; el
 > kardex con dos líneas del mismo artículo deja el `unitCostAfter` de la última; **las guardas de
 > estado PDE ↔ recepción/FRC/FCP/devolución/NC están implementadas desde T1206** (ver arriba; no hay
 > recálculo automático de devoluciones/NC ni migración de legados); el **informe «Importación por
 > proyecto» está disponible desde T1207** (§10), sin enganche con G2; **F3.1 quedó implementada en
 > T1208** (panel «Asiento contable», dimensiones por línea de gasto y export/import CSV de tipos —
 > ver arriba y [`plan-importacion-f3.md`](../plans/plan-importacion-f3.md) §7); **siguen sin existir**
-> el origen **Factura de Compra** (F3.2), el costeo por **lote/serie** (F3.3), la cuenta de
-> tránsito/clearing por tipo y la provisión estimada de aduana; la cuenta de gasto de facturas
+> **F3.2 quedó implementada en T1209** (origen **Factura de Compra directa**, **almacén transitorio
+> operativo**, **asiento preliminar estándar** y la partición **2 vs 3 líneas** — ver §9.1–§9.4 y
+> [`plan-importacion-f3.md`](../plans/plan-importacion-f3.md) §10–§14); **siguen sin existir** el
+> costeo por **lote/serie** (F3.3), la **cuenta contable** de tránsito/clearing por tipo y la
+> provisión estimada de aduana (el «almacén transitorio» es un almacén operativo, no una cuenta; el
+> PDE no tiene dropdown de almacén ni lo mueve entre almacenes); la cuenta de gasto de facturas
 > contabilizadas **antes** del fix de la traza se
 > resuelve por (factura, artículo) solo si es único (sin backfill) y, si no, la línea no se puede
 > seleccionar; la anulación con otras recepciones del mismo artículo aplicadas después puede diferir
@@ -749,7 +891,8 @@ y **no incluye G2**.
    (Bs), COGS (Bs), Landed en existencia (est., Bs) y Existencia valorizada (Bs). Se selecciona la
    primera fila al generar; haga click en otra fila o en **Ver detalle** para cambiarla.
 5. El **detalle** del proyecto seleccionado muestra: **PDEs del proyecto** (código, fecha —con la
-   fecha contable si difiere—, recepción, proveedor, gastos, capitalizado, COGS, landed en existencia
+   fecha contable si difiere—, **Origen** —recepción `REC-…` o Factura de Compra directa `FCP-…`,
+   T1209—, proveedor, gastos, capitalizado, COGS, landed en existencia
    estimado, estado **Aplicado** y momento de aplicación), **Gastos del proyecto** (código PDE,
    fecha, cuenta, descripción, tipo de gasto, factura de origen, reparto e importe base) y
    **Artículos y existencia** (artículo, almacén, recibido, en existencia, costo promedio, valor de
@@ -757,7 +900,8 @@ y **no incluye G2**.
 6. **Exportar CSV** descarga `importacion-por-proyecto-AAAA-MM-DD.csv` (UTF-8 con BOM, separador `;`,
    se abre directo en Excel): **Resumen por proyecto** (con fila TOTAL), el **detalle del proyecto
    seleccionado** (PDEs, gastos, artículos) y las **Notas del informe**. Si no hay datos, el botón
-   está deshabilitado.
+   está deshabilitado. La columna **Origen** del CSV (antes «Recepción») publica el mismo valor que
+   la tabla: `REC-…`, `FCP-…` o vacío si no hay dato.
 7. Al pie, **Notas del informe** repite las advertencias de lectura (ver §10.2).
 
 ### 10.2 Qué significa cada número (y qué no promete)
@@ -781,6 +925,11 @@ y **no incluye G2**.
 - **Fecha contable:** la fecha contable (`Contab.`) del PDE se muestra con el día que se escribió
   (una medianoche UTC no se corre al día anterior); si el PDE guardó un instante, se lee en la zona
   del tenant.
+- **Origen (T1209):** cada PDE del detalle publica su origen —`receiptId`/`receiptCode` o
+  `purchaseInvoiceId`/`purchaseInvoiceCode`; el que no aplica viaja en `null`. La columna «Origen»
+  (`purchase-import-pde-origin`) y el CSV muestran el código del documento de origen. Las
+  definiciones de gastos, capitalizado, COGS, landed en existencia y existencia valorizada **no
+  cambian** por el origen FCP.
 - **Límites:** no incluye **G2 / revalorización** de inventario, no revalúa ni contabiliza nada, y la
   existencia valorizada no es una imputación exacta por proyecto. El CSV incluye el detalle del
   proyecto **seleccionado**, no el de todos.
@@ -883,6 +1032,17 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
 | **400** «La cabecera del CSV no tiene las columnas obligatorias: …» / «El CSV tiene N filas de datos y el máximo es 1000…» | Falta `codigo`, `nombre` o `cuentaCodigo` en la cabecera, o el archivo supera 1000 filas | Use la cabecera `codigo;nombre;descripcion;cuentaCodigo;metodoReparto;estado` (o los alias en inglés) y divida el archivo en partes de hasta 1000 filas |
 | **No aparece «Importar CSV»** en Tipos de Gasto | Falta el permiso `landed-costs:create` (exportar solo exige `landed-costs:view`) | Pida el permiso de alta del módulo `landed-costs`; **Exportar CSV** sigue disponible con `view` |
 | **No puedo borrar una dimensión heredada** de un gasto | Hay que dejar el campo **vacío** y guardar para que el formulario envíe `null` explícito (T1208); en modo ver o con el PDE aplicado los campos son de solo lectura | Edite el PDE en borrador, abra **Dimensiones** en la fila del gasto, borre el campo y guarde; si el PDE ya está aplicado, anúlelo con motivo para corregir |
+| **No aparece «Precio de Entrega»** en **Copiar a** de una Factura de Compra, o está deshabilitado | La factura es una **FRC** (`isReserve='Y'`), una FCP ligada a una recepción, un borrador, una anulada, no tiene líneas inventariables o hay cambios sin guardar (T1209). El tooltip dice el motivo | Si es FRC o FCP ligada a recepción, el origen del PDE es la **recepción**; si es borrador, **guarde y confirme** la FCP; si es anulada, no se costea; si faltan inventariables, no hay mercadería que costear; si hay cambios, guárdelos |
+| **400** «La factura FCP-… no es una Factura de Compra directa (es de reserva o está ligada a una recepción).» / «…está en estado DRAFT; confírmela antes de costearla.» / «…está anulada; no se puede costear.» / «…no tiene líneas de artículos inventariables: no hay mercadería que costear.» | Se intentó originar (o previsualizar/aplicar/anular) un PDE desde una factura que no es una FCP directa elegible (T1209) | Use una **FCP directa `Abierta`/`Cerrada`** con líneas inventariables; si es borrador, confírmela primero; si es FRC o viene de recepción, use la recepción como origen |
+| **400** «La línea N no pertenece a la factura FCP-…» | La línea enviada no es de la factura de origen (formulario desactualizado o llamada manual) | Recargue el formulario desde **Copiar a → Precio de Entrega**; no mezcle líneas de otra factura |
+| **400** «La línea N de la factura FCP-… pertenece al almacén X; no se puede costear en otro almacén (Y).» | Se intentó forzar un almacén distinto del de la línea de origen (T1209: no hay override de almacén) | No envíe otro `warehouseId`; el PDE hereda el almacén de la línea de la FCP/recepción. Para cambiarlo, edite la línea de origen antes de costear (p. ej. almacén transitorio) |
+| **400** «No se puede cambiar el origen del Precio de Entrega…» / «…tiene un solo origen: recepción o Factura de Compra directa, no ambas» / «El Precio de Entrega necesita una recepción de mercadería o una Factura de Compra directa como origen» | Se intentó cambiar el origen de un PDE existente o enviar los dos/ninguno (T1209) | El origen es **inmutable**: un PDE nace de una recepción **o** de una FCP directa. Cree un PDE nuevo si necesita cambiar de origen |
+| El PDE con origen FCP actualizó el costo de la **FCP** y no el de una recepción | Es lo esperado: con origen FCP se actualizan `unitCost/cost/totalCost` de las líneas y `totalCost` de la factura; no hay recepción (T1209) | Revise la FCP y su kardex; el movimiento `LANDED_COST` lleva `purchaseInvoiceId` |
+| El asiento del PDE tiene **3 líneas** (Dr Inventario + Dr COGS + Cr gasto) y no 2 | Parte de la mercadería **ya estaba vendida** al aplicar: la parte vendida va a COGS y la que sigue en stock a Inventario (partición NIC 2/IAS 2; T1209). **No es un error ni una línea de impuesto** | Es lo esperado (§9.3). Si quiere **2 líneas** (todo a Inventario), aplique el PDE **antes** de vender/traspasar; con todo vendido verá 2 líneas Dr COGS / Cr gasto |
+| El **Dr Inventario** del PDE no coincide con la suma “a ojo” de las líneas | Los débitos de Inventario de las líneas del mismo artículo+almacén (misma cuenta y dimensiones) se **fusionan** en una sola línea; idem COGS (T1209) | Es lo esperado (`_groupJournalLines`): revise el detalle por línea en el reparto (`LandedCostItem`) y el total del asiento |
+| **«Asiento Preliminar» está deshabilitado** en un PDE nuevo | Sin documento guardado no hay `documentId` para el preview (T1209) | Guarde el borrador (o abra un PDE guardado) y vuelva a pulsar **«Asiento Preliminar»**; en borrador verá el asiento simulado, en aplicado el real `ASI-…` |
+| El preview de un PDE **anulado** muestra la **reversa** y no la reclasificación D8 | Por diseño (T1209): el preview de un anulado devuelve la reversa real contabilizada; la reclasificación D8 sigue en el detalle `accountingEntries` y en el panel «Asiento contable» | Revise la reclasificación en el panel **«Asiento contable»** (o en Asientos); el botón «Asiento Preliminar» muestra la reversa |
+| El PDE **no tiene un selector de almacén** | El almacén lo define la **línea de origen** (recepción o FCP directa): el PDE lo hereda por línea y lo muestra en solo lectura (columna «Almacén»; T1209) | Elija el almacén (p. ej. el transitorio) en la línea de la Recepción o de la FCP antes de copiar a Precio de Entrega; no hay override en el PDE |
 
 ---
 
@@ -897,10 +1057,15 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
    Precio** y la **Diferencia de Cambio**. Es la **factura final**: la cadena termina aquí.
 5. Retenciones IT/RC-IVA cargadas en la factura: **FRC** si hubo recepción; **FCP** si la compra fue
    directa.
-6. Precio de entrega: al abrir el borrador desde la recepción con proyecto, los gastos del proyecto
-   ya contabilizados se **auto-cargan** (revise el resumen y el criterio de reparto; puede agregar
-   gastos manuales o quitarlos). Aplíquelo si hubo gastos de importación (también si la recepción
-   nació de una FRC). Luego consulte el mapa en el panel **Trazabilidad → Ver mapa**.
+6. Precio de entrega: al abrir el borrador desde la recepción con proyecto (o desde una **FCP
+   directa** confirmada, T1209), los gastos del proyecto ya contabilizados se **auto-cargan**
+   (revise el resumen y el criterio de reparto; puede agregar gastos manuales o quitarlos). Si va a
+   usar un **almacén transitorio**, elíjalo en la línea de la recepción/FCP antes de copiar: el PDE
+   lo hereda y lo muestra en la columna «Almacén» (solo lectura). Revise el **Asiento Preliminar**
+   del borrador (simulado; 2 líneas Dr Inventario / Cr gasto, o 3 con Dr COGS si ya se vendió
+   parte) y aplíquelo si hubo gastos de importación (también si la recepción nació de una FRC).
+   Luego consulte el mapa en el panel **Trazabilidad → Ver mapa** y, si usó almacén transitorio,
+   **traspase** la mercadería al almacén de venta (§9.4).
 7. Pago registrado y aplicado; anticipo si pagó antes de factura. El pago de la FRC **se permite con
    el PDE aplicado** (no altera el costo). Si necesita anular la recepción, una factura vinculada, o
    crear/anular una devolución/NC de un flujo con PDE aplicado, **anule primero el PDE** (T1206).
@@ -908,7 +1073,10 @@ cancelación (**CAN-C**), la factura que anula, el proveedor y el importe.
    IVA** y **Retenciones Practicadas** (capítulo 11).
 
 > **Compra directa (sin recepción):** no hay recepción ni FRC; la **FCP** mueve el stock y contabiliza,
-> y la cadena termina en ella.
+> y la cadena termina en ella. **Desde T1209** la FCP directa confirmada con líneas inventariables
+> puede originar un **Precio de Entrega** (Copiar a → Precio de Entrega; §9.1): el PDE capitaliza los
+> gastos de importación sobre el almacén elegido en la línea de la FCP y actualiza el costo de la
+> factura; el informe F4 muestra «Origen» `FCP-…`.
 
 ---
 

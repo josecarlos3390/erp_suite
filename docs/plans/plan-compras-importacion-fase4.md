@@ -36,7 +36,11 @@ sucursal en la UI** (el endpoint acepta `branchId`, la pantalla no lo expone); F
 Compra, lotes/serie, dimensiones por línea de gasto, import/export de tipos). **Actualización
 T1208:** F3.1 (visibilidad contable del PDE, dimensiones por línea de gasto, CSV de tipos) quedó
 implementada después — ver [`plan-importacion-f3.md`](plan-importacion-f3.md); siguen pendientes
-**F3.2 (origen Factura de Compra)** y **F3.3 (lote/serie)**.
+**F3.2 (origen Factura de Compra)** y **F3.3 (lote/serie)**. **Actualización T1209:** F3.2 (origen
+**Factura de Compra directa**, almacén transitorio operativo, asiento preliminar estándar y 2 vs 3
+líneas) quedó implementada después — ver [`plan-importacion-f3.md`](plan-importacion-f3.md)
+§10–§14; el informe F4 suma `purchaseInvoiceId/purchaseInvoiceCode` y la columna/CSV «Origen»;
+**F3.3 (lote/serie) sigue pendiente**.
 
 ---
 
@@ -408,12 +412,13 @@ aislado en árbol final) · frontend **`45094039`** · raíz `9c875f3` (root los
 5. **Filtro de sucursal**: el endpoint lo soporta (`branchId`), la pantalla no lo muestra; la UI
    filtra por Desde/Hasta/Proyecto.
 6. **El CSV incluye el detalle del proyecto seleccionado**, no el detalle de todos los proyectos.
-7. **Sigue pendiente** (fuera de F4): **F3.2 (origen Factura de Compra)** y **F3.3 (costeo por
-   lote/serie)**, y los límites heredados de Fases 2–3 (UOM en multi; kardex con 2 líneas del mismo
+7. **Sigue pendiente** (fuera de F4): **F3.3 (costeo por lote/serie)**, y los límites heredados de
+   Fases 2–3 (UOM en multi; kardex con 2 líneas del mismo
    artículo; D8 con otras recepciones; D7 pre-fix; legacy fallback de cuenta sin backfill; la FRC no
    aplica IVA no computable). **F3.1** (visibilidad contable del PDE, dimensiones por línea de gasto
    e import/export CSV del maestro de tipos) quedó implementada después en **T1208** — ver
-   [`plan-importacion-f3.md`](plan-importacion-f3.md).
+   [`plan-importacion-f3.md`](plan-importacion-f3.md); **F3.2** (origen Factura de Compra directa,
+   almacén transitorio operativo y asiento preliminar) en **T1209** — ver el mismo plan §10–§14.
 8. **E2E: 4/4 PASS** en la aislada previa (66,2 s; `be-f4report-e2e-final-20261220-160721.log`) y en
    el **árbol final** (78,8 s; `be-f4report-e2e-final-20261220-162028.log`, tras `postingDay` + test
    22 + asserts de `postingDate`). El fallo de las 15:55 se declara como colisión de

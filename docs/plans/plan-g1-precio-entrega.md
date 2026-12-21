@@ -25,8 +25,14 @@
 > **F3.1 de importación (T1208) aplicada el 2026-12-20**: contabilidad **visible** del PDE
 > (`accountingEntries` + panel «Asiento contable»), **dimensiones por línea de gasto** y
 > **export/import CSV** del maestro de tipos. Ver **§13.8** y
-> [`plan-importacion-f3.md`](plan-importacion-f3.md). **F3.2 (origen Factura de Compra) y F3.3
-> (costeo por lote/serie) siguen pendientes** (§7 y §13.3).
+> [`plan-importacion-f3.md`](plan-importacion-f3.md).
+> **F3.2 de importación (T1209) aplicada el 2026-12-20**: PDE con **origen Factura de Compra
+> directa (FCP)**, **almacén transitorio operativo** (el de la línea; no una cuenta contable),
+> **asiento preliminar estándar** (`POST /journal-entries/preview`) y la partición **2 vs 3
+> líneas** validada (NIC 2). Migración aditiva
+> `20261220050000_t1209_f3_2_landed_cost_invoice_origin`. Ver **§13.9** y
+> [`plan-importacion-f3.md`](plan-importacion-f3.md) §10–§14. **F3.3 (costeo por lote/serie) sigue
+> pendiente** (§7 y §13.3).
 > **Origen:** `docs/plans/plan-gaps-deuda-2026-09.md` §G1 (prioridad ALTA) y petición del usuario:
 > el documento se relaciona con la **Recepción de Mercadería** («Copiar a → Precio de Entrega»),
 > **consolida los gastos adicionales de importación** (normalmente facturas de compra de gastos) y
@@ -193,7 +199,9 @@ criterio + el redondeo exacto y el cálculo del nuevo `avgCost`; la persistencia
   (`accountingEntries` + panel «Asiento contable»), dimensiones contables por **línea de gasto** e
   import/export CSV del maestro de tipos. Ver §13.8 y
   [`plan-importacion-f3.md`](plan-importacion-f3.md).
-- **F3.2 (P1) — PENDIENTE:** origen **Factura de Compra** (además de recepción).
+- **F3.2 (P1) — IMPLEMENTADA en T1209 (2026-12-20):** origen **Factura de Compra directa** (además
+  de recepción), almacén transitorio operativo, asiento preliminar estándar y 2 vs 3 líneas. Ver
+  §13.9 y [`plan-importacion-f3.md`](plan-importacion-f3.md) §10–§14.
 - **F3.3 (P1) — PENDIENTE:** costeo por **lote/serie**.
 - **F4 (P2) — informe IMPLEMENTADO en T1207 (2026-12-20); enganche con G2 PENDIENTE:** el informe
   **«Importación por proyecto»** está entregado (backend + frontend + CSV; ver §13.7 y
@@ -239,6 +247,11 @@ criterio + el redondeo exacto y el cálculo del nuevo `avgCost`; la persistencia
 > implementadas (captura/edición por fila; `null` explícito borra la herencia; solo `undefined`
 > hereda). El costeo por **lote/serie** sigue pendiente (F3.3) y el origen **Factura de Compra**
 > también (F3.2).
+>
+> **Actualización T1209 (2026-12-20):** el origen **Factura de Compra directa** (F3.2) queda
+> implementado (PDE con `purchaseInvoiceId`; almacén heredado por línea; asiento preliminar
+> estándar; 2 vs 3 líneas = partición Inventario/COGS; sin cuenta de tránsito/clearing —el «almacén
+> transitorio» es operativo—). El costeo por **lote/serie** sigue pendiente (F3.3).
 
 ## 10. Estado del arte en el ERP (lo que ya existe y se reutiliza)
 
@@ -297,7 +310,7 @@ criterio + el redondeo exacto y el cálculo del nuevo `avgCost`; la persistencia
 
 **Declarado (no tocado)**: el listado pinta la moneda con `Intl` y el boliviano no trae decimales por defecto en CLDR, así que el mismo importe se ve `261` en el listado y `261,00` en el formulario — es del formateador compartido de `luna-data-table` (afecta a todos los listados) y no de G1.
 
-**F3 (P1) y F4 (P2)**: pendientes, sin empezar **al 2026-09-17** (origen Factura de Compra, costeo por lote/serie, dimensiones por línea de gasto, informe «Importación por proyecto»). **Estado actual:** **F3.1 quedó implementada en T1208** (§13.8: contabilidad visible, dims por línea, CSV de tipos); **F3.2 (origen Factura de Compra) y F3.3 (lote/serie) siguen pendientes**; el **informe de F4 quedó implementado en T1207** (§13.7) y el enganche con G2 sigue pendiente.
+**F3 (P1) y F4 (P2)**: pendientes, sin empezar **al 2026-09-17** (origen Factura de Compra, costeo por lote/serie, dimensiones por línea de gasto, informe «Importación por proyecto»). **Estado actual:** **F3.1 quedó implementada en T1208** (§13.8: contabilidad visible, dims por línea, CSV de tipos); **F3.2 (origen Factura de Compra directa, almacén transitorio operativo, asiento preliminar estándar y 2 vs 3 líneas) quedó implementada en T1209** (§13.9); **F3.3 (lote/serie) sigue pendiente**; el **informe de F4 quedó implementado en T1207** (§13.7) y el enganche con G2 sigue pendiente.
 
 ---
 
@@ -307,7 +320,7 @@ La auditoría del flujo de compras/importación (`%TEMP%\purchase-audit\INFORME-
 `landed-cost.md`) midió defectos del PDE que impedían usarlo en importaciones reales. La **Fase 1**
 (plan [`plan-compras-importacion-fase1.md`](plan-compras-importacion-fase1.md)) los corrigió.
 **Estado vigente:** Fase 3 (T1206) en §13.6; Fase 4 (T1207) en §13.7; **F3.1 (T1208) en §13.8**;
-**F3.2 (origen Factura de Compra) y F3.3 (lote/serie) siguen pendientes** (§13.3).
+**F3.2 (T1209) en §13.9**; **F3.3 (lote/serie) sigue pendiente** (§13.3).
 
 ### 13.1 Lo que quedó corregido
 
@@ -352,13 +365,15 @@ La auditoría del flujo de compras/importación (`%TEMP%\purchase-audit\INFORME-
   existencia valorizada, por proyecto), endpoint `GET /reports/purchase-imports-by-project` y
   pantalla `/reports/purchase-imports`; ver §13.7. El **enganche con G2** sigue pendiente.
 
-### 13.3 F3 (F3.1 implementada en T1208; F3.2/F3.3 pendientes) y F4 (informe implementado en T1207; G2 pendiente)
+### 13.3 F3 (F3.1 implementada en T1208; F3.2 implementada en T1209; F3.3 pendiente) y F4 (informe implementado en T1207; G2 pendiente)
 
 - **F3.1 (P1) — IMPLEMENTADA en T1208 (2026-12-20):** contabilidad visible del PDE
   (`accountingEntries` + panel «Asiento contable»), dimensiones por **línea de gasto** (matriz
   propia; herencia/borrado explícito) e import/export CSV del maestro de tipos. Ver §13.8 y
   [`plan-importacion-f3.md`](plan-importacion-f3.md).
-- **F3.2 (P1) — PENDIENTE:** origen **Factura de Compra** en el PDE. No implementado.
+- **F3.2 (P1) — IMPLEMENTADA en T1209 (2026-12-20):** origen **Factura de Compra directa** en el
+  PDE, almacén transitorio operativo, asiento preliminar estándar y 2 vs 3 líneas. Ver §13.9 y
+  [`plan-importacion-f3.md`](plan-importacion-f3.md) §10–§14.
 - **F3.3 (P1) — PENDIENTE:** costeo por **lote/serie**. El PDE sigue aplicando el costo al par
   artículo + almacén (`Stock.avgCost`); no hay reparto por lote/serie.
 - **F4 (P2):** **informe «Importación por proyecto»** (gastos vs capitalizado vs COGS vs existencia
@@ -399,7 +414,8 @@ filas `_prisma_migrations` por 1 rolled-back histórico; `legacy_links_left=0`).
 
 **Sigue vigente como límite** (detalle en `plan-compras-importacion-fase2.md` §7): UOM en multi; kardex
 con 2 líneas del mismo artículo; **F3.2 (origen FCP) y F3.3 (lotes/serie)** — F3.1 (visibilidad
-contable, dims por línea, CSV de tipos) quedó implementada en T1208, §13.8 — y el enganche con G2
+contable, dims por línea, CSV de tipos) quedó implementada en T1208, §13.8; F3.2 se implementó
+después en T1209, §13.9 — y el enganche con G2
 de F4 (el **informe** de F4 quedó implementado en T1207, §13.7);
 legacy fallback de cuenta sin backfill;
 D8 con otras recepciones del mismo artículo tras el `apply` (H6); D7 en documentos aplicados antes
@@ -435,8 +451,8 @@ Plan y detalle: [`plan-compras-importacion-fase3.md`](plan-compras-importacion-f
 - **Pruebas:** E2E `purchase-import-lifecycle` **9/9** (tres corridas); regresión **5 suites/48 tests +
   2 suites/17 tests**; unit focales **155/155** (6 suites). Suite completa/pre-push, push y on-premise
   b.22/b.23: cierre del root.
-- **Sigue vigente:** UOM en multi; kardex con 2 líneas del mismo artículo; **F3.2 (origen Factura
-  de Compra) y F3.3 (lotes/serie)** — F3.1 quedó implementada en T1208 (dims por línea y CSV de
+- **Sigue vigente:** UOM en multi; kardex con 2 líneas del mismo artículo; **F3.3 (lotes/serie)**
+  (F3.2 se implementó después en T1209, §13.9) — F3.1 quedó implementada en T1208 (dims por línea y CSV de
   tipos; §13.8) — y el enganche con G2 de F4 (el **informe** de F4 quedó implementado
   en T1207, §13.7); legacy fallback de cuenta sin backfill; D8 con otras recepciones del mismo
   artículo tras el `apply` (H6); D7 en documentos aplicados antes del fix; la FRC no aplica IVA no
@@ -490,7 +506,7 @@ asientos nuevos.**
   Playwright sobre `erp_test` (regla 1 de `AGENTS.md`), no por el producto. El commit FE (`45094039`)
   incluye el manifiesto `e2e/smoke-routes.manifest.json` actualizado a **332 pantallas** (no es
   cambio funcional), los 4 `conditional-ok` y el ajuste de techo de bundle 2325 → 2335 kB.
-- **Sigue vigente:** **F3.2 (origen Factura de Compra) y F3.3 (costeo por lote/serie)**; F3.1
+- **Sigue vigente:** **F3.3 (costeo por lote/serie)** (F3.2 se implementó después en T1209, §13.9); F3.1
   (contabilidad visible, dims por línea, import/export CSV) quedó implementada en T1208 (§13.8), el
   **enganche con G2**, y los límites heredados de Fases 2–3 (UOM en multi; kardex con 2
   líneas del mismo artículo; D8 con otras recepciones del mismo artículo tras el `apply`; D7 en
@@ -501,8 +517,9 @@ asientos nuevos.**
 
 Plan y detalle: [`plan-importacion-f3.md`](plan-importacion-f3.md) (backend
 `2e1c0776`; frontend `25a9d850`; raíz `9b61f41`). **F3 queda
-partida:** F3.1 implementada; **F3.2 (origen Factura de Compra) y F3.3 (costeo por lote/serie) siguen
-pendientes**. **Sin migración, sin cambio de schema, sin cuentas ni motores nuevos.**
+partida:** F3.1 implementada; **F3.2 (origen Factura de Compra) se implementó después en T1209**
+(§13.9); **F3.3 (costeo por lote/serie) sigue pendiente**. **Sin migración, sin cambio de schema,
+sin cuentas ni motores nuevos.**
 
 - **Respuesta contable:** el PDE **sí** genera asiento automático al aplicar (Dr Inventario + Dr
   COGS / Cr cuentas de gasto); el borrador no; al anular, original `CANCELLED` + espejo `REVERSAL` y
@@ -546,7 +563,47 @@ pendientes**. **Sin migración, sin cambio de schema, sin cuentas ni motores nue
   filas, import `TIPO-F3-638598` creado y cuenta `9.9.9.999` rechazada. **Suite completa/pre-push,
   push/UAT/on-premise: root cierra.** Logs: `%TEMP%\purchase-audit-fase2\be-f3a-*`,
   `%TEMP%\purchase-audit-fase2\pw-f3a-20261220-run4.log`; `%TEMP%\fe-f3a-*`.
-- **Sigue vigente:** F3.2 (origen Factura de Compra), F3.3 (lote/serie), cuenta de tránsito/provisión
+- **Sigue vigente:** F3.3 (lote/serie), cuenta contable de tránsito/provisión
   estimada, enganche con G2, y los límites heredados de Fases 2–3 (UOM en multi; kardex con 2 líneas
   del mismo artículo; D8 con otras recepciones; D7 pre-fix; legacy fallback de cuenta sin backfill;
   la FRC no aplica IVA no computable). Límites de F3.1: [`plan-importacion-f3.md`](plan-importacion-f3.md) §7.
+  **F3.2** quedó implementada en T1209 (§13.9): ya no es un pendiente.
+
+### 13.9 Estado tras la F3.2 de importación (T1209, 2026-12-20) — origen Factura de Compra directa, almacén transitorio operativo, asiento preliminar estándar y 2 vs 3 líneas
+
+Plan y detalle: [`plan-importacion-f3.md`](plan-importacion-f3.md) §10–§14. **Backend `5da446bc`** (impl. `b5f8a7ad`, fixes `52b65539` y `5da446bc`; origin = deploy) · **frontend `a2d34c98`** · **raíz `PENDIENTE_HASH_ROOT`** (cierre verificado en `AUDIT.md` T1209). **Migración aditiva** `20261220050000_t1209_f3_2_landed_cost_invoice_origin`
+(`LandedCost.purchaseInvoiceId`, `LandedCostItem.purchaseInvoiceItemId`; recepción nullable;
+136 migraciones en `erp_test`). **Sin cuentas, `EntryType`, mapeos ni permisos nuevos**; el motor
+contable no cambia (mismo Dr Inventario + Dr COGS / Cr gasto; D8 al anular).
+
+- **Origen FCP directa:** FCP `isReserve='N'`, sin recepción, `OPEN`/`CLOSED`, con líneas
+  inventariables. `GET /landed-costs/invoice/:invoiceId` y
+  `POST /landed-costs/from-invoice/:invoiceId`; ambos orígenes en create/update/preview/apply/cancel;
+  origen inmutable y sin mezcla. `apply` actualiza `PurchaseInvoiceItem.unitCost/cost/totalCost` +
+  `PurchaseInvoice.totalCost`, el movimiento de compra, `Stock.avgCost` y el kardex `LANDED_COST`
+  (`purchaseInvoiceId`) **solo del almacén de la línea**; **D7** tasa histórica de la FCP para
+  inventario vs tasa del PDE para el asiento; **D8** con reclasificación en moneda/tasa del PDE;
+  guardas T1206 extendidas a `LandedCost.purchaseInvoiceId`; mapa `LANDED_COST ↔ FCP` por FK; F4 con
+  `purchaseInvoiceId/purchaseInvoiceCode` y «Origen» en tabla/CSV.
+- **Almacén transitorio operativo (aclaración del usuario):** es un **almacén** (p. ej. `ALM-02`),
+  **no** una cuenta contable/*clearing*: se elige en la línea de la recepción o de la FCP; el PDE lo
+  hereda por línea (sin dropdown ni override), revaloriza **solo ese almacén** y el traspaso
+  posterior conserva el costo. E2E: venta 5 u @ 80 intacta; transitorio 10 u @ 100 → PDE 200 →
+  **10 u @ 120**, asiento 200/200 (2 líneas); traspaso TRA-1 → venta **15 u @ 106,666667**, asiento
+  1 200/1 200; PDE/asiento/kardex sin cambios. No hay cuenta de tránsito/clearing ni provisión.
+- **Asiento preliminar estándar:** botón compartido «Asiento Preliminar»
+  (`app-journal-entry-preview-toolbar-button`, `documentType='LANDED_COST'`) y
+  `POST /journal-entries/preview` → **201**: DRAFT → `mode:'simulated'` sin `entryCode` ni
+  escrituras; APPLIED → `mode:'posted'` con el `ASI-…` real; CANCELLED → `mode:'posted'` de la
+  **reversa real** (no de la reclasificación D8). El panel «Asiento contable» de T1208 se mantiene.
+- **2 vs 3 líneas:** `splitInventoryAndCogs` manda a Inventario la parte en existencia y a COGS la
+  vendida; `_groupJournalLines` fusiona por cuenta+lado+ejes. Sin ventas → **2 líneas** (Dr
+  Inventario / Cr gasto); con parte vendida → **3 líneas** (Dr Inventario + Dr COGS / Cr gasto); no
+  es error ni línea de impuesto (NIC 2/IAS 2; SAP B1 perpetuo usa clearing, el nuestro acredita el
+  gasto ya contabilizado). Evidencia UAT `erp_uat2` PDE-1 → **`ASI-000010`** (Inv 45,83 USD / COGS
+  4,17 / Cr gasto 50,00).
+- **Pruebas y cierre:** E2E post-lote **5 suites / 26 tests** (`purchase-import-invoice-origin` 4/4, `landed-costs` 11/11, `purchase-import-report` 4/4, `document-flow-graph` 4/4, `document-flow-chain` 3/3; `be-f3b-e2e-serie-2-post-lote.log`); E2E `landed-cost-preview` **5/5**; E2E `landed-cost-transit-warehouse` **1/1**; unit focal final **5 suites / 160**; unit `accounting-engine` + `journal-entries` **202/202**; FE Karma focal 4 specs / **165/165**; **pre-push backend 419 suites / 5.742 tests PASS** (`5da446bc` origin = deploy; `lint:ci` con heap 8192 MB), **pre-push FE Karma 5.633 SUCCESS** y bundle 158,6 / 2.332,6 kB (`a2d34c98` origin); **Playwright 2 passed (15,6 min; `pw-f3b-run3.log`)**; UAT migración 136 + smoke (PDE-1 preview posted `ASI-000010` 3 líneas; `GET /landed-costs/invoice/4` 200; FCP legada 400); on-prem demo **b.28** y TLS **b.29** sanos con conteos idénticos. Detalle en `AUDIT.md` T1209 y `plan-importacion-f3.md` §14.
+- **Sigue vigente:** **F3.3 (costeo por lote/serie)**, la cuenta contable de tránsito/clearing y la
+  provisión estimada, el enganche con G2, y los límites heredados (UOM en multi; kardex con 2 líneas
+  del mismo artículo; D8 con otras recepciones; D7 pre-fix; legacy fallback de cuenta sin backfill;
+  la FRC no aplica IVA no computable). Límites de F3.2: [`plan-importacion-f3.md`](plan-importacion-f3.md) §15.
