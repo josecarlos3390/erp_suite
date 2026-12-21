@@ -47,7 +47,7 @@
 > `e2e/landed-cost-f33-ui.spec.ts` (LOT, SERIAL y control NONE) — **4 passed (7,9 min; exit 0;
 > `pw-f33-run1.log`; `auth.setup` + 3 casos)**; el «no se corrió» de T1210 queda actualizado.
 > **Backend
-> `47fb44a5`** · **frontend `2fbcbef5`** · **raíz `PENDIENTE_HASH_ROOT`**.
+> `47fb44a5`** · **frontend `2fbcbef5`** · **raíz `c9e19e4`**.
 > **Decisión contable pendiente:** cuenta de tránsito/clearing o provisión estimada **no
 > implementada** (decisión del usuario, no un bug; §13.11).
 > **Origen:** `docs/plans/plan-gaps-deuda-2026-09.md` §G1 (prioridad ALTA) y petición del usuario:
@@ -732,7 +732,7 @@ permisos nuevos**; el asiento conserva sus cuentas y ejes.
 Plan y detalle: [`plan-compras-importacion-fase4.md`](plan-compras-importacion-fase4.md) **§9** y
 [`plan-importacion-f3.md`](plan-importacion-f3.md) **§19**; contabilidad:
 [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) **§7.d**. **Backend
-`47fb44a5`** · **frontend `2fbcbef5`** · **raíz `PENDIENTE_HASH_ROOT`**; **cierre verificado (root):** pre-push BE 421 suites / 5.775 tests PASS (141,11 s), pre-push FE Karma 5.644 y bundle 158,6 / 2.334,5 kB; UAT sin migración nueva + smoke (`revaluationDelta` 0, `revaluations` [], `notes` 6, totales PDE intactos); on-prem demo b.32/TLS b.33; `ci:local` 13/13. **Playwright
+`47fb44a5`** · **frontend `2fbcbef5`** · **raíz `c9e19e4`**; **cierre verificado (root):** pre-push BE 421 suites / 5.775 tests PASS (141,11 s), pre-push FE Karma 5.644 y bundle 158,6 / 2.334,5 kB; UAT sin migración nueva + smoke (`revaluationDelta` 0, `revaluations` [], `notes` 6, totales PDE intactos); on-prem demo b.32/TLS b.33; `ci:local` 13/13. **Playwright
 F3.3: 4 passed (7,9 min; exit 0; `pw-f33-run1.log`)**. **Sin migración, sin cambio de schema y sin
 cambios contables.**
 

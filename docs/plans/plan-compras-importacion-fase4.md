@@ -15,7 +15,7 @@
 > `inventoryValue` ni altera `landedInInventory`, `expenseTotalBase`, `capitalizedTotal` ni
 > `cogsTotal`; puede ser negativa. **Sin generación automática de G2 desde el PDE, sin migración,
 > sin cambio de schema y sin cambios contables.** **Backend `47fb44a5`** · **frontend
-> `2fbcbef5`** · **raíz `PENDIENTE_HASH_ROOT`**; **cierre verificado (root):** pre-push BE **421 suites / 5.775 tests PASS** (141,11 s; `root-be-push-t1211.log`), pre-push FE **Karma 5.644 SUCCESS** y bundle **158,6 / 2.334,5 kB** (`root-fe-push-t1211.log`); UAT `erp_uat2` sin migración nueva + smoke (`revaluationDelta` 0, `revaluations` [], `notes` 6, totales PDE intactos); on-prem demo **b.32** / TLS **b.33** sanos con conteos idénticos; `ci:local` **13/13**; **Playwright F3.3: 4 passed (7,9 min)**, `pw-f33-run1.log`, §4.5).
+> `2fbcbef5`** · **raíz `c9e19e4`**; **cierre verificado (root):** pre-push BE **421 suites / 5.775 tests PASS** (141,11 s; `root-be-push-t1211.log`), pre-push FE **Karma 5.644 SUCCESS** y bundle **158,6 / 2.334,5 kB** (`root-fe-push-t1211.log`); UAT `erp_uat2` sin migración nueva + smoke (`revaluationDelta` 0, `revaluations` [], `notes` 6, totales PDE intactos); on-prem demo **b.32** / TLS **b.33** sanos con conteos idénticos; `ci:local` **13/13**; **Playwright F3.3: 4 passed (7,9 min)**, `pw-f33-run1.log`, §4.5).
 > **Antecedentes:** [`plan-g1-precio-entrega.md`](plan-g1-precio-entrega.md) §7/§13.3 (F4) y
 > [`plan-compras-importacion-fase2.md`](plan-compras-importacion-fase2.md),
 > [`plan-compras-importacion-fase3.md`](plan-compras-importacion-fase3.md) §7 (límite F4).
@@ -668,7 +668,7 @@ aislado en árbol final) · frontend **`45094039`** · raíz `9c875f3` (root los
 ## 9. T1211 (2026-12-21) — F4 × G2: enganche de lectura de revalorizaciones en «Importación por proyecto»
 
 > **Estado:** implementado y documentado el **2026-12-21** (pedido de continuación tras T1210).
-> **Backend `47fb44a5`** · **frontend `2fbcbef5`** · **raíz `PENDIENTE_HASH_ROOT`**;
+> **Backend `47fb44a5`** · **frontend `2fbcbef5`** · **raíz `c9e19e4`**;
 > **cierre verificado (root):** pre-push BE 421 suites / 5.775 tests PASS, pre-push FE Karma 5.644 y bundle 158,6 / 2.334,5 kB; UAT sin migración nueva + smoke; on-prem demo b.32/TLS b.33; `ci:local` 13/13.
 > **Playwright F3.3: 4 passed (7,9 min; exit 0; `pw-f33-run1.log`)** — ver §4.5/§9.5. **Sin migración,
 > sin cambio de schema y sin cambios contables**: es un **enganche de lectura** del informe F4. **G2 no se genera desde el PDE**
@@ -791,9 +791,9 @@ pares, no se consulta. **Sin N+1.** Ver §2.1–§2.3.
   `data-tracking-type`, testids internos, 7 celdas/headers, borrador sin panel y sin panel en
   Cabecera, panel contable/resto intacto, consola limpia. El spec entra en el commit FE de T1211
   **`fcf7af29`**.
-- **Cierre verificado (root):** pre-push BE **421 suites / 5.775 tests PASS** (141,11 s; `root-be-push-t1211.log`), pre-push FE **Karma 5.644 SUCCESS** y bundle **158,6 / 2.334,5 kB** (`root-fe-push-t1211.log`); UAT `erp_uat2` sin migración nueva + smoke del informe (`summary.revaluationDelta=0`, `revaluations=[]`, `notes=6`, totales PDE intactos); on-prem demo **b.32** (:4300, 324 s) / TLS **b.33** (:8443, 82 s) sanos con conteos idénticos; `ci:local` **13/13**; BE `47fb44a5` origin=deploy, FE `2fbcbef5` origin, raíz `PENDIENTE_HASH_ROOT`.
+- **Cierre verificado (root):** pre-push BE **421 suites / 5.775 tests PASS** (141,11 s; `root-be-push-t1211.log`), pre-push FE **Karma 5.644 SUCCESS** y bundle **158,6 / 2.334,5 kB** (`root-fe-push-t1211.log`); UAT `erp_uat2` sin migración nueva + smoke del informe (`summary.revaluationDelta=0`, `revaluations=[]`, `notes=6`, totales PDE intactos); on-prem demo **b.32** (:4300, 324 s) / TLS **b.33** (:8443, 82 s) sanos con conteos idénticos; `ci:local` **13/13**; BE `47fb44a5` origin=deploy, FE `2fbcbef5` origin, raíz `c9e19e4`.
 - **Hashes:** backend `47fb44a5` · frontend `2fbcbef5` · raíz
-  `PENDIENTE_HASH_ROOT`.
+  `c9e19e4`.
 
 ### 9.6 Decisión contable pendiente: cuenta de tránsito/clearing o provisión estimada (NO implementada)
 
@@ -837,4 +837,4 @@ estimación).
   en la línea inmediatamente anterior; sin `take`); actualizados `AGENTS.md` y
   `scripts/audit-agents-figures.declarations.json` en el mismo empujón.
 - `git diff --check`: **verde** en raíz, `backend-erp` y `erp-frontend` (exit 0).
-- **Commits y CHANGELOG:** backend **`47fb44a5`** (impl. **`94019f10`** con CHANGELOG **#120**; cierre **`47fb44a5`**; origin = deploy); frontend **`2fbcbef5`** (impl. **`fcf7af29`** con CHANGELOG **#135** y el spec Playwright F3.3; cierre **`2fbcbef5`**; origin); raíz **`PENDIENTE_HASH_ROOT`**; **cierre verificado (root):** pre-push BE 421 suites / 5.775 tests PASS, pre-push FE Karma 5.644 y bundle 158,6 / 2.334,5 kB; UAT sin migración nueva + smoke; on-prem b.32/b.33; `ci:local` 13/13.
+- **Commits y CHANGELOG:** backend **`47fb44a5`** (impl. **`94019f10`** con CHANGELOG **#120**; cierre **`47fb44a5`**; origin = deploy); frontend **`2fbcbef5`** (impl. **`fcf7af29`** con CHANGELOG **#135** y el spec Playwright F3.3; cierre **`2fbcbef5`**; origin); raíz **`c9e19e4`**; **cierre verificado (root):** pre-push BE 421 suites / 5.775 tests PASS, pre-push FE Karma 5.644 y bundle 158,6 / 2.334,5 kB; UAT sin migración nueva + smoke; on-prem b.32/b.33; `ci:local` 13/13.
