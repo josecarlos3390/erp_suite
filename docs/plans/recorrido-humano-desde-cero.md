@@ -66,7 +66,7 @@
 
 ## ✅ Actualización T1219 (2026-12-22) — tracking real, invariantes en verde y venta por UI
 
-> La spec tenía **15 tests** al cierre de T1219 (hoy **21** con M15–M20, ver T1220–T1224). La corrida completa con `--project=chromium --no-deps
+> La spec tenía **15 tests** al cierre de T1219 (hoy **22** con M15–M21, ver T1220–T1226). La corrida completa con `--project=chromium --no-deps
 > --workers=1` pasó **15/15 en 14,9 min** (06:22:44→06:37:39, exit 0, base restaurada y
 > verificada) y el run retenido (sin teardown, para invariantes) pasó **15/15 en 9,8 min**.
 
@@ -140,7 +140,7 @@ normal y 10 en la retenida) sin impacto en las aserciones (15/15 en ambas).
 
 ## ✅ Actualización T1220 (2026-12-22) — M15: compra local directa por interfaz (FCP manual → confirmar → pago)
 
-> La spec tenía **16 tests** al cierre de T1220 (hoy **21** con M16–M20, ver T1221–T1224). La corrida completa (run 3, `--project=chromium --no-deps
+> La spec tenía **16 tests** al cierre de T1220 (hoy **22** con M16–M21, ver T1221–T1226). La corrida completa (run 3, `--project=chromium --no-deps
 > --workers=1`) pasó **16/16 en 16,4 min** (09:34:37→09:51:06, exit 0; base restaurada y
 > verificada: huella `1581ebecc03b`, 230 tablas).
 
@@ -187,7 +187,7 @@ NC/devoluciones por UI en este tenant. La CxC queda en 200 (M11/M12) y la CxP en
 
 ## ✅ Actualización T1221 (2026-12-22) — M16: POS por interfaz (abrir caja → vender → cerrar caja)
 
-> La spec tenía **17 tests** al cierre de T1221 (hoy **21** con M17–M20, ver T1222–T1224). La corrida completa con `--project=chromium --no-deps
+> La spec tenía **17 tests** al cierre de T1221 (hoy **22** con M17–M21, ver T1222–T1226). La corrida completa con `--project=chromium --no-deps
 > --workers=1` pasó **17/17 en 10,9 min** (12:06:31→12:17:26, exit 0; base restaurada y
 > verificada: huella `82058bd5d066`, 230 tablas).
 
@@ -235,7 +235,7 @@ de operación por interfaz.
 
 ## ✅ Actualización T1222 (2026-12-22) — M17: NC de venta por interfaz (con restock) y M18: cierre/reapertura de gestión por interfaz
 
-> La spec tenía **19 tests** al cierre de T1222 (hoy **21** con M19 y M20, ver T1223/T1224). La corrida completa con `--project=chromium --no-deps
+> La spec tenía **19 tests** al cierre de T1222 (hoy **22** con M19–M21, ver T1223/T1224/T1226). La corrida completa con `--project=chromium --no-deps
 > --workers=1` pasó **19/19 en 10,5 min** (13:44:57→13:55:30, exit 0; base restaurada y
 > verificada: huella `620c55a898d5`, 230 tablas). Hubo un run1 fallido (17 PASS; M17 falló por
 > un supuesto del arnés —tomaba el débito del IT 3 % como COGS—, corregido en el spec; M18 no
@@ -322,7 +322,7 @@ con scaffolding de setup).
 
 ## ✅ Actualización T1223 (2026-12-22) — M19: NC parcial por interfaz (factura de 2 unidades a crédito → NC de 1 con restock parcial)
 
-> La spec tenía **20 tests** al cierre de T1223 (hoy **21** con M20, ver T1224). La corrida completa con `--project=chromium --no-deps
+> La spec tenía **20 tests** al cierre de T1223 (hoy **22** con M20 y M21, ver T1224/T1226). La corrida completa con `--project=chromium --no-deps
 > --workers=1` pasó **20/20 en 11,3 min** (14:36:05→14:47:26, exit 0; base restaurada y
 > verificada: huella `34c56decd51f`, 230 tablas). Sin runs fallidos previos; tenant
 > `humano-943686` (tenantId 370, branchId 390, almacén 403).
@@ -378,9 +378,9 @@ una factura a crédito; no cubre NC sin restock (financiera), devoluciones desde
 parciales sucesivas ni anulación. M17/M18 siguen igual (M17: NC total sobre factura pagada; M18:
 cierre de gestión aislada).
 
-## ✅ Actualización T1224 (2026-12-22) — M20: anulación de factura de venta por interfaz (dentro del plazo); M21 no incluido
+## ✅ Actualización T1224 (2026-12-22) — M20: anulación de factura de venta por interfaz (dentro del plazo); M21 no incluido (se retoma en T1226)
 
-> La spec vigente tiene **21 tests**. La corrida completa con `--project=chromium --no-deps
+> La spec tenía **21 tests** al cierre de T1224 (hoy **22** con M21, ver T1226). La corrida completa con `--project=chromium --no-deps
 > --workers=1` pasó **21/21 en 11,8 min** (16:03:28→16:15:17, exit 0; base restaurada y
 > verificada: huella `adbdec4b62ef`, 230 tablas). Hubo un run1 fallido **por orden de
 > declaración de M20** (quedó entre M17 y M18: 18 PASS; M20 falló en su 1.ª aserción de stock
@@ -440,7 +440,7 @@ verifica después):
   stock 2 en vez de 1): error de ubicación del spec, corregido moviendo el bloque al final; no
   es producto. Sin `timeout exceeded` transitorios en run2.
 
-**M21 — importación/landed-cost por UI: NO incluido (límite declarado y propuesta).** El
+**M21 — importación/landed-cost por UI: NO incluido en T1224 (límite declarado y propuesta).** El
 from-zero no tiene los maestros que el recorrido exige y la cadena es pesada: proyecto con código
 de importación, FCP de gasto confirmada con cuenta de flete, OC con proyecto, FRC desde la OC,
 recepción multi desde la FRC y PDE por UI (`purchase-import-frc-ui` / `purchase-import-fase2-ui`
@@ -451,24 +451,154 @@ que hoy no están cubiertas y que no son acotadas para este incremento. **Propue
 Playwright propio sobre el tenant seed (reutilizando `purchase-import-frc-ui.spec.ts` /
 `purchase-import-fase2-ui.spec.ts`), o una fase M21 con setup por API de proyecto/OC/FRC/recepción
 y la configuración de tipos de costo por UI, declarando límites; no se fuerza ahora.
+**Retomado y cubierto en T1226** (ver la nota siguiente): con la plantilla T1225 ya en el repo
+(`purchase-import-estimate-ui.spec.ts`: variación desde FCP directa) y el fix FE de «Aplicar
+estimado» directo, M21 se recorre por interfaz sobre el from-zero con setup acotado por API
+(proyecto, tipo de gasto con provisión/variación, FCP directa de mercadería y FCP de gasto real).
 
 **Límites declarados tras T1224.** M20 cubre la anulación de una factura de venta **a crédito
 (OPEN, sin cobrar)** de hoy, con la serie de anulación creada por UI; no cubre anular una factura
 cobrada o parcialmente cobrada (la UI manda a anular primero el cobro) ni la compra. **M21
-(importación/landed-cost por UI) no se incluye** (ver arriba). M17–M19 siguen igual.
+(importación/landed-cost por UI) no se incluye en T1224** (se retoma y cubre en T1226). M17–M19
+siguen igual.
+
+## ✅ Actualización T1226 (2026-12-22) — M21: importación / landed-cost por interfaz en el from-zero (estimado 200 → gasto real 260 → variación 26,20; F4 y provisiones)
+
+> La spec vigente tiene **22 tests**. La corrida completa con `--project=chromium --no-deps
+> --workers=1` pasó **22/22 en 12,7 min** (19:08:13→19:20:57, exit 0; base restaurada y
+> verificada: huella `667e15ae5df7`, 230 tablas). Hubo dos runs fallidos previos de M21, ambos
+> por **aserciones del arnés** (producto OK): run1 (21 PASS) falló en la precondición de stock
+> —ALM-02 conserva **1 u.** del traspaso de M9, no 0—; run2 (21 PASS) en `project-expenses`:
+> publica `amount` = **neto 226,20** (no el bruto 260 de la FCP). Corregidos: promedio ponderado
+> derivado del kardex real y `realAmount == 226,20`. Tenant `humano-312183` (tenantId 380,
+> branchId 410).
+
+**M21 — IMPORTACIÓN / LANDED-COST por INTERFAZ (variación desde FCP directa, plantilla T1225).**
+`erp-frontend/e2e/recorrido-humano-desde-cero.spec.ts` (test 22, al final tras M20), sobre el mismo
+tenant from-zero. Plantilla directa: `erp-frontend/e2e/purchase-import-estimate-ui.spec.ts` (T1225)
++ el fix FE `23e881d1` («Aplicar estimado» directo sobre PDE nuevo).
+
+- **Maestros reales (solo lectura):** chart M4 con `6.1.2.01.011` «Fletes y Transporte (Com.)»
+  (`EXPENSE`), `2.1.4.01.001` «Servicios Básicos por Pagar» (`LIABILITY`, provisión),
+  `6.1.2.01.013` «Material de Oficina (Com.)» (`EXPENSE`, variación) y `1.1.3.01.001` «Inventario
+  General» (`ASSET`); `Proveedor Recorrido`/`Cliente Recorrido`, `ART-INV` (nivel `ITEM` → su
+  cuenta de inventario en la matriz de ALM-02 es 1.1.3.01.001), almacén principal y **ALM-02**
+  (transitorio, creado en M9).
+- **Setup por UI — serie «Precio de entrega» (`LANDED_COST`).** El from-zero tiene las 14 series
+  de M6 (más `CAN-2026` de M20); **no tiene la de `LANDED_COST`** y `nextDocumentCode(LANDED_COST)`
+  no tiene fallback → sin ella el PDE falla con «Defina primero una serie de numeración para
+  LANDED_COST…». M21 la crea por la pantalla **Series de numeración** (tipo «Precio de entrega»,
+  `PDE-2026`, prefijo `PDE`, gestión 2026, por defecto; idempotente: consulta API previa →
+  `RECORRIDO_M21_SERIE`); los PDE salen `PDE-1`, `PDE-2`.
+- **Setup por API (documentado):** proyecto propio `IMP-T1226-*` (`POST /projects`); tipo de gasto
+  propio `T1226-F-*` (`POST /landed-cost-types`) con `accountId` = gasto, `accrualAccountId` =
+  provisión, `varianceAccountId` = variación y `defaultAllocationMethod: ROW_TOTAL`; **FCP directa
+  de mercadería** (`POST /purchase-invoices/manual` + `/confirm`, `isReserve 'N'`, sin recepción,
+  10 × ART-INV a 100 en **ALM-02**, `projectId`+`projectCode`) y **FCP de gasto real 260** (línea
+  de servicio `acctCode` = 6.1.2.01.011, `projectCode`; neto 226,20 = 260 con IVA 13 % incluido).
+  La API sólo hace ese setup y lee/verifica; **la operación del costeo es toda por interfaz**.
+- **Estado previo (tras M20):** stock ART-INV **1** en principal y **1** en ALM-02 (la unidad que
+  pasó el traspaso de M9; no se consumió), CxC **300**, `advanceAR` **100**, CxP **0**, kardex de
+  ALM-02 = 1 con promedio 35,31.
+- **Por UI — estimado:** FCP directa → «Copiar a → Precio de Entrega» → «Detalle» sin gastos
+  («Sin gastos pendientes del proyecto») → «+ Agregar gasto» manual 200 con el tipo propio (la
+  cuenta pasa a la de gasto; el asiento del estimado usa la de **provisión**) → **«Aplicar
+  estimado» directo** sobre el PDE nuevo (sin guardar antes; fix T1225) → `APPLIED`,
+  `isEstimate=true`, `varianceMode=true`, `varianceTotal=0`, `capitalizedTotal=200`, `cogsTotal=0`;
+  asiento POSTED **Dr Inventario 200 / Cr Provisión 200** (sin gasto ni variación); provisiones
+  pendiente 200; **F4 excluye** (`pdeCount=0`); UI «Estimado devengado», badge «Estimado», URL
+  `/landed-costs/:id` sin recargar, y exactamente 2 POST (`/landed-costs` y `/apply-estimate`).
+  La compra de 10 u. lleva el stock de ALM-02 **1 → 11** y el costo promedio ponderado a
+  **82,300909** ((35,31 × 1 + 87 × 10) / 11; valorización 905,31); el estimado revalúa a
+  **≈ 100,482727** ((82,300909 × 11 + 200) / 11; valorización **1.105,31**) sin mover cantidades.
+- **Por UI — PDE final en variación:** segunda copia de la misma FCP → la auto-carga trae **1
+  gasto** real (la FCP de gasto) → tipo propio → «Guardar borrador» → `DRAFT` → «Aplicar costeo»
+  (confirmación «Sí, aplicar»): el estimado pasa a **`SETTLED`** (conserva su asiento) y el final
+  queda `APPLIED`, `isEstimate=false`, `varianceMode=true`, `estimateId`, **`varianceTotal`
+  26,20** (realBase 226,20 − 200), `capitalizedTotal=200`, `cogsTotal=0`, identidad 200 + 0 +
+  26,20 = 226,20; asiento **ÚNICO POSTED Dr Provisión 200 + Dr Variación 26,20 / Cr Gasto 226,20**
+  (sin Inventario); provisiones **settled** (sin pendientes; estimado 200 vs real 226,20;
+  variación 26,20); **F4** por UI y API: tarjeta «Variación P&L» `Bs +26,20`, 1 PDE (`pdeCount`
+  1) con variación `+26,20`, `capitalizedTotal=200`, `cogsTotal=0`; **clearing** por UI: fila
+  `clearing-report-settled-row-<finalId>` con final, estimado y `+26,20`, modo «Variación», sin
+  provisiones pendientes. La variación no revalúa: ALM-02 sigue **11** u., promedio ≈ 100,482727,
+  valorización 1.105,31. **Saldos:** CxC 300 y `advanceAR` 100 intactos; CxP **0 → 1.000 → 1.260**
+  (las dos FCP quedan OPEN sin pagar).
+- **Evidencia T1226 (M21):** `RECORRIDO_M21_SERIE {"existiaAntes":false,"codigo":"PDE-2026",
+  "activas":1}`; `RECORRIDO_M21_MAESTROS {"tenantSlug":"humano-312183","branchId":410,
+  "proveedorId":660,"clienteId":659,"itemId":6330,"almacenPrincipalId":423,
+  "almacenTransitoId":424,"cuentas":{"gasto":"6.1.2.01.011:128168",
+  "provision":"2.1.4.01.001:128088","variacion":"6.1.2.01.013:128170",
+  "inventario":"1.1.3.01.001:128027"},"projectId":129,"projectCode":"IMP-T1226-ZBTMXC",
+  "typeId":304,"typeCode":"T1226-F-ZBTMXC","goodsInvoiceId":833,"goodsInvoiceCode":"FCP-3",
+  "goodsTotal":1000,"goodsItemId":870,"costoUnitarioCompra":87,"stockPrincipalAntes":1,
+  "stockTransitoAntes":1,"stockTransitoTrasCompra":11,"cxcAntes":300,"advanceAntes":100,
+  "cxpAntes":0,"cxpTrasCompra":1000}`; `RECORRIDO_M21_UI_ESTIMADO {"estimateId":578,
+  "estimateCode":"PDE-1","estimateTransactionId":3444,"estado":"APPLIED","isEstimate":true,
+  "varianceMode":true,"expenseTotalBase":200,"capitalizedTotal":200,"cogsTotal":0,
+  "asientoId":3444,"debeInventario":200,"haberProvision":200,"lineas":2,
+  "stockTransitoAntes":1,"stockTransito":11,"costoUnitarioCompra":87,
+  "avgCostTransitoAntes":18.933333,"avgCostTrasCompra":80.812121,
+  "valuedBalanceTrasCompra":888.93,"avgCostTrasEstimado":98.993939,"valuedBalance":1088.93,
+  "provisionesPendientes":1,"provisionPendienteBase":200,"f4PdeCount":0}`;
+  `RECORRIDO_M21_UI_FINAL {"finalId":579,"finalCode":"PDE-2","estado":"APPLIED",
+  "isEstimate":false,"varianceMode":true,"estimateId":578,"varianceTotal":26.2,
+  "expenseTotalBase":226.2,"capitalizedTotal":200,"cogsTotal":0,"asientoId":3446,
+  "debeProvision":200,"debeVariacion":26.2,"haberGasto":226.2,"lineasFinal":3,
+  "estimadoEstado":"SETTLED","avgCost":98.993939,"valuedBalance":1088.93,
+  "provisionesPendientes":0,"settledEstimates":1,"settledVarianceBase":26.2,"f4PdeCount":1,
+  "f4VarianceTotal":26.2,"cxc":300,"advanceAR":100,"cxp":1260}`; `RECORRIDO_M21_UI
+  {"projectId":129,"projectCode":"IMP-T1226-ZBTMXC","typeId":304,"typeCode":"T1226-F-ZBTMXC",
+  "expenseAccountId":128168,"accrualAccountId":128088,"varianceAccountId":128170,
+  "inventoryAccountId":128027,"goodsInvoiceId":833,"goodsInvoiceCode":"FCP-3",
+  "goodsTotal":1000,"expenseInvoiceId":834,"expenseInvoiceCode":"FCP-4","expenseTotal":260,
+  "expenseItemLineId":871,"realAmount":226.2,"realBase":226.2,"varianceEsperada":26.2,
+  "estimateId":578,"estimateCode":"PDE-1","estimateTransactionId":3444,"finalId":579,
+  "finalCode":"PDE-2","stockPrincipalAntes":1,"stockTransitoAntes":1,
+  "stockTransitoTrasCompra":11,"stockTransitoTrasEstimado":11,"stockTransitoTrasFinal":11,
+  "costoUnitarioCompra":87,"costoPromedioTrasEstimado":98.99393936363636,"cxcAntes":300,
+  "advanceAntes":100,"cxpAntes":0,"cxpTrasCompra":1000,"cxpTrasGasto":1260,"cxpFinal":1260,
+  "provisionesAntes":0,"provisionesPendientesEstimado":1,"provisionesPendientesFinal":0,
+  "settledFinal":1}`.
+- **Hallazgos T1226:** ningún defecto de producto nuevo (el fix FE de T1225 «Aplicar estimado»
+  directo ya estaba en `23e881d1` y funcionó). (a) El from-zero **no tenía serie `LANDED_COST`**
+  (M6 creó las 14 de los tipos usados; M20 agregó `CAN-2026`): sin ella `nextDocumentCode`
+  falla con «Defina primero una serie de numeración para LANDED_COST…»; M21 la crea por UI
+  («Precio de entrega», `PDE-2026`, prefijo `PDE`, gestión 2026, por defecto). (b)
+  `GET /landed-costs/project-expenses` publica `amount` = **subtotal neto** de la línea
+  (226,20), no el bruto 260 de la FCP (que es su `total`); la fila del gasto del PDE muestra
+  `amount`/`amountBase` = 226,20 (TC 1). (c) El from-zero ya tenía **1 u. de ART-INV en ALM-02**
+  (traspaso de M9) con `avgCost` **18,933333** (no 35,31): la compra de 10 u. a 87 lo lleva a
+  **80,812121** (valorización 888,93) y el estimado 200 lo revalúa a **98,993939** (1.088,93);
+  la variación no revalúa. (d) M21 usa setup API acotado (proyecto `IMP-T1226-ZBTMXC` 129, tipo
+  `T1226-F-ZBTMXC` 304, FCP-3/833 y FCP-4/834); la serie, el costeo, F4 y clearing son UI. (e)
+  Los runs 1 y 2 fallaron sólo por aserciones del arnés (stock inicial de ALM-02; `amount` neto
+  vs bruto); nada de producto. 3 timeouts `pg-pool` transitorios en el webServer sin impacto;
+  guard M0 no se activó.
+
+**Límites declarados tras T1226.** M21 cubre la **cadena de costeo de importación en modo
+variación desde una FCP directa**: gasto estimado manual → «Aplicar estimado» → gasto real → «Aplicar
+costeo» → variación P&L → F4 y clearing, con el setup de proyecto/tipo/FCPs por API y la serie
+`LANDED_COST` por UI. No cubre: captura de costos en la **recepción (FRC)** ni en el **Pedido de
+Compra**; edición del tipo/cuentas por UI (se configura por API); modo **estándar** (sin
+`varianceAccountId`); políticas mixtas o rechazos 400 (los cubre el E2E backend); ni la anulación
+del PDE. M17–M20 siguen igual. **M21 ya no es un límite abierto**: queda cubierto por la spec
+from-zero (22 tests).
 
 ## Criterio de terminado
 
 - [ ] Todos los hitos de abajo en verde, con su captura.
 - [ ] Cero errores de consola (tolerando solo el 403 declarado de `/alerts/evaluate`).
-- [ ] Cero escrituras manuales a la base (solo la interfaz; la API solo para verificar). **T1224:
+- [ ] Cero escrituras manuales a la base (solo la interfaz; la API solo para verificar). **T1226:
       la interfaz cubre M0–M7 (configuración), M14 (Factura de Venta + cobro), M15 (compra
       directa: Factura de Compra manual → confirmar → pago), M16 (POS: abrir caja → vender →
       cerrar caja), M17 (NC de venta con restock sobre factura pagada), M18 (cierre y reapertura
       de gestión; setup de gestión aislada y 11 períodos por API), M19 (NC parcial con restock
-      parcial sobre factura a crédito) y M20 (anulación de factura de venta dentro del plazo);
-      M7b–M13 siguen escribiendo por API (18 `apiSendTenant`) — ver las notas T1218–T1224 de
-      arriba.**
+      parcial sobre factura a crédito), M20 (anulación de factura de venta dentro del plazo) y
+      M21 (importación/landed-cost: FCP directa → Precio de Entrega estimado 200 → gasto real 260
+      → variación 26,20; serie `LANDED_COST` creada por UI); M7b–M13 siguen escribiendo por API
+      (18 `apiSendTenant`) y M21 usa setup API acotado (proyecto, tipo de gasto con
+      provisión/variación y FCPs) — ver las notas T1218–T1226 de arriba.**
 - [ ] Facturas de venta y compra **confirmadas y contabilizadas**, stock y kardex cuadrados,
       traspaso entre almacenes, venta con **lote** y con **serie** trazada, venta **por
       vendedor** con su comisión, y el estado de cuenta del socio cuadrado.
@@ -502,7 +632,9 @@ cobrada o parcialmente cobrada (la UI manda a anular primero el cobro) ni la com
 
 | M20 | **Anulación de factura de venta por interfaz (dentro del plazo)** | Ventas → `/sale-invoices/new?manual=1` (hoy) · Lista `/sale-invoices` → menú de fila → «Anular factura» (motivo + fecha) · Ficha `?view=1` | Serie «Anulación de venta» creada por UI (`CAN-2026`, prefijo CAN, gestión 2026; **no existía**: `RECORRIDO_M20_SERIE existiaAntes:false`); factura de HOY por UI **FVE-10** (id 330) total **100** (87 + 13), **OPEN**, stock ART-INV **1 → 0**, CxC **300 → 400**, asiento POSTED (CxC 100 / ingreso 87 / IVA 13 / COGS = inventario 35.31 + **IT 3 % = 3** y su pasivo 3); menú de la fila: sólo «Anular factura» (sin NC) → diálogo (plazo, «no se puede deshacer», motivo, fecha = hoy) → «Sí, anular» → POST 201 → toast «anulada» → fila **Cancelada**; ficha «Anulada por CAN-1». API: factura **CANCELLED** con saldos 0, `cancellationReason` y `cancelledAt`; stock **0 → 1** y kardex = stock; CxC **400 → 300**; `advanceAR` **100 sin cambio** (`netBalance` 200); asiento original **3434 CANCELLED** + reversa **3435 POSTED `SALE_CANCELLATION`** (fecha 2026-12-22) **espejo exacto 7↔7 líneas** (incluye el IT: códigos 6.1.4.01.001 y 2.1.2.01.003 → 2 líneas espejadas; D = C = 138.31); documento **CAN-1** (id 68) con motivo y fecha; **sin NC (2 → 2) ni pagos/anticipos nuevos (6 → 6)**. Sin `apiSendTenant` en el hito | ✅ |
 
-## Cierre del recorrido (M0–M20)
+| M21 | **Importación / landed-cost por interfaz (estimado 200 → gasto real 260 → variación P&L 26,20)** | Compras → FCP directa `/purchase-invoices/:id` → «Copiar a → Precio de Entrega» → `/landed-costs/new?invoiceId=` («Detalle»: + Agregar gasto 200 → «Aplicar estimado»; 2.ª copia → auto-carga → tipo → «Guardar borrador» → «Aplicar costeo») · F4 `/reports/purchase-imports` · `/reports/landed-cost-clearing` · Serie «Precio de entrega» por UI en `/document-series` | Serie «Precio de entrega» creada por UI (`PDE-2026`, prefijo PDE, gestión 2026; **no existía**: `RECORRIDO_M21_SERIE existiaAntes:false`); setup API: proyecto **IMP-T1226-ZBTMXC** (129), tipo **T1226-F-ZBTMXC** (304; gasto 6.1.2.01.011:128168 / provisión 2.1.4.01.001:128088 / variación 6.1.2.01.013:128170), FCP directa **FCP-3** (833; 10 × ART-INV a 100 en ALM-02, proyecto, total 1.000, costo 87/u.) y FCP de gasto **FCP-4** (834; total 260 = 226,20 + IVA 33,80, cuenta 6.1.2.01.011). Por UI: «Copiar a → Precio de Entrega» → gasto manual 200 → **«Aplicar estimado» directo** → **PDE-1** (578) `APPLIED`/`isEstimate`/`varianceMode`, asiento **3444** Dr Inventario 200 / Cr Provisión 200 (2 líneas), provisiones pendiente 200, **F4 lo excluye** (`pdeCount` 0); stock ALM-02 **1 → 11** (kardex 11; el principal sigue 1), avgCost 18,933333 → **80,812121** → **98,993939** (valorización 888,93 → 1.088,93). Segunda copia → auto-carga **1 gasto real** (226,20) → tipo → «Guardar borrador» → **«Aplicar costeo»** → **PDE-2** (579) `APPLIED`, `isEstimate=false`, `varianceMode=true`, `estimateId` 578, **`varianceTotal` 26,20**, `expenseTotalBase` 226,20, `capitalizedTotal` 200, `cogsTotal` 0, asiento **3446** Dr Provisión 200 + Dr Variación 26,20 / Cr Gasto 226,20 (3 líneas, sin Inventario); PDE-1 **SETTLED**; provisiones settled (1; variación 26,20; pendientes 0); **F4** UI+API: tarjeta `Bs +26,20`, `pdeCount` 1, PDE-2 `+26,20`; **clearing** UI: fila settled PDE-2 con PDE-1 y `+26,20`, modo variación, sin pendientes; CxC 300 y `advanceAR` 100 intactos, CxP **0 → 1.000 → 1.260**; stock/kardex/costo sin cambios por el costeo (11; 98,993939; 1.088,93). 3 timeouts `pg-pool` transitorios sin impacto | ✅ |
+
+## Cierre del recorrido (M0–M21)
 
 El tenant creado **desde cero por el Centro de Configuración** quedó operativo y consistente:
 contabilidad (todos los asientos cuadran y el balance de comprobación cierra), inventario
@@ -512,12 +644,14 @@ POS con serie, y (T1219) la venta directa y su cobro también por la interfaz; (
 directa (FCP manual → confirmar → pago) también por la interfaz; (T1221) el POS completo (abrir
 caja → vender → cerrar caja) también por la interfaz; (T1222) la NC de venta (total y parcial) y
 el cierre/reapertura de gestión también por la interfaz; (T1224) la anulación de factura de
-venta dentro del plazo también por la interfaz. La spec
+venta dentro del plazo también por la interfaz; (T1226) la importación/landed-cost (estimado →
+gasto real → variación P&L, F4 y provisiones) también por la interfaz. La spec
 `erp-frontend/e2e/recorrido-humano-desde-cero.spec.ts` ejecuta el recorrido completo y es la
-evidencia reproducible. **T1224:** la spec vigente tiene **21 tests** (sin `auth.setup`) y se
-corre con `--no-deps`; su alcance real es **UI M0–M7 + M14 + M15 + M16 + M17 + M18 + M19 + M20** y
-**API M7b–M13** (ver las notas T1218–T1224 de arriba). **M21 (importación/landed-cost por UI) no
-se incluye** (límite y propuesta en la nota T1224).
+evidencia reproducible. **T1226:** la spec vigente tiene **22 tests** (sin `auth.setup`) y se
+corre con `--no-deps`; su alcance real es **UI M0–M7 + M14 + M15 + M16 + M17 + M18 + M19 + M20 +
+M21** y **API M7b–M13** (ver las notas T1218–T1226 de arriba). M21 usa setup API acotado
+(proyecto, tipo de gasto con provisión/variación y las dos FCP) y la serie `LANDED_COST` por UI;
+el costeo (estimado, gasto real, variación, F4 y clearing) es por interfaz.
 
 **Medición final (2026-12-01)**: con el recorrido cerrado se re-corrió el E2E completo del
 backend → **102/102 suites y 631/631 tests en verde (exit 0)**. La spec del recorrido quedó
@@ -559,15 +693,23 @@ publicada y sus 15 tests pasan sobre `erp_test`.
 > de venta por UI dentro del plazo: FVE-10/330 → CANCELLED, reversa 3435 POSTED
 > `SALE_CANCELLATION` espejo, CAN-1/68, stock 1→0→1, CxC 300→400→300); run1 fallido por orden de
 > declaración de M20 (18 PASS; M20 fail, M18/M19 did not run; corregido moviendo M20 al final);
-> `erp_test` restaurada y verificada (huella `adbdec4b62ef`, 230 tablas). **M21
-> (importación/landed-cost por UI) no incluido** (límite y propuesta en la nota T1224). Evidencia
-> en `%TEMP%\purchase-audit-fase2\t1224-fromzero-run2.log` (+ `.meta`); ver nota T1224.
+> `erp_test` restaurada y verificada (huella `adbdec4b62ef`, 230 tablas). Evidencia en
+> `%TEMP%\purchase-audit-fase2\t1224-fromzero-run2.log` (+ `.meta`); ver nota T1224.
+
+> **T1226 (2026-12-22):** corrida completa **22/22** (12,7 min) con **M21** (importación/landed-cost
+> por UI: FCP directa FCP-3/833 → PDE estimado **PDE-1/578** → gasto real FCP-4/834 → PDE final
+> **PDE-2/579** en variación **26,20**; asientos 3444 y 3446; stock ALM-02 1→11, avgCost
+> 18,933333→80,812121→98,993939; F4 y clearing); runs 1 y 2 fallidos sólo por aserciones del
+> arnés (stock inicial de ALM-02 = 1 del traspaso de M9; `project-expenses.amount` neto 226,20);
+> `erp_test` restaurada y verificada (huella `667e15ae5df7`, 230 tablas). **M21 ya está cubierto**
+> (la spec tiene 22 tests y el límite de T1224 queda cerrado). Evidencia en
+> `%TEMP%\purchase-audit-fase2\t1226-fromzero-run3.log` (+ `.meta`); ver nota T1226.
 
 ## Evidencia y proceso
 
 - Una **spec serial** (`erp-frontend/e2e/recorrido-humano-desde-cero.spec.ts`) ejecuta el
-  recorrido: **M0–M7, M14, M15, M16, M17, M18, M19 y M20 por la interfaz** y **M7b–M13 por API**
-  (ver notas T1218–T1224); cada hito imprime su evidencia y guarda captura en
+  recorrido: **M0–M7, M14, M15, M16, M17, M18, M19, M20 y M21 por la interfaz** y **M7b–M13 por
+  API** (ver notas T1218–T1226); cada hito imprime su evidencia y guarda captura en
   `test-results/recorrido-humano/` (en T1218 las capturas **no** quedaron persistidas al cierre;
   ver §8.2 del plan de certificación; en T1219 se escribe `m14-factura-<slug>.png`, en T1220
   `m15-compra-<slug>.png`, pero tampoco sobreviven: `test-results/` no existe al cerrar).
@@ -650,15 +792,50 @@ publicada y sus 15 tests pasan sobre `erp_test`.
   7↔7 líneas, CAN-1/68, IT 3 revertido en 6.1.4.01.001 y 2.1.2.01.003, NC 2→2, pagos 6→6). Sin
   timeouts transitorios; guard M0 no se activó. Hallazgos: falta de serie `SALE_CANCELLATION`
   (se crea por UI), la anulación **sí revierte el IT** (a diferencia de la NC), y anulación UI
-  sólo con factura OPEN sin dinero aplicado. **M21 no incluido** (límite y propuesta). Sin
-  defectos de producto nuevos.
+  sólo con factura OPEN sin dinero aplicado. **M21 no incluido en T1224** (límite y propuesta;
+  retomado en T1226). Sin defectos de producto nuevos.
 - **Límites T1224:** M20 cubre la anulación de una factura de venta **a crédito (OPEN, sin
   cobrar)** de hoy, con la serie «Anulación de venta» creada por UI; no cubre anular una factura
   cobrada/parcialmente cobrada (la UI manda a anular primero el cobro) ni la compra. **M21
-  (importación/landed-cost por UI) no se incluye**: requiere proyecto/OC/FRC/recepción con
-  proyecto, FCP de gasto con cuenta de flete, PDE por UI y tipos de costo con cuentas de
-  provisión/variación/plantilla; propuesta: spec Playwright propio sobre el seed o fase M21 con
-  setup por API y configuración por UI.
+  (importación/landed-cost por UI) no se incluye en T1224** (se retoma y cubre en T1226):
+  requiere proyecto/OC/FRC/recepción con proyecto, FCP de gasto con cuenta de flete, PDE por UI y
+  tipos de costo con cuentas de provisión/variación/plantilla; propuesta: spec Playwright propio
+  sobre el seed o fase M21 con setup por API y configuración por UI.
+- **T1226 — M21 y evidencia:** run3 completo **22/22** en 12,7 min (log `t1226-fromzero-run3.log`
+  + `.meta`; 19:08:13→19:20:57). Runs previos: **run1** (21 PASS; M21 falló en «ART-INV en ALM-02
+  debe estar en 0»: received **1** — la unidad del traspaso de M9; `erp_test` restaurada huella
+  `8c08ef86b3a0`) y **run2** (21 PASS; M21 falló en `realAmount`: expected 260, received **226.2**
+  — `project-expenses.amount` es el neto de la línea; `erp_test` restaurada huella `172a90b6e329`);
+  corregidas las dos aserciones del arnés (el estimado y su asiento ya pasaban en run2). `erp_test`
+  restaurada en run3: huella idéntica `667e15ae5df7` en 230 tablas; `pending:null`; 0 tenants
+  `humano-%`; puertos libres. Tenant `humano-312183` (tenantId 380, branchId 410). M21:
+  `RECORRIDO_M21_SERIE` (serie `PDE-2026` creada por UI; no existía), `RECORRIDO_M21_MAESTROS`
+  (cuentas del chart 6.1.2.01.011:128168 gasto / 2.1.4.01.001:128088 provisión /
+  6.1.2.01.013:128170 variación / 1.1.3.01.001:128027 inventario; proyecto 129
+  `IMP-T1226-ZBTMXC`; tipo 304 `T1226-F-ZBTMXC`; FCP-3/833 mercadería 1.000; FCP-4/834 gasto
+  260), `RECORRIDO_M21_UI_ESTIMADO` (PDE-1/578 APPLIED/isEstimate, asiento 3444 Dr Inv 200/Cr
+  Provisión 200, provisiones pendiente 200, F4 pdeCount 0, avgCost 18,933333→80,812121→98,993939,
+  valorización 888,93→1.088,93, stock ALM-02 1→11), `RECORRIDO_M21_UI_FINAL` (PDE-2/579 APPLIED,
+  estimateId 578, varianceTotal 26,2, expenseTotalBase 226,2, capitalizedTotal 200, cogsTotal 0,
+  asiento 3446 Dr Provisión 200 + Dr Variación 26,2 / Cr Gasto 226,2 (3 líneas, sin Inventario),
+  PDE-1 SETTLED, provisiones settled 1 / variación 26,2, F4 pdeCount 1 / variance 26,2, CxC 300,
+  advanceAR 100, CxP 1.260, avgCost 98,993939, valorización 1.088,93) y `RECORRIDO_M21_UI`
+  (FCP-3/833, FCP-4/834, realAmount=realBase=226.2, varianceEsperada 26.2, stockTransito
+  1→11→11→11, cxp 0→1.000→1.260, provisiones 0→1→0, settled 1). 3 timeouts `pg-pool`
+  transitorios en el webServer sin impacto; guard M0 no se activó. Hallazgos: falta de serie
+  `LANDED_COST` (se crea por UI), `project-expenses.amount` = neto 226,20 (no el bruto 260), y
+  ALM-02 ya tenía 1 u. (traspaso M9) con avgCost 18,933333. **M21 cubierto**; sin defectos de
+  producto nuevos.
+- **Límites T1226:** M21 cubre la cadena de **costeo de importación en modo variación desde una
+  FCP directa** (estimado manual → gasto real → variación P&L → F4 y clearing) con setup API de
+  proyecto/tipo/FCPs y la serie `LANDED_COST` creada por UI; no cubre costos capturados en
+  recepción (FRC) o pedido de compra, edición del tipo por UI, modo estándar, políticas mixtas ni
+  anulación del PDE.
+- **Límites T1226:** M21 cubre la cadena de **costeo de importación en modo variación desde una FCP
+  directa** (estimado manual → gasto real → variación P&L → F4 y clearing) con setup API de
+  proyecto/tipo/FCPs y la serie `LANDED_COST` creada por UI; no cubre costos capturados en
+  recepción (FRC) o pedido de compra, edición del tipo por UI, modo estándar, políticas mixtas ni
+  anulación del PDE.
 - Lo que falle se trata como defecto: se aísla (producto o arnés), se corrige, se pasa
   `gate:rapido`/unitarias/E2E del backend y se registra en `AUDIT.md`.
 - El avance de esta tabla es el estado del ejercicio; no se marca un hito sin su verificación.

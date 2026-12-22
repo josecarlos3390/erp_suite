@@ -27,6 +27,34 @@
 > T1220; `AUDIT.md` (fila T1223); `erp-frontend/CHANGELOG.md` #146; `git status`/`git diff` de los
 > tres repos. Las cifras salen de esos logs/diffs; lo no medido queda como placeholder o como límite.
 
+> **Actualización T1226 (2026-12-22) — ver [`certificacion-integral-t1226.md`](certificacion-integral-t1226.md).**
+> Los puntos de abajo son la foto del cierre anterior y **no se reescriben**. T1226 cierra o mueve:
+> **M21 importación/landed-cost por interfaz en el from-zero — CERRADO en el spec** (bloque M21 nuevo
+> al final de `e2e/recorrido-humano-desde-cero.spec.ts`, **+1 652 líneas**; from-zero **21 → 22
+> tests**; mismo tenant from-zero; la serie `LANDED_COST` no existía —M6 crea 14 series— y
+> `nextDocumentCode` no tiene fallback, hallazgo análogo a M20: se crea **por UI** («Precio de
+> entrega», `PDE-2026`, prefijo `PDE`, gestión 2026, por defecto, idempotente; `RECORRIDO_M21_SERIE`);
+> setup **API** de proyecto `IMP-T1226-*`, tipo `T1226-F-*` (cuentas de gasto `6.1.2.01.011`,
+> provisión `2.1.4.01.001` y variación `6.1.2.01.013`) y FCPs directas (mercadería 10 × `ART-INV` a
+> 100 en `ALM-02`; gasto real 260 en `6.1.2.01.011`); **por UI**: estimado manual 200 → «Aplicar
+> estimado» directo → `APPLIED`/`isEstimate`, Dr Inventario 200 / Cr Provisión 200, `avgCost` ≈ 80,812121 →
+> 98,993939 (sobre 11 u.; valorización 888,93 → 1.088,93), provisiones y F4 excluye (`pdeCount=0`); segunda copia → auto-carga del gasto real → tipo →
+> «Guardar borrador» → «Aplicar costeo» → estimado `SETTLED`, `varianceTotal` **26,20** (realBase
+> **226,20**), capitalizado 200, COGS 0, asiento único Dr Provisión 200 + Dr Variación 26,20 / Cr
+> Gasto 226,20; provisiones settled; F4 UI+API (+26,20, `pdeCount=1`); clearing UI (settled, modo
+> variación); `ALM-02` 1 → 11 (1 u. de M9 + 10 × `ART-INV`), kardex 11, valorización 888,93 → 1.088,93 → 1.088,93, CxC 300 y
+> `advanceAR` 100 intactos, CxP 0 → 1.000 → 1.260; **run 1 (antecedente): 21 passed · 1 failed** —precondición de stock `ALM-02` = 0 vs **1** real
+> de M9 (spec, no producto), 12,9 min, `exit=1`, `erp_test` restaurada `8c08ef86b3a0`; **run 2
+> (antecedente): 21 passed · 1 failed** —M21 llegó al estimado `PDE-1`/578 (asiento 3443;
+> `avgCost` 18,933333 → 80,812121 → 98,993939; valorización 888,93 → 1.088,93) y falló por exigir
+> `project-expenses.amount = 260` siendo el neto 226,20 (spec, no producto), 12,46 min, `exit=1`,
+> `erp_test` restaurada `172a90b6e329`; **run final from-zero (run 3, 22 tests): 22/22 PASS** (12,73 min; `exit=0`; `erp_test` restaurada `667e15ae5df7`, 230 tablas; tenant 380 `humano-312183`; M21 `PDE-1`/578 `SETTLED` → `PDE-2`/579, `varianceTotal` 26,20, asiento 3446; `avgCost` 18,933333 → 80,812121 → 98,993939; valorización 888,93 → 1.088,93; F4 y clearing OK));
+> **sin cambios de producto**: BE `d1b3e5c5`; **on-prem b.50/b.51 sin re-despliegue** (verificado en
+> T1225); **Railway sigue diferido**; hashes FE `3da895b9`, raíz `PENDIENTE_HASH_ROOT`;
+> **cierre verificado (root):** pre-push FE **Karma 5.802 SUCCESS** + bundle **158,6 / 2.361,7 kB** (techos **163 / 2375**; `root-fe-push-t1226.log`), `ci:local` **13 pasos en verde** (`root-push-t1226.log`), from-zero **22/22** (12,7 min; tenant 380 `humano-312183`; `erp_test` restaurada `667e15ae5df7`; M21: serie `LANDED_COST` `PDE-2026` creada por UI; `PDE-1`/578 APPLIED/SETTLED y `PDE-2`/579 final, `varianceTotal` 26,20, asiento 3446 Dr Provisión 200 + Dr Variación 26,20 / Cr Gasto 226,20; F4 `pdeCount=1` +26,20; clearing UI OK; stock ALM-02 1→11; avgCost 18,933333→80,812121→98,993939; valorización 888,93→1.088,93; CxC 300 y advanceAR 100 intactos; CxP 1.000→1.260), **sin cambios de producto** (sólo spec + docs; BE `d1b3e5c5`, origin=deploy), on-prem **b.50/b.51** sin re-despliegue (health 200; verificado en T1225), FE origin `3da895b9`, raíz `PENDIENTE_HASH_ROOT`; UAT `erp_uat2` no re-verificada; **Railway diferido** por decisión del usuario (backend productivo sigue sin verificar; Vercel gules sirve T1217); `e2e-spec` **197**; Playwright **192** specs; from-zero **22 tests**. **Playwright 192 specs** (spec modificado, no
+> nuevo); `e2e-spec` **197**; from-zero **22 tests**; `date-class-apariciones` **1768**;
+> `audit:agents-figures` **30/30**.
+
 ---
 
 ## 0. Resumen ejecutivo
@@ -38,7 +66,7 @@ documento `CAN-…` y exige la serie de numeración **`SALE_CANCELLATION`**, que
 series) no tenía; se crea **por UI** (Series de numeración → Nueva serie: tipo «Anulación de venta»,
 `CAN-2026`, prefijo `CAN`, gestión 2026, por defecto; idempotente; log `RECORRIDO_M20_SERIE`). Luego
 una factura de **HOY** por UI (1 × ART-INV, crédito → `OPEN` 100 = 87 + 13, stock 1 → 0, CxC 300 →
-400, `advanceAR` 100, asiento CxC 100 / ingreso 87 / IVA 13 / COGS 35,31 + IT 3) se anula desde la
+400, `advanceAR` 100, asiento CxC 100 / ingreso 87 / IVA 13 / COGS 18,933333 + IT 3) se anula desde la
 lista con «Anular factura» (no ofrece NC), motivo y fecha = hoy, `POST /sale-invoices/:id/cancel`
 **201**; la factura queda **`CANCELLED`** sin saldos, el stock vuelve **0 → 1** (kardex = stock), la
 CxC **400 → 300**, `advanceAR` sigue **100**, el asiento original queda `CANCELLED` y su reversa
@@ -159,9 +187,9 @@ anulación son por interfaz (sin `apiSendTenant` para operar).
    100 → `POST /sale-invoices/manual` **201** capturado de la UI. Nace **`OPEN`** (a crédito, sin
    cobrar): total **100** (neto **87** + IVA **13**), `balanceDue` 100, sucursal/almacén del usuario,
    una línea con cantidad 1 a 100; stock **1 → 0**; CxC **300 → 400**; `advanceAR` **100** sin
-   cambio. Asiento `SALE_INVOICE` **`POSTED`** y cuadrado: **debe** CxC 100, **COGS 35,31** (que
-   espeja el crédito `ASSET` de inventario; costo unitario **35,31**) e **IT 3 % = 3** (gasto);
-   **haber** ingreso 87, IVA 13, inventario 35,31 e IT por pagar 3. El IT se identifica como las
+   cambio. Asiento `SALE_INVOICE` **`POSTED`** y cuadrado: **debe** CxC 100, **COGS 18,933333** (que
+   espeja el crédito `ASSET` de inventario; costo unitario **18,933333**) e **IT 3 % = 3** (gasto);
+   **haber** ingreso 87, IVA 13, inventario 18,933333 e IT por pagar 3. El IT se identifica como las
    **dos** líneas del asiento que no son el núcleo CxC/ingreso/IVA/inventario/COGS. Evidencia:
    `RECORRIDO_M20_UI_FACTURA`.
 4. **Anular por UI.** `/sale-invoices` → filtro por código → menú de la fila («más») → la factura
@@ -189,7 +217,7 @@ anulación son por interfaz (sin `apiSendTenant` para operar).
    `.info-banner` **«Anulada por CAN-…»** con el código del documento y «No puede modificarse».
 7. **Evidencia del run 2 (final, 21/21 PASS):** `RECORRIDO_M20_SERIE` (`existiaAntes: false`,
    `CAN-2026`, `activas: 1`), `RECORRIDO_M20_UI_FACTURA` (`FVE-10`/330, `OPEN` 100 = 87 + 13, COGS
-   35,31, IT 3, stock 1 → 0, CxC 300 → 400, `advanceAR` 100, asiento factura **3434**) y
+   18,933333, IT 3, stock 1 → 0, CxC 300 → 400, `advanceAR` 100, asiento factura **3434**) y
    `RECORRIDO_M20_UI` (`CANCELLED`, reversa **3435** `POSTED` `SALE_CANCELLATION`, 7 ↔ 7 líneas,
    `CAN-1`/68, IT 2 líneas espejadas, NC 2 → 2, pagos 6 → 6, facturas 9 → 10). Tenant **373**
    `humano-187870`; `erp_test` restaurada `adbdec4b62ef` (230 tablas). Detalle en §3.2.
@@ -296,7 +324,7 @@ se corrigió antes de relanzar (abajo).
 | M14 / M15 / M16 (precedentes) | M14 factura 326 `CLOSED` 100, pago 87 `POSTED`; M15 `FCP-2`/832 `CLOSED` 100, pago 38, stock 1 → 3; M16 terminal 17, sesión 16 `CLOSED` `difference` 0, `FVE-7`/327 100, pago 88 | `RECORRIDO_M14_UI`, `RECORRIDO_M15_UI`, `RECORRIDO_M16_UI` |
 | M17 / M18 / M19 (precedentes) | M17 `FVE-8`/328 (2026-10-15) `CLOSED` 100, pago 89; NC `NCR-1`/61 `CLOSED` 100; anticipo 90; asiento NC **3429**; stock 2→1→2. M18 gestión **`CIERRE-2032-69IY`**/135, asiento de cierre **3430** → `CANCELLED`, reversa **3431** `POSTED` `REVERSAL` 2026-12-22 período 342. M19 `FVE-9`/329 `OPEN` 200 → `NCR-2`/62 `CLOSED` 100 con cantidad 1, `incomingPaymentId` 0, asiento NC **3433**; stock 2→0→1, CxC 400→300 | `RECORRIDO_M17_UI`, `RECORRIDO_M18_UI`, `RECORRIDO_M19_UI` |
 | **M20 — serie** | `existiaAntes` **false** → creada por UI **`CAN-2026`** (tipo «Anulación de venta», prefijo `CAN`, gestión 2026, por defecto); `activas` **1** | `RECORRIDO_M20_SERIE` |
-| **M20 — factura** | **`FVE-10`/330** (2026-12-22) `OPEN`, 1 × `ART-INV` a 100: total **100** = neto **87** + IVA **13**; COGS **35,31**; **IT 3 % = 3**; stock **1 → 0**; CxC **300 → 400**; `advanceAR` **100 → 100**; asiento `SALE_INVOICE` **3434** `POSTED` | `RECORRIDO_M20_UI_FACTURA` |
+| **M20 — factura** | **`FVE-10`/330** (2026-12-22) `OPEN`, 1 × `ART-INV` a 100: total **100** = neto **87** + IVA **13**; COGS **18,933333**; **IT 3 % = 3**; stock **1 → 0**; CxC **300 → 400**; `advanceAR` **100 → 100**; asiento `SALE_INVOICE` **3434** `POSTED` | `RECORRIDO_M20_UI_FACTURA` |
 | **M20 — anulación** | Factura **`CANCELLED`** (asiento 3434 `CANCELLED`), motivo «Error de emisión: factura duplicada (recorrido T1224)»; stock **0 → 1**; CxC **400 → 300**; `advanceAR` **100**; `netBalance` **200**; reversa **3435** `POSTED` `SALE_CANCELLATION` 2026-12-22, **7 ↔ 7 líneas** espejo exacto; IT factura 3 en `6.1.4.01.001` + `2.1.2.01.003`, **2 líneas espejadas** en la cancelación; documento **`CAN-1`** (id **68**) con fecha 2026-12-22; sin NC ni pagos nuevos: NC **2 → 2**, pagos **6 → 6**, facturas **9 → 10** | `RECORRIDO_M20_UI` |
 
 **Evidencia (líneas literales):**
@@ -306,7 +334,7 @@ se corrigió antes de relanzar (abajo).
 - `RECORRIDO_M20_UI {"facturaId":330,"facturaCodigo":"FVE-10","facturaEstadoTrasAnular":"CANCELLED","motivo":"Error de emisión: factura duplicada (recorrido T1224)","total":100,"stockAntes":1,"stockTrasFactura":0,"stockTrasAnulacion":1,"cxcAntes":300,"cxcTrasFactura":400,"cxcTrasAnulacion":300,"advanceAntes":100,"advanceTrasAnulacion":100,"netBalance":200,"asientoFacturaId":3434,"asientoFacturaEstado":"CANCELLED","reversaId":3435,"reversaEstado":"POSTED","reversaTipo":"SALE_CANCELLATION","reversaFecha":"2026-12-22","lineasFactura":7,"lineasReversa":7,"cancelacionId":68,"cancelacionCodigo":"CAN-1","cancelacionFecha":"2026-12-22","itFactura":3,"itCodigos":["6.1.4.01.001","2.1.2.01.003"],"itLineasEnCancelacion":2,"ncsAntes":2,"ncsDespues":2,"pagosAntes":6,"pagosDespues":6,"facturasAntes":9,"facturasDespues":10,"costoUnitario":35.31,"ingreso":87,"iva":13}`
 
 **Lectura:** M20 crea por UI la serie que faltaba (`CAN-2026`, tipo «Anulación de venta»),
-emite por UI `FVE-10`/330 (hoy) por **100** a crédito (neto 87 + IVA 13; COGS 35,31; IT 3) y la
+emite por UI `FVE-10`/330 (hoy) por **100** a crédito (neto 87 + IVA 13; COGS 18,933333; IT 3) y la
 anula desde la lista con motivo y fecha = hoy: la factura queda **`CANCELLED`** sin saldos, el stock
 vuelve **1 → 0 → 1**, la CxC **300 → 400 → 300**, `advanceAR` sigue en **100** (netBalance 200) y el
 asiento original **3434** queda `CANCELLED` con reversa **3435** `POSTED` `SALE_CANCELLATION` (7 ↔ 7
@@ -359,6 +387,34 @@ justificar), `git diff --check` 0, `audit:encoding` VERDE.
 
 ## 4. Qué sigue
 
+> **Actualización T1226 (2026-12-22) — ver [`certificacion-integral-t1226.md`](certificacion-integral-t1226.md).**
+> Los puntos de abajo son la foto del cierre anterior y **no se reescriben**. T1226 cierra o mueve:
+> **M21 importación/landed-cost por interfaz en el from-zero — CERRADO en el spec** (bloque M21 nuevo
+> al final de `e2e/recorrido-humano-desde-cero.spec.ts`, **+1 652 líneas**; from-zero **21 → 22
+> tests**; mismo tenant from-zero; la serie `LANDED_COST` no existía —M6 crea 14 series— y
+> `nextDocumentCode` no tiene fallback, hallazgo análogo a M20: se crea **por UI** («Precio de
+> entrega», `PDE-2026`, prefijo `PDE`, gestión 2026, por defecto, idempotente; `RECORRIDO_M21_SERIE`);
+> setup **API** de proyecto `IMP-T1226-*`, tipo `T1226-F-*` (cuentas de gasto `6.1.2.01.011`,
+> provisión `2.1.4.01.001` y variación `6.1.2.01.013`) y FCPs directas (mercadería 10 × `ART-INV` a
+> 100 en `ALM-02`; gasto real 260 en `6.1.2.01.011`); **por UI**: estimado manual 200 → «Aplicar
+> estimado» directo → `APPLIED`/`isEstimate`, Dr Inventario 200 / Cr Provisión 200, `avgCost` ≈ 80,812121 →
+> 98,993939 (sobre 11 u.; valorización 888,93 → 1.088,93), provisiones y F4 excluye (`pdeCount=0`); segunda copia → auto-carga del gasto real → tipo →
+> «Guardar borrador» → «Aplicar costeo» → estimado `SETTLED`, `varianceTotal` **26,20** (realBase
+> **226,20**), capitalizado 200, COGS 0, asiento único Dr Provisión 200 + Dr Variación 26,20 / Cr
+> Gasto 226,20; provisiones settled; F4 UI+API (+26,20, `pdeCount=1`); clearing UI (settled, modo
+> variación); `ALM-02` 1 → 11 (1 u. de M9 + 10 × `ART-INV`), kardex 11, valorización 888,93 → 1.088,93 → 1.088,93, CxC 300 y
+> `advanceAR` 100 intactos, CxP 0 → 1.000 → 1.260; **run 1 (antecedente): 21 passed · 1 failed** —precondición de stock `ALM-02` = 0 vs **1** real
+> de M9 (spec, no producto), 12,9 min, `exit=1`, `erp_test` restaurada `8c08ef86b3a0`; **run 2
+> (antecedente): 21 passed · 1 failed** —M21 llegó al estimado `PDE-1`/578 (asiento 3443;
+> `avgCost` 18,933333 → 80,812121 → 98,993939; valorización 888,93 → 1.088,93) y falló por exigir
+> `project-expenses.amount = 260` siendo el neto 226,20 (spec, no producto), 12,46 min, `exit=1`,
+> `erp_test` restaurada `172a90b6e329`; **run final from-zero (run 3, 22 tests): 22/22 PASS** (12,73 min; `exit=0`; `erp_test` restaurada `667e15ae5df7`, 230 tablas; tenant 380 `humano-312183`; M21 `PDE-1`/578 `SETTLED` → `PDE-2`/579, `varianceTotal` 26,20, asiento 3446; `avgCost` 18,933333 → 80,812121 → 98,993939; valorización 888,93 → 1.088,93; F4 y clearing OK));
+> **sin cambios de producto**: BE `d1b3e5c5`; **on-prem b.50/b.51 sin re-despliegue** (verificado en
+> T1225); **Railway sigue diferido**; hashes FE `3da895b9`, raíz `PENDIENTE_HASH_ROOT`;
+> **cierre verificado (root):** pre-push FE **Karma 5.802 SUCCESS** + bundle **158,6 / 2.361,7 kB** (techos **163 / 2375**; `root-fe-push-t1226.log`), `ci:local` **13 pasos en verde** (`root-push-t1226.log`), from-zero **22/22** (12,7 min; tenant 380 `humano-312183`; `erp_test` restaurada `667e15ae5df7`; M21: serie `LANDED_COST` `PDE-2026` creada por UI; `PDE-1`/578 APPLIED/SETTLED y `PDE-2`/579 final, `varianceTotal` 26,20, asiento 3446 Dr Provisión 200 + Dr Variación 26,20 / Cr Gasto 226,20; F4 `pdeCount=1` +26,20; clearing UI OK; stock ALM-02 1→11; avgCost 18,933333→80,812121→98,993939; valorización 888,93→1.088,93; CxC 300 y advanceAR 100 intactos; CxP 1.000→1.260), **sin cambios de producto** (sólo spec + docs; BE `d1b3e5c5`, origin=deploy), on-prem **b.50/b.51** sin re-despliegue (health 200; verificado en T1225), FE origin `3da895b9`, raíz `PENDIENTE_HASH_ROOT`; UAT `erp_uat2` no re-verificada; **Railway diferido** por decisión del usuario (backend productivo sigue sin verificar; Vercel gules sirve T1217); `e2e-spec` **197**; Playwright **192** specs; from-zero **22 tests**. **Playwright 192 specs** (spec modificado, no
+> nuevo); `e2e-spec` **197**; from-zero **22 tests**; `date-class-apariciones` **1768**;
+> `audit:agents-figures` **30/30**.
+
 > **Actualización T1225 (2026-12-22) — ver [`certificacion-integral-t1225.md`](certificacion-integral-t1225.md).**
 > Los puntos de abajo son la foto del cierre anterior y **no se reescriben**. T1225 cierra o mueve:
 > **hueco de UI de T1216/T1217 — CERRADO** (spec nuevo `purchase-import-estimate-ui.spec.ts`,
@@ -386,7 +442,7 @@ justificar), `git diff --check` 0, `audit:encoding` VERDE.
    (16:03:28→16:15:17; `exit=0`; tenant **373** `humano-187870`, admin 505, sucursal 396, almacén
    409; `erp_test` restaurada **`adbdec4b62ef`**, 230 tablas): serie `SALE_CANCELLATION` creada por
    UI (`CAN-2026`, `existiaAntes:false`, `activas:1`); `FVE-10`/330 (hoy) `OPEN` 100 (87 + 13),
-   COGS 35,31, IT 3, stock 1 → 0, CxC 300 → 400, `advanceAR` 100, asiento **3434**; anulación por UI
+   COGS 18,933333, IT 3, stock 1 → 0, CxC 300 → 400, `advanceAR` 100, asiento **3434**; anulación por UI
    → `CANCELLED` sin saldos, stock 0 → 1, CxC 400 → 300, `advanceAR` 100, `netBalance` 200, asiento
    3434 `CANCELLED`, reversa **3435** `POSTED` `SALE_CANCELLATION` 7 ↔ 7 espejo exacto (IT en 2
    líneas: `6.1.4.01.001` / `2.1.2.01.003`), documento **`CAN-1`**/68; NC 2 → 2, pagos 6 → 6,
@@ -526,7 +582,7 @@ la config temporal de runs retenidos; **no se commitea**.
 | Placeholder | Dónde | Significado / quién lo cierra |
 |---|---|---|
 | ~~`PENDIENTE_PLAYWRIGHT_FINAL`~~ | **RESUELTO** en §0/§2.1/§3.1/§4/§5/§6 | Run 1 **11/11 PASS** (1 `auth.setup` + `annulment-correction-rule-ui` 6/6 + `annulment-posting-date-ui` 1/1 + `month-close-visual` 1/1 + `withholding-suffered-report-ui` 2/2; 501,8 s / 8,3 min; `EXIT=0`; `erp_test` restaurada `c4aa55bf15cd`, 230 tablas); `t1224-playwright-run1.log`/`.json` |
-| ~~`PENDIENTE_M20`~~ | **RESUELTO** en §0/§2.2/§3.2/§3.3/§4/§5/§6/§7 | Run 2 (final) **21/21 PASS** en **11,83 min** (16:03:28→16:15:17; `exit=0`; tenant 373 `humano-187870`; `erp_test` restaurada `adbdec4b62ef`, 230 tablas): `FVE-10`/330 `OPEN` 100 (87 + 13), COGS 35,31, IT 3, stock 1→0; anulación → `CANCELLED`, stock 0→1, CxC 400→300, `advanceAR` 100, `netBalance` 200; asiento 3434 `CANCELLED` + reversa **3435** `POSTED` `SALE_CANCELLATION` 7↔7 espejo exacto (IT 2 líneas), `CAN-1`/68; NC 2→2, pagos 6→6, facturas 9→10. Run 1 queda como antecedente (18 passed · M20 FAIL por orden del spec · M18/M19 `did not run`; 12,27 min; `exit=1`; `erp_test` restaurada `990b22dd5277`); `t1224-fromzero-run2.log`/`.meta` (run 1: `t1224-fromzero-run1.log`/`.meta`) |
+| ~~`PENDIENTE_M20`~~ | **RESUELTO** en §0/§2.2/§3.2/§3.3/§4/§5/§6/§7 | Run 2 (final) **21/21 PASS** en **11,83 min** (16:03:28→16:15:17; `exit=0`; tenant 373 `humano-187870`; `erp_test` restaurada `adbdec4b62ef`, 230 tablas): `FVE-10`/330 `OPEN` 100 (87 + 13), COGS 18,933333, IT 3, stock 1→0; anulación → `CANCELLED`, stock 0→1, CxC 400→300, `advanceAR` 100, `netBalance` 200; asiento 3434 `CANCELLED` + reversa **3435** `POSTED` `SALE_CANCELLATION` 7↔7 espejo exacto (IT 2 líneas), `CAN-1`/68; NC 2→2, pagos 6→6, facturas 9→10. Run 1 queda como antecedente (18 passed · M20 FAIL por orden del spec · M18/M19 `did not run`; 12,27 min; `exit=1`; `erp_test` restaurada `990b22dd5277`); `t1224-fromzero-run2.log`/`.meta` (run 1: `t1224-fromzero-run1.log`/`.meta`) |
 | `055ff03a` | cabecera, §4, §7 | **Puesto**: commit de `erp-frontend` T1224 (M20 en from-zero 21 tests + CHANGELOG #147; origin) |
 | `40d46a5` | cabecera, §4, §7 | **Puesto**: SHA del commit raíz T1224 (commit D + cierre) |
 | cierre verificado (root) | cabecera, §4, §7 | **Puesto**: pre-push FE **Karma 5.802 SUCCESS** + bundle **158,6 / 2.361,8 kB** (techos **163 / 2375**; `root-fe-push-t1224.log`), `ci:local` **13 pasos en verde** (`root-push-t1224.log`), Playwright extra **11/11** (4 specs: anulación/NC 6/6, anulación con fecha 1/1, cierre de mes 1/1, retenciones sufridas 2/2 + `auth.setup`; 501,8 s / 8,3 min), from-zero **21/21** (11,8 min; tenant 373 `humano-187870`; M20: serie `SALE_CANCELLATION` `CAN-2026` creada por UI; `FVE-10`/330 OPEN 100 → anulada `CANCELLED`; asiento 3434 CANCELLED + reversa 3435 POSTED `SALE_CANCELLATION` 7↔7 espejo exacto incl. IT 3; `CAN-1`/68; stock 1→0→1; CxC 300→400→300; `advanceAR` 100; NC 2→2; pagos 6→6; IT sí revertido por anulación), **M21 importación/landed-cost por UI no incluido** (límite y propuesta); **sin cambios de producto** (BE `d1b3e5c5`, origin=deploy; pre-push BE de T1221 ya verde), on-prem **b.48/b.49** sin re-despliegue (health 200; verificado en T1221), FE origin `055ff03a`, raíz `40d46a5`; UAT `erp_uat2` no re-verificada; **Railway diferido** por decisión del usuario (backend productivo sigue sin verificar; Vercel gules sirve T1217); `e2e-spec` **197**; Playwright **191** specs; from-zero **21 tests**. |

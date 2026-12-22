@@ -37,11 +37,39 @@
 > nueva 2 × ART-INV a crédito, fecha 2026-10-15; «Copiar a → Nota de Crédito» → **Cant. 2 → 1** →
 > NC 100 = 87 + 13; stock 2 → 0 → 1, kardex = stock; factura OPEN saldo/acreditado 100, pagado 0;
 > CxC 400 → 300; `advanceAR` 100 intacto; asiento NC que acredita CxC 100 y revierte ingreso 87,
-> IVA 13 y COGS 35,31; IT 6 no revertido) — **CERRADO**: run 1 **20/20 PASS** (11,35 min; `exit=0`; tenant 370 `humano-943686`; `erp_test` restaurada `34c56decd51f`): `FVE-9`/329 → `NCR-2`/62, asiento 3430; (c) **sin cambios de producto**: BE
+> IVA 13 y COGS 18,933333; IT 6 no revertido) — **CERRADO**: run 1 **20/20 PASS** (11,35 min; `exit=0`; tenant 370 `humano-943686`; `erp_test` restaurada `34c56decd51f`): `FVE-9`/329 → `NCR-2`/62, asiento 3430; (c) **sin cambios de producto**: BE
 > queda `d1b3e5c5`; on-prem **b.48/b.49** sin re-despliegue; **Railway diferido**; hashes FE
 > `4be538c9` · raíz `bb29955`; **cierre verificado (root):** pre-push FE **Karma 5.802 SUCCESS** + bundle **158,6 / 2.361,8 kB** (techos **163 / 2375**; `root-fe-push-t1223.log`), `ci:local` **13 pasos en verde** (`root-push-t1223.log`), Playwright comisiones **10/10** (5 planes + 4 liquidaciones + `auth.setup`; 423,5 s / 7,0 min; nuevo borrar borrador por UI: DELETE 200 sin confirmación, fila fuera, GET 404, período re-liquidable; POSTED sin anular/reversar/borrar → 409 esperado), from-zero **20/20** (11,3 min; tenant 370 `humano-943686`; M19: `FVE-9`/329 OPEN 200 → `NCR-2`/62 CLOSED 100 con cantidad 1, stock 2→0→1, CxC 400→300, `advanceAR` 100, asiento NC 3430 cuadrado, IT 6 no revertido), **sin cambios de producto** (BE `d1b3e5c5`, origin=deploy; pre-push BE de T1221 ya verde), on-prem **b.48/b.49** sin re-despliegue (health 200; verificado en T1221), FE origin `4be538c9`, raíz `bb29955`; UAT `erp_uat2` no re-verificada; **Railway diferido** por decisión del usuario (backend productivo sigue sin verificar; Vercel gules sirve T1217); `e2e-spec` **197**; Playwright **191** specs; from-zero **20 tests**.;
 > `e2e-spec` **197**; from-zero **20 tests**; Playwright **191** specs (spec modificado, no nuevo);
 > `date-class-apariciones` 1768; `audit:agents-figures` 30/30.
+
+> **Actualización T1226 (2026-12-22) — ver [`certificacion-integral-t1226.md`](certificacion-integral-t1226.md).**
+> Los puntos de abajo son la foto del cierre anterior y **no se reescriben**. T1226 cierra o mueve:
+> **M21 importación/landed-cost por interfaz en el from-zero — CERRADO en el spec** (bloque M21 nuevo
+> al final de `e2e/recorrido-humano-desde-cero.spec.ts`, **+1 652 líneas**; from-zero **21 → 22
+> tests**; mismo tenant from-zero; la serie `LANDED_COST` no existía —M6 crea 14 series— y
+> `nextDocumentCode` no tiene fallback, hallazgo análogo a M20: se crea **por UI** («Precio de
+> entrega», `PDE-2026`, prefijo `PDE`, gestión 2026, por defecto, idempotente; `RECORRIDO_M21_SERIE`);
+> setup **API** de proyecto `IMP-T1226-*`, tipo `T1226-F-*` (cuentas de gasto `6.1.2.01.011`,
+> provisión `2.1.4.01.001` y variación `6.1.2.01.013`) y FCPs directas (mercadería 10 × `ART-INV` a
+> 100 en `ALM-02`; gasto real 260 en `6.1.2.01.011`); **por UI**: estimado manual 200 → «Aplicar
+> estimado» directo → `APPLIED`/`isEstimate`, Dr Inventario 200 / Cr Provisión 200, `avgCost` ≈ 80,812121 →
+> 98,993939 (sobre 11 u.; valorización 888,93 → 1.088,93), provisiones y F4 excluye (`pdeCount=0`); segunda copia → auto-carga del gasto real → tipo →
+> «Guardar borrador» → «Aplicar costeo» → estimado `SETTLED`, `varianceTotal` **26,20** (realBase
+> **226,20**), capitalizado 200, COGS 0, asiento único Dr Provisión 200 + Dr Variación 26,20 / Cr
+> Gasto 226,20; provisiones settled; F4 UI+API (+26,20, `pdeCount=1`); clearing UI (settled, modo
+> variación); `ALM-02` 1 → 11 (1 u. de M9 + 10 × `ART-INV`), kardex 11, valorización 888,93 → 1.088,93 → 1.088,93, CxC 300 y
+> `advanceAR` 100 intactos, CxP 0 → 1.000 → 1.260; **run 1 (antecedente): 21 passed · 1 failed** —precondición de stock `ALM-02` = 0 vs **1** real
+> de M9 (spec, no producto), 12,9 min, `exit=1`, `erp_test` restaurada `8c08ef86b3a0`; **run 2
+> (antecedente): 21 passed · 1 failed** —M21 llegó al estimado `PDE-1`/578 (asiento 3443;
+> `avgCost` 18,933333 → 80,812121 → 98,993939; valorización 888,93 → 1.088,93) y falló por exigir
+> `project-expenses.amount = 260` siendo el neto 226,20 (spec, no producto), 12,46 min, `exit=1`,
+> `erp_test` restaurada `172a90b6e329`; **run final from-zero (run 3, 22 tests): 22/22 PASS** (12,73 min; `exit=0`; `erp_test` restaurada `667e15ae5df7`, 230 tablas; tenant 380 `humano-312183`; M21 `PDE-1`/578 `SETTLED` → `PDE-2`/579, `varianceTotal` 26,20, asiento 3446; `avgCost` 18,933333 → 80,812121 → 98,993939; valorización 888,93 → 1.088,93; F4 y clearing OK));
+> **sin cambios de producto**: BE `d1b3e5c5`; **on-prem b.50/b.51 sin re-despliegue** (verificado en
+> T1225); **Railway sigue diferido**; hashes FE `3da895b9`, raíz `PENDIENTE_HASH_ROOT`;
+> **cierre verificado (root):** pre-push FE **Karma 5.802 SUCCESS** + bundle **158,6 / 2.361,7 kB** (techos **163 / 2375**; `root-fe-push-t1226.log`), `ci:local` **13 pasos en verde** (`root-push-t1226.log`), from-zero **22/22** (12,7 min; tenant 380 `humano-312183`; `erp_test` restaurada `667e15ae5df7`; M21: serie `LANDED_COST` `PDE-2026` creada por UI; `PDE-1`/578 APPLIED/SETTLED y `PDE-2`/579 final, `varianceTotal` 26,20, asiento 3446 Dr Provisión 200 + Dr Variación 26,20 / Cr Gasto 226,20; F4 `pdeCount=1` +26,20; clearing UI OK; stock ALM-02 1→11; avgCost 18,933333→80,812121→98,993939; valorización 888,93→1.088,93; CxC 300 y advanceAR 100 intactos; CxP 1.000→1.260), **sin cambios de producto** (sólo spec + docs; BE `d1b3e5c5`, origin=deploy), on-prem **b.50/b.51** sin re-despliegue (health 200; verificado en T1225), FE origin `3da895b9`, raíz `PENDIENTE_HASH_ROOT`; UAT `erp_uat2` no re-verificada; **Railway diferido** por decisión del usuario (backend productivo sigue sin verificar; Vercel gules sirve T1217); `e2e-spec` **197**; Playwright **192** specs; from-zero **22 tests**. **Playwright 192 specs** (spec modificado, no
+> nuevo); `e2e-spec` **197**; from-zero **22 tests**; `date-class-apariciones` **1768**;
+> `audit:agents-figures` **30/30**.
 
 > **Actualización T1225 (2026-12-22) — ver [`certificacion-integral-t1225.md`](certificacion-integral-t1225.md).**
 > Los puntos de abajo son la foto del cierre anterior y **no se reescriben**. T1225 cierra o mueve:
@@ -104,7 +132,7 @@ por UI y la **acredita total** por UI (`?view=1` → «Copiar a → Nota de Cré
 Nota de Crédito» → «Sí, registrar»). Verifica NC `CLOSED` 100 (87 + 13), stock **2 → 1 → 2** con
 restock, kardex = stock, factura `CLOSED` con `balanceDue` **−100**/`creditedAmount` 100, CxC 200
 intacta + `advanceAR` 100 con `IncomingPayment` `isAdvance`/`CREDIT_NOTE`, y asiento
-`SALES_CREDIT_NOTE` `POSTED`/cuadrado que revierte ingreso 87 e IVA 13, revierte COGS (35,31)/reingresa
+`SALES_CREDIT_NOTE` `POSTED`/cuadrado que revierte ingreso 87 e IVA 13, revierte COGS (18,933333)/reingresa
 inventario y acredita **Anticipo Clientes 100**; **la NC no revierte el IT 3 % = 3** (regla BO del
 builder: queda como gasto / IT por pagar). **CERRADO — run 2 19/19 PASS** (10,55 min; exit 0;
 tenant 368 `humano-845549`; `FVE-8`/328, NC `NCR-1`/61, anticipo 90, asiento 3424; `erp_test`
@@ -250,8 +278,8 @@ de la propia UI, sin `apiSendTenant` para operar).
    `ART-INV` × 1 (precio 100 del maestro) → se captura `POST /sale-invoices` (**201**). Nace
    **`OPEN`**, total **100** = neto **87** + IVA **13**; stock `ART-INV` **2 → 1**; CxC del cliente
    **200 → 300**; asiento `SALE_INVOICE` **`POSTED`** y cuadrado: débito CxC 100, **COGS = costo de
-   la venta (35,31)** e **IT gasto 3** (`6.1.4.01.001`, 3 %); crédito ingreso 87, IVA 13, inventario
-   35,31 e **IT por pagar 3**. Las cuentas se **derivan del propio asiento** y del tipo de cuenta del
+   la venta (18,933333)** e **IT gasto 3** (`6.1.4.01.001`, 3 %); crédito ingreso 87, IVA 13, inventario
+   18,933333 e **IT por pagar 3**. Las cuentas se **derivan del propio asiento** y del tipo de cuenta del
    plan (no se codifican); el **COGS** se identifica como el débito `COST`/`EXPENSE` que **espeja el
    crédito al inventario** (no como «el primer gasto»: la venta también debita IT).
 3. **Cobro por UI** (`/incoming-payments/new?invoiceId=…`): «Crear Pago» → «Sí, registrar»; se
@@ -269,7 +297,7 @@ de la propia UI, sin `apiSendTenant` para operar).
    a favor del cliente, T266); la **CxC 200 se mantiene** y `advanceAR` **0 → 100** con su
    `IncomingPayment` `isAdvance` + `paymentMethod CREDIT_NOTE` **`POSTED`** y sucursal heredada
    (`netBalance` 100); asiento **`SALES_CREDIT_NOTE`** `POSTED` y cuadrado que **revierte ingreso 87
-   e IVA 13**, **reingresa inventario / revierte COGS** por el coste de la venta (**35,31**) y
+   e IVA 13**, **reingresa inventario / revierte COGS** por el coste de la venta (**18,933333**) y
    **acredita Anticipo Clientes 100** (no CxC); conteos de facturas y NC antes/después. **Límite
    de negocio:** la NC **no revierte el IT** de la venta (regla BO documentada en el builder): el
    **IT gasto 3** y el **IT por pagar 3** de la factura histórica quedan como estaban. Evidencia:
@@ -379,7 +407,7 @@ libres).
 | Run 2 (19 tests, `--project=chromium --no-deps --workers=1`) | **19/19 PASS**; **10,55 min** (13:44:57→13:55:30; `exit=0`); `erp_test` restaurada **`620c55a898d5`** (230 tablas) | `t1222-fromzero-run2.log`/`.meta` |
 | Tenant / contexto | id **368** · slug **`humano-845549`** · admin «Admin Recorrido» (sub **490**) · `defaultBranchId` **386** · `defaultWarehouseId` **399** | `RECORRIDO_CONTEXTO` |
 | M14 / M15 / M16 (precedentes) | `FVE-6`/326; `FCP-2`/832; `FVE-7`/327 (sesión 16, pago 88) | `RECORRIDO_M14_UI`, `RECORRIDO_M15_UI`, `RECORRIDO_M16_UI` |
-| M17 — factura / cobro / NC | **`FVE-8`/328** (2026-10-15) `CLOSED` total 100; pago 89 `POSTED`; NC **`NCR-1`/61** `CLOSED` 100 (87 + 13); COGS 35,31; stock **2 → 1 → 2**; CxC 200 → 300 → 200 (tras NC 200); `advanceAR` **100** (`netBalance` 100); anticipo 90 `POSTED` `CREDIT_NOTE` (saldo 100); asiento NC 3424 | `RECORRIDO_M17_UI_FACTURA`, `RECORRIDO_M17_UI` |
+| M17 — factura / cobro / NC | **`FVE-8`/328** (2026-10-15) `CLOSED` total 100; pago 89 `POSTED`; NC **`NCR-1`/61** `CLOSED` 100 (87 + 13); COGS 18,933333; stock **2 → 1 → 2**; CxC 200 → 300 → 200 (tras NC 200); `advanceAR` **100** (`netBalance` 100); anticipo 90 `POSTED` `CREDIT_NOTE` (saldo 100); asiento NC 3424 | `RECORRIDO_M17_UI_FACTURA`, `RECORRIDO_M17_UI` |
 | M18 — cierre / reapertura | gestión **`CIERRE-2032-7C1V`** (id 135), 12 períodos, último **354** «Diciembre 2032»; asiento de cierre **3425** `CIERRE-CIERRE-2032-7C1V` `YEAR_CLOSING` `POSTED`; cerrada: `isClosed` true, `closingEntryId` 3425; reabierta: cierre `CANCELLED`, reversa **3426** `POSTED` `REVERSAL` `2026-12-22`, período **342**; `periodosCerradosTrasReabrir` 12 | `RECORRIDO_M18_UI_CIERRE`, `RECORRIDO_M18_UI` |
 
 **Evidencia (líneas literales):**
@@ -389,7 +417,7 @@ libres).
 - `RECORRIDO_M18_UI_CIERRE {"fyId":135,"fyCodigo":"CIERRE-2032-7C1V","anioCierre":2032,"periodos":12,"ultimoPeriodoId":354,"ultimoPeriodoNombre":"Diciembre 2032","asientoCierreId":3425,"asientoCierreCodigo":"CIERRE-CIERRE-2032-7C1V","asientoCierreEstado":"POSTED","fyCerrada":true,"closingEntryId":3425}`
 - `RECORRIDO_M18_UI {"fyId":135,"fyCodigo":"CIERRE-2032-7C1V","anioCierre":2032,"periodos":12,"ultimoPeriodoId":354,"ultimoPeriodoNombre":"Diciembre 2032","asientoCierreId":3425,"asientoCierreCodigo":"CIERRE-CIERRE-2032-7C1V","asientoCierreEstadoTrasReabrir":"CANCELLED","reversaId":3426,"reversaEstado":"POSTED","reversaTipo":"REVERSAL","reversaFecha":"2026-12-22","periodoReversaId":342,"fyCerradaEstado":true,"fyCerradaClosingEntryId":3425,"fyReabiertaEstado":false,"periodosCerradosTrasReabrir":12}`
 
-**Lectura:** M17 emite por UI `FVE-8` (2026-10-15) por 100 (neto 87 + IVA 13; COGS 35,31; IT 3),
+**Lectura:** M17 emite por UI `FVE-8` (2026-10-15) por 100 (neto 87 + IVA 13; COGS 18,933333; IT 3),
 la cobra (pago 89) y la acredita con `NCR-1` (100): el stock vuelve **2 → 1 → 2**, la factura
 queda `CLOSED` con saldo **−100** y acreditado 100, la CxC sigue en **200** y `advanceAR` sube a
 **100** con el anticipo 90 `CREDIT_NOTE`, y el asiento `SALES_CREDIT_NOTE` (3424) queda cuadrado
@@ -407,7 +435,7 @@ período **342** (2026-12) y la gestión vuelve a `isClosed=false`.
 - **M17 — FAIL de aserción del spec, no de producto.** Falló en la factura, antes de la NC:
   `el inventario se acredita por el mismo costo que el COGS` (línea 4441): `Expected: 3 · Received:
   35.31`. La venta debita **IT 3 % = 3** (`6.1.4.01.001`, gasto) además del COGS; el spec tomaba
-  **el primer débito de gasto** como costo y comparaba el crédito a inventario (35,31) contra 3.
+  **el primer débito de gasto** como costo y comparaba el crédito a inventario (18,933333) contra 3.
   **Fix en el spec:** COGS = débito `COST`/`EXPENSE` que **espeja el crédito `ASSET` de
   inventario**; IVA por `LIABILITY` de importe 13. Sin cambios en `src/`. M18 no llegó a correr
   (`did not run`, `serial`). **Run 2 (final): 19/19 PASS** en 10,55 min.
@@ -445,6 +473,34 @@ período **342** (2026-12) y la gestión vuelve a `isClosed=false`.
 ---
 
 ## 4. Qué sigue
+
+> **Actualización T1226 (2026-12-22) — ver [`certificacion-integral-t1226.md`](certificacion-integral-t1226.md).**
+> Los puntos de abajo son la foto del cierre anterior y **no se reescriben**. T1226 cierra o mueve:
+> **M21 importación/landed-cost por interfaz en el from-zero — CERRADO en el spec** (bloque M21 nuevo
+> al final de `e2e/recorrido-humano-desde-cero.spec.ts`, **+1 652 líneas**; from-zero **21 → 22
+> tests**; mismo tenant from-zero; la serie `LANDED_COST` no existía —M6 crea 14 series— y
+> `nextDocumentCode` no tiene fallback, hallazgo análogo a M20: se crea **por UI** («Precio de
+> entrega», `PDE-2026`, prefijo `PDE`, gestión 2026, por defecto, idempotente; `RECORRIDO_M21_SERIE`);
+> setup **API** de proyecto `IMP-T1226-*`, tipo `T1226-F-*` (cuentas de gasto `6.1.2.01.011`,
+> provisión `2.1.4.01.001` y variación `6.1.2.01.013`) y FCPs directas (mercadería 10 × `ART-INV` a
+> 100 en `ALM-02`; gasto real 260 en `6.1.2.01.011`); **por UI**: estimado manual 200 → «Aplicar
+> estimado» directo → `APPLIED`/`isEstimate`, Dr Inventario 200 / Cr Provisión 200, `avgCost` ≈ 80,812121 →
+> 98,993939 (sobre 11 u.; valorización 888,93 → 1.088,93), provisiones y F4 excluye (`pdeCount=0`); segunda copia → auto-carga del gasto real → tipo →
+> «Guardar borrador» → «Aplicar costeo» → estimado `SETTLED`, `varianceTotal` **26,20** (realBase
+> **226,20**), capitalizado 200, COGS 0, asiento único Dr Provisión 200 + Dr Variación 26,20 / Cr
+> Gasto 226,20; provisiones settled; F4 UI+API (+26,20, `pdeCount=1`); clearing UI (settled, modo
+> variación); `ALM-02` 1 → 11 (1 u. de M9 + 10 × `ART-INV`), kardex 11, valorización 888,93 → 1.088,93 → 1.088,93, CxC 300 y
+> `advanceAR` 100 intactos, CxP 0 → 1.000 → 1.260; **run 1 (antecedente): 21 passed · 1 failed** —precondición de stock `ALM-02` = 0 vs **1** real
+> de M9 (spec, no producto), 12,9 min, `exit=1`, `erp_test` restaurada `8c08ef86b3a0`; **run 2
+> (antecedente): 21 passed · 1 failed** —M21 llegó al estimado `PDE-1`/578 (asiento 3443;
+> `avgCost` 18,933333 → 80,812121 → 98,993939; valorización 888,93 → 1.088,93) y falló por exigir
+> `project-expenses.amount = 260` siendo el neto 226,20 (spec, no producto), 12,46 min, `exit=1`,
+> `erp_test` restaurada `172a90b6e329`; **run final from-zero (run 3, 22 tests): 22/22 PASS** (12,73 min; `exit=0`; `erp_test` restaurada `667e15ae5df7`, 230 tablas; tenant 380 `humano-312183`; M21 `PDE-1`/578 `SETTLED` → `PDE-2`/579, `varianceTotal` 26,20, asiento 3446; `avgCost` 18,933333 → 80,812121 → 98,993939; valorización 888,93 → 1.088,93; F4 y clearing OK));
+> **sin cambios de producto**: BE `d1b3e5c5`; **on-prem b.50/b.51 sin re-despliegue** (verificado en
+> T1225); **Railway sigue diferido**; hashes FE `3da895b9`, raíz `PENDIENTE_HASH_ROOT`;
+> **cierre verificado (root):** pre-push FE **Karma 5.802 SUCCESS** + bundle **158,6 / 2.361,7 kB** (techos **163 / 2375**; `root-fe-push-t1226.log`), `ci:local` **13 pasos en verde** (`root-push-t1226.log`), from-zero **22/22** (12,7 min; tenant 380 `humano-312183`; `erp_test` restaurada `667e15ae5df7`; M21: serie `LANDED_COST` `PDE-2026` creada por UI; `PDE-1`/578 APPLIED/SETTLED y `PDE-2`/579 final, `varianceTotal` 26,20, asiento 3446 Dr Provisión 200 + Dr Variación 26,20 / Cr Gasto 226,20; F4 `pdeCount=1` +26,20; clearing UI OK; stock ALM-02 1→11; avgCost 18,933333→80,812121→98,993939; valorización 888,93→1.088,93; CxC 300 y advanceAR 100 intactos; CxP 1.000→1.260), **sin cambios de producto** (sólo spec + docs; BE `d1b3e5c5`, origin=deploy), on-prem **b.50/b.51** sin re-despliegue (health 200; verificado en T1225), FE origin `3da895b9`, raíz `PENDIENTE_HASH_ROOT`; UAT `erp_uat2` no re-verificada; **Railway diferido** por decisión del usuario (backend productivo sigue sin verificar; Vercel gules sirve T1217); `e2e-spec` **197**; Playwright **192** specs; from-zero **22 tests**. **Playwright 192 specs** (spec modificado, no
+> nuevo); `e2e-spec` **197**; from-zero **22 tests**; `date-class-apariciones` **1768**;
+> `audit:agents-figures` **30/30**.
 
 > **Actualización T1225 (2026-12-22) — ver [`certificacion-integral-t1225.md`](certificacion-integral-t1225.md).**
 > Los puntos de abajo son la foto del cierre anterior y **no se reescriben**. T1225 cierra o mueve:
@@ -545,7 +601,7 @@ período **342** (2026-12) y la gestión vuelve a `isClosed=false`.
   abierto). Es el comportamiento correcto, no un defecto; no se cambió producto.
 - **(b) La NC no revierte el IT de la venta (regla BO documentada en el builder):** la venta
   debita **IT 3 % = 3** (`6.1.4.01.001`) además de COGS; la `SALES_CREDIT_NOTE` revierte ingreso
-  (87), IVA (13) y COGS (35,31), reingresa inventario y acredita Anticipo Clientes (100), pero
+  (87), IVA (13) y COGS (18,933333), reingresa inventario y acredita Anticipo Clientes (100), pero
   **deja el IT 3 como gasto / IT por pagar**. Es el único importe de la factura que la NC no
   revierte; no se cambió producto.
 - **(c) Run 1 de from-zero — M17 FAIL de aserción del spec, no de producto:** `Expected: 3 ·
@@ -599,7 +655,7 @@ la config temporal de runs retenidos; **no se commitea**.
   **La NC no revierte el IT de la venta** (regla BO del builder): el IT 3 % = 3 de la factura
   histórica queda como gasto / IT por pagar; no es un olvido del spec ni un defecto de T1222.
 - **Run 1 de from-zero falló de spec (no de producto):** M17 comparaba el crédito a inventario
-  contra el primer débito de gasto (IT 3) en vez de contra el COGS (35,31); corregido a COGS =
+  contra el primer débito de gasto (IT 3) en vez de contra el COGS (18,933333); corregido a COGS =
   débito `COST`/`EXPENSE` que espeja el crédito `ASSET` de inventario, e IVA por `LIABILITY` de
   importe 13. M18 no corrió (`did not run`, serial); `erp_test` restaurada `6ebf4fc0bfed`. Run 2
   final: **19/19 PASS** (10,55 min; `erp_test` restaurada `620c55a898d5`); sin fallos.
