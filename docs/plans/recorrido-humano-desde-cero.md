@@ -64,13 +64,86 @@
 > `t1218-restore-after-fromzero.log`); detalle en `docs/plans/certificacion-integral-t1218.md`
 > **§8.2**.
 
+## ✅ Actualización T1219 (2026-12-22) — tracking real, invariantes en verde y venta por UI
+
+> La spec vigente tiene **15 tests**. La corrida completa con `--project=chromium --no-deps
+> --workers=1` pasó **15/15 en 14,9 min** (06:22:44→06:37:39, exit 0, base restaurada y
+> verificada) y el run retenido (sin teardown, para invariantes) pasó **15/15 en 9,8 min**.
+
+**M7 — el `trackingType` SÍ se configura por la interfaz (cierra el hueco que producía I02).**
+La causa medida: «Tipo de seguimiento» vive en la pestaña **«Stock y logística»** de la ficha del
+artículo; la ficha usa `@switch (activeTab)` y el `<select>` no está en el DOM hasta activar esa
+pestaña. El locator anterior (`luna-select[formcontrolname="trackingType"] select`) se evaluaba en
+«General», daba `count() === 0` y se omitía sin avisar ⇒ los 4 artículos quedaban `NONE`.
+`crearItem` ahora abre la pestaña, elige el select nativo por su label **«Tipo de seguimiento»**
+(opciones Ninguno/Lote/Serie; `elegirEnCampo` no aplica aquí porque ese helper abre los
+`.les-selector` de `luna-entity-select`, no un `luna-select` nativo), afirma `LOT`/`SERIAL` antes
+de guardar y deja constancia de que se reveló el checkbox «Valoración por lote/serie» (NO se
+activa). M7b lo verifica contra el API: `ART-INV=NONE`, `ART-LOTE=LOT`, `ART-SERIE=SERIAL`,
+`SERVICIO=NONE`.
+
+**M7b — la entrada inicial de lote/serie lleva su traza.** Antes del loop de las tres entradas se
+crean un lote inicial (`POST /batches`, `LOTE-INIT-…`) y una serie inicial (`POST
+/serial-numbers`, `SER-INIT-…`, `AVAILABLE`, `purchaseCost 10`); la entrada de ART-LOTE lleva
+`batchId` y la de ART-SERIE `serialNumberId` (ART-INV sigue sin traza). Así `Stock` de ART-LOTE
+(2) = `Σ StockBatch` (lote inicial 1 + lote B 1) y la serie inicial queda `AVAILABLE`. M11 sigue
+creando su **propio** lote B y serie B (`stockPhysical 1`, serie `SOLD`) y sus aserciones no
+cambiaron; M12 y M13 también siguen verdes sin cambios.
+
+**M14 — venta directa por INTERFAZ + cobro (nuevo).** En el mismo tenant from-zero, sin
+`apiSendTenant` (la API sólo lee catálogos/ids y verifica después):
+
+- **Factura de Venta manual** por `/sale-invoices/new?manual=1`: `Cliente Recorrido`, sucursal y
+  almacén del usuario, línea `ART-INV` × 1 (precio 100 resuelto desde el maestro), guardar.
+  La factura manual nace **OPEN y ya contabilizada**: el asiento `SALE_INVOICE` queda **POSTED** y
+  cuadrado; el stock de ART-INV baja **2 → 1**; la CxC del cliente sube **200 → 300**. (El
+  `POST /sale-invoices/:id/confirm` existe y es idempotente/sin efecto —la venta manual ya
+  contabilizó—; la pantalla no tiene botón de confirmar.)
+- **Cobro** desde la factura por `/incoming-payments/new?invoiceId=<id>`: etapa «Detalle» → fila
+  de pago autocompletada (Efectivo, saldo 100) → «Crear Pago» → «Sí, registrar». El cobro queda
+  **POSTED con `branchId` = sucursal del usuario** (`309`/`311` según corrida; nunca NULL), con
+  asiento cuadrado; la factura pasa a **CLOSED** (`balanceDue 0`, `paidAmount 100`); la CxC
+  vuelve a **200**; el kardex de ART-INV sigue igual a su stock. Evidencia de la corrida:
+  `RECORRIDO_M14_UI` → `facturaId 308` (`FVE-6`), `facturaEstado CLOSED`, `total 100`,
+  `pagoId 83`, `pagoEstado POSTED`, `saldoAntes 200 → saldoVenta 300 → saldoCobro 200`,
+  `stockAntes 2 → stockFinal 1`, `facturasAntes 5 → facturasDespues 6`.
+- **La CxC no queda en 0 al cerrar el recorrido**: M11 deja dos FV de 50 y M12 una de 100
+  (**200 vivos**); M14 suma 100 y su cobro lo devuelve a 200. Es dato del diseño de los hitos, no
+  un descuadre. La factura de M14 sí queda con saldo 0 y `CLOSED`.
+
+**Invariantes (batería independiente corregida, versión del repo
+`backend-erp/scripts/audit-certification-invariants.mjs`).** Sobre el tenant retenido `298`
+(`humano-271967`), rango 2026-01-01..2026-12-31: **22 PASS · 0 FAIL · 7 NA** (29 invariantes
+evaluadas; exit 0). En verde los cuatro hallazgos de T1218: **I02** (2 `StockBatch`, 0 pares con
+`Σ lotes ≠ Stock`), **I04** (GL inventario **67,87** = stock×avgCost **67,87**; cuentas
+`1.1.3.01.001` 47,87 + `1.1.3.02.001` 10,00 + `1.1.3.04.001` 10,00), **T02** (0 desvíos; excluye
+del control comercial la línea de `2.1.4.01.004 Comisiones por Pagar` por 4,35) y **T15**
+(0 documentos finales con `branchId NULL`). También S00 (41 columnas, 140 migraciones), C01–C07
+(22 asientos POSTED; Σdebe = Σhaber = 1.480,41), I01/I03/I05/I06, T01/T03/T04/T12/T13/T14.
+NA: T05–T11 (retenciones, IUE/RC-IVA/IT, importación/landed-cost y F4 no tienen escenario en
+este tenant).
+
+**Límites declarados tras T1219.** **M15 (compra local y/o POS por interfaz en el tenant
+from-zero) no se agregó**: M7b–M13 siguen operando por API y M14 es el único tramo de operación
+por interfaz. No se cubren importación/landed-cost, comisiones por UI ni NC/devoluciones por UI en
+este tenant. La interfaz sí cubre toda la **configuración** (M0–M7) y la **venta directa + cobro
+(M14)**.
+
+**Hallazgo de arnés (T1219):** la captura que escribe M14 en
+`test-results/recorrido-humano/m14-factura-<slug>.png` **no sobrevive al cierre de la corrida**:
+Playwright limpia `test-results/` (verificado: el directorio no existe al terminar). Es lo mismo
+que ya se anotó en T1218; la evidencia persistente es el log `RECORRIDO_M14_UI` (y los
+`t1219-fromzero-*.log`). También se observaron timeouts transitorios de `pg-pool` en el log del
+`webServer` (`GET /setup/status → 500: timeout exceeded when trying to connect`: 3 en la corrida
+normal y 10 en la retenida) sin impacto en las aserciones (15/15 en ambas).
+
 ## Criterio de terminado
 
 - [ ] Todos los hitos de abajo en verde, con su captura.
 - [ ] Cero errores de consola (tolerando solo el 403 declarado de `/alerts/evaluate`).
-- [ ] Cero escrituras manuales a la base (solo la interfaz; la API solo para verificar). **T1218:
-      la interfaz sólo cubre M0–M7; M7b–M13 escriben por API (18 `apiSendTenant`) — ver la nota
-      T1218 de arriba.**
+- [ ] Cero escrituras manuales a la base (solo la interfaz; la API solo para verificar). **T1219:
+      la interfaz cubre M0–M7 (configuración) y M14 (Factura de Venta + cobro); M7b–M13 siguen
+      escribiendo por API (18 `apiSendTenant`) — ver las notas T1218/T1219 de arriba.**
 - [ ] Facturas de venta y compra **confirmadas y contabilizadas**, stock y kardex cuadrados,
       traspaso entre almacenes, venta con **lote** y con **serie** trazada, venta **por
       vendedor** con su comisión, y el estado de cuenta del socio cuadrado.
@@ -86,25 +159,27 @@
 | M4 | Plan de cuentas + mapeos | Centro → Ir a Contabilidad → Generar Plan de Cuentas | plan generado; ítem en OK | ✅ |
 | M5 | Gestión (año fiscal) + períodos | Centro → Crear gestión → Generar Períodos | gestión y 12 períodos; ambos ítems en OK | ✅ |
 | M6 | Series de numeración (solo los tipos que el negocio usa) | Centro → Documentos que usaré (14) → Definir series | 14 series creadas; ítem en OK; pendientes 5 → **4** (solo los flujos) | ✅ |
-| M7 | Socios y artículos (matriz, lote, serie, servicio) | Centro → Partners / Artículos | Cliente+Proveedor y 4 artículos (`ART-INV`, `ART-LOTE`, `ART-SERIE`, `SERVICIO` con sus flags/tracking); ítems del Centro en OK | ✅ |
-| M7b | **La parametrización de cuentas se respeta**: nivel del artículo (ITEM / ITEM_GROUP / WAREHOUSE), matriz artículo-almacén, cuentas del grupo y del almacén | Ficha de cada maestro + pestaña «Almacenes y cuentas» | Tres cuentas de inventario distintas (matriz 59296, grupo 59299, almacén 59297) y una **entrada de stock por artículo**: el debe del asiento salió EXACTAMENTE de la cuenta del nivel declarado | ✅ |
+| M7 | Socios y artículos (matriz, lote, serie, servicio) | Centro → Partners / Artículos (pestaña «Stock y logística» para el seguimiento) | Cliente+Proveedor y 4 artículos (`ART-INV`, `ART-LOTE`, `ART-SERIE`, `SERVICIO` con sus flags); **tracking real verificado por API (T1219): `ART-LOTE=LOT`, `ART-SERIE=SERIAL`, resto `NONE`**; ítems del Centro en OK | ✅ |
+| M7b | **La parametrización de cuentas se respeta**: nivel del artículo (ITEM / ITEM_GROUP / WAREHOUSE), matriz artículo-almacén, cuentas del grupo y del almacén | Ficha de cada maestro + pestaña «Almacenes y cuentas» | Tres cuentas de inventario distintas (matriz 59296, grupo 59299, almacén 59297) y una **entrada de stock por artículo** con su traza (lote inicial `LOTE-INIT` para ART-LOTE; serie inicial `SER-INIT` para ART-SERIE; T1219): el debe del asiento salió EXACTAMENTE de la cuenta del nivel declarado | ✅ |
 | M8 | Compra completa: recepción → factura (**confirmar**) → pago | Compras | Stock +2 y asiento cuadrado de la recepción; FPI `OPEN` (total 100) y asiento cuadrado; CxP del proveedor 100 → **0 tras el pago** (asiento del pago cuadrado) | ✅ |
 | M9 | Inventario: salida, ajuste, **traspaso**, kardex | Inventario | Salida −1 (asiento cuadrado), ajuste +2 (borrador+confirmación, cuadrado), traspaso 1 entre ALM-01 y ALM-02 (cuadrado); stock final 5 en ALM-01 y 1 en ALM-02; **kardex `currentBalance` = stock** (6 movimientos) | ✅ |
 | M10 | Venta completa: factura + cobro | Ventas | Factura 200, stock **5 → 3** (asiento cuadrado), CxC **0 → 200** y tras el cobro **→ 0** (asiento del cobro cuadrado); kardex `currentBalance` = stock | ✅ |
-| M11 | Venta con **lote** y con **serie** trazada | Ventas + Seguimiento | Lote: recibido 2, vendido 1 → lote con **1** y asiento cuadrado; serie: recibida 1, vendida 1 → **SOLD** y asiento cuadrado; kardex leído **por lote** y **por serie** (2 movimientos cada uno) | ✅ |
+| M11 | Venta con **lote** y con **serie** trazada | Ventas + Seguimiento | Lote B (además del lote inicial de M7b, 1): recibido 2, vendido 1 → lote con **1** y asiento cuadrado; serie B (además de `SER-INIT` `AVAILABLE`): recibida 1, vendida 1 → **SOLD** y asiento cuadrado; kardex leído **por lote** y **por serie** (2 movimientos cada uno) | ✅ |
 | M12 | Venta **por vendedor** (comisión) | Ventas + Vendedores | Usuario vendedor + plan 5 %; factura atribuida (`salesPersonId`); reporte con comisión **5,00**; devengo del período con asiento **ASI-000017** cuadrado | ✅ |
 | M13 | POS y cobros/pagos; estado de cuenta; kardex, balance y resultados | POS, Cobros, Reportes | POS con **serie** (el POS sí permite lote/serie: selector en el producto + «Asignar lotes/series» en el carrito): FVE-5 subtotal 87 + IVA 13 = **100**, serie **SOLD**, cierre de caja total 100 / esperado 100 / **diferencia 0**. Cierre global: balance de comprobación **14 cuentas, Σ debe = Σ haber = 1.240,73**; saldo del cliente en el reporte de cartera coincide con el maestro; stock = kardex en ambos almacenes | ✅ |
+| M14 | **Venta directa por interfaz + cobro** | Ventas → `/sale-invoices/new?manual=1` · Cobros → `/incoming-payments/new?invoiceId=` | Factura manual `FVE-6` (total **100**, `ART-INV` × 1): asiento `SALE_INVOICE` **POSTED** y cuadrado, stock ART-INV **2 → 1**, CxC **200 → 300**; cobro por UI **POSTED con `branchId` = sucursal** y asiento cuadrado; factura **CLOSED** (saldo 0, pagado 100); CxC **→ 200**; kardex = stock. Sin `apiSendTenant` en el hito | ✅ |
 
-## Cierre del recorrido (M0–M13)
+## Cierre del recorrido (M0–M14)
 
 El tenant creado **desde cero por el Centro de Configuración** quedó operativo y consistente:
 contabilidad (todos los asientos cuadran y el balance de comprobación cierra), inventario
 (stock = kardex por almacén, con traspaso), cuentas por pagar (CxP 100 → 0), cuentas por
 cobrar (CxC 0 → 200 → 0), lote y serie trazados, venta por vendedor con comisión devengada y
-POS con serie. La spec `erp-frontend/e2e/recorrido-humano-desde-cero.spec.ts` ejecuta el
-recorrido completo (15 tests) y es la evidencia reproducible. **T1218:** la spec vigente tiene
-**14 tests** (sin `auth.setup`) y se corre con `--no-deps`; su alcance real es **UI M0–M7 y API
-M7b–M13** (ver la nota T1218 de arriba).
+POS con serie, y (T1219) la venta directa y su cobro también por la interfaz. La spec
+`erp-frontend/e2e/recorrido-humano-desde-cero.spec.ts` ejecuta el recorrido completo y es la
+evidencia reproducible. **T1219:** la spec vigente tiene **15 tests** (sin `auth.setup`) y se
+corre con `--no-deps`; su alcance real es **UI M0–M7 + M14** y **API M7b–M13** (ver las notas
+T1218/T1219 de arriba).
 
 **Medición final (2026-12-01)**: con el recorrido cerrado se re-corrió el E2E completo del
 backend → **102/102 suites y 631/631 tests en verde (exit 0)**. La spec del recorrido quedó
@@ -115,12 +190,34 @@ publicada y sus 15 tests pasan sobre `erp_test`.
 > pasó **14/14** dos veces (intento 2 con `--no-deps` y run retenido para invariantes). Ver
 > `docs/plans/certificacion-integral-t1218.md` **§8**.
 
+> **T1219 (2026-12-22):** corrida completa **15/15** (14,9 min) y run retenido **15/15** (9,8 min);
+> batería independiente **22 PASS · 0 FAIL · 7 NA** sobre el tenant retenido `humano-271967`
+> (I02, I04, T02 y T15 en verde). Detalle en la nota T1219 de arriba y en
+> `%TEMP%\purchase-audit-fase2\t1219-fromzero-*.log`.
+
 ## Evidencia y proceso
 
 - Una **spec serial** (`erp-frontend/e2e/recorrido-humano-desde-cero.spec.ts`) ejecuta el
-  recorrido: **M0–M7 por la interfaz** y **M7b–M13 por API** (ver nota T1218); cada hito imprime su
-  evidencia y guarda captura en `test-results/recorrido-humano/` (en T1218 las capturas **no**
-  quedaron persistidas al cierre; ver §8.2 del plan de certificación).
+  recorrido: **M0–M7 y M14 por la interfaz** y **M7b–M13 por API** (ver notas T1218/T1219); cada
+  hito imprime su evidencia y guarda captura en `test-results/recorrido-humano/` (en T1218 las
+  capturas **no** quedaron persistidas al cierre; ver §8.2 del plan de certificación; en T1219 se
+  escribe `m14-factura-<slug>.png`, pero tampoco sobrevive: `test-results/` no existe al cerrar).
+- **T1219 — cómo se reproduce:** corrida normal
+  `npx playwright test e2e/recorrido-humano-desde-cero.spec.ts --project=chromium --no-deps
+  --workers=1 --reporter=line` (el arnés vuelca y restaura `erp_test`; **no** encadenar
+  `auth.setup`: gasta el cupo de 5 logins/min). Run retenido: config **temporal** no versionada
+  `e2e-cert-retain.config.ts` (importa `./playwright.config`, `globalTeardown: undefined`,
+  `reporter:'line'`) y el mismo comando con `-c e2e-cert-retain.config.ts`; deja el tenant
+  `humano-%`; luego, desde `backend-erp` con `DATABASE_URL` apuntando a `erp_test`,
+  `node scripts/audit-certification-invariants.mjs --tenant=<id> --from=2026-01-01
+  --to=2026-12-31` y, de vuelta en `erp-frontend`, `npm run e2e:restore-db` +
+  `node e2e/harness/db-snapshot.mjs status`. Evidencia T1219 en
+  `%TEMP%\purchase-audit-fase2\`: `t1219-fromzero-run1.log`, `t1219-fromzero-retain.log`,
+  `t1219-fromzero-invariants.log`, `t1219-fromzero-restore.log` (huella restaurada idéntica,
+  230 tablas, `pending: null`).
+- **Límites T1219:** M15 (compra local y/o POS por interfaz en el tenant from-zero) **no** se
+  agregó; M7b–M13 siguen por API y M14 es el único tramo de operación por interfaz. No se cubren
+  importación/landed-cost, comisiones por UI ni NC/devoluciones por UI en este tenant.
 - Lo que falle se trata como defecto: se aísla (producto o arnés), se corrige, se pasa
   `gate:rapido`/unitarias/E2E del backend y se registra en `AUDIT.md`.
 - El avance de esta tabla es el estado del ejercicio; no se marca un hito sin su verificación.

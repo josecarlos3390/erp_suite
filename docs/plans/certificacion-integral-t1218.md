@@ -15,7 +15,7 @@
 > `docs/guides/guia-implementacion-configuracion.md`, `docs/guides/guia-parametrizacion-cuentas.md`
 > §2/§9/§10, manuales `03`, `07`, `11` (y estructura de `06`, `08`, `10`),
 > `erp-frontend/e2e/recorrido-humano-desde-cero.spec.ts` (2.317 líneas) y las specs Playwright
-> citadas en la matriz; los 193 `backend-erp/test/*.e2e-spec.ts`; `AUDIT.md` T1215–T1217;
+> citadas en la matriz; los 194 `backend-erp/test/*.e2e-spec.ts`; `AUDIT.md` T1215–T1217;
 > `docs/plans/plan-parametrizacion-contable.md` §10.10; el arnés
 > (`playwright.config.ts`, `playwright.functional.config.ts`, `e2e/harness/*`) y los artefactos de
 > análisis de los lanes hermanos en `%TEMP%\purchase-audit-fase2\t1218-*`.
@@ -42,7 +42,7 @@
 > PASS · 599/599 tests PASS** (3.222,1 s; F4 corregido y re-corrido 4/4 PASS).
 
 1. **Lo que sí existe y es sólido.** Backend unitario T1217: **438 suites / 6.141 tests PASS**
-   (pre-push, `root-be-push-t1217.log`, 174,43 s). Karma del frontend: **5.802 SUCCESS**. Hay **193**
+   (pre-push, `root-be-push-t1217.log`, 174,43 s). Karma del frontend: **5.802 SUCCESS**. Hay **194**
    specs E2E de backend y **189** archivos spec de Playwright. La spec from-zero (`15` tests,
    `erp_test`, tenant `seedData:false`) recorre **por la interfaz** el alta vacía, maestros base,
    perfil, tasa, plan de cuentas, gestión/períodos, series, socios y artículos (M0–M7).
@@ -62,14 +62,14 @@
    retenciones, POS offline/lealtad/delivery/multimoneda/impresión) corre sobre el tenant
    **sembrado `default`** (seed + `opening:apply --slug default`), nunca sobre un tenant vacío.
 4. **La última corrida completa del E2E backend es del 2026-12-16** (154 suites / 937 tests /
-   6.768 s, verde). Hoy hay 193 specs y ~1.517 declaraciones `it/test` (estático): la proyección
+   6.768 s, verde). Hoy hay 194 specs y ~1.523 declaraciones `it/test` (estático): la proyección
    de `cert-flows` (`t1218-flows-map.md` §0/§2; `t1218-projection.txt`) es **132–192 min**
    (planificar 2 h 12 – 3 h 12; reservar 3 h 30). **No hay que prometer una corrida completa
    dentro de una ventana corta**: por flujos, sí (los 10 subconjuntos mínimos suman ≈47 min,
    `t1218-flows-map.md` §4.2). **T1218** corrió una unión de **63 suites / 599 tests** (los 10
    mínimos + 4 extras; `t1218-backend-min-list.json`), **cerrada en verde: 63/63 suites y 599/599
    tests PASS** (3.222,1 s de Jest = 53m42s; `t1218-backend-e2e-min-informe.md`); la suite completa
-   (193 specs) sigue sin correrse (ver §8.4/§8.7).
+   (194 specs) sigue sin correrse (ver §8.4/§8.7).
 5. **La corrida from-zero lanzada hoy (intento 1) falló por entorno, no por producto:**
    `%TEMP%\purchase-audit-fase2\t1218-humano-desde-cero-1.log` → `1 passed (7.2m)` / `13 did not
    run` (L2744–2745); el fallo es `429 TOO_MANY_REQUESTS` en `loginTemporal` del `beforeAll` de
@@ -140,7 +140,7 @@ Producir evidencia **reproducible y verificable** de que un tenant que nace vac�
   re-ejecutan como parte de esta certificación salvo que el lead lo pida.
 - **Migración de datos reales** de un cliente: se certifica el ERP **desde cero**; la importación
   masiva existe por endpoints/plantillas, pero no es el objeto de esta corrida.
-- **Regresión total**: 193 suites backend (132–192 min por proyección de `cert-flows`; reservar
+- **Regresión total**: 194 suites backend (132–192 min por proyección de `cert-flows`; reservar
   3 h 30) y la suite funcional Playwright completa (≈981 tests; 1–1,5 h más el arranque, según
   `t1218-flows-map.md` §5) pueden no caber; se corre un **subconjunto priorizado por flujos** y
   se dice exactamente qué quedó fuera.
@@ -170,7 +170,7 @@ Producir evidencia **reproducible y verificable** de que un tenant que nace vac�
       y por test, con log; cualquier fallo aislado y declarado (producto vs entorno).
       **T1218:** por flujos — unión de **63 suites / 599 tests** (10 mínimos + 4 extras):
       **63/63 suites PASS · 599/599 tests PASS** (3.222,1 s; bloque 62 PASS/1 FAIL + rerun F4 4/4
-      PASS); la suite completa (193 specs) no se corrió. Ver §8.4.
+      PASS); la suite completa (194 specs) no se corrió. Ver §8.4.
 - [ ] **E4. Invariantes independientes** sobre un tenant **persistente** (no efímero): `audit:invariants`,
       `audit:independent`, `audit:reconcile`, `audit:tracking`, `audit:series-gaps` con salida
       pegada; más las identidades nuevas de §5.2 con su SQL/script.
@@ -226,8 +226,8 @@ filas con última `20261221210000_t1217_estimate_completion`. Migraciones en
 |---|---|---|
 | Backend unitario (pre-push T1217) | **438 suites / 6.141 tests PASS**, 174,43 s | `%TEMP%\purchase-audit-fase2\root-be-push-t1217.log` L2017–2018; AUDIT T1217 |
 | Backend E2E (última corrida completa registrada) | **154 suites / 937 tests PASS**, 6.768,7 s (2026-12-16) | `%TEMP%\purchase-audit-fase2\t1218-full-runs.txt`; `regresion-e2e3\e2e-full.log` |
-| Backend E2E (inventario actual) | **193** `test/*.e2e-spec.ts`; **1.517** declaraciones estáticas `it/test`; proyección **132–192 min** (reservar 3 h 30); 10 subconjuntos mínimos ≈47 min | `t1218-flows-map.md` §0/§2/§4.2; `t1218-suite-table.json`; `t1218-projection.txt` |
-| Backend E2E: specs nuevos desde run3 | +40 suites / +580 tests (de 154 suites / 937 tests a 193 / 1.517) | `t1218-flows-map.md` §0/§2; `t1218-projection.txt` L1; `t1218-full-analysis.txt` |
+| Backend E2E (inventario actual) | **194** `test/*.e2e-spec.ts`; **1.523** declaraciones estáticas `it/test`; proyección **132–192 min** (reservar 3 h 30); 10 subconjuntos mínimos ≈47 min | `t1218-flows-map.md` §0/§2/§4.2; `t1218-suite-table.json`; `t1218-projection.txt` |
+| Backend E2E: specs nuevos desde run3 | +40 suites / +580 tests (de 154 suites / 937 tests a 194 / 1.523) | `t1218-flows-map.md` §0/§2; `t1218-projection.txt` L1; `t1218-full-analysis.txt` |
 | Playwright: archivos spec | **189** (`chromium` 167, `ui-states` 1, visual 1, ignorados por el config funcional 21) | `t1218-functional-static.json` (análisis estático) |
 | Karma frontend (pre-push T1217) | **5.802 SUCCESS**, 2m54 s | AUDIT T1217; `root-fe-push-t1217.log` |
 | Bundle frontend (T1217) | **158,6 / 2.361,8 kB** (techos 163 / 2375; 453 JS) | AUDIT T1217; `root-fe-bundle-t1217.log` |
@@ -247,7 +247,7 @@ filas con última `20261221210000_t1217_estimate_completion`. Migraciones en
 
 > **No hay** una corrida completa del E2E backend posterior al 2026-12-16: el «102/102 suites y
 > 631/631 tests» que cita `docs/plans/recorrido-humano-desde-cero.md:9,58` es del 2026-12-01 y está
-> **desactualizado** respecto de los 193 archivos actuales. Cualquier afirmación de «E2E completo
+> **desactualizado** respecto de los 194 archivos actuales. Cualquier afirmación de «E2E completo
 > verde» hoy debe venir de una corrida nueva, no de esa cifra.
 >
 > **T1218 (2026-12-22):** se corrió una **unión de 63 suites / 599 tests** (los 10 mínimos de
@@ -613,7 +613,7 @@ panel superadmin UI (alta de tenant `seedData:false`); comercial desde vacío.
 >   `prisma db push --accept-data-loss` + registra migraciones; **no siembra ni reinicia**:
 >   `erp_test` conserva datos entre corridas. Por eso `db push` **no puede correr junto a Playwright**
 >   y `prepare` se ejecuta una sola vez, antes de los subconjuntos; luego se invoca Jest directo.
-> - **179 de 193 suites** usan `createTestData(prisma)` → crean su **propio tenant** (`test-tenant-…`)
+> - **179 de 194 suites** usan `createTestData(prisma)` → crean su **propio tenant** (`test-tenant-…`)
 >   y lo limpian; **no dependen del seed `default` ni del orden**. Las 14 excepciones:
 >   `app`, `auth-effective-permissions`, `auth-session`, `cron-lock`, `migrations-history`,
 >   `onboarding-tenant-vacio`, `pos-roles-backfill`, `security-credentials-policy`,
@@ -894,9 +894,9 @@ la tolerancia. El plan de `cert-invariants` está en `%TEMP%\purchase-audit-fase
 | Riesgo | Evidencia | Mitigación |
 |---|---|---|
 | **429 de login** al encadenar `auth.setup` + from-zero | Intento 1: `t1218-humano-desde-cero-1.log` L2704–2707, L2744–2745; throttle fijo `auth.controller.ts:53`; el login de superadmin tiene el mismo límite (`super-admin-auth.controller.ts:42`) y `security-superadmin-auth` afirma el 429 del 6.º intento | `--no-deps` para la from-zero (no usa `e2e/.auth/user.json`); o espera ≥ 60 s entre `auth.setup` y la spec; no reintentar en caliente; `security-superadmin-auth` aislada y no junto a `onboarding-tenant-vacio`/`tenant-seed` en el mismo minuto |
-| **Suites E2E largas** | Proyección actual **132–192 min** (193 suites, 1.517 tests estáticos; reservar 3 h 30; última completa 2026-12-16: 6.768 s); 10 subconjuntos mínimos ≈47 min; suite funcional Playwright completa ≈981 tests / 1–1,5 h + arranque | Correr subconjuntos C1–C4 (o los mínimos de `t1218-flows-map.md` §4.2) por flujos; declarar lo no corrido; no prometer suite completa en ventana corta |
-| **Flakiness / fallos históricos** | `t1218-merged-times.json`: 41 de 193 specs con al menos un FAIL histórico; p. ej. `discount-propagation` 30 tests 65→142 s, `pos-currency`, `purchase-import-fase1`, `sale-invoice-uom-cost`; corridas del 15/16-12 con 9 y 7 fallos antes de la verde | Aislar en rojo (spec sola, log), comparar con histórico; no atribuir a producto sin A/B; registrar el fallo como entorno si es 429/timeout/puerto |
-| **Dependencia entre corridas / estado de `erp_test`** | El arnés Playwright vuelca/restaura; `prepare-test-db` hace `prisma db push --accept-data-loss` + registra migraciones, **no siembra ni reinicia**; 179/193 suites E2E usan `createTestData` (tenant propio), 14 excepciones; algunas suites pueden dejar residuo | Orden A/B/C2′ → C1–C4; no simultáneo; `prepare` una vez con `erp_test` libre; si se alterna, re-preparar y considerar el baseline; no confiar en filas de una corrida anterior |
+| **Suites E2E largas** | Proyección actual **132–192 min** (194 suites, 1.523 tests estáticos; reservar 3 h 30; última completa 2026-12-16: 6.768 s); 10 subconjuntos mínimos ≈47 min; suite funcional Playwright completa ≈981 tests / 1–1,5 h + arranque | Correr subconjuntos C1–C4 (o los mínimos de `t1218-flows-map.md` §4.2) por flujos; declarar lo no corrido; no prometer suite completa en ventana corta |
+| **Flakiness / fallos históricos** | `t1218-merged-times.json`: 41 de 194 specs con al menos un FAIL histórico; p. ej. `discount-propagation` 30 tests 65→142 s, `pos-currency`, `purchase-import-fase1`, `sale-invoice-uom-cost`; corridas del 15/16-12 con 9 y 7 fallos antes de la verde | Aislar en rojo (spec sola, log), comparar con histórico; no atribuir a producto sin A/B; registrar el fallo como entorno si es 429/timeout/puerto |
+| **Dependencia entre corridas / estado de `erp_test`** | El arnés Playwright vuelca/restaura; `prepare-test-db` hace `prisma db push --accept-data-loss` + registra migraciones, **no siembra ni reinicia**; 179/194 suites E2E usan `createTestData` (tenant propio), 14 excepciones; algunas suites pueden dejar residuo | Orden A/B/C2′ → C1–C4; no simultáneo; `prepare` una vez con `erp_test` libre; si se alterna, re-preparar y considerar el baseline; no confiar en filas de una corrida anterior |
 | **El teardown restaura `erp_test`** ⇒ no se puede auditar el tenant from-zero después | `global-teardown.ts` + `db-snapshot.mjs`; log intento 1 L2740–2741 | Fase D sobre `erp_cert` o auditoría dentro de la corrida (M14); no intentar `audit:invariants --slug=humano-…` después (ya no existe) |
 | **`erp_test` es la única base que el arnés acepta** | `e2e/harness/test-database-url.cjs` (aborta si no es `erp_test`) | Base dedicada exige cambio de arnés (decisión del lead); si no se hace, usar D-b/M14 y declarar la limitación |
 | **Reset/seed destructivo accidental** | `playwright.config.ts` siembra `default` contra `erp_test`; `db:recreate`/`migrate reset` borran | No correr `db:recreate` ni `seed` contra `erp_db`/`erp_uat2`; `e2e:visual` siembra `erp_test` por diseño; leer `runbook-go-live.md` antes de tocar Railway |
@@ -944,7 +944,7 @@ Copiar esta lista al reporte final marcando lo que sí se ejecutó:
    son API en la spec actual) — salvo que se implemente/ejecute B1.
 2. Importación (FRC/FCP/PDE/clearing/provisión/variación/tracking/F4) en tenant from-zero y su UI
    Playwright (B2) — hoy solo backend E2E + Karma + build.
-3. Full backend E2E (193 suites) y full Playwright funcional: si no se corre, declarar solo los
+3. Full backend E2E (194 suites) y full Playwright funcional: si no se corre, declarar solo los
    subconjuntos C1–C4/C2′ ejecutados.
 4. POS avanzado (offline, lealtad, delivery, multi-moneda, impresión, pedidos/cotizaciones,
    propinas) en tenant from-zero: solo `default` si se corre C2′.
@@ -1043,7 +1043,7 @@ npm run audit:series-gaps
 | Archivo | Qué es | Verificado |
 |---|---|---|
 | `t1218-humano-desde-cero-1.log` | intento 1 from-zero (falló 429; 1 passed/13 did not run; erp_test restaurada) | Sí (449.056 B, 22:41) |
-| `t1218-suite-table.json`, `t1218-spec-titles.json`, `t1218-spec-titles.txt` | inventario estático de los 193 E2E backend (tests por suite, títulos) | Sí |
+| `t1218-suite-table.json`, `t1218-spec-titles.json`, `t1218-spec-titles.txt` | inventario estático de los 194 E2E backend (tests por suite, títulos) | Sí |
 | `t1218-merged-times.json`, `t1218-all-runs.txt`, `t1218-full-runs.txt`, `t1218-full-analysis.txt` | tiempos observados en logs y corridas completas históricas | Sí (por `cert-flows`) |
 | `t1218-projection.txt` | proyección del E2E backend actual (132–192 min según `t1218-flows-map.md` §2) | Sí (por `cert-flows`) |
 | `t1218-functional-static.json` | análisis estático de specs Playwright (189; ignorados 21; chromium 167; ui-states 1) | Sí |
@@ -1343,6 +1343,27 @@ Evidencia: `t1218-fase-e-railway-vercel.log` (sonda de 2026-12-22 00:06:51 -04:0
 
 ### 8.7 Huecos, límites y lo NO cubierto
 
+> **Actualización T1219 (2026-12-22) — ver [`certificacion-integral-t1219.md`](certificacion-integral-t1219.md).**
+> La tabla y el estado de abajo son la foto al cierre de T1218 y **no se reescriben**. T1219 movió:
+> (a) **I02/tracking — cerrado**: la spec from-zero abre la pestaña «Stock y logística», setea
+> `trackingType` LOT/SERIAL (afirmado contra API) y crea lote/serie iniciales con la entrada de stock;
+> el run retenido 15/15 (tenant 298 `humano-271967`) + la batería versionada dan **I02 PASS**
+> (**22 PASS · 0 FAIL · 7 NA**; I04/T02/T15 PASS; `t1219-fromzero-invariants.log`). (b) **script de
+> invariantes — versionado**: `backend-erp/scripts/audit-certification-invariants.mjs` +
+> `npm run audit:certification:invariants` (`:self-test` 20/20), I04/T02 corregidos, `S00` siempre,
+> detectores 26/0/0, **no es gate de pre-push**. (c) **Fase B — parcial**: **M14** (Factura de Venta
+> manual + Pago Recibido por UI, API sólo de lectura) en verde; **M15** (POS por UI), importación, NC y
+> cierre por UI siguen pendientes. (d) **cobertura producción/activos + comisiones — cerrada**:
+> Playwright UI **13/13 PASS** (8m54s; `kardex` 5/5, `production-full-journey-ui` 7/7, `erp_test`
+> restaurada `1987e8da2d71`) + backend cobertura **13/13 suites · 91/91 tests PASS** (Jest 612,522 s
+> = 10m12,5s; pared 10m26s) + **suite nueva de comisiones `test/commission-flows.e2e-spec.ts` 6/6
+> PASS** (Jest 57,462 s) → backend **14 suites · 97 tests PASS**; **total cobertura T1219: 27
+> suites · 110 tests PASS** (UI 13 tests + backend 14 suites/97 tests; suma de pared 20m19s;
+> `t1219-coverage-*`). Huecos que siguen sin E2E: importación masiva de maestros, CRUD de
+> retenciones/grupos y **Playwright de comisiones**. (e) **Railway: diferido** por decisión del
+> usuario; no se reintenta. (f) La suite completa de backend y el Playwright funcional completo
+> siguen sin correrse.
+
 **Lo que sigue abierto (por prioridad):**
 
 | # | Hueco / límite | Estado | Próximo paso |
@@ -1350,7 +1371,7 @@ Evidencia: `t1218-fase-e-railway-vercel.log` (sonda de 2026-12-22 00:06:51 -04:0
 | 1 | **Fase B**: escenario profundo nuevo por UI en tenant from-zero (compra/venta/POS/NC/cierre/inmutabilidad) y B2 importación por UI (T1216/T1217) | **NO implementado ni ejecutado** | Crear `recorrido-humano-desde-cero-profundo.spec.ts` / `importacion-estimado-variacion-ui.spec.ts`; hoy la operación from-zero es por API |
 | 2 | **UI from-zero sólo M0–M7**; M7b–M13 por API (18 `apiSendTenant`); POS y cierre de M13 por API | límite de la spec, documentado | Completar por UI (Fase B) o aceptar y declarar: la Fase A certifica *configuración* por UI y *operación* por API |
 | 3 | **`trackingType` no se setea en M7** → 4 ítems `NONE`; M11 no prueba la configuración de seguimiento por UI; I02 | hueco/limitación del escenario | Corregir el locator del `select` en M7 y la entrada inicial con lote; o declarar cobertura con E2E backend + `traceability-flow` (PASS) |
-| 4 | **Suite completa backend E2E** (193 specs / 1.517 declaraciones; proyección 132–192 min) | **NO corrida**: sólo la unión de 63 suites / 599 tests, **cerrada 63/63 suites PASS · 599/599 tests PASS** (3.222,1 s; F4 corregido y re-corrido 4/4) | La unión ya está verificada; si se exige, programar la suite completa |
+| 4 | **Suite completa backend E2E** (194 specs / 1.523 declaraciones; proyección 132–192 min) | **NO corrida**: sólo la unión de 63 suites / 599 tests, **cerrada 63/63 suites PASS · 599/599 tests PASS** (3.222,1 s; F4 corregido y re-corrido 4/4) | La unión ya está verificada; si se exige, programar la suite completa |
 | 5 | **Playwright funcional completo** (≈981 tests; `production-full-journey-ui`, `ui-states`/estado-vacio, etc.) | NO corrido: 16 specs + 3 corregidos | Declarar; correr por flujos si se requiere |
 | 6 | **Importación (FRC/FCP/PDE/clearing/provisión/variación/tracking/F4) en from-zero** | NO: sólo `default` (UI `purchase-import-*`) y backend E2E (unión 63/63 PASS) | Fase B2 |
 | 7 | **Inmutabilidad y bordes**: `PATCH`/`DELETE` → 4xx con `SELECT` antes/después, período cerrado 409 con `curl.exe`, anulación con reversa, concurrencia, idempotencia en tenant from-zero | Parcial: C07 heurístico, T12–T14, snapshot-diff; sin E2E de mutación en from-zero | Fase B/D (D-b en la spec o base persistente) |
@@ -1389,7 +1410,44 @@ Evidencia: `t1218-fase-e-railway-vercel.log` (sonda de 2026-12-22 00:06:51 -04:0
 | 19 | Salidas del sistema/SAP B1 sin E2E backend | **Abierto** |
 | 20 | Estados financieros/ledger sin suite backend dedicada | **Parcial** (UI `financial-statements` PASS sobre `default`; sin contraste SQL independiente) |
 
+> **Estado T1219 de los huecos anteriores (resumen; detalle y medición en el plan T1219):** #3
+> (tracking/I02) → **cerrado** (I02 PASS en el tenant 298; `RECORRIDO_TRACKING_API` y
+> `RECORRIDO_TRAZA_INICIAL`); #16 (script fuera del repo) → **cerrado** (versionado; no es gate);
+> #1/#2 (Fase B / UI from-zero) → **parcial** (M14 por UI; M7b–M13 siguen por API; M15 POS,
+> importación, NC y cierre por UI pendientes); #4 (suite backend completa) y #5 (Playwright funcional
+> completo) → **abiertos**; #10 Railway → **diferido** por decisión del usuario; #12 (T05–T11) →
+> **siguen NA**; **comisiones → parcial**: E2E backend nuevo `test/commission-flows.e2e-spec.ts`
+> **6/6 PASS** (plan → factura atribuida → reporte → devengo → liquidación + guardas; 2 tenants),
+> sigue **sin Playwright**; #17/#18 → **abiertos** (importación masiva de maestros, CRUD de
+> retenciones/grupos; inventariados en el plan T1219 §2.3/§4).
+> `e2e-cert-retain.config.ts` sigue untracked y no se commitea.
+
 ### 8.8 Próximos pasos
+
+> **Actualización T1219 (2026-12-22) — estado de estos pasos (detalle en
+> [`certificacion-integral-t1219.md`](certificacion-integral-t1219.md)):**
+> - **Pasos 6 y 7 — CERRADOS**: tracking configurado por UI + traza inicial (**I02 PASS**); script
+>   versionado con I04/T02 corregidos (`audit:certification:invariants`; `--self-test` 20/20);
+>   corrida sobre el tenant 298: **22 PASS · 0 FAIL · 7 NA** (I02/T15/I04/T02 PASS; T05–T11 NA).
+> - **Paso 5 (alcance por UI) — PARCIAL**: **M14** venta directa + cobro por UI en verde; **M15** POS
+>   por UI, importación desde cero, NC y cierre por UI **siguen pendientes**.
+> - **Paso 4 (Railway) — DIFERIDO** por decisión del usuario («railway todavía no tenemos, vamos a
+>   dejarlo para después»): no se reintenta en T1219 y sigue **sin verificar**.
+> - **Cobertura nueva producción/activos/ensamblaje + comisiones — CERRADA**: Playwright UI
+>   **13/13 PASS** (8m54s; `kardex` 5/5, `production-full-journey-ui` 7/7; `erp_test` restaurada
+>   `1987e8da2d71`) + backend cobertura **13/13 suites · 91/91 tests PASS** (Jest 612,522 s =
+>   10m12,5s; pared 10m26s) + **suite nueva `test/commission-flows.e2e-spec.ts` 6/6 PASS** (Jest
+>   57,462 s) → backend **14 suites · 97 tests PASS**; **total cobertura T1219: 27 suites · 110
+>   tests PASS** (UI 13 tests + backend 14 suites/97 tests; suma de pared 20m19s; `t1219-coverage-*`).
+>   Huecos sin E2E que siguen abiertos: importación masiva de maestros, CRUD de retenciones/grupos
+>   y Playwright de comisiones.
+> - **Paso 11 (P2) — parcial**: **comisiones ya tiene E2E backend** (`commission-flows`, 6/6 PASS);
+>   faltan su **Playwright**, la importación masiva de maestros y el CRUD de retenciones/grupos
+>   (huecos inventariados en el plan T1219 §2.3/§4); suite backend completa y Playwright funcional
+>   completo no corridos.
+> - **Hashes/cierre T1219**: BE `caca8538` (impl `abcaf849`), FE `78a6cbde` (impl `d7263d51`), raíz `PENDIENTE_HASH_ROOT`; cierre verificado (root): pre-push BE **438 suites / 6.141 tests PASS** (214,24 s; `root-be-push-t1219.log`; origin = deploy), pre-push FE **Karma 5.802 SUCCESS** + bundle **158,6 / 2.361,8 kB** (techos **163 / 2375**; `root-fe-push-t1219.log`), cobertura T1219 **27 suites · 110 tests PASS** (UI 13 + backend 14 suites/97 tests, incluida `commission-flows` 6/6), from-zero **15/15** ×2 + invariantes **22 PASS · 0 FAIL · 7 NA**, `ci:local` **13 pasos en verde** (`root-push-t1219.log`), BE origin=deploy `caca8538` (impl `abcaf849`), FE origin `78a6cbde` (impl `d7263d51`), raíz `PENDIENTE_HASH_ROOT`; **Railway diferido por decisión del usuario** (no reintentado; backend productivo sigue sin verificar; Vercel gules sirve T1217); on-prem b.44/b.45 sin cambios (T1219 no toca producto; health y conteos verificados en T1218).
+>
+> Los puntos numerados de abajo son la foto al cierre de T1218 y se conservan como histórico.
 
 **P0 — estado al cierre (2026-12-22):**
 
