@@ -66,7 +66,7 @@
 
 ## ✅ Actualización T1219 (2026-12-22) — tracking real, invariantes en verde y venta por UI
 
-> La spec vigente tiene **15 tests**. La corrida completa con `--project=chromium --no-deps
+> La spec tenía **15 tests** al cierre de T1219 (hoy **16** con M15, ver T1220). La corrida completa con `--project=chromium --no-deps
 > --workers=1` pasó **15/15 en 14,9 min** (06:22:44→06:37:39, exit 0, base restaurada y
 > verificada) y el run retenido (sin teardown, para invariantes) pasó **15/15 en 9,8 min**.
 
@@ -123,8 +123,9 @@ del control comercial la línea de `2.1.4.01.004 Comisiones por Pagar` por 4,35)
 NA: T05–T11 (retenciones, IUE/RC-IVA/IT, importación/landed-cost y F4 no tienen escenario en
 este tenant).
 
-**Límites declarados tras T1219.** **M15 (compra local y/o POS por interfaz en el tenant
-from-zero) no se agregó**: M7b–M13 siguen operando por API y M14 es el único tramo de operación
+**Límites declarados tras T1219 (M15 se agregó en T1220, ver abajo).** **M15 (compra local y/o POS
+por interfaz en el tenant from-zero) no se agregó en T1219**: M7b–M13 siguen operando por API y
+M14 era el único tramo de operación
 por interfaz. No se cubren importación/landed-cost, comisiones por UI ni NC/devoluciones por UI en
 este tenant. La interfaz sí cubre toda la **configuración** (M0–M7) y la **venta directa + cobro
 (M14)**.
@@ -137,13 +138,61 @@ que ya se anotó en T1218; la evidencia persistente es el log `RECORRIDO_M14_UI`
 `webServer` (`GET /setup/status → 500: timeout exceeded when trying to connect`: 3 en la corrida
 normal y 10 en la retenida) sin impacto en las aserciones (15/15 en ambas).
 
+## ✅ Actualización T1220 (2026-12-22) — M15: compra local directa por interfaz (FCP manual → confirmar → pago)
+
+> La spec vigente tiene **16 tests**. La corrida completa (run 3, `--project=chromium --no-deps
+> --workers=1`) pasó **16/16 en 16,4 min** (09:34:37→09:51:06, exit 0; base restaurada y
+> verificada: huella `1581ebecc03b`, 230 tablas).
+
+**M15 — compra local DIRECTA por interfaz + pago (nuevo).** En el mismo tenant from-zero, sin
+`apiSendTenant` (API sólo lectura/verificación): **Factura de Compra manual** en
+`/purchase-invoices/new?manual=1` con `Proveedor Recorrido`, sucursal y almacén del usuario,
+línea `ART-INV` × 2 a **costo unitario 50** (total con IVA = **100**). La FCP manual nace
+**DRAFT** (`FCP-2`, compraId 830): no mueve stock ni contabiliza. Se abre su ficha y se
+**confirma por la pantalla** («Confirmar» → diálogo «Sí, confirmar»): recién ahí queda **OPEN**,
+mueve stock **+2** (ART-INV **1 → 3**), contabiliza el asiento `PURCHASE_INVOICE` **POSTED** y
+cuadrado (con la CxP `2.1.1.01.001` acreditada por 100) y la CxP del proveedor sube **0 → 100**.
+Después se **paga por la pantalla** en `/outgoing-payments/new?invoiceId=<id>` (etapa «Detalle»,
+fila autocompletada, «Crear Pago» → «Sí, crear»): el pago queda **POSTED con `branchId` =
+sucursal** (362) y asiento cuadrado, la FCP pasa a **CLOSED** (saldo 0, pagado 100), la CxP
+vuelve a **0** y el kardex de ART-INV sigue igual al stock (3). Evidencia: `RECORRIDO_M15_UI` →
+`compraId 830` (`FCP-2`), `compraEstado CLOSED`, `total 100`, `pagoId 36`, `pagoEstado POSTED`,
+`pagoSucursal 362`, `cxpAntes 0 → cxpCompra 100 → cxpPago 0`, `stockAntes 1 → stockTrasCompra 3
+→ stockFinal 3`, `comprasAntes 1 → comprasDespues 2`.
+
+**Hallazgo de producto/UX (T1220).** Tras confirmar la FCP directa, la pantalla **no refresca su
+estado**: `PurchaseInvoicesFormComponent.confirmInvoice()` llama al API (el backend confirma) pero
+no recarga ni actualiza `status`; navega a la **misma URL** y la ficha sigue ofreciendo
+«Confirmar» y mostrando «Borrador» (medido: `RECORRIDO_M15_UI_TRAS_CONFIRMAR
+{"botonConfirmarVisible":true}`). La spec espera un instante y, si el botón sigue, **recarga la
+ficha** y verifica allí el estado emitido (sin «Confirmar»/«Borrador») antes de pagar; la fuente
+de verdad es el API (`OPEN`, asiento, stock). Queda declarado para corregir en producto.
+
+**Robustez M0-M1 ante un 500 transitorio de `/setup/status` (T1220).** En las corridas 1 y 2 el
+hito M0-M1 falló por un `500` de `GET /setup/status` (`timeout exceeded when trying to connect`:
+el pool del backend es `max 50 / connectionTimeoutMillis 5 s`; en la corrida 2 el trabajo de M1
+sí terminó —pendientes 18→10— y sólo falló la aserción de errores de consola). En la corrida 3
+volvió a aparecer un 500 transitorio y se recuperó (`RECORRIDO_SETUP_STATUS_500_TRANSITORIO
+{"errores":1,"recuperado":true}`). La spec ahora, **sólo si todos** los errores de consola
+registrados son `500` de `/setup/status`, sondea con la sesión del navegador que el endpoint
+vuelva a responder 200 (12 intentos × 2 s); si se recupera descarta esos registros y lo loguea;
+un 500 persistente o cualquier otro error sigue haciendo fallar. No se tocó ninguna aserción de
+negocio.
+
+**Límites declarados tras T1220.** M15 cubre la **compra directa** (FCP manual → confirmar →
+pago). **No** recorre Pedido de compra → Recepción → FRC → FCP final ni el **GRIR** de la
+recepción (M8 sigue ejercitando recepción/FCP por API). M7b–M13 siguen por API; M14 y M15 son los
+tramos de operación por interfaz. No se cubren importación/landed-cost, comisiones por UI ni
+NC/devoluciones por UI en este tenant. La CxC queda en 200 (M11/M12) y la CxP en 0 tras M15.
+
 ## Criterio de terminado
 
 - [ ] Todos los hitos de abajo en verde, con su captura.
 - [ ] Cero errores de consola (tolerando solo el 403 declarado de `/alerts/evaluate`).
-- [ ] Cero escrituras manuales a la base (solo la interfaz; la API solo para verificar). **T1219:
-      la interfaz cubre M0–M7 (configuración) y M14 (Factura de Venta + cobro); M7b–M13 siguen
-      escribiendo por API (18 `apiSendTenant`) — ver las notas T1218/T1219 de arriba.**
+- [ ] Cero escrituras manuales a la base (solo la interfaz; la API solo para verificar). **T1220:
+      la interfaz cubre M0–M7 (configuración), M14 (Factura de Venta + cobro) y M15 (compra
+      directa: Factura de Compra manual → confirmar → pago); M7b–M13 siguen escribiendo por API
+      (18 `apiSendTenant`) — ver las notas T1218/T1219/T1220 de arriba.**
 - [ ] Facturas de venta y compra **confirmadas y contabilizadas**, stock y kardex cuadrados,
       traspaso entre almacenes, venta con **lote** y con **serie** trazada, venta **por
       vendedor** con su comisión, y el estado de cuenta del socio cuadrado.
@@ -168,18 +217,20 @@ normal y 10 en la retenida) sin impacto en las aserciones (15/15 en ambas).
 | M12 | Venta **por vendedor** (comisión) | Ventas + Vendedores | Usuario vendedor + plan 5 %; factura atribuida (`salesPersonId`); reporte con comisión **5,00**; devengo del período con asiento **ASI-000017** cuadrado | ✅ |
 | M13 | POS y cobros/pagos; estado de cuenta; kardex, balance y resultados | POS, Cobros, Reportes | POS con **serie** (el POS sí permite lote/serie: selector en el producto + «Asignar lotes/series» en el carrito): FVE-5 subtotal 87 + IVA 13 = **100**, serie **SOLD**, cierre de caja total 100 / esperado 100 / **diferencia 0**. Cierre global: balance de comprobación **14 cuentas, Σ debe = Σ haber = 1.240,73**; saldo del cliente en el reporte de cartera coincide con el maestro; stock = kardex en ambos almacenes | ✅ |
 | M14 | **Venta directa por interfaz + cobro** | Ventas → `/sale-invoices/new?manual=1` · Cobros → `/incoming-payments/new?invoiceId=` | Factura manual `FVE-6` (total **100**, `ART-INV` × 1): asiento `SALE_INVOICE` **POSTED** y cuadrado, stock ART-INV **2 → 1**, CxC **200 → 300**; cobro por UI **POSTED con `branchId` = sucursal** y asiento cuadrado; factura **CLOSED** (saldo 0, pagado 100); CxC **→ 200**; kardex = stock. Sin `apiSendTenant` en el hito | ✅ |
+| M15 | **Compra local directa por interfaz + pago** | Compras → `/purchase-invoices/new?manual=1` (confirmar en la ficha) · Pagos → `/outgoing-payments/new?invoiceId=` | FCP manual `FCP-2` (total **100**, `ART-INV` × 2 a costo 50) nace **DRAFT** (sin stock ni asiento) → confirmada por UI: **OPEN**, asiento `PURCHASE_INVOICE` **POSTED** y cuadrado con la CxP acreditada por 100, stock ART-INV **1 → 3**, CxP **0 → 100**; pago por UI **POSTED con `branchId` = sucursal** y asiento cuadrado; FCP **CLOSED** (saldo 0, pagado 100), CxP **→ 0**; kardex = stock. Sin `apiSendTenant` en el hito | ✅ |
 
-## Cierre del recorrido (M0–M14)
+## Cierre del recorrido (M0–M15)
 
 El tenant creado **desde cero por el Centro de Configuración** quedó operativo y consistente:
 contabilidad (todos los asientos cuadran y el balance de comprobación cierra), inventario
 (stock = kardex por almacén, con traspaso), cuentas por pagar (CxP 100 → 0), cuentas por
 cobrar (CxC 0 → 200 → 0), lote y serie trazados, venta por vendedor con comisión devengada y
-POS con serie, y (T1219) la venta directa y su cobro también por la interfaz. La spec
+POS con serie, y (T1219) la venta directa y su cobro también por la interfaz; (T1220) la compra
+directa (FCP manual → confirmar → pago) también por la interfaz. La spec
 `erp-frontend/e2e/recorrido-humano-desde-cero.spec.ts` ejecuta el recorrido completo y es la
-evidencia reproducible. **T1219:** la spec vigente tiene **15 tests** (sin `auth.setup`) y se
-corre con `--no-deps`; su alcance real es **UI M0–M7 + M14** y **API M7b–M13** (ver las notas
-T1218/T1219 de arriba).
+evidencia reproducible. **T1220:** la spec vigente tiene **16 tests** (sin `auth.setup`) y se
+corre con `--no-deps`; su alcance real es **UI M0–M7 + M14 + M15** y **API M7b–M13** (ver las
+notas T1218/T1219/T1220 de arriba).
 
 **Medición final (2026-12-01)**: con el recorrido cerrado se re-corrió el E2E completo del
 backend → **102/102 suites y 631/631 tests en verde (exit 0)**. La spec del recorrido quedó
@@ -195,13 +246,20 @@ publicada y sus 15 tests pasan sobre `erp_test`.
 > (I02, I04, T02 y T15 en verde). Detalle en la nota T1219 de arriba y en
 > `%TEMP%\purchase-audit-fase2\t1219-fromzero-*.log`.
 
+> **T1220 (2026-12-22):** corrida completa **16/16** (16,4 min) con **M15** (compra directa por
+> UI: FCP manual → confirmar → pago) y la robustez de M0-M1; `erp_test` restaurada y verificada
+> (huella `1581ebecc03b`, 230 tablas). Evidencia en
+> `%TEMP%\purchase-audit-fase2\t1220-fromzero-*.log` (run 1 y run 2 fallaron **sólo en M0-M1**
+> por 500 transitorios de `/setup/status` ajenos a M15; ver nota T1220).
+
 ## Evidencia y proceso
 
 - Una **spec serial** (`erp-frontend/e2e/recorrido-humano-desde-cero.spec.ts`) ejecuta el
-  recorrido: **M0–M7 y M14 por la interfaz** y **M7b–M13 por API** (ver notas T1218/T1219); cada
-  hito imprime su evidencia y guarda captura en `test-results/recorrido-humano/` (en T1218 las
-  capturas **no** quedaron persistidas al cierre; ver §8.2 del plan de certificación; en T1219 se
-  escribe `m14-factura-<slug>.png`, pero tampoco sobrevive: `test-results/` no existe al cerrar).
+  recorrido: **M0–M7, M14 y M15 por la interfaz** y **M7b–M13 por API** (ver notas
+  T1218/T1219/T1220); cada hito imprime su evidencia y guarda captura en
+  `test-results/recorrido-humano/` (en T1218 las capturas **no** quedaron persistidas al cierre;
+  ver §8.2 del plan de certificación; en T1219 se escribe `m14-factura-<slug>.png`, en T1220
+  `m15-compra-<slug>.png`, pero tampoco sobreviven: `test-results/` no existe al cerrar).
 - **T1219 — cómo se reproduce:** corrida normal
   `npx playwright test e2e/recorrido-humano-desde-cero.spec.ts --project=chromium --no-deps
   --workers=1 --reporter=line` (el arnés vuelca y restaura `erp_test`; **no** encadenar
@@ -215,8 +273,17 @@ publicada y sus 15 tests pasan sobre `erp_test`.
   `%TEMP%\purchase-audit-fase2\`: `t1219-fromzero-run1.log`, `t1219-fromzero-retain.log`,
   `t1219-fromzero-invariants.log`, `t1219-fromzero-restore.log` (huella restaurada idéntica,
   230 tablas, `pending: null`).
-- **Límites T1219:** M15 (compra local y/o POS por interfaz en el tenant from-zero) **no** se
-  agregó; M7b–M13 siguen por API y M14 es el único tramo de operación por interfaz. No se cubren
+- **T1220 — M15 y evidencia:** run completo **16/16** en 16,4 min (log `t1220-fromzero-run3.log`
+  + `.meta`); `erp_test` restaurada (huella idéntica `1581ebecc03b` en 230 tablas). Los runs 1 y
+  2 (`t1220-fromzero-run1.log`, `t1220-fromzero-run2.log`) fallaron **sólo en M0-M1** por 500
+  transitorios de `/setup/status` (timeouts de `pg-pool`; en run 2 M1 terminó 18→10 y sólo cayó
+  la aserción de consola) y **M15 no llegó a ejecutarse**. En run 3 el guard de M0 registró
+  `RECORRIDO_SETUP_STATUS_500_TRANSITORIO {"errores":1,"recuperado":true}` y pasó. M15:
+  `RECORRIDO_M15_UI` (FCP-2/830, pago 36, CLOSED, CxP 0→100→0, stock 1→3) y
+  `RECORRIDO_M15_UI_TRAS_CONFIRMAR {"botonConfirmarVisible":true}` (hallazgo de refresco).
+- **Límites T1220 (M15 ya está):** M15 cubre la compra **directa** (FCP manual → confirmar →
+  pago); no recorre Pedido → Recepción → FRC → FCP final ni GRIR (M8 cubre recepción/FCP por
+  API). M7b–M13 siguen por API; M14 y M15 son los tramos de operación por interfaz. No se cubren
   importación/landed-cost, comisiones por UI ni NC/devoluciones por UI en este tenant.
 - Lo que falle se trata como defecto: se aísla (producto o arnés), se corrige, se pasa
   `gate:rapido`/unitarias/E2E del backend y se registra en `AUDIT.md`.

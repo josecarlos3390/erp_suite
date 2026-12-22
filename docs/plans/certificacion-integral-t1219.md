@@ -415,6 +415,32 @@ gate publica 26/0/0. Queda a decisión del root refrescar esa frase.
 
 ## 4. Qué sigue
 
+> **Actualización T1220 (2026-12-22) — ver [`certificacion-integral-t1220.md`](certificacion-integral-t1220.md).**
+> Los puntos de abajo son la foto al cierre de T1219 y **no se reescriben**; T1220 cierra o mueve:
+> - **Comisiones — CERRADO**: PATCH parcial (`{notes}` → 200), `validTo` que corría un día, tasa
+>   validada sobre el estado resultante, `employeeId` fuera del PATCH (400) y `cleanupAllTestData`
+>   con `CommissionSettlementLine/Settlement/PlanTier/Plan` (sin workaround local); E2E
+>   `commission-flows` **6/6 PASS** (133,486 s), unit **6 suites/60 tests PASS**.
+> - **Importación masiva de maestros — CERRADA en backend**: `test/bulk-import.e2e-spec.ts`
+>   **20/20 PASS** (78,236 s) + 4 fixes de producto (códigos de socios en lote, `sapCardCode`
+>   duplicado → 400 por fila, monedas re-import; items celda vacía → `null` + fallback); unit
+>   partners **40/40**, items **80/80**. Sigue sin Playwright de la pantalla de importación.
+> - **CRUD retenciones/grupos — CERRADO**: suites nuevas `withholding-taxes-crud.e2e-spec.ts` +
+>   `discount-groups-crud.e2e-spec.ts` (**15/15 PASS** iniciales; final **17/17** = WHT **10/10** +
+>   discount **7/7** aislado tras un timeout Prisma de entorno en `effective-price` en la combinada) +
+>   **9 hallazgos** de sonda corregidos y re-sonda 1/1; sin Playwright de retenciones/grupos.
+> - **M15 — CERRADO**: run 3 **16/16 PASS** (16.4 min; exit 0; tenant 350 `humano-198277`; `FCP-2`/
+>   830 `DRAFT`→`CLOSED`, pago 36 `POSTED` `branchId` 362, CxP 0→100→0, stock 1→3; `erp_test`
+>   restaurada `1581ebecc03b`); compra local **directa** por UI (FCP manual → confirmar → pago), sin
+>   recepción/GRIR/PO; robustez M0 para el 500 transitorio de `/setup/status` (en run 3:
+>   `{"errores":1,"recuperado":true}`); runs 1 y 2 fallaron sólo M0 por timeouts Prisma del entorno.
+>   El **POS por UI**, la importación desde cero y la NC/cierre por UI siguen pendientes.
+> - **e2e-spec: 194 → 197** (194 + `bulk-import`, `withholding-taxes-crud`, `discount-groups-crud`);
+>   `date-class-apariciones` y la diana de `derived-invariants` (82/78 → 86/81) se midieron y
+>   corrigieron en `AGENTS.md`. **Railway sigue diferido** por decisión del usuario; **on-prem
+>   actualizado y verificado a b.46/b.47** (health 200, conteos idénticos); hashes BE `b88547ac` ·
+>   FE `9edaa707` · raíz `PENDIENTE_HASH_ROOT`; cierre verificado (root): pre-push BE **440 suites / 6.161 tests PASS** (319,33 s; `root-be-push-t1220.log`; origin = deploy), pre-push FE **Karma 5.802 SUCCESS** + bundle **158,6 / 2.361,8 kB** (techos **163 / 2375**; `root-fe-push-t1220.log`), `ci:local` **13 pasos en verde** (`root-push-t1220.log`), **on-prem demo b.46** (468 s; `SaleInvoice=1`) y **TLS b.47** (450 s; `SaleInvoice=2`) con health 200 y conteos idénticos, cobertura T1220: comisiones **6/6**, importación masiva **20/20**, CRUD retenciones/grupos **17/17**, from-zero run3 **16/16** (M15), BE origin=deploy `b88547ac`, FE origin `9edaa707`, raíz `PENDIENTE_HASH_ROOT`; UAT `erp_uat2` no re-verificada; **Railway diferido** por decisión del usuario (backend productivo sigue sin verificar; Vercel gules sirve T1217)..
+
 **P0 — pendientes de esta misma ronda (los cierra el root/lead con su log):**
 
 1. **Run retenido + invariantes del tenant from-zero — CERRADO** (ver §3.2): run retenido **15/15**
@@ -450,10 +476,11 @@ al cierre (no forman parte de los gates de esta redacción). El total backend pa
 7. **CRUD/lifecycle de retenciones y grupos de descuento** (create→list→update→delete, guarda en
    uso, aislamiento).
 8. **Retenciones, IUE/RC-IVA/IT e importación (T05–T11) en el tenant from-zero** (siguen NA).
-9. **Cobertura pendiente de T1218**: suite backend completa (**194 e2e-spec**; 1.523 declaraciones
-   `it/test` — T1219 sumó `commission-flows`) y Playwright funcional completo; capturas durables y
-   aserción global de consola; inmutabilidad criptográfica; `erp_db` con `prisma migrate status` en
-   el checklist (no usarlo como base de certificación).
+9. **Cobertura pendiente de T1218**: suite backend completa (**197 e2e-spec** al cierre T1220:
+   194 de T1218 + `commission-flows` (T1219) + `bulk-import`, `withholding-taxes-crud` y
+   `discount-groups-crud` (T1220); T1218 medía ~1.523 declaraciones `it/test`) y Playwright funcional
+   completo; capturas durables y aserción global de consola; inmutabilidad criptográfica; `erp_db`
+   con `prisma migrate status` en el checklist (no usarlo como base de certificación).
 
 **Hallazgos de la suite de comisiones (`cert-flows`; T1219 — a tener en cuenta al seguir):**
 
@@ -558,11 +585,13 @@ la evidencia persistente es el log `RECORRIDO_*`).
   para el siguiente incremento. (c) `accrue`/`contabilizar` exigen **gestión + período abiertos**, y
   la factura debe crearse **después del `Employee`** (la liquidación detalla por
   `SaleInvoice.employeeId`).
-- **Huecos sin E2E que siguen abiertos:** importación masiva de ítems/socios, lifecycle de
+- **Huecos sin E2E al cierre de T1219:** importación masiva de ítems/socios, lifecycle de
   retenciones y grupos de descuento; **Playwright de comisiones** (su E2E backend ya existe); suite
-  backend completa (**194 e2e-spec**; 1.523 declaraciones `it/test`) y Playwright funcional completo
+  backend completa (**197 e2e-spec** al cierre T1220; 194 en T1218) y Playwright funcional completo
   no corridos; inmutabilidad criptográfica no existe; `erp_db` con drift (no es base de
-  certificación).
+  certificación). **[Actualización T1220:** la importación masiva y el CRUD ya tienen E2E backend
+  (`bulk-import` 20/20; `withholding-taxes-crud` + `discount-groups-crud`; ver plan T1220 §2.2/§2.3);
+  siguen sin Playwright.]
 - **Sin cambios de producto en T1219:** sólo spec from-zero
   (`erp-frontend/e2e/recorrido-humano-desde-cero.spec.ts`), **test nuevo**
   (`backend-erp/test/commission-flows.e2e-spec.ts`, 6 tests), script nuevo + scripts npm +

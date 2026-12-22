@@ -1364,6 +1364,32 @@ Evidencia: `t1218-fase-e-railway-vercel.log` (sonda de 2026-12-22 00:06:51 -04:0
 > usuario; no se reintenta. (f) La suite completa de backend y el Playwright funcional completo
 > siguen sin correrse.
 
+> **Actualización T1220 (2026-12-22) — ver [`certificacion-integral-t1220.md`](certificacion-integral-t1220.md).**
+> La tabla y el estado de arriba son la foto al cierre de T1218 y **no se reescriben**. T1220 movió:
+> (a) **importación masiva de maestros — cerrada en backend**: suite nueva
+> `test/bulk-import.e2e-spec.ts` **20/20 PASS** + 4 fixes de producto (códigos de socios en lote sin
+> colisión, `sapCardCode` duplicado → 400 por fila, monedas re-import reemplaza lista; items celda
+> vacía → `null` y fallback de `currency`/`iceBasis`); unit partners **40/40**, items **80/80**.
+> (b) **CRUD de retenciones y grupos de descuento — CERRADO**: suites nuevas
+> `withholding-taxes-crud.e2e-spec.ts` y `discount-groups-crud.e2e-spec.ts` (**15/15 PASS** iniciales;
+> final **17/17** = WHT **10/10** 73,612 s + discount **7/7** aislado 71,44 s; la combinada dio 16/17
+> por un timeout Prisma de entorno en `effective-price`, re-corrida aislada 7/7) + **9 hallazgos**
+> medidos por sonda y corregidos, re-sonda 1/1 (checker WHT, strings vacíos, `status`, fechas,
+> `discountPct` 0..100, array del bulk, `partnerId` ajeno, `discountId` de otro grupo); unit 4 suites/44
+> tests. (c) **comisiones
+> — hallazgos T1219 (a)/(b) cerrados**: PATCH parcial, `validTo` que corría un día, tasa sobre el estado
+> resultante, `employeeId` fuera del PATCH (400) y `cleanupAllTestData` con `Commission*`; E2E
+> `commission-flows` **6/6 PASS**, unit **6 suites/60 tests PASS**. (d) **from-zero M15 — CERRADO**:
+> compra local **directa** por UI (FCP manual → confirmar → pago), 16 tests; **run 3 16/16 PASS**
+> (16.4 min; exit 0; tenant 350 `humano-198277`; `FCP-2`/830 `DRAFT`→`CLOSED`, pago 36 `POSTED`,
+> `branchId` 362, CxP 0→100→0, stock 1→3; `erp_test` restaurada `1581ebecc03b`); runs 1 y 2 fallaron
+> **sólo M0** por timeouts Prisma del entorno (`/setup/status` 500; en run 3 el 500 fue transitorio y
+> se recuperó). (e) **e2e-spec:
+> 194 → 197** (3 suites nuevas); `date-class-apariciones` y la diana de `derived-invariants` (82/78 →
+> 86/81) se midieron y corrigieron en `AGENTS.md`. (f) **Railway sigue diferido** por decisión del
+> usuario; **on-prem actualizado y verificado a b.46/b.47** (health 200, conteos idénticos); hashes
+> BE `b88547ac` · FE `9edaa707` · raíz `PENDIENTE_HASH_ROOT`; cierre verificado (root): pre-push BE **440 suites / 6.161 tests PASS** (319,33 s; `root-be-push-t1220.log`; origin = deploy), pre-push FE **Karma 5.802 SUCCESS** + bundle **158,6 / 2.361,8 kB** (techos **163 / 2375**; `root-fe-push-t1220.log`), `ci:local` **13 pasos en verde** (`root-push-t1220.log`), **on-prem demo b.46** (468 s; `SaleInvoice=1`) y **TLS b.47** (450 s; `SaleInvoice=2`) con health 200 y conteos idénticos, cobertura T1220: comisiones **6/6**, importación masiva **20/20**, CRUD retenciones/grupos **17/17**, from-zero run3 **16/16** (M15), BE origin=deploy `b88547ac`, FE origin `9edaa707`, raíz `PENDIENTE_HASH_ROOT`; UAT `erp_uat2` no re-verificada; **Railway diferido** por decisión del usuario (backend productivo sigue sin verificar; Vercel gules sirve T1217)..
+
 **Lo que sigue abierto (por prioridad):**
 
 | # | Hueco / límite | Estado | Próximo paso |
@@ -1448,6 +1474,27 @@ Evidencia: `t1218-fase-e-railway-vercel.log` (sonda de 2026-12-22 00:06:51 -04:0
 > - **Hashes/cierre T1219**: BE `caca8538` (impl `abcaf849`), FE `78a6cbde` (impl `d7263d51`), raíz `10d1312`; cierre verificado (root): pre-push BE **438 suites / 6.141 tests PASS** (214,24 s; `root-be-push-t1219.log`; origin = deploy), pre-push FE **Karma 5.802 SUCCESS** + bundle **158,6 / 2.361,8 kB** (techos **163 / 2375**; `root-fe-push-t1219.log`), cobertura T1219 **27 suites · 110 tests PASS** (UI 13 + backend 14 suites/97 tests, incluida `commission-flows` 6/6), from-zero **15/15** ×2 + invariantes **22 PASS · 0 FAIL · 7 NA**, `ci:local` **13 pasos en verde** (`root-push-t1219.log`), BE origin=deploy `caca8538` (impl `abcaf849`), FE origin `78a6cbde` (impl `d7263d51`), raíz `10d1312`; **Railway diferido por decisión del usuario** (no reintentado; backend productivo sigue sin verificar; Vercel gules sirve T1217); on-prem b.44/b.45 sin cambios (T1219 no toca producto; health y conteos verificados en T1218).
 >
 > Los puntos numerados de abajo son la foto al cierre de T1218 y se conservan como histórico.
+
+> **Actualización T1220 (2026-12-22) — estado de estos pasos (detalle y medición en
+> [`certificacion-integral-t1220.md`](certificacion-integral-t1220.md)):**
+> - **Comisiones (hallazgos T1219 (a)/(b)) — CERRADOS**: `UpdateCommissionPlanDto` independiente y
+>   opcional (PATCH parcial real), `validTo` conserva su instante, tasa validada sobre el estado
+>   resultante, `employeeId` fuera del PATCH (400) y `cleanupAllTestData` borra `Commission*`; E2E
+>   `commission-flows` **6/6 PASS** (133,486 s), unit **6 suites/60 tests PASS**.
+> - **Importación masiva de maestros — CERRADA en backend**: `test/bulk-import.e2e-spec.ts`
+>   **20/20 PASS** (78,236 s) + 4 fixes de producto; unit partners **40/40**, items **80/80**; huecos
+>   declarados (fechas inválidas → `null`, filas vacías intermedias, `useSpecialPrice`, >5 MB).
+> - **CRUD retenciones/grupos — CERRADO**: suites nuevas (15/15 iniciales; final **17/17**: WHT
+>   **10/10** + discount **7/7** aislado; 9 hallazgos de sonda corregidos y re-sonda 1/1); no hay
+>   Playwright de retenciones/grupos.
+> - **M15 — CERRADO**: run 3 **16/16 PASS** (16.4 min; exit 0; tenant 350 `humano-198277`; `FCP-2`/
+>   830 `DRAFT`→`CLOSED`, pago 36 `POSTED` `branchId` 362, CxP 0→100→0, stock 1→3; `erp_test`
+>   restaurada `1581ebecc03b`); compra local **directa** por UI (sin recepción/GRIR/PO) + robustez M0
+>   para el 500 transitorio de `/setup/status`; runs 1 y 2 fallaron sólo M0 por timeouts Prisma del
+>   entorno (en run 3 el 500 fue transitorio: `{"errores":1,"recuperado":true}`). El POS por UI sigue
+>   pendiente.
+> - **Railway — DIFERIDO** por decisión del usuario; **on-prem actualizado y verificado a b.46/b.47**;
+>   hashes BE `b88547ac` / FE `9edaa707` / raíz `PENDIENTE_HASH_ROOT`; cierre verificado (root): pre-push BE **440 suites / 6.161 tests PASS** (319,33 s; `root-be-push-t1220.log`; origin = deploy), pre-push FE **Karma 5.802 SUCCESS** + bundle **158,6 / 2.361,8 kB** (techos **163 / 2375**; `root-fe-push-t1220.log`), `ci:local` **13 pasos en verde** (`root-push-t1220.log`), **on-prem demo b.46** (468 s; `SaleInvoice=1`) y **TLS b.47** (450 s; `SaleInvoice=2`) con health 200 y conteos idénticos, cobertura T1220: comisiones **6/6**, importación masiva **20/20**, CRUD retenciones/grupos **17/17**, from-zero run3 **16/16** (M15), BE origin=deploy `b88547ac`, FE origin `9edaa707`, raíz `PENDIENTE_HASH_ROOT`; UAT `erp_uat2` no re-verificada; **Railway diferido** por decisión del usuario (backend productivo sigue sin verificar; Vercel gules sirve T1217).. **e2e-spec: 197** (194 + 3 suites nuevas).
 
 **P0 — estado al cierre (2026-12-22):**
 
