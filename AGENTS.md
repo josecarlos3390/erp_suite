@@ -647,7 +647,7 @@ npm run audit:contrast       # contraste WCAG de la paleta
 - **Una herramienta puede hacer BIEN su tarea sobre el CONJUNTO EQUIVOCADO, y ningún gate lo verá:
   compruebe el ALCANCE antes de dejarla correr.** `audit:date-class` daba **0 hallazgos** mientras tres
   sitios leían mal `Batch.expiryDate`/`manufactureDate`, porque **no estaban en el registro
-  `COLUMNS`**; declararlas subió las apariciones vigiladas **1345 → 1366** (hoy **1764**: el ratchet
+  `COLUMNS`**; declararlas subió las apariciones vigiladas **1345 → 1366** (hoy **1768**: el ratchet
   vigila los hallazgos, no las apariciones, y `audit:agents-figures` es el que cierra ese hueco — por
   eso la cifra se mueve EN EL MISMO empujón que el código que la mueve). **De dónde viene cada
   movimiento de esa cifra** (para que no vuelva a moverse sin saber por qué): de **1360 a 1361** la
@@ -705,6 +705,10 @@ npm run audit:contrast       # contraste WCAG de la paleta
   instrumento: **1764** apariciones, **0** hallazgos, **1525** ambiguos (el árbol intermedio de la ronda
   midió 1767; la cifra final es 1764; la cifra del manual y la declaración se actualizan en el mismo
   empujón).
+  **T1221** (2026-12-22): la validación de vigencia de `discount-groups` (`assertVigenciaCoherente`
+  sobre `data.dateFrom`/`data.dateTo` en `upsert` y `bulkUpsert`) sumó **+4** apariciones declaradas;
+  medido con el instrumento: **1768** apariciones, **0** hallazgos, **1525** ambiguos (manual y
+  declaración actualizados en el mismo empujón).
   Y el **desfase que había quedado anotado** entre el manual
   (1361) y la línea base del instrumento (**1360**) era exactamente eso, un número **viejo** en la
   línea base que el ratchet **no compara** (los dos contadores son de CENSO, no de deuda): se congeló

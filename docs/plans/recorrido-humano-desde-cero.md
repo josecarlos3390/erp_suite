@@ -66,7 +66,7 @@
 
 ## ✅ Actualización T1219 (2026-12-22) — tracking real, invariantes en verde y venta por UI
 
-> La spec tenía **15 tests** al cierre de T1219 (hoy **16** con M15, ver T1220). La corrida completa con `--project=chromium --no-deps
+> La spec tenía **15 tests** al cierre de T1219 (hoy **17** con M15 y M16, ver T1220/T1221). La corrida completa con `--project=chromium --no-deps
 > --workers=1` pasó **15/15 en 14,9 min** (06:22:44→06:37:39, exit 0, base restaurada y
 > verificada) y el run retenido (sin teardown, para invariantes) pasó **15/15 en 9,8 min**.
 
@@ -140,7 +140,7 @@ normal y 10 en la retenida) sin impacto en las aserciones (15/15 en ambas).
 
 ## ✅ Actualización T1220 (2026-12-22) — M15: compra local directa por interfaz (FCP manual → confirmar → pago)
 
-> La spec vigente tiene **16 tests**. La corrida completa (run 3, `--project=chromium --no-deps
+> La spec tenía **16 tests** al cierre de T1220 (hoy **17** con M16, ver T1221). La corrida completa (run 3, `--project=chromium --no-deps
 > --workers=1`) pasó **16/16 en 16,4 min** (09:34:37→09:51:06, exit 0; base restaurada y
 > verificada: huella `1581ebecc03b`, 230 tablas).
 
@@ -185,14 +185,63 @@ recepción (M8 sigue ejercitando recepción/FCP por API). M7b–M13 siguen por A
 tramos de operación por interfaz. No se cubren importación/landed-cost, comisiones por UI ni
 NC/devoluciones por UI en este tenant. La CxC queda en 200 (M11/M12) y la CxP en 0 tras M15.
 
+## ✅ Actualización T1221 (2026-12-22) — M16: POS por interfaz (abrir caja → vender → cerrar caja)
+
+> La spec vigente tiene **17 tests**. La corrida completa con `--project=chromium --no-deps
+> --workers=1` pasó **17/17 en 10,9 min** (12:06:31→12:17:26, exit 0; base restaurada y
+> verificada: huella `82058bd5d066`, 230 tablas).
+
+**M16 — POS por INTERFAZ: abrir caja → vender → cerrar caja (nuevo).** En el mismo tenant
+from-zero, sin `apiSendTenant` para operar (la API sólo lee catálogos/ids antes, hace el setup
+imprescindible y verifica después):
+
+- **Setup idempotente de la terminal.** Reutiliza `Caja Recorrido` (la creó y cerró M13; su
+  sesión quedó `CLOSED`) y comprueba que está activa y asignada al admin (`/pos-terminals/mine`;
+  el alta T495 ya asigna el creador; si faltara, se completa con `PATCH userIds:[admin]`).
+- **Abrir caja** en `/pos`: se selecciona `Caja Recorrido` en el selector de terminal, «Abrir
+  caja» → modal → «Abrir» (saldo inicial 0) → badge «Caja abierta»; la sesión nace `OPEN` en el
+  backend.
+- **Vender** en la pantalla: cliente `Cliente Recorrido` (por código `CLI-0001`), búsqueda de
+  `ART-INV` por código en el catálogo, tarjeta → modal → «Agregar», FAB del carrito (1 artículo),
+  «Cobrar» → «Finalizar Venta» → «Completar Venta» (efectivo por defecto) → confirmación «Sí,
+  factura directa» → diálogo «¡Venta Exitosa!» → «Nueva Venta» (la caja sigue abierta). El
+  `POST /pos` se captura de la respuesta de la propia UI.
+- **Cerrar caja** por la pantalla: `/pos-sessions` → fila `Abierta` de `Caja Recorrido` →
+  «Cerrar caja» → modal con «Efectivo contado» = esperado (100) → `PATCH
+  /pos-sessions/:id/close` 200 → toast «Sesión cerrada».
+- **Verificación (solo lecturas):** factura POS `CLOSED` total 100 (`ART-INV` × 1, precio 100,
+  Cliente Recorrido, sucursal), stock ART-INV **3 → 2**, cobro `POSTED` con `branchId` = sucursal,
+  asiento `SALE_INVOICE` **POSTED** y cuadrado, CxC del cliente sin cambio (contado), sesión
+  `OPEN` con `totalSales`/`expectedBalance` 100 y la factura ligada; tras el cierre, sesión
+  `CLOSED` con `closingBalance` 100 y `difference` 0, kardex = stock y ninguna sesión `OPEN` en
+  la terminal.
+- **Evidencia de la corrida:** `RECORRIDO_M16_UI_TERMINAL {"terminalId":17,"terminalNombre":"Caja
+  Recorrido","adminId":481,"asignada":true,"sesionId":16}` (terminal de M13 reutilizada; **sin
+  PATCH** correctivo: T495 ya la había asignado al admin); `RECORRIDO_M16_UI_VENTA {"ventaId":327,
+  "code":"FVE-7","total":100,"incomingPaymentId":88,"sesionId":16}`; `RECORRIDO_M16_UI
+  {"ventaEstado":"CLOSED","total":100,"pagoId":88,"pagoEstado":"POSTED","pagoSucursal":380,
+  "sesionEstado":"CLOSED","totalSales":100,"esperado":100,"contado":100,"diferencia":0,
+  "stockAntes":3,"stockTrasVenta":2}`.
+- **Hallazgos T1221:** ningún defecto de producto nuevo en M16. El guard de 500 transitorio de M0
+  no se activó en esta corrida (sin `RECORRIDO_SETUP_STATUS_500_TRANSITORIO`); el log del
+  webServer registró 8 `timeout exceeded when trying to connect` transitorios sin impacto en las
+  17 aserciones.
+
+**Límites declarados tras T1221.** M16 cubre la venta POS **directa al contado** (efectivo, un
+`ART-INV` × 1 a 100) con apertura y cierre de caja por UI. No cubre por UI: crédito/QR, pago
+parcial, multi-moneda, propina, delivery, lealtad, contingencia offline, ni la venta POS con
+lote/serie (esa la ejercita M13 por API). M7b–M13 siguen por API; M14, M15 y M16 son los tramos
+de operación por interfaz.
+
 ## Criterio de terminado
 
 - [ ] Todos los hitos de abajo en verde, con su captura.
 - [ ] Cero errores de consola (tolerando solo el 403 declarado de `/alerts/evaluate`).
-- [ ] Cero escrituras manuales a la base (solo la interfaz; la API solo para verificar). **T1220:
-      la interfaz cubre M0–M7 (configuración), M14 (Factura de Venta + cobro) y M15 (compra
-      directa: Factura de Compra manual → confirmar → pago); M7b–M13 siguen escribiendo por API
-      (18 `apiSendTenant`) — ver las notas T1218/T1219/T1220 de arriba.**
+- [ ] Cero escrituras manuales a la base (solo la interfaz; la API solo para verificar). **T1221:
+      la interfaz cubre M0–M7 (configuración), M14 (Factura de Venta + cobro), M15 (compra
+      directa: Factura de Compra manual → confirmar → pago) y M16 (POS: abrir caja → vender →
+      cerrar caja; setup imprescindible de terminal por API); M7b–M13 siguen escribiendo por API
+      (18 `apiSendTenant`) — ver las notas T1218–T1221 de arriba.**
 - [ ] Facturas de venta y compra **confirmadas y contabilizadas**, stock y kardex cuadrados,
       traspaso entre almacenes, venta con **lote** y con **serie** trazada, venta **por
       vendedor** con su comisión, y el estado de cuenta del socio cuadrado.
@@ -218,19 +267,21 @@ NC/devoluciones por UI en este tenant. La CxC queda en 200 (M11/M12) y la CxP en
 | M13 | POS y cobros/pagos; estado de cuenta; kardex, balance y resultados | POS, Cobros, Reportes | POS con **serie** (el POS sí permite lote/serie: selector en el producto + «Asignar lotes/series» en el carrito): FVE-5 subtotal 87 + IVA 13 = **100**, serie **SOLD**, cierre de caja total 100 / esperado 100 / **diferencia 0**. Cierre global: balance de comprobación **14 cuentas, Σ debe = Σ haber = 1.240,73**; saldo del cliente en el reporte de cartera coincide con el maestro; stock = kardex en ambos almacenes | ✅ |
 | M14 | **Venta directa por interfaz + cobro** | Ventas → `/sale-invoices/new?manual=1` · Cobros → `/incoming-payments/new?invoiceId=` | Factura manual `FVE-6` (total **100**, `ART-INV` × 1): asiento `SALE_INVOICE` **POSTED** y cuadrado, stock ART-INV **2 → 1**, CxC **200 → 300**; cobro por UI **POSTED con `branchId` = sucursal** y asiento cuadrado; factura **CLOSED** (saldo 0, pagado 100); CxC **→ 200**; kardex = stock. Sin `apiSendTenant` en el hito | ✅ |
 | M15 | **Compra local directa por interfaz + pago** | Compras → `/purchase-invoices/new?manual=1` (confirmar en la ficha) · Pagos → `/outgoing-payments/new?invoiceId=` | FCP manual `FCP-2` (total **100**, `ART-INV` × 2 a costo 50) nace **DRAFT** (sin stock ni asiento) → confirmada por UI: **OPEN**, asiento `PURCHASE_INVOICE` **POSTED** y cuadrado con la CxP acreditada por 100, stock ART-INV **1 → 3**, CxP **0 → 100**; pago por UI **POSTED con `branchId` = sucursal** y asiento cuadrado; FCP **CLOSED** (saldo 0, pagado 100), CxP **→ 0**; kardex = stock. Sin `apiSendTenant` en el hito | ✅ |
+| M16 | **POS por interfaz: abrir caja → vender → cerrar caja** | POS → `/pos` (terminal `Caja Recorrido`, «Abrir caja», cliente, `ART-INV`, Cobrar → Finalizar Venta → Completar Venta) · Cierre → `/pos-sessions` («Cerrar caja») | Terminal `Caja Recorrido` (id 17, de M13; ya asignada por T495, **sin PATCH**), sesión **16** `OPEN` → venta POS **FVE-7** (id 327) total **100** (`ART-INV` × 1 a 100, `Cliente Recorrido`), factura **CLOSED**, cobro **88 POSTED con `branchId` = sucursal 380**, asiento `SALE_INVOICE` **POSTED** y cuadrado, CxC del cliente sin cambio (contado), stock ART-INV **3 → 2**; cierre por UI (`/pos-sessions`, «Cerrar caja», efectivo contado 100) → sesión **CLOSED** con totalSales/esperado/contado **100**, diferencia **0**; kardex = stock; 0 sesiones `OPEN`. Sin `apiSendTenant` para operar | ✅ |
 
-## Cierre del recorrido (M0–M15)
+## Cierre del recorrido (M0–M16)
 
 El tenant creado **desde cero por el Centro de Configuración** quedó operativo y consistente:
 contabilidad (todos los asientos cuadran y el balance de comprobación cierra), inventario
 (stock = kardex por almacén, con traspaso), cuentas por pagar (CxP 100 → 0), cuentas por
 cobrar (CxC 0 → 200 → 0), lote y serie trazados, venta por vendedor con comisión devengada y
 POS con serie, y (T1219) la venta directa y su cobro también por la interfaz; (T1220) la compra
-directa (FCP manual → confirmar → pago) también por la interfaz. La spec
+directa (FCP manual → confirmar → pago) también por la interfaz; (T1221) el POS completo (abrir
+caja → vender → cerrar caja) también por la interfaz. La spec
 `erp-frontend/e2e/recorrido-humano-desde-cero.spec.ts` ejecuta el recorrido completo y es la
-evidencia reproducible. **T1220:** la spec vigente tiene **16 tests** (sin `auth.setup`) y se
-corre con `--no-deps`; su alcance real es **UI M0–M7 + M14 + M15** y **API M7b–M13** (ver las
-notas T1218/T1219/T1220 de arriba).
+evidencia reproducible. **T1221:** la spec vigente tiene **17 tests** (sin `auth.setup`) y se
+corre con `--no-deps`; su alcance real es **UI M0–M7 + M14 + M15 + M16** y **API M7b–M13** (ver
+las notas T1218–T1221 de arriba).
 
 **Medición final (2026-12-01)**: con el recorrido cerrado se re-corrió el E2E completo del
 backend → **102/102 suites y 631/631 tests en verde (exit 0)**. La spec del recorrido quedó
@@ -252,11 +303,16 @@ publicada y sus 15 tests pasan sobre `erp_test`.
 > `%TEMP%\purchase-audit-fase2\t1220-fromzero-*.log` (run 1 y run 2 fallaron **sólo en M0-M1**
 > por 500 transitorios de `/setup/status` ajenos a M15; ver nota T1220).
 
+> **T1221 (2026-12-22):** corrida completa **17/17** (10,9 min) con **M16** (POS por UI: abrir caja
+> → vender ART-INV → cerrar caja); sin runs fallidos previos; `erp_test` restaurada y verificada
+> (huella `82058bd5d066`, 230 tablas). Evidencia en
+> `%TEMP%\purchase-audit-fase2\t1221-fromzero-run1.log` (+ `.meta`); ver nota T1221.
+
 ## Evidencia y proceso
 
 - Una **spec serial** (`erp-frontend/e2e/recorrido-humano-desde-cero.spec.ts`) ejecuta el
-  recorrido: **M0–M7, M14 y M15 por la interfaz** y **M7b–M13 por API** (ver notas
-  T1218/T1219/T1220); cada hito imprime su evidencia y guarda captura en
+  recorrido: **M0–M7, M14, M15 y M16 por la interfaz** y **M7b–M13 por API** (ver notas
+  T1218–T1221); cada hito imprime su evidencia y guarda captura en
   `test-results/recorrido-humano/` (en T1218 las capturas **no** quedaron persistidas al cierre;
   ver §8.2 del plan de certificación; en T1219 se escribe `m14-factura-<slug>.png`, en T1220
   `m15-compra-<slug>.png`, pero tampoco sobreviven: `test-results/` no existe al cerrar).
@@ -285,6 +341,20 @@ publicada y sus 15 tests pasan sobre `erp_test`.
   pago); no recorre Pedido → Recepción → FRC → FCP final ni GRIR (M8 cubre recepción/FCP por
   API). M7b–M13 siguen por API; M14 y M15 son los tramos de operación por interfaz. No se cubren
   importación/landed-cost, comisiones por UI ni NC/devoluciones por UI en este tenant.
+- **T1221 — M16 y evidencia:** run completo **17/17** en 10,9 min (log `t1221-fromzero-run1.log`
+  + `.meta`; sin runs fallidos previos de T1221); `erp_test` restaurada (huella idéntica
+  `82058bd5d066` en 230 tablas; 0 tenants `humano-%`; `pending:null`). M16:
+  `RECORRIDO_M16_UI_TERMINAL` (terminal 17 `Caja Recorrido`, `asignada:true` sin PATCH, sesión
+  16), `RECORRIDO_M16_UI_VENTA` (FVE-7/327, total 100, cobro 88), `RECORRIDO_M16_UI` (venta
+  CLOSED, pago POSTED sucursal 380, sesión CLOSED totalSales 100 / esperado 100 / contado 100 /
+  diferencia 0, stock 3→2). El guard de M0 no se activó (sin
+  `RECORRIDO_SETUP_STATUS_500_TRANSITORIO`); 8 timeouts `pg-pool` transitorios en el log del
+  webServer sin impacto. Sin defectos de producto nuevos.
+- **Límites T1221:** M16 cubre la venta POS **directa al contado** con apertura y cierre de caja
+  por UI; no cubre por UI crédito/QR, pago parcial, multi-moneda, propina, delivery, lealtad,
+  contingencia offline ni POS con lote/serie (esa la ejercita M13 por API). El setup de la
+  terminal es por API sólo si la asignación al admin faltara (idempotente); la operación es toda
+  por pantalla.
 - Lo que falle se trata como defecto: se aísla (producto o arnés), se corrige, se pasa
   `gate:rapido`/unitarias/E2E del backend y se registra en `AUDIT.md`.
 - El avance de esta tabla es el estado del ejercicio; no se marca un hito sin su verificación.

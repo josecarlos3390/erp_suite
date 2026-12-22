@@ -1390,6 +1390,23 @@ Evidencia: `t1218-fase-e-railway-vercel.log` (sonda de 2026-12-22 00:06:51 -04:0
 > usuario; **on-prem actualizado y verificado a b.46/b.47** (health 200, conteos idénticos); hashes
 > BE `b88547ac` · FE `9edaa707` · raíz `93eb05c`; cierre verificado (root): pre-push BE **440 suites / 6.161 tests PASS** (319,33 s; `root-be-push-t1220.log`; origin = deploy), pre-push FE **Karma 5.802 SUCCESS** + bundle **158,6 / 2.361,8 kB** (techos **163 / 2375**; `root-fe-push-t1220.log`), `ci:local` **13 pasos en verde** (`root-push-t1220.log`), **on-prem demo b.46** (468 s; `SaleInvoice=1`) y **TLS b.47** (450 s; `SaleInvoice=2`) con health 200 y conteos idénticos, cobertura T1220: comisiones **6/6**, importación masiva **20/20**, CRUD retenciones/grupos **17/17**, from-zero run3 **16/16** (M15), BE origin=deploy `b88547ac`, FE origin `9edaa707`, raíz `93eb05c`; UAT `erp_uat2` no re-verificada; **Railway diferido** por decisión del usuario (backend productivo sigue sin verificar; Vercel gules sirve T1217)..
 
+> **Actualización T1221 (2026-12-22) — ver [`certificacion-integral-t1221.md`](certificacion-integral-t1221.md).**
+> T1220 movió lo de arriba; T1221 mueve: (a) **from-zero M16 — POS por interfaz — CERRADO**: run 1
+> **17/17 PASS** (10,9 min; exit 0; tenant 365 `humano-992102`; `erp_test` restaurada `82058bd5d066`);
+> abrir caja → vender `ART-INV` → cerrar caja por `/pos-sessions`; la spec queda en **17 tests** (antes
+> 16). (b) **Playwright de comisiones + CRUD UI — CERRADO**: run3 **22/22 PASS** (21 tests +
+> `auth.setup`; 637,3 s / 10,6 min; `erp_test` restaurada `2983d4ae834a`): nuevo `commission-plans-ui`
+> 5/5 (14,2 s) + `withholding-taxes-crud-ui` 6/6 (13,8 s) + `discount-groups-ui` 3/3 (13,5 s) +
+> `landed-cost-ui` 2/2 (9,5 s) + `credit-note-return-pending-ui` 5/5 (17,2 s); run1 3 PASS / 1 FAIL de
+> spec corregido / 2 skip; run2 abortado a propósito (sin tests). (c) **residuales backend**
+> (**CERRADOS**: unit + E2E **18/18 PASS**, 85,3 s): vigencia invertida de descuentos → **400**
+> (`assertVigenciaCoherente`, upsert/bulk; +7 unit; rollback de lote mixto), `cleanupAllTestData` con
+> `PartnerWithholdingTax` (WHT sin suplemento local), `PUT` sin `discountPct` = 0 % (límite); unit
+> descuentos **25/25**, WHT **50/50**; 13 auditorías exit 0. (d) **e2e-spec: sigue 197**; Playwright
+> **+1 spec**; `date-class-apariciones` 1764 → **1768**. (e) **on-prem actualizado y verificado a
+> b.48/b.49** (341 s / 327 s; health 200; conteos idénticos); **Railway diferido**; hashes BE
+> `d1b3e5c5` · FE `0b138dba` · raíz `PENDIENTE_HASH_ROOT`; cierre verificado (root): pre-push BE **440 suites / 6.168 tests PASS** (268,45 s; `root-be-push-t1221.log`; origin = deploy), pre-push FE **Karma 5.802 SUCCESS** + bundle **158,6 / 2.361,8 kB** (techos **163 / 2375**; `root-fe-push-t1221.log`), `ci:local` **13 pasos en verde** (`root-push-t1221.log`), **on-prem demo b.48** (341 s; `SaleInvoice=1`) y **TLS b.49** (327 s; `SaleInvoice=2`) con health 200 y conteos idénticos, M16 **17/17** (10,9 min; tenant 365 `humano-992102`; `FVE-7`/327 CLOSED; stock 3→2; sesión 16 CLOSED `difference` 0), Playwright **22/22** (5 specs; 10,6 min; `commission-plans-ui` 5/5 + CRUD UI + landed-cost + NC UI), residuales E2E **18/18** (85,3 s; WHT 10/10 + discount 8/8), BE origin=deploy `d1b3e5c5`, FE origin `0b138dba`, raíz `PENDIENTE_HASH_ROOT`; UAT `erp_uat2` no re-verificada; **Railway diferido** por decisión del usuario (backend productivo sigue sin verificar; Vercel gules sirve T1217).
+
 **Lo que sigue abierto (por prioridad):**
 
 | # | Hueco / límite | Estado | Próximo paso |
@@ -1495,6 +1512,23 @@ Evidencia: `t1218-fase-e-railway-vercel.log` (sonda de 2026-12-22 00:06:51 -04:0
 >   pendiente.
 > - **Railway — DIFERIDO** por decisión del usuario; **on-prem actualizado y verificado a b.46/b.47**;
 >   hashes BE `b88547ac` / FE `9edaa707` / raíz `93eb05c`; cierre verificado (root): pre-push BE **440 suites / 6.161 tests PASS** (319,33 s; `root-be-push-t1220.log`; origin = deploy), pre-push FE **Karma 5.802 SUCCESS** + bundle **158,6 / 2.361,8 kB** (techos **163 / 2375**; `root-fe-push-t1220.log`), `ci:local` **13 pasos en verde** (`root-push-t1220.log`), **on-prem demo b.46** (468 s; `SaleInvoice=1`) y **TLS b.47** (450 s; `SaleInvoice=2`) con health 200 y conteos idénticos, cobertura T1220: comisiones **6/6**, importación masiva **20/20**, CRUD retenciones/grupos **17/17**, from-zero run3 **16/16** (M15), BE origin=deploy `b88547ac`, FE origin `9edaa707`, raíz `93eb05c`; UAT `erp_uat2` no re-verificada; **Railway diferido** por decisión del usuario (backend productivo sigue sin verificar; Vercel gules sirve T1217).. **e2e-spec: 197** (194 + 3 suites nuevas).
+
+> **Actualización T1221 (2026-12-22) — estado de estos pasos (detalle y medición en
+> [`certificacion-integral-t1221.md`](certificacion-integral-t1221.md)):**
+> - **M16 POS por UI — CERRADO**: run 1 **17/17 PASS** (10,9 min; exit 0; tenant 365 `humano-992102`;
+>   `erp_test` restaurada `82058bd5d066`); test 17.º del from-zero (abrir caja → vender `ART-INV` →
+>   cerrar caja por `/pos-sessions`); la spec queda en **17 tests**.
+> - **Playwright comisiones + CRUD UI — CERRADO**: run3 **22/22 PASS** (21 tests + `auth.setup`; 0 failed /
+>   0 skipped; 637,3 s / 10,6 min; `erp_test` restaurada `2983d4ae834a`): `commission-plans-ui` 5/5,
+>   `withholding-taxes-crud-ui` 6/6, `discount-groups-ui` 3/3, `landed-cost-ui` 2/2,
+>   `credit-note-return-pending-ui` 5/5; run1 3 PASS / 1 FAIL de spec corregido / 2 skip; run2
+>   abortado a propósito (sin tests).
+> - **Residuales backend** (**CERRADOS**: unit + E2E **18/18 PASS**, 85,3 s): vigencia invertida →
+>   **400** en `discount-groups` (upsert/bulk), `cleanupAllTestData` borra `PartnerWithholdingTax`,
+>   `PUT` sin `discountPct` = 0 % (límite); unit **25/25** + **50/50**; `e2e-spec` sigue **197**.
+> - **`date-class-apariciones` 1764 → 1768** y `audit:agents-figures` 30/30; **on-prem actualizado y
+>   verificado a b.48/b.49**; **Railway diferido**; hashes BE `d1b3e5c5` / FE `0b138dba` / raíz
+>   `PENDIENTE_HASH_ROOT`; cierre verificado (root): pre-push BE **440 suites / 6.168 tests PASS** (268,45 s; `root-be-push-t1221.log`; origin = deploy), pre-push FE **Karma 5.802 SUCCESS** + bundle **158,6 / 2.361,8 kB** (techos **163 / 2375**; `root-fe-push-t1221.log`), `ci:local` **13 pasos en verde** (`root-push-t1221.log`), **on-prem demo b.48** (341 s; `SaleInvoice=1`) y **TLS b.49** (327 s; `SaleInvoice=2`) con health 200 y conteos idénticos, M16 **17/17** (10,9 min; tenant 365 `humano-992102`; `FVE-7`/327 CLOSED; stock 3→2; sesión 16 CLOSED `difference` 0), Playwright **22/22** (5 specs; 10,6 min; `commission-plans-ui` 5/5 + CRUD UI + landed-cost + NC UI), residuales E2E **18/18** (85,3 s; WHT 10/10 + discount 8/8), BE origin=deploy `d1b3e5c5`, FE origin `0b138dba`, raíz `PENDIENTE_HASH_ROOT`; UAT `erp_uat2` no re-verificada; **Railway diferido** por decisión del usuario (backend productivo sigue sin verificar; Vercel gules sirve T1217).
 
 **P0 — estado al cierre (2026-12-22):**
 

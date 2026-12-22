@@ -20,6 +20,25 @@
 > lo edita `t1219-fromzero`). Las cifras salen de esos logs/diffs; lo no medido queda como placeholder
 > o como límite.
 
+> **Actualización T1221 (2026-12-22) — ver [`certificacion-integral-t1221.md`](certificacion-integral-t1221.md).**
+> La foto de arriba es el cierre de T1220 y **no se reescribe**. T1221 mueve: (a) **M16 POS por
+> interfaz — CERRADO**: test 17.º del from-zero (abrir caja → vender `ART-INV` → cerrar caja
+> por `/pos-sessions`, con verificación API); la spec queda en **17 tests**; run 1 **17/17 PASS**
+> (10,9 min; exit 0; tenant 365 `humano-992102`; `erp_test` restaurada `82058bd5d066`); (b) **Playwright de
+> comisiones + CRUD UI — CERRADO**: nuevo `e2e/commission-plans-ui.spec.ts` (5 tests) y corrida
+> conjunta con `withholding-taxes-crud-ui`, `discount-groups-ui`, `landed-cost-ui` y
+> `credit-note-return-pending-ui`: run3 **22/22 PASS** (21 tests + `auth.setup`; 637,3 s; 10,6 min;
+> `erp_test` restaurada `2983d4ae834a`) → 5/5 + 6/6 + 3/3 + 2/2 + 5/5; run1 3 PASS / 1 FAIL de spec
+> corregido / 2 skip; run2 abortado a propósito; (c) **residuales backend —
+> **CERRADOS** (unit + E2E **18/18 PASS**, 85,3 s)**: `discount-groups` valida `dateFrom <= dateTo`
+> → **400** (`assertVigenciaCoherente` en `upsert`/`bulkUpsert`, +7 unit y caso E2E con rollback de
+> lote mixto), `cleanupAllTestData` borra `PartnerWithholdingTax` antes de partners/tipos (WHT sin
+> suplemento local) y `PUT` sin `discountPct` = **0 %** queda documentado como límite; unit descuentos
+> **25/25**, WHT **50/50**, 13 auditorías exit 0; (d) **`e2e-spec` sigue en 197**;
+> `date-class-apariciones` 1764 → **1768** (+4) con `audit:agents-figures` 30/30; (e) **on-prem
+> actualizado y verificado a b.48/b.49** (341 s / 327 s; health 200; conteos idénticos), **Railway
+> diferido**; hashes BE `d1b3e5c5` · FE `0b138dba` · raíz `PENDIENTE_HASH_ROOT`; cierre verificado (root): pre-push BE **440 suites / 6.168 tests PASS** (268,45 s; `root-be-push-t1221.log`; origin = deploy), pre-push FE **Karma 5.802 SUCCESS** + bundle **158,6 / 2.361,8 kB** (techos **163 / 2375**; `root-fe-push-t1221.log`), `ci:local` **13 pasos en verde** (`root-push-t1221.log`), **on-prem demo b.48** (341 s; `SaleInvoice=1`) y **TLS b.49** (327 s; `SaleInvoice=2`) con health 200 y conteos idénticos, M16 **17/17** (10,9 min; tenant 365 `humano-992102`; `FVE-7`/327 CLOSED; stock 3→2; sesión 16 CLOSED `difference` 0), Playwright **22/22** (5 specs; 10,6 min; `commission-plans-ui` 5/5 + CRUD UI + landed-cost + NC UI), residuales E2E **18/18** (85,3 s; WHT 10/10 + discount 8/8), BE origin=deploy `d1b3e5c5`, FE origin `0b138dba`, raíz `PENDIENTE_HASH_ROOT`; UAT `erp_uat2` no re-verificada; **Railway diferido** por decisión del usuario (backend productivo sigue sin verificar; Vercel gules sirve T1217).
+
 ---
 
 ## 0. Resumen ejecutivo
@@ -469,6 +488,15 @@ cifra. Los cambios en `AGENTS.md`, en la declaración y en los docs quedan docum
 ---
 
 ## 4. Qué sigue
+
+> **Actualización T1221 (2026-12-22) — ver [`certificacion-integral-t1221.md`](certificacion-integral-t1221.md).**
+> Los puntos de abajo son la foto al cierre de T1220 y **no se reescriben**. T1221 cierra o mueve:
+> **M16 POS por UI — CERRADO** (run 1 **17/17 PASS**, 10,9 min; tenant 365 `humano-992102`; `erp_test` restaurada `82058bd5d066`; 17 tests), **Playwright de comisiones + CRUD UI — CERRADO**
+> (run3 **22/22 PASS**, 10,6 min; `commission-plans-ui` 5/5 + CRUD UI 6/6, 3/3, 2/2, 5/5),
+> **residuales** de vigencia de descuentos y limpieza
+> `PartnerWithholdingTax` (**CERRADOS**: unit + E2E **18/18 PASS**, 85,3 s; `PUT` sin pct = 0 %
+> declarado como límite), **`date-class-apariciones` 1768** y `audit:agents-figures` 30/30;
+> **on-prem** actualizado y verificado a b.48/b.49; **Railway sigue diferido**.
 
 **P0 — pendientes de esta misma ronda (los cierra el root con su log):**
 
