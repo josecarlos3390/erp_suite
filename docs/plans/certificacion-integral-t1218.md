@@ -1318,8 +1318,12 @@ Evidencia: `t1218-fase-e-railway-vercel.log` (sonda de 2026-12-22 00:06:51 -04:0
   sesión no.
 - **Conclusión:** **backend productivo de T1217 NO verificado**. Hace falta que el usuario haga
   `railway login` (o revise el panel de Railway): confirmar servicio/dominio desplegado, estado,
-  logs de arranque y `/health`. No se tocó UAT ni on-prem en T1218: la evidencia de `erp_uat2`
-  (140) y on-prem b.42/b.43 sigue siendo la de **T1217** (no re-verificada hoy).
+  logs de arranque y `/health`. **UAT `erp_uat2`** no se re-verificó en T1218 (evidencia T1217, 140).
+  **On-prem** sí se actualizó al fix: demo **b.44** (402 s; `SaleInvoice=1`, health 200) y TLS
+  **b.45** (637 s; `SaleInvoice=2`, health 200), conteos idénticos antes/después y contenedores
+  sanos (`onprem-demo-t1218.log`, `onprem-tls-t1218.log`). UAT conserva **49 `IncomingPayment`
+  con `branchId` NULL** del 2026-12-15 (tenants 5 y 9, sin `PosPayment`), anteriores a la regla;
+  si se migra esa base, corresponde un backfill desde `SaleInvoice.branchId` (no aplicado en T1218).
 - **Límite de la sonda:** la evidencia de Vercel es de **marcadores en chunks** (no comparación
   canónica de OpenAPI ni huella de build del backend); el 404 de Railway no distingue «servicio
   caído» de «dominio cambiado»: hay que mirar el panel.
@@ -1353,7 +1357,7 @@ Evidencia: `t1218-fase-e-railway-vercel.log` (sonda de 2026-12-22 00:06:51 -04:0
 | 8 | **`audit:invariants`/`independent`/`reconcile`/`tracking`/`series-gaps`** sobre el tenant | NO corridos en el tenant (el script nuevo los sustituye); huecos de alcance §8.4 | Versionar la batería nueva y/o corregir los existentes |
 | 9 | **`erp_db` y demo on-prem**: drift 120/140, ASI-000032 sin líneas, apertura sin kardex/GL | Diagnosticado; no se tocó | No usar `erp_db` como base de certificación; `prisma migrate status` en el checklist |
 | 10 | **Backend productivo Railway** | **NO verificado** (404 fallback; CLI Unauthorized) | `railway login` del usuario / panel; verificar `/health`, `/api-json`, logs, build |
-| 11 | **UAT `erp_uat2` y on-prem b.42/b.43** | No re-verificados en T1218; evidencia T1217 | Re-sondear sólo lectura si se requiere |
+| 11 | **UAT `erp_uat2` y on-prem** | UAT no re-verificada en T1218 (evidencia T1217; conserva 49 cobros históricos con `branchId` NULL, sin `PosPayment`, del 2026-12-15 → backfill si se migra). On-prem actualizado a **b.44/b.45** con el fix, health 200 y conteos idénticos | Re-sondear UAT y decidir backfill sólo si se requiere |
 | 12 | **Retenciones, IUE/RC-IVA/IT, importación (T05–T11) en from-zero** | NA en la batería (no ejercitados) | Fase B escenarios de impuestos/importación |
 | 13 | **Capturas de la Fase A** y aserción global de consola | No persistidas / sólo M0–M1 | Fijar `--output` durable; añadir aserción de consola al cierre |
 | 14 | **Hardware de impresión/cajón, pasarelas, banco online, correo, backups, rendimiento, pentest, migración de datos reales, aceptación fiscal/legal** | No cubierto (límite declarado §6.2) | Declarar en el reporte final |
