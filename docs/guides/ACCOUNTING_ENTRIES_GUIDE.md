@@ -304,7 +304,7 @@
 > pendientes root). Detalle: **§7.j**; guía de parametrización **§2.10–§2.11**; plan
 > [`plan-parametrizacion-contable.md`](../plans/plan-parametrizacion-contable.md) **§10.11**;
 > CHANGELOG backend **#126** y frontend **#140**; `AUDIT.md` **T1217**. Hashes/cierre root:
-> `ab6ab8d8` (BE; impl. `4ac71371`), `027954c6` (FE; impl. `db2021e2`), `PENDIENTE_HASH_ROOT` (raíz); cierre verificado (ver `AUDIT.md` **T1217**).
+> `ab6ab8d8` (BE; impl. `4ac71371`), `027954c6` (FE; impl. `db2021e2`), `7b5a8bc` (raíz); cierre verificado (ver `AUDIT.md` **T1217**).
 >
 > **Actualizado en T1217:** la provisión estimada queda **completa en su alcance aprobado
 > T1216+T1217**; los límites que T1217 resolvió (sin variación P&L, sin plantillas/PO, sin FCP
@@ -3422,7 +3422,7 @@ el estimado no altera los totales del proyecto. No hay una vista «estimado vs r
 > pendientes root). Backend CHANGELOG **#126**; frontend **#140**. Detalle funcional:
 > [`07-compras.md`](../user-manual/07-compras.md) **§9.7**; plan
 > [`plan-parametrizacion-contable.md`](../plans/plan-parametrizacion-contable.md) **§10.11**.
-> Backend `ab6ab8d8`; frontend `027954c6`; raíz `PENDIENTE_HASH_ROOT`; cierre
+> Backend `ab6ab8d8`; frontend `027954c6`; raíz `7b5a8bc`; cierre
 > verificado por root (ver `AUDIT.md` **T1217**).
 
 #### 7.j.1 Decisión, alcance y estado
@@ -3735,7 +3735,7 @@ base; Diferencia base; Variación P&L; Modo; variación 0 en estándar).
 > - **Migración:** `20261221210000_t1217_estimate_completion` aplicada a **`erp_db`** (**140**) y
 >   **`erp_test`** (**140**). UAT `erp_uat2` / on-prem b.42/b.43 y pre-push BE/FE/`ci:local`:
 >   pre-push BE **438 suites / 6.141 tests PASS** (174,43 s; `root-be-push-t1217.log`; 21 auditorías + `typecheck:all` + `lint:ci` 0/0; origin = deploy), pre-push FE **Karma 5.802 SUCCESS** (2m54 s; `root-fe-push-t1217.log`) + bundle **158,6 / 2.361,8 kB** (techos **163 / 2375**; `audit:bundle:check` verde; 453 ficheros JS) + `audit:ci` y `smoke:routes` verdes (AOT build OK); UAT `erp_uat2` con migración **140 finalizadas / 141 filas** (1 `rolled_back` histórica) y smoke de lectura: `GET /landed-cost-types` total=0, `GET /reports/landed-cost-provisions` 200 con summary `{estimates:0,receipts:0,pendingAmountBase:0,settledEstimates:0,settledVarianceBase:0}`, `settled=[]`, 6 notas; `from` inválida → 400, sin token → 401, `POST /landed-costs/999999/apply-estimate` → 404 con token (ruta viva) y 403 sin token; F4 con `varianceTotal=0` y 1 proyecto; API :3000 pid 27100 y FE :4200 pid 6068 sanos; sin mutar datos; on-prem demo **b.42** (:4300, 629 s; `SaleInvoice=1`; migración **140/140**; 3 tipos con `varianceAccountId=null`/`estimateDefaultMode=NONE`; provisiones 200 con summary ampliado, `settled=[]`, 6 notas; F4 `varianceTotal=0`, 0 proyectos, 7 notas; `apply-estimate` 404; health 200; columnas/tabla verificadas) y TLS **b.43** (:8443, 97 s; `SaleInvoice=2`; migración 140/140; health 200 y cabeceras TLS; sin smoke autenticado: credenciales default no válidas), `ci:local` **13 pasos en verde** (ver `root-push-t1217.log`); BE `ab6ab8d8` (impl. `4ac71371`; origin = deploy), FE `027954c6` (impl. `db2021e2`; origin); nota: `format:check:touched` en FE solo marca el `CHANGELOG.md` histórico (no corre en pre-push; entradas T1217 formateadas) y `audit:copiar-a:check` sigue rojo preexistente en `sales-orders.service.ts:2749` (fuera del pre-push; archivo sin diff).. **Hashes:** backend `ab6ab8d8` (impl. `4ac71371`), frontend `027954c6` (impl. `db2021e2`),
->   raíz `PENDIENTE_HASH_ROOT`.
+>   raíz `7b5a8bc`.
 > - **Cifras:** `audit:agents-figures` **30/30 VERDE** (`date-class-apariciones` 1754 → **1765**;
 >   `eslint-disable-generados` y `comentario-generados-207` 236 → **237**; comentario de
 >   `backend-erp/scripts/audit-explicit-any.mjs:27` actualizado con autorización de lead).
