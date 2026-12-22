@@ -1056,15 +1056,22 @@ heredando el débito de su línea de FRC (`baseLineId`); el **CSV** no revalida 
 Detalle: `ACCOUNTING_ENTRIES_GUIDE.md` §7.e/§7.h y
 [`guia-parametrizacion-cuentas.md`](../guides/guia-parametrizacion-cuentas.md) §2.5.
 
-### 9.7 Costos estimados de importación: provisión en la recepción y PDE final (T1216)
+### 9.7 Costos estimados de importación: provisión, PDE final, variación P&L, plantillas y Pedido de Compra (T1216 · T1217)
 
 > **En una frase.** Si el flete, la aduana o el agente se conocen **al recibir** la mercadería pero
 > la factura real llega después, puede capturar un **costo estimado** en la **Recepción de Compra
 > (FRC)** antes de confirmar. Al confirmar, el inventario se valoriza con el estimado y se devenga
 > el pasivo (**Dr Inventario/COGS · Cr Provisión**). Cuando llega el costo real y se aplica el
-> **Precio de Entrega (PDE) final**, el estimado se **anula** y el costo real queda en
-> Inventario/COGS: la provisión y el clearing quedan en **cero**. Es **opcional** (opt-in por tipo
-> de gasto): si no lo usa, todo funciona como siempre.
+> **Precio de Entrega (PDE) final**, hay **dos modos** homogéneos: **modo estándar** (ningún tipo
+> con cuenta de variación P&L) → el estimado se **anula** y el costo real queda en Inventario/COGS;
+> **modo variación** (todos los tipos con cuenta de variación P&L) → el inventario/COGS queda al
+> **estimado**, el estimado pasa a **«Estimado regularizado»** (`SETTLED`) y la diferencia
+> real−estimado va a **resultado** en un asiento único de regularización. Es **opcional** (opt-in
+> por tipo de gasto): si no lo usa, todo funciona como siempre. **Desde T1217** además hay
+> **plantillas** de precarga («Agregar costos sugeridos»), costos estimados planificados en el
+> **Pedido de Compra** (se copian a la recepción), **PDE estimado manual desde FCP directa**
+> («Aplicar estimado»), y el **reporte de provisiones** con filtros de tipo/proyecto, CSV e
+> historial **estimado vs real**.
 
 **Antes de empezar (una vez).** En **Compras → Precios de Entrega → Tipos de Gasto** (o
 `/landed-cost-types`) cada tipo que vaya a estimar necesita una **Cuenta de provisión de costos
@@ -1072,7 +1079,11 @@ estimados**: una cuenta de **pasivo (`LIABILITY`)**, de detalle, activa y no blo
 de la cuenta de gasto y de la de tránsito/clearing del tipo. El campo es **«Cuenta de provisión de
 costos estimados (opcional)»**; el selector solo ofrece cuentas de pasivo activas. Sin esa cuenta,
 el tipo **no aparece** en la recepción y el API rechaza el estimado con un **400** que dice qué
-configurar. Detalle: [guía de parametrización §2.10](../guides/guia-parametrizacion-cuentas.md#210-cuenta-de-provisión-de-costos-estimados-de-importación-t1216).
+configurar. **Si quiere modo variación**, configure además en cada tipo del estimado una **«Cuenta
+de variación P&L (opcional)»** (cuenta `EXPENSE`/`COST` activa, de detalle, distinta de gasto,
+clearing y provisión). Y, si quiere precargar líneas, una **plantilla** (**«Plantilla de costo
+estimado»**: sin plantilla, importe fijo en la moneda del documento o % del valor de la
+mercadería). Detalle: [guía de parametrización §2.10–§2.11](../guides/guia-parametrizacion-cuentas.md#210-cuenta-de-provisión-de-costos-estimados-de-importación-t1216).
 
 **Cómo capturar el estimado en la recepción (paso a paso).**
 
@@ -1103,6 +1114,30 @@ nuevo con estado **«Estimado»** (aunque por dentro esté Aplicado) y su asient
 contable»**. Ejemplo (sin IVA): mercadería 10 u @ 100 = 1.000 y flete estimado 300 → PDE estimado
 Dr Inventario **300** / Cr Provisión **300**; el inventario queda en 1.300 (10 u @ 130).
 
+**Plantillas y «Agregar costos sugeridos» (T1217).** Si los tipos tienen **plantilla** (importe fijo
+en la moneda del documento o % del valor de la mercadería), en la sección **«Costos estimados de
+importación»** aparece el botón **«Agregar costos sugeridos»** (`receipt-estimated-suggest`): agrega
+**una línea por tipo** activo con cuenta de provisión y plantilla que no esté ya cargado —
+**importe fijo** = el valor; **porcentaje** = `% × subtotal de mercadería` redondeado a centavos;
+descripción = nombre del tipo; método = el del tipo—. Las líneas quedan **editables/borrables** antes
+de guardar; no se duplican tipos ya presentes. Si no hay subtotal de mercadería > 0, los tipos
+porcentuales se omiten con un aviso; si ningún tipo tiene plantilla, el botón está deshabilitado
+(con la ayuda que lo explica). La plantilla **solo precarga**: no contabiliza ni crea líneas por sí
+sola.
+
+**Pedido de Compra: planificar los costos estimados (T1217).** En el **Pedido de Compra** hay una
+sección **«Costos estimados de importación»** (`po-estimated-costs`, mismo patrón que la recepción y
+con su propio **«Agregar costos sugeridos»**): se capturan en creación o edición de un pedido
+**abierto** y se guardan como **planificación** —el pedido **no contabiliza ni valoriza stock**—.
+Ayuda: «Planificación: no contabiliza ni valoriza stock; se copia como borrador editable a la
+recepción del pedido.». En pedidos cerrados/anulados se ven en **solo lectura**. Cuando crea la
+**recepción desde el pedido** (un pedido o varios), los costos estimados del pedido se **copian como
+borrador editable** en la sección de la recepción (puede editarlos o quitarlos antes de confirmar).
+Si la recepción envía su propia lista de estimados (aunque sea vacía), manda la recepción; la copia
+**solo aplica a recepciones que nacen de pedidos** (no desde cotización múltiple ni reserva).
+Cambiar la lista en el pedido y guardarlo **reemplaza** el juego; no hay doble copia. Al confirmar
+la recepción se devenga como siempre.
+
 **Cuando llega el costo real: la FCP y el PDE final.**
 
 1. Registre la **Factura de Compra** real del gasto (o la FRC del servicio) como siempre. Si el tipo
@@ -1120,11 +1155,41 @@ Dr Inventario **300** / Cr Provisión **300**; el inventario queda en 1.300 (10 
      **«Reemplaza al PDE estimado #<id>»**);
    - aplica el costo real: **Dr Inventario + Dr COGS / Cr clearing** (o cuenta de gasto si la FCP
      debitó gasto), actualizando stock, kardex y `totalCost` de la recepción al costo real.
-4. **Neto:** provisión **0**; clearing **0** (si aplica); Inventario/COGS al **costo real**. Si el
-   real es **mayor** (p. ej. 420 en vez de 300), el inventario queda en 1.420 (10 u @ 142). Si es
-   **menor** (180 en vez de 300), queda en 1.180 (10 u @ 118). La diferencia **no va a una cuenta de
-   resultado**: ajusta Inventario/COGS. Si el apply final falla, todo se revierte y el estimado
-   sigue vigente.
+4. **Neto (modo estándar):** provisión **0**; clearing **0** (si aplica); Inventario/COGS al
+   **costo real**. Si el real es **mayor** (p. ej. 420 en vez de 300), el inventario queda en 1.420
+   (10 u @ 142). Si es **menor** (180 en vez de 300), queda en 1.180 (10 u @ 118). La diferencia
+   **no va a una cuenta de resultado**: ajusta Inventario/COGS. Si el apply final falla, todo se
+   revierte y el estimado sigue vigente.
+
+**Modo variación P&L (T1217).** Si **todos** los tipos del estimado tienen **Cuenta de variación
+P&L**, al aplicar el PDE final rige el **modo variación**: el estimado **no se anula** (pasa a
+**«Estimado regularizado»**, `SETTLED`), el **inventario/COGS queda al estimado** y se emite **un
+asiento único** de regularización: **Dr Provisión** (por el estimado) + **Dr Variación P&L** si el
+real fue **mayor** / **Cr Variación P&L** si fue **menor** + **Cr cuentas reales** del PDE final.
+Ejemplo (sin IVA): mercadería 10 u @ 100 = 1.000, flete estimado **150** (inventario 1.150, 10 u @
+115), FCP real **180** con clearing → el final regulariza **Dr Provisión 150 + Dr Variación 30 / Cr
+clearing 180**: inventario **1.150** (al estimado), variación P&L **+30**, provisión y clearing 0.
+Si el real fuera **120** → **Dr Provisión 150 / Cr Variación 30 / Cr clearing 120**: inventario
+**1.150**, variación **−30**. El final muestra el aviso **«Regularizado en modo variación:
+inventario al estimado y diferencia a cuentas de variación P&L»** y la **variación con signo**
+(también en la columna **«Variación P&L (Bs)»** del listado). Si **unos tipos tienen variación y
+otros no**, el estimado se rechaza con **400** («Los tipos de un costo estimado deben usar la misma
+política de variación…»): la política es homogénea. En modo variación **no** se revaloriza el
+inventario ni se crea G2. La cuenta de variación se configura por tipo (ver «Antes de empezar»).
+
+**PDE estimado manual desde una FCP directa (T1217).** También puede devengar un estimado desde una
+**Factura de Compra directa** (sin recepción): (1) en la FCP directa, **Copiar a → Precio de
+Entrega**; (2) en el borrador del PDE, **agregue los gastos estimados a mano** (tipo de gasto con
+cuenta de provisión; **no** use gastos trazados a facturas reales ni «Cargar gastos del proyecto»
+con trazas: el estimado no se vincula a facturas reales); (3) pulse **«Aplicar estimado»** (botón
+secundario del borrador; pide confirmación y avisa «Devenga Dr Inventario / Cr Provisión con las
+cuentas de provisión de los tipos (no usa las cuentas de gasto capturadas)…»). Queda **«Estimado»**
+(Dr Inventario/COGS · Cr Provisión). Cuando llegue el costo real, cree y aplique el **PDE final de
+la misma FCP** (con los gastos reales): el sistema busca el estimado por la FCP y lo regulariza (modo
+variación) o lo anula (modo estándar, aplicando el real y actualizando la factura). El botón
+**«Aplicar estimado»** también está disponible en un borrador de PDE con origen recepción. Si el
+borrador tiene gastos trazados a facturas reales, el backend rechaza «Aplicar estimado» con 400
+(quite la traza o use «Aplicar costeo»).
 
 **Anular el estimado.** En **Precios de Entrega**, abra el PDE **Estimado** y use **Anular** (mismo
 flujo que cualquier PDE): pida **motivo obligatorio** («Se reversará el asiento del estimado (Dr
@@ -1134,16 +1199,28 @@ Inventario-COGS, con la reclasificación D8 si parte estaba vendida) y devuelve 
 recepción a la de mercadería. Después puede aplicar un PDE final normal (ya sin estimado). **No se
 puede anular la recepción mientras el estimado esté Aplicado**: el sistema responde «No se puede
 cancelar la recepción porque tiene el Precio de Entrega PDE-… aplicado. Anule primero el Precio de
-Entrega.»; anule antes el estimado.
+Entrega.»; anule antes el estimado. **Desde T1217:** un estimado **«Estimado regularizado»**
+(`SETTLED`) **no se puede anular** mientras su PDE final siga vigente: el sistema responde **400**
+«El Precio de Entrega estimado <CODE> ya fue regularizado por el PDE final <FINAL>; anule primero el
+PDE final.»; anule primero el **PDE final en modo variación** (revierte su asiento de regularización
+y devuelve el estimado a **«Estimado»** `APPLIED`, sin tocar stock ni la factura); el estimado
+`APPLIED` se anula como siempre. Si anula el final, el estimado vuelve a quedar vigente y vuelve a
+bloquear la anulación de la recepción.
 
-**Dónde ver las provisiones pendientes.** En **Informes → Reportes → «Saldos de tránsito /
-clearing»** (`/reports/landed-cost-clearing`) hay una sección **«Provisiones de costos estimados»**
-con los PDE estimados vigentes, su recepción, fecha, proyecto, tipo(s) de gasto, importe en base y
-la cuenta de provisión que acreditaron; arriba, las tarjetas **PDE estimados vigentes** y **Total
-pendiente (Bs)**. Usa los mismos filtros **Desde/Hasta/Sucursal** que el informe de clearing (fecha
-contable): al aplicar el PDE final, la provisión **deja de aparecer**. También por API:
-`GET /reports/landed-cost-provisions` (filtros `from`, `to`, `branchId`, `expenseTypeId`,
-`projectId`). Detalle: [cap. 11 §5.7](11-contabilidad-y-reportes.md#57-saldos-de-tránsito--clearing-t1215-c7e17).
+**Dónde ver las provisiones pendientes y el historial.** En **Informes → Reportes → «Saldos de
+tránsito / clearing»** (`/reports/landed-cost-clearing`) hay una sección **«Provisiones de costos
+estimados»** con los PDE estimados vigentes, su **origen** (Recepción `REC-…` o **FCP directa**
+`FCP-…`), fecha, proyecto, tipo(s) de gasto, importe en base, la cuenta de provisión que acreditaron
+y el aviso **«Modo variación»** si aplica; arriba, las tarjetas **PDE estimados vigentes** y **Total
+pendiente (Bs)**. **Desde T1217** la pantalla suma filtros **Tipo de gasto** y **Proyecto** (además
+de Desde/Hasta/Sucursal; fechas por fecha contable), la sección **«Estimado vs real
+(regularizados)»** (PDE final y estimado, origen, proyecto, estimado, real, diferencia, variación
+P&L, modo y fecha de regularización; tarjetas de **regularizados** y **variación P&L total**) y su
+propio botón **«Exportar CSV»** (`provisiones-costos-importacion-<desde>-<hasta>.csv`, con bloques
+de pendientes y de regularizados). Al aplicar el PDE final, el estimado **deja de aparecer** en
+pendientes: en modo variación pasa al historial (`SETTLED`); en modo estándar queda anulado. También
+por API: `GET /reports/landed-cost-provisions` (filtros `from`, `to`, `branchId`, `expenseTypeId`,
+`projectId`; respuesta con `settled[]` y resumen ampliado). Detalle: [cap. 11 §5.7](11-contabilidad-y-reportes.md#57-saldos-de-tránsito--clearing-t1215-c7e17).
 
 **Errores típicos.**
 
@@ -1154,22 +1231,47 @@ contable): al aplicar el PDE final, la provisión **deja de aparecer**. También
   empresa.
 - **400** al guardar el tipo por la cuenta de provisión → debe ser **LIABILITY** activa, de detalle,
   no bloqueada y distinta de la cuenta de gasto y del clearing.
+- **400** al guardar el tipo por la **cuenta de variación P&L** → debe ser **EXPENSE/COST** activa,
+  de detalle, no bloqueada y distinta de gasto, clearing y provisión.
+- **400** «Los tipos de un costo estimado deben usar la misma política de variación: …» → el
+  estimado mezcla tipos con y sin cuenta de variación; dé variación a todos los tipos del estimado o
+  quítela a todos.
 - **400** al crear la recepción por importe/método → el importe debe ser > 0 y el método válido; la
   recepción no se crea.
+- **400** «La línea de gasto N está trazada a una factura real (…): un estimado no puede estar
+  vinculado a una factura real…» al pulsar **«Aplicar estimado»** → quite la traza (o use «Aplicar
+  costeo»); para el estimado cargue gastos estimados **manuales**.
+- **400** «El origen del Precio de Entrega ya tiene un costo estimado vigente (…): no se puede
+  aplicar otro estimado sobre el mismo origen.» → ya hay un estimado `APPLIED` para esa
+  recepción/FCP; use ese o anúlelo antes.
+- **400** «En modo variación, el PDE final solo puede regularizar tipos ya estimados; faltan tipos o
+  hay tipos nuevos: …» → complete el tipo de cada gasto del final y use solo tipos estimados.
+- **400** «El Precio de Entrega estimado <CODE> ya fue regularizado por el PDE final <FINAL>; anule
+  primero el PDE final.» → anule el PDE final en modo variación (lo devuelve a `APPLIED`) y luego el
+  estimado.
+- **400** «La plantilla de costo estimado «Importe fijo» requiere un valor mayor a 0…» / «…% del
+  valor de la mercadería…» → cargue un valor válido para el modo (fijo > 0 y ≤ 9.999.999.999,99; %
+  > 0, ≤ 100 y hasta 4 decimales) o pase la plantilla a «Sin plantilla».
 - No veo el **PDE estimado**: revise que la recepción tenga **Costos estimados de importación**
   guardados y que la confirmación haya terminado bien; el PDE se crea al confirmar, no al guardar
-  el borrador.
+  el borrador (o al pulsar **«Aplicar estimado»** en un borrador con origen).
 - La **provisión** sigue apareciendo en el informe → aún no se aplicó el PDE final (la FCP real no
   la cancela) o no se anuló el estimado; aplique el final o anule el estimado.
 - **No puedo anular la recepción** → tiene un PDE estimado Aplicado; anule primero el estimado.
 
-**Límites.** El estimado se captura **solo en la recepción** (no en órdenes, cotizaciones,
-plantillas, FCP directa ni PDE manual) y **sin IVA** (el IVA real va con la factura). **No hay
-cuenta de variación a resultado**: la diferencia real−estimado ajusta Inventario/COGS. **No hay G2
-automática** ni vista «estimado vs real» en el informe F4 (que sí excluye los estimados del costeo
-aplicado). Un solo estimado vigente por recepción; una recepción guardada no permite editar los
-estimados. Detalle contable completo: [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md)
-**§7.i**; plan [`plan-parametrizacion-contable.md`](../plans/plan-parametrizacion-contable.md) **§10**.
+**Límites vigentes.** El estimado se captura en la **recepción** (solo al crear; una guardada es
+solo lectura), en el **Pedido de Compra** (planificación; se copia a la recepción del pedido) y en
+un **DRAFT de recepción o FCP directa** con **«Aplicar estimado»**; **sin IVA** (el IVA real va con
+la factura) y sin G2 automática. **La política de variación es homogénea** (todos los tipos con
+cuenta de variación → modo variación; ninguno → modo estándar; mezcla → 400); en modo variación el
+inventario/COGS queda al estimado y la diferencia en resultado, sin revalorización. **Un solo
+estimado vigente por origen** (recepción o FCP directa); la copia PO→recepción solo aplica a
+pedidos (single/multi-order) y solo si la recepción no envía `estimatedCosts`; no hay plantillas
+calculadas por el backend ni CSV maestro con cuentas/plantilla; **no hay Playwright nuevo**; el
+reporte no pagina; un período cerrado en el PDE final hace rollback total. Detalle contable
+completo: [`ACCOUNTING_ENTRIES_GUIDE.md`](../guides/ACCOUNTING_ENTRIES_GUIDE.md) **§7.i–§7.j**; plan
+[`plan-parametrizacion-contable.md`](../plans/plan-parametrizacion-contable.md) **§10–§10.11**
+(límites vigentes §10.10).
 
 ---
 
@@ -1194,15 +1296,17 @@ y **desde T1211 incluye la lectura de las revalorizaciones G2** del período (§
 3. Lea las **tarjetas del resumen**: **Gastos de importación**, **Capitalizado a inventario**,
    **COGS**, **Landed en existencia (est.)** y **Existencia valorizada**, más los PDEs aplicados, la
    cantidad de proyectos y el momento de generación. Desde T1211 hay además **Revalorizaciones G2
-   (período)** (importe con signo; informativa). Si hay borradores o anulados en el filtro,
+   (período)** (importe con signo; informativa) y desde **T1217** **Variación P&L (regularización)**
+   (importe con signo; la diferencia real−estimado de los PDE finales regularizados en modo
+   variación; 0 si ninguno). Si hay borradores o anulados en el filtro,
    aparece un **aviso** con su cantidad.
 4. La **tabla por proyecto** muestra: Proyecto / Código importación, PDEs, Gastos (Bs), Capitalizado
-   (Bs), COGS (Bs), Landed en existencia (est., Bs), Existencia valorizada (Bs) y **Revaloriz. G2
-   (Bs)** (desde T1211). Se selecciona la
+   (Bs), COGS (Bs), **Variación P&L (Bs)** (desde T1217), Landed en existencia (est., Bs),
+   Existencia valorizada (Bs) y **Revaloriz. G2 (Bs)** (desde T1211). Se selecciona la
    primera fila al generar; haga click en otra fila o en **Ver detalle** para cambiarla.
 5. El **detalle** del proyecto seleccionado muestra: **PDEs del proyecto** (código, fecha —con la
    fecha contable si difiere—, **Origen** —recepción `REC-…` o Factura de Compra directa `FCP-…`,
-   T1209—, proveedor, gastos, capitalizado, COGS, landed en existencia
+   T1209—, proveedor, gastos, capitalizado, COGS, **variación P&L** (desde T1217), landed en existencia
    estimado, estado **Aplicado** y momento de aplicación), **Gastos del proyecto** (código PDE,
    fecha, cuenta, descripción, tipo de gasto, factura de origen, reparto e importe base) y
    **Artículos y existencia** (artículo, almacén, recibido, en existencia, costo promedio, valor de
@@ -1214,24 +1318,30 @@ y **desde T1211 incluye la lectura de las revalorizaciones G2** del período (§
    está deshabilitado. La columna **Origen** del CSV (antes «Recepción») publica el mismo valor que
    la tabla: `REC-…`, `FCP-…` o vacío si no hay dato. Desde T1211 el CSV incluye además
    `Revalorización G2 (Bs)` en resumen/proyectos/artículos y la sección «Revalorizaciones G2 del
-   período» del proyecto seleccionado.
+   período» del proyecto seleccionado. Desde **T1217** el CSV incluye **`Variación P&L (Bs)`** en
+   resumen, proyectos y PDE, y una nota con la identidad.
 7. Al pie, **Notas del informe** repite las advertencias de lectura (ver §10.2).
 
 ### 10.2 Qué significa cada número (y qué no promete)
 
 | Concepto | Cómo se calcula | Advertencia |
 |---|---|---|
-| **Gastos de importación** | Σ `expenseTotalBase` de los PDE **Aplicados** (moneda base) | Por PDE: `expenseTotalBase = capitalizado + COGS` |
+| **Gastos de importación** | Σ `expenseTotalBase` de los PDE **Aplicados** (moneda base) | Por PDE: `expenseTotalBase = capitalizado + COGS + variación` (en PDE estándar la variación es 0) |
 | **Capitalizado a inventario** | Σ `capitalizedTotal` de los PDE aplicados (lo que fue al costo del inventario) | moneda base |
 | **COGS** | Σ `cogsTotal` de los PDE aplicados (lo ya vendido) | moneda base |
+| **Variación P&L (regularización)** (T1217) | Σ `varianceTotal` de los PDE aplicados: 0 en los PDE estándar; en un **PDE final en modo variación**, `actualBase − estimateBase` (puede ser negativa o 0). `capitalizedTotal`/`cogsTotal` de ese final son los del **estimado** (el inventario/COGS queda al estimado) | moneda base; informativa para la identidad; no genera G2 ni asientos |
 | **Landed en existencia (est.)** | **Estimación** por cada línea de costo del PDE: `allocatedToInventory × min(1, max(0, stockPhysical) / quantity)`; es 0 si `quantity <= 0` o no hay existencia. Se redondea por línea y se suma | Depende de la existencia **actual** del artículo/almacén; con otras recepciones del mismo par es aproximada. **No** es el costo exacto atribuible al proyecto |
 | **Existencia valorizada** | Stock **actual** de los pares artículo/almacén tocados por los PDE aplicados del proyecto: `Stock.stockPhysical × Stock.avgCost` | Puede incluir existencias de otros orígenes y **solaparse entre proyectos**: en el **resumen** cada par se cuenta **una vez**; en la fila del proyecto se repite si otro proyecto toca el mismo par |
 | **Revalorizaciones G2 (período)** (T1211) | Σ del ajuste (`deltaValue`, con signo) de las **revalorizaciones G2 `APPLIED`** del período sobre los pares del proyecto, por **par (artículo, almacén)**; `revaluationDelta` en resumen/proyecto/artículo y filas en `revaluations[]` | **Informativa: no se suma a la existencia valorizada.** Puede ser negativa; un par compartido se repite en cada proyecto y el resumen lo cuenta una vez; `inventoryValue` sigue siendo stock actual × costo promedio actual (incluye todas las G2 aplicadas hasta hoy, no solo las del rango); `CANCELLED` quedan fuera |
 | **PDEs aplicados** / **Proyectos** | Conteo de PDE `Aplicado` agrupados y de filas (incluye «Sin proyecto») | — |
 | **Borradores / anulados ignorados** | PDE `DRAFT` / `CANCELLED` bajo el mismo filtro, contados aparte | **No suman** en ningún total y no aparecen en las tablas; el aviso solo sale si hay alguno |
 
-- **Solo entran PDE `Aplicado`**: un borrador o un PDE anulado no informa importes; se cuenta en el
-  aviso como ignorado.
+- **Solo entran PDE reales `Aplicado`**: un borrador o un PDE anulado no informa importes; se cuenta
+  en el aviso como ignorado. Los **PDE estimados** (`isEstimate=true`, tanto los vigentes como los
+  `SETTLED` regularizados) quedan **fuera** del informe (entran al aplicar el PDE final real). En un
+  PDE final **en modo variación**, `expenseTotalBase` es el gasto real, `capitalizedTotal`/`cogsTotal`
+  son los del estimado y `varianceTotal` la diferencia a resultado; por eso la identidad es
+  `expenseTotalBase = capitalizedTotal + cogsTotal + varianceTotal`.
 - **Filtros:** **Desde**/**Hasta** comparan con la **fecha del PDE** (día del tenant, inclusivo); si
   el rango está invertido no se consulta y se avisa. **Proyecto** acota los PDE y también los
   ignorados. La **sucursal** se puede acotar por API (`branchId`), pero la pantalla no tiene selector
