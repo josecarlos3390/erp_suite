@@ -66,7 +66,7 @@
 
 ## ✅ Actualización T1219 (2026-12-22) — tracking real, invariantes en verde y venta por UI
 
-> La spec tenía **15 tests** al cierre de T1219 (hoy **19** con M15–M18, ver T1220/T1221/T1222). La corrida completa con `--project=chromium --no-deps
+> La spec tenía **15 tests** al cierre de T1219 (hoy **20** con M15–M19, ver T1220/T1221/T1222/T1223). La corrida completa con `--project=chromium --no-deps
 > --workers=1` pasó **15/15 en 14,9 min** (06:22:44→06:37:39, exit 0, base restaurada y
 > verificada) y el run retenido (sin teardown, para invariantes) pasó **15/15 en 9,8 min**.
 
@@ -140,7 +140,7 @@ normal y 10 en la retenida) sin impacto en las aserciones (15/15 en ambas).
 
 ## ✅ Actualización T1220 (2026-12-22) — M15: compra local directa por interfaz (FCP manual → confirmar → pago)
 
-> La spec tenía **16 tests** al cierre de T1220 (hoy **19** con M16–M18, ver T1221/T1222). La corrida completa (run 3, `--project=chromium --no-deps
+> La spec tenía **16 tests** al cierre de T1220 (hoy **20** con M16–M19, ver T1221/T1222/T1223). La corrida completa (run 3, `--project=chromium --no-deps
 > --workers=1`) pasó **16/16 en 16,4 min** (09:34:37→09:51:06, exit 0; base restaurada y
 > verificada: huella `1581ebecc03b`, 230 tablas).
 
@@ -187,7 +187,7 @@ NC/devoluciones por UI en este tenant. La CxC queda en 200 (M11/M12) y la CxP en
 
 ## ✅ Actualización T1221 (2026-12-22) — M16: POS por interfaz (abrir caja → vender → cerrar caja)
 
-> La spec tenía **17 tests** al cierre de T1221 (hoy **19** con M17 y M18, ver T1222). La corrida completa con `--project=chromium --no-deps
+> La spec tenía **17 tests** al cierre de T1221 (hoy **20** con M17–M19, ver T1222/T1223). La corrida completa con `--project=chromium --no-deps
 > --workers=1` pasó **17/17 en 10,9 min** (12:06:31→12:17:26, exit 0; base restaurada y
 > verificada: huella `82058bd5d066`, 230 tablas).
 
@@ -235,7 +235,7 @@ de operación por interfaz.
 
 ## ✅ Actualización T1222 (2026-12-22) — M17: NC de venta por interfaz (con restock) y M18: cierre/reapertura de gestión por interfaz
 
-> La spec vigente tiene **19 tests**. La corrida completa con `--project=chromium --no-deps
+> La spec tenía **19 tests** al cierre de T1222 (hoy **20** con M19, ver T1223). La corrida completa con `--project=chromium --no-deps
 > --workers=1` pasó **19/19 en 10,5 min** (13:44:57→13:55:30, exit 0; base restaurada y
 > verificada: huella `620c55a898d5`, 230 tablas). Hubo un run1 fallido (17 PASS; M17 falló por
 > un supuesto del arnés —tomaba el débito del IT 3 % como COGS—, corregido en el spec; M18 no
@@ -320,16 +320,75 @@ API; no cierra la gestión real 2026 ni recorre el cierre de una gestión con re
 cubren las suites de backend). M7b–M13 siguen por API; M14–M18 son los tramos por interfaz (M18
 con scaffolding de setup).
 
+## ✅ Actualización T1223 (2026-12-22) — M19: NC parcial por interfaz (factura de 2 unidades a crédito → NC de 1 con restock parcial)
+
+> La spec vigente tiene **20 tests**. La corrida completa con `--project=chromium --no-deps
+> --workers=1` pasó **20/20 en 11,3 min** (14:36:05→14:47:26, exit 0; base restaurada y
+> verificada: huella `34c56decd51f`, 230 tablas). Sin runs fallidos previos; tenant
+> `humano-943686` (tenantId 370, branchId 390, almacén 403).
+
+**M19 — NC PARCIAL por INTERFAZ (restock parcial e importes proporcionales).** Sobre el mismo
+tenant from-zero, sin `apiSendTenant` para operar (la API sólo lee catálogos/ids antes y verifica
+después):
+
+- **Factura por UI:** `/sale-invoices/new?manual=1` con fecha **2026-10-15** (fuera del plazo de
+  anulación, como M17), `Cliente Recorrido` y **2 × ART-INV** (total **200** = neto 174 + IVA 26) →
+  `OPEN` (a crédito, sin cobrar), stock **2 → 0**, CxC **200 → 400**, asiento `SALE_INVOICE`
+  POSTED y cuadrado (CxC 200 / ingreso 174 / IVA 26 / COGS = inventario = 70.62 = 2 × 35.31; el
+  IT 3 % = 6 se debita aparte).
+- **NC parcial por UI:** factura `?view=1` → «Copiar a → Nota de Crédito» → motivo → etapa
+  **Detalle** → la celda **Cant.** de la línea es un input editable (la tabla de líneas de la NC
+  lo permite con `canEdit`): se cambia **2 → 1** → el total en pantalla baja **200 → 100** →
+  «Crear Nota de Crédito» → «Sí, registrar». Se captura el `POST /sales-credit-notes` de la UI y
+  se verifica en su cuerpo que viajó `quantity: 1`.
+- **Verificación (solo lecturas):** NC **CLOSED** total **100** (87 + 13) ligada a la factura, con
+  **cantidad 1**; stock **0 → 1** (restock parcial) y kardex = stock; factura **OPEN** con
+  `balanceDue` **100**, `creditedAmount` 100, `paidAmount` 0; CxC **400 → 300**; `advanceAR`
+  **sin cambio** (100, no se genera anticipo: `incomingPaymentId` null); `netBalance` 300 − 100 =
+  200; asiento `SALES_CREDIT_NOTE` POSTED y cuadrado: **revierte ingreso 87, IVA 13 y COGS
+  35.31** (1 unidad; reingresa inventario 35.31) y **acredita CxC 100** (sin pata de anticipo); el
+  IT 6 de la factura no se revierte.
+- **Evidencia T1223:** `RECORRIDO_M19_UI_FACTURA {"facturaId":329,"facturaCodigo":"FVE-9",
+  "fechaFactura":"2026-10-15","facturaEstado":"OPEN","total":200,"subtotal":174,"iva":26,
+  "cantidad":2,"costoFactura":70.62,"costoUnitario":35.31,"stockAntes":2,"stockTrasFactura":0,
+  "cxcAntes":200,"cxcTrasFactura":400,"advanceAntes":100,"advanceTrasFactura":100}`;
+  `RECORRIDO_M19_UI_PARCIAL {"cantidadPrecargada":2,"cantidadEditada":1,
+  "totalPantallaTrasEditar":"Total 100,00 Bs."}`; `RECORRIDO_M19_UI {"facturaId":329,
+  "facturaCodigo":"FVE-9","fechaFactura":"2026-10-15","facturaTotal":200,"facturaCantidad":2,
+  "ncId":62,"ncCodigo":"NCR-2","ncEstado":"CLOSED","ncTotal":100,"ncSubtotal":87,"ncIva":13,
+  "ncCantidad":1,"ncCantidadEnviada":1,"ncRazon":"Devolución parcial de 1 unidad por garantía
+  (recorrido T1223)","ncIncomingPaymentId":0,"facturaEstadoTrasNc":"OPEN","facturaSaldo":100,
+  "facturaAcreditado":100,"facturaPagado":0,"cxcAntes":200,"cxcTrasFactura":400,"cxcTrasNc":300,
+  "advanceAntes":100,"advanceTrasFactura":100,"advanceTrasNc":100,"netBalance":200,"stockAntes":2,
+  "stockTrasFactura":0,"stockTrasNc":1,"ingresoNc":87,"ivaNc":13,"costoNc":35.31,
+  "costoFactura":70.62,"costoUnitario":35.31,"asientoNcId":3430,"facturasAntes":8,
+  "facturasDespues":9,"ncsAntes":1,"ncsDespues":2}`. Asiento NC **3430** POSTED y cuadrado
+  (revierte ingreso 87, IVA 13, COGS/inventario 35.31; acredita CxC 100; sin pata de anticipo).
+- **Hallazgos T1223:** ningún defecto de producto nuevo. (a) La NC parcial **no revierte el IT
+  3 %** de la venta (6 = 3 % de 200): el asiento de la factura lo debita en `6.1.4.01.001` y la
+  NC no genera línea de IT (misma regla BO de T1222); quedan IT gasto 6 e IT por pagar 6. (b) La
+  celda `Cant.` del **Detalle** de la NC es un `input[type=number]` editable (el `@case
+  ('quantity')` read-only del template pertenece a las tablas de Descuentos/Costos, no al
+  Detalle): la NC parcial con restock parcial se hace por UI sin tocar la base. (c) El guard de
+  500 de M0 no se activó (sin `RECORRIDO_SETUP_STATUS_500_TRANSITORIO`; 10 `timeout exceeded`
+  transitorios en el log del webServer sin impacto).
+
+**Límites declarados tras T1223.** M19 cubre **una NC parcial (1 de 2 unidades) con restock** sobre
+una factura a crédito; no cubre NC sin restock (financiera), devoluciones desde entrega, NC
+parciales sucesivas ni anulación. M17/M18 siguen igual (M17: NC total sobre factura pagada; M18:
+cierre de gestión aislada).
+
 ## Criterio de terminado
 
 - [ ] Todos los hitos de abajo en verde, con su captura.
 - [ ] Cero errores de consola (tolerando solo el 403 declarado de `/alerts/evaluate`).
-- [ ] Cero escrituras manuales a la base (solo la interfaz; la API solo para verificar). **T1222:
+- [ ] Cero escrituras manuales a la base (solo la interfaz; la API solo para verificar). **T1223:
       la interfaz cubre M0–M7 (configuración), M14 (Factura de Venta + cobro), M15 (compra
       directa: Factura de Compra manual → confirmar → pago), M16 (POS: abrir caja → vender →
-      cerrar caja) y M17 (NC de venta con restock sobre factura pagada) y M18 (cierre y
-      reapertura de gestión; setup de gestión aislada y 11 períodos por API); M7b–M13 siguen
-      escribiendo por API (18 `apiSendTenant`) — ver las notas T1218–T1222 de arriba.**
+      cerrar caja), M17 (NC de venta con restock sobre factura pagada), M18 (cierre y reapertura
+      de gestión; setup de gestión aislada y 11 períodos por API) y M19 (NC parcial con restock
+      parcial sobre factura a crédito); M7b–M13 siguen escribiendo por API (18 `apiSendTenant`) —
+      ver las notas T1218–T1223 de arriba.**
 - [ ] Facturas de venta y compra **confirmadas y contabilizadas**, stock y kardex cuadrados,
       traspaso entre almacenes, venta con **lote** y con **serie** trazada, venta **por
       vendedor** con su comisión, y el estado de cuenta del socio cuadrado.
@@ -359,7 +418,9 @@ con scaffolding de setup).
 | M17 | **NC de venta por interfaz (devolución total con restock) sobre factura pagada** | Ventas → `/sale-invoices/new?manual=1` (fecha fuera del plazo) · Cobros → `/incoming-payments/new?invoiceId=` · Factura `?view=1` → «Copiar a → Nota de Crédito» | Factura por UI **FVE-8** (id 328) fecha **2026-10-15** (fuera del plazo de anulación), total **100** (neto 87 + IVA 13), stock ART-INV **2 → 1**, CxC **200 → 300**; cobro por UI pago **89 POSTED** (`branchId` = sucursal 386), factura **CLOSED**, CxC **→ 200**; NC por UI **NCR-1** (id 61) **CLOSED** total **100** (87 + 13) con motivo, ligada a la factura; stock **1 → 2** (restock) y kardex = stock; factura **CLOSED**, `paidAmount` 100, `creditedAmount` 100, `balanceDue` **−100**; CxC **200** intacta, `advanceAR` **100**, `netBalance` 100; anticipo **90** POSTED `isAdvance`/`CREDIT_NOTE` 100; asiento NC **3424** POSTED y cuadrado: revierte ingreso 87 e IVA 13, reingresa inventario / revierte COGS **35.31**, acredita Anticipo Clientes 100 (no CxC); el IT 3 % de la venta **no** se revierte (regla BO). Sin `apiSendTenant` en el hito | ✅ |
 | M18 | **Cierre de gestión por interfaz: asiento de cierre + último período + cierre + reapertura** | Gestión aislada → `/fiscal-years/:id`: «Generar asiento de cierre», tabla de períodos («Cerrar período»), «Cerrar gestión», «Reabrir gestión» (motivo + fecha) | Gestión aislada **`CIERRE-2032-7C1V`** (id 135, 12 períodos; 11 cerrados por setup API); por UI: asiento de cierre **3425** `CIERRE-CIERRE-2032-7C1V` **YEAR_CLOSING POSTED** (fecha 2032-12-31, cuadrado); último período **«Diciembre 2032»** (id 354) cerrado por la tabla → `isClosed`/`LOCKED`; «Cerrar gestión» con el asiento → `isClosed=true`, `closingEntryId=3425`; «Reabrir gestión» con motivo + fecha **2026-12-22** → 201, `isClosed=false`, cierre **CANCELLED**, reversa **3426 POSTED REVERSAL** (mismo `sourceDocumentId` 3425, fecha 2026-12-22, período **342** abierto de hoy; `validate-date` abierto), 12 períodos siguen cerrados. Setup de gestión/períodos por API; cierre de período, asiento, cierre y reapertura por UI | ✅ |
 
-## Cierre del recorrido (M0–M18)
+| M19 | **NC parcial por interfaz (factura de 2 × ART-INV a crédito → NC de 1 con restock parcial)** | Ventas → `/sale-invoices/new?manual=1` (fecha fuera del plazo, cantidad 2) · Factura `?view=1` → «Copiar a → Nota de Crédito» → etapa Detalle: celda `Cant.` 2 → 1 | Factura por UI **FVE-9** (id 329) fecha **2026-10-15**, **2 × ART-INV**, total **200** (174 + 26), **OPEN** (a crédito, sin cobrar), stock ART-INV **2 → 0**, CxC **200 → 400**, asiento con CxC 200 / ingreso 174 / IVA 26 / COGS = inventario = 70.62 (2 × 35.31) + IT 6; NC por UI **NCR-2** (id 62) **CLOSED** total **100** (87 + 13), **cantidad 1** (celda `Cant.` del Detalle editada 2 → 1; total en pantalla 200 → 100; `quantity: 1` en el POST), ligada a la factura; stock **0 → 1** (restock parcial) y kardex = stock; factura **OPEN** con `balanceDue` **100**, `creditedAmount` 100, `paidAmount` 0; CxC **400 → 300**; `advanceAR` **sin cambio** (100; `incomingPaymentId` null → sin anticipo); `netBalance` 200; asiento NC **3430** POSTED y cuadrado: revierte ingreso 87, IVA 13 y COGS 35.31 (1 unidad; reingresa inventario 35.31) y acredita CxC 100; el IT 6 de la venta no se revierte. Sin `apiSendTenant` en el hito | ✅ |
+
+## Cierre del recorrido (M0–M19)
 
 El tenant creado **desde cero por el Centro de Configuración** quedó operativo y consistente:
 contabilidad (todos los asientos cuadran y el balance de comprobación cierra), inventario
@@ -367,11 +428,12 @@ contabilidad (todos los asientos cuadran y el balance de comprobación cierra), 
 cobrar (CxC 0 → 200 → 0), lote y serie trazados, venta por vendedor con comisión devengada y
 POS con serie, y (T1219) la venta directa y su cobro también por la interfaz; (T1220) la compra
 directa (FCP manual → confirmar → pago) también por la interfaz; (T1221) el POS completo (abrir
-caja → vender → cerrar caja) también por la interfaz. La spec
+caja → vender → cerrar caja) también por la interfaz; (T1222) la NC de venta (total y parcial) y
+el cierre/reapertura de gestión también por la interfaz. La spec
 `erp-frontend/e2e/recorrido-humano-desde-cero.spec.ts` ejecuta el recorrido completo y es la
-evidencia reproducible. **T1222:** la spec vigente tiene **19 tests** (sin `auth.setup`) y se
-corre con `--no-deps`; su alcance real es **UI M0–M7 + M14 + M15 + M16 + M17 + M18** y **API
-M7b–M13** (ver las notas T1218–T1222 de arriba).
+evidencia reproducible. **T1223:** la spec vigente tiene **20 tests** (sin `auth.setup`) y se
+corre con `--no-deps`; su alcance real es **UI M0–M7 + M14 + M15 + M16 + M17 + M18 + M19** y **API
+M7b–M13** (ver las notas T1218–T1223 de arriba).
 
 **Medición final (2026-12-01)**: con el recorrido cerrado se re-corrió el E2E completo del
 backend → **102/102 suites y 631/631 tests en verde (exit 0)**. La spec del recorrido quedó
@@ -404,11 +466,16 @@ publicada y sus 15 tests pasan sobre `erp_test`.
 > restaurada y verificada (huella `620c55a898d5`, 230 tablas). Evidencia en
 > `%TEMP%\purchase-audit-fase2\t1222-fromzero-run2.log` (+ `.meta`); ver nota T1222.
 
+> **T1223 (2026-12-22):** corrida completa **20/20** (11,3 min) con **M19** (NC parcial por UI:
+> factura de 2 × ART-INV a crédito → NC de 1 unidad con restock parcial); sin runs fallidos
+> previos; `erp_test` restaurada y verificada (huella `34c56decd51f`, 230 tablas). Evidencia en
+> `%TEMP%\purchase-audit-fase2\t1223-fromzero-run1.log` (+ `.meta`); ver nota T1223.
+
 ## Evidencia y proceso
 
 - Una **spec serial** (`erp-frontend/e2e/recorrido-humano-desde-cero.spec.ts`) ejecuta el
-  recorrido: **M0–M7, M14, M15, M16, M17 y M18 por la interfaz** y **M7b–M13 por API** (ver notas
-  T1218–T1222); cada hito imprime su evidencia y guarda captura en
+  recorrido: **M0–M7, M14, M15, M16, M17, M18 y M19 por la interfaz** y **M7b–M13 por API** (ver
+  notas T1218–T1223); cada hito imprime su evidencia y guarda captura en
   `test-results/recorrido-humano/` (en T1218 las capturas **no** quedaron persistidas al cierre;
   ver §8.2 del plan de certificación; en T1219 se escribe `m14-factura-<slug>.png`, en T1220
   `m15-compra-<slug>.png`, pero tampoco sobreviven: `test-results/` no existe al cerrar).
@@ -465,6 +532,19 @@ publicada y sus 15 tests pasan sobre `erp_test`.
   NC sin restock, devolución desde entrega ni anulación); M18 cubre el cierre/reapertura de una
   **gestión aislada sin actividad** (asiento de cierre de comprobación, sin resultado) con el
   asiento y los 11 primeros períodos preparados por API; no cierra la gestión real 2026.
+- **T1223 — M19 y evidencia:** run completo **20/20** en 11,3 min (log `t1223-fromzero-run1.log`
+  + `.meta`; sin runs fallidos previos); `erp_test` restaurada (huella idéntica
+  `34c56decd51f` en 230 tablas; `pending:null`; 0 tenants `humano-%`). Tenant `humano-943686`.
+  M19: `RECORRIDO_M19_UI_FACTURA` (FVE-9/329, 2026-10-15, OPEN, 200 = 174+26, 2 unidades, costo
+  70.62 = 2×35.31, stock 2→0, CxC 200→400), `RECORRIDO_M19_UI_PARCIAL` (cantidad 2→1, total en
+  pantalla 100,00) y `RECORRIDO_M19_UI` (NCR-2/62 CLOSED 100 = 87+13, cantidad 1, factura OPEN
+  saldo 100/acreditado 100, CxC 300, `advanceAR` 100 sin cambio, stock 1, asiento 3430). 10
+  timeouts `pg-pool` transitorios en el webServer sin impacto; guard M0 no se activó. Hallazgo:
+  la NC (total o parcial) no revierte el IT 3 % de la venta (regla BO). Sin defectos de producto
+  nuevos.
+- **Límites T1223:** M19 cubre una **NC parcial (1 de 2 unidades) con restock** sobre una factura
+  a crédito; no cubre NC sin restock (financiera), devoluciones desde entrega, NC parciales
+  sucesivas ni anulación.
 - Lo que falle se trata como defecto: se aísla (producto o arnés), se corrige, se pasa
   `gate:rapido`/unitarias/E2E del backend y se registra en `AUDIT.md`.
 - El avance de esta tabla es el estado del ejercicio; no se marca un hito sin su verificación.

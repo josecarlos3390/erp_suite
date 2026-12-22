@@ -26,6 +26,23 @@
 > edita `t1219-fromzero`); `git status`/`git diff` de los tres repos. Las cifras salen de esos
 > logs/diffs; lo no medido queda como placeholder o como límite.
 
+> **Actualización T1223 (2026-12-22) — ver [`certificacion-integral-t1223.md`](certificacion-integral-t1223.md).**
+> La foto de arriba es el cierre de T1222 y **no se reescribe**. T1223 mueve: (a) **Playwright de
+> comisiones — CERRADO**: `e2e/commission-settlements-ui.spec.ts` pasa a **4 tests** (3 → 4) con el
+> **borrado de un borrador por UI** (segundo borrador de ayer con factura propia → «Borrar borrador»
+> sin confirmación → DELETE 200, fila fuera, GET 404, período re-liquidable; el `POSTED` no ofrece
+> anular/reversar/borrar —límite— y su DELETE da 409); run 1 **10/10 PASS** (1 `auth.setup` + 5
+> `commission-plans-ui` + 4 `commission-settlements-ui`; 423,5 s / 7,0 min; `EXIT=0`; `erp_test`
+> restaurada `ee98c68b6a9c`); (b) **from-zero 19 → 20 tests**: **M19** NC parcial por UI (factura
+> nueva 2 × ART-INV a crédito, fecha 2026-10-15; «Copiar a → Nota de Crédito» → **Cant. 2 → 1** →
+> NC 100 = 87 + 13; stock 2 → 0 → 1, kardex = stock; factura OPEN saldo/acreditado 100, pagado 0;
+> CxC 400 → 300; `advanceAR` 100 intacto; asiento NC que acredita CxC 100 y revierte ingreso 87,
+> IVA 13 y COGS 35,31; IT 6 no revertido) — **CERRADO**: run 1 **20/20 PASS** (11,35 min; `exit=0`; tenant 370 `humano-943686`; `erp_test` restaurada `34c56decd51f`): `FVE-9`/329 → `NCR-2`/62, asiento 3430; (c) **sin cambios de producto**: BE
+> queda `d1b3e5c5`; on-prem **b.48/b.49** sin re-despliegue; **Railway diferido**; hashes FE
+> `4be538c9` · raíz `PENDIENTE_HASH_ROOT`; **cierre verificado (root):** pre-push FE **Karma 5.802 SUCCESS** + bundle **158,6 / 2.361,8 kB** (techos **163 / 2375**; `root-fe-push-t1223.log`), `ci:local` **13 pasos en verde** (`root-push-t1223.log`), Playwright comisiones **10/10** (5 planes + 4 liquidaciones + `auth.setup`; 423,5 s / 7,0 min; nuevo borrar borrador por UI: DELETE 200 sin confirmación, fila fuera, GET 404, período re-liquidable; POSTED sin anular/reversar/borrar → 409 esperado), from-zero **20/20** (11,3 min; tenant 370 `humano-943686`; M19: `FVE-9`/329 OPEN 200 → `NCR-2`/62 CLOSED 100 con cantidad 1, stock 2→0→1, CxC 400→300, `advanceAR` 100, asiento NC 3430 cuadrado, IT 6 no revertido), **sin cambios de producto** (BE `d1b3e5c5`, origin=deploy; pre-push BE de T1221 ya verde), on-prem **b.48/b.49** sin re-despliegue (health 200; verificado en T1221), FE origin `4be538c9`, raíz `PENDIENTE_HASH_ROOT`; UAT `erp_uat2` no re-verificada; **Railway diferido** por decisión del usuario (backend productivo sigue sin verificar; Vercel gules sirve T1217); `e2e-spec` **197**; Playwright **191** specs; from-zero **20 tests**.;
+> `e2e-spec` **197**; from-zero **20 tests**; Playwright **191** specs (spec modificado, no nuevo);
+> `date-class-apariciones` 1768; `audit:agents-figures` 30/30.
+
 ---
 
 ## 0. Resumen ejecutivo
@@ -390,6 +407,14 @@ período **342** (2026-12) y la gestión vuelve a `isClosed=false`.
 ---
 
 ## 4. Qué sigue
+
+> **Actualización T1223 (2026-12-22) — ver [`certificacion-integral-t1223.md`](certificacion-integral-t1223.md).**
+> Los puntos de abajo son la foto al cierre de T1222 y **no se reescriben**. T1223 cierra o mueve:
+> **Playwright de comisiones — CERRADO** (el spec pasa a 4 tests con el borrado de borrador por UI;
+> run 1 **10/10 PASS**, 423,5 s / 7,0 min; `erp_test` restaurada `ee98c68b6a9c`); **from-zero M19
+> NC parcial por UI — CERRADO** (run 1 **20/20 PASS**, 11,35 min; `exit=0`; tenant 370 `humano-943686`; `erp_test` restaurada `34c56decd51f`; `FVE-9`/329 → `NCR-2`/62, asiento 3430; spec **20 tests**); **sin cambios de producto** (BE
+> `d1b3e5c5`); **on-prem b.48/b.49 sin re-despliegue**; **Railway sigue diferido**; hashes FE
+> `4be538c9`, raíz `PENDIENTE_HASH_ROOT`; **cierre verificado (root):** pre-push FE **Karma 5.802 SUCCESS** + bundle **158,6 / 2.361,8 kB** (techos **163 / 2375**; `root-fe-push-t1223.log`), `ci:local` **13 pasos en verde** (`root-push-t1223.log`), Playwright comisiones **10/10** (5 planes + 4 liquidaciones + `auth.setup`; 423,5 s / 7,0 min; nuevo borrar borrador por UI: DELETE 200 sin confirmación, fila fuera, GET 404, período re-liquidable; POSTED sin anular/reversar/borrar → 409 esperado), from-zero **20/20** (11,3 min; tenant 370 `humano-943686`; M19: `FVE-9`/329 OPEN 200 → `NCR-2`/62 CLOSED 100 con cantidad 1, stock 2→0→1, CxC 400→300, `advanceAR` 100, asiento NC 3430 cuadrado, IT 6 no revertido), **sin cambios de producto** (BE `d1b3e5c5`, origin=deploy; pre-push BE de T1221 ya verde), on-prem **b.48/b.49** sin re-despliegue (health 200; verificado en T1221), FE origin `4be538c9`, raíz `PENDIENTE_HASH_ROOT`; UAT `erp_uat2` no re-verificada; **Railway diferido** por decisión del usuario (backend productivo sigue sin verificar; Vercel gules sirve T1217); `e2e-spec` **197**; Playwright **191** specs; from-zero **20 tests**.
 
 **P0 — pendientes de esta misma ronda (los cierra el root con su log):**
 
