@@ -24,6 +24,23 @@
 > edita `t1219-fromzero`); `git status`/`git diff` de los tres repos. Las cifras salen de esos logs/diffs;
 > lo no medido queda como placeholder o como límite.
 
+> **Actualización T1222 (2026-12-22) — ver [`certificacion-integral-t1222.md`](certificacion-integral-t1222.md).**
+> La foto de arriba es el cierre de T1221 y **no se reescribe**. T1222 mueve: (a) **Playwright de
+> comisiones con datos reales — CERRADO**: nuevo `e2e/commission-settlements-ui.spec.ts` (3 tests:
+> reporte real al **7,5 % del neto** y totales; borrador por UI con total del motor y línea de
+> factura; contabilizar por UI → **POSTED**, «Contabilizada» y asiento cuadrado con **CxP al
+> socio**); run 1 **9/9 PASS** (1 `auth.setup` + 5 `commission-plans-ui` + 3
+> `commission-settlements-ui`; 574,3 s / 9,6 min; `EXIT=0`; `erp_test` restaurada `68fe2c6211de`);
+> el aviso `DELETE /commission-settlements/13 → 409` es esperado; (b) **from-zero 17 → 19 tests**:
+> **M17** (NC total de venta por UI con restock y saldo a favor; factura nueva fuera del plazo
+> 2026-10-15) y **M18** (cierre de gestión y reapertura por UI sobre gestión aislada 2032) —
+> run 2 **19/19 PASS** (10,55 min; exit 0; tenant 368 `humano-845549`; `erp_test` restaurada
+> `620c55a898d5`; run 1: 17 passed · M17 FAIL de spec · M18 `did not run`); (c) **sin cambios de
+> producto**: BE queda `d1b3e5c5`; on-prem queda
+> **b.48/b.49** (no se re-despliega); **Railway diferido**; hashes FE `5c3656ea` · raíz
+> `PENDIENTE_HASH_ROOT`; **cierre verificado (root):** pre-push FE **Karma 5.802 SUCCESS** + bundle **158,6 / 2.361,8 kB** (techos **163 / 2375**; `root-fe-push-t1222.log`), `ci:local` **13 pasos en verde** (`root-push-t1222.log`), Playwright comisiones **9/9** (5 planes + 3 liquidaciones/reporte + `auth.setup`; 574,3 s / 9,5 min; reporte real 66,37 = 7,5 % del neto; borrador; contabilizar POSTED con asiento cuadrado 66,37 = 66,37 y CxP al socio), from-zero **19/19** (10,5 min; tenant 368 `humano-845549`; M17 `FVE-8`/328 → `NCR-1`/61 CLOSED con restock, saldo a favor/anticipo 100 y asiento 3424; M18 gestión 2032 `CIERRE-2032-7C1V` → cierre 3425 → reversa 3426, `isClosed` false), **sin cambios de producto** (BE queda `d1b3e5c5`, origin=deploy; pre-push BE de T1221 ya verde), on-prem **b.48/b.49** sin re-despliegue (health 200; verificado en T1221), FE origin `5c3656ea`, raíz `PENDIENTE_HASH_ROOT`; UAT `erp_uat2` no re-verificada; **Railway diferido** por decisión del usuario (backend productivo sigue sin verificar; Vercel gules sirve T1217); `e2e-spec` **197**; Playwright **191** specs; from-zero **19 tests**. `e2e-spec` sigue **197**; Playwright **190 →
+> 191** specs; `date-class-apariciones` 1768; `audit:agents-figures` 30/30.
+
 ---
 
 ## 0. Resumen ejecutivo
@@ -408,6 +425,17 @@ ancla=1768 / instrumento=1768 / esperado=1768).
 ---
 
 ## 4. Qué sigue
+
+> **Actualización T1222 (2026-12-22) — ver [`certificacion-integral-t1222.md`](certificacion-integral-t1222.md).**
+> Los puntos de abajo son la foto al cierre de T1221 y **no se reescriben**. T1222 cierra o mueve:
+> **Playwright de comisiones con datos reales — CERRADO** (nuevo `commission-settlements-ui`, 3
+> tests; run 1 **9/9 PASS**, 574,3 s / 9,6 min; `commission-plans-ui` 5/5 +
+> `commission-settlements-ui` 3/3 + `auth.setup`; `erp_test` restaurada `68fe2c6211de`); **from-zero
+> M17/M18 por UI — CERRADO** (run 2 **19/19 PASS**, 10,55 min; exit 0; tenant 368 `humano-845549`;
+> `erp_test` restaurada `620c55a898d5`; run 1: 17 passed · M17 FAIL de spec · M18 `did not run`;
+> spec **19 tests**); **sin cambios de producto**
+> (BE `d1b3e5c5`); **on-prem b.48/b.49 sin re-despliegue**; **Railway sigue diferido**; hashes FE
+> `5c3656ea`, raíz `PENDIENTE_HASH_ROOT`; **cierre verificado (root):** pre-push FE **Karma 5.802 SUCCESS** + bundle **158,6 / 2.361,8 kB** (techos **163 / 2375**; `root-fe-push-t1222.log`), `ci:local` **13 pasos en verde** (`root-push-t1222.log`), Playwright comisiones **9/9** (5 planes + 3 liquidaciones/reporte + `auth.setup`; 574,3 s / 9,5 min; reporte real 66,37 = 7,5 % del neto; borrador; contabilizar POSTED con asiento cuadrado 66,37 = 66,37 y CxP al socio), from-zero **19/19** (10,5 min; tenant 368 `humano-845549`; M17 `FVE-8`/328 → `NCR-1`/61 CLOSED con restock, saldo a favor/anticipo 100 y asiento 3424; M18 gestión 2032 `CIERRE-2032-7C1V` → cierre 3425 → reversa 3426, `isClosed` false), **sin cambios de producto** (BE queda `d1b3e5c5`, origin=deploy; pre-push BE de T1221 ya verde), on-prem **b.48/b.49** sin re-despliegue (health 200; verificado en T1221), FE origin `5c3656ea`, raíz `PENDIENTE_HASH_ROOT`; UAT `erp_uat2` no re-verificada; **Railway diferido** por decisión del usuario (backend productivo sigue sin verificar; Vercel gules sirve T1217); `e2e-spec` **197**; Playwright **191** specs; from-zero **19 tests**.
 
 **P0 — pendientes de esta misma ronda (los cierra el root con su log):**
 
