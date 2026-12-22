@@ -66,7 +66,7 @@
 
 ## ✅ Actualización T1219 (2026-12-22) — tracking real, invariantes en verde y venta por UI
 
-> La spec tenía **15 tests** al cierre de T1219 (hoy **20** con M15–M19, ver T1220/T1221/T1222/T1223). La corrida completa con `--project=chromium --no-deps
+> La spec tenía **15 tests** al cierre de T1219 (hoy **21** con M15–M20, ver T1220–T1224). La corrida completa con `--project=chromium --no-deps
 > --workers=1` pasó **15/15 en 14,9 min** (06:22:44→06:37:39, exit 0, base restaurada y
 > verificada) y el run retenido (sin teardown, para invariantes) pasó **15/15 en 9,8 min**.
 
@@ -140,7 +140,7 @@ normal y 10 en la retenida) sin impacto en las aserciones (15/15 en ambas).
 
 ## ✅ Actualización T1220 (2026-12-22) — M15: compra local directa por interfaz (FCP manual → confirmar → pago)
 
-> La spec tenía **16 tests** al cierre de T1220 (hoy **20** con M16–M19, ver T1221/T1222/T1223). La corrida completa (run 3, `--project=chromium --no-deps
+> La spec tenía **16 tests** al cierre de T1220 (hoy **21** con M16–M20, ver T1221–T1224). La corrida completa (run 3, `--project=chromium --no-deps
 > --workers=1`) pasó **16/16 en 16,4 min** (09:34:37→09:51:06, exit 0; base restaurada y
 > verificada: huella `1581ebecc03b`, 230 tablas).
 
@@ -187,7 +187,7 @@ NC/devoluciones por UI en este tenant. La CxC queda en 200 (M11/M12) y la CxP en
 
 ## ✅ Actualización T1221 (2026-12-22) — M16: POS por interfaz (abrir caja → vender → cerrar caja)
 
-> La spec tenía **17 tests** al cierre de T1221 (hoy **20** con M17–M19, ver T1222/T1223). La corrida completa con `--project=chromium --no-deps
+> La spec tenía **17 tests** al cierre de T1221 (hoy **21** con M17–M20, ver T1222–T1224). La corrida completa con `--project=chromium --no-deps
 > --workers=1` pasó **17/17 en 10,9 min** (12:06:31→12:17:26, exit 0; base restaurada y
 > verificada: huella `82058bd5d066`, 230 tablas).
 
@@ -235,7 +235,7 @@ de operación por interfaz.
 
 ## ✅ Actualización T1222 (2026-12-22) — M17: NC de venta por interfaz (con restock) y M18: cierre/reapertura de gestión por interfaz
 
-> La spec tenía **19 tests** al cierre de T1222 (hoy **20** con M19, ver T1223). La corrida completa con `--project=chromium --no-deps
+> La spec tenía **19 tests** al cierre de T1222 (hoy **21** con M19 y M20, ver T1223/T1224). La corrida completa con `--project=chromium --no-deps
 > --workers=1` pasó **19/19 en 10,5 min** (13:44:57→13:55:30, exit 0; base restaurada y
 > verificada: huella `620c55a898d5`, 230 tablas). Hubo un run1 fallido (17 PASS; M17 falló por
 > un supuesto del arnés —tomaba el débito del IT 3 % como COGS—, corregido en el spec; M18 no
@@ -322,7 +322,7 @@ con scaffolding de setup).
 
 ## ✅ Actualización T1223 (2026-12-22) — M19: NC parcial por interfaz (factura de 2 unidades a crédito → NC de 1 con restock parcial)
 
-> La spec vigente tiene **20 tests**. La corrida completa con `--project=chromium --no-deps
+> La spec tenía **20 tests** al cierre de T1223 (hoy **21** con M20, ver T1224). La corrida completa con `--project=chromium --no-deps
 > --workers=1` pasó **20/20 en 11,3 min** (14:36:05→14:47:26, exit 0; base restaurada y
 > verificada: huella `34c56decd51f`, 230 tablas). Sin runs fallidos previos; tenant
 > `humano-943686` (tenantId 370, branchId 390, almacén 403).
@@ -378,17 +378,97 @@ una factura a crédito; no cubre NC sin restock (financiera), devoluciones desde
 parciales sucesivas ni anulación. M17/M18 siguen igual (M17: NC total sobre factura pagada; M18:
 cierre de gestión aislada).
 
+## ✅ Actualización T1224 (2026-12-22) — M20: anulación de factura de venta por interfaz (dentro del plazo); M21 no incluido
+
+> La spec vigente tiene **21 tests**. La corrida completa con `--project=chromium --no-deps
+> --workers=1` pasó **21/21 en 11,8 min** (16:03:28→16:15:17, exit 0; base restaurada y
+> verificada: huella `adbdec4b62ef`, 230 tablas). Hubo un run1 fallido **por orden de
+> declaración de M20** (quedó entre M17 y M18: 18 PASS; M20 falló en su 1.ª aserción de stock
+> —expected 1, received 2— y M18/M19 no corrieron; se movió M20 al final del archivo y el run2
+> pasó 21/21). Tenant `humano-187870` (tenantId 373, branchId 396).
+
+**M20 — ANULACIÓN DE FACTURA DE VENTA por INTERFAZ (dentro del plazo de anulación).** Sobre el
+mismo tenant from-zero, sin `apiSendTenant` para operar (la API sólo lee catálogos/ids antes y
+verifica después):
+
+- **Setup por UI — serie «Anulación de venta».** El from-zero sólo tiene las 14 series de los
+  tipos que usa M6; la de `SALE_CANCELLATION` **no está** y el backend rechaza la anulación
+  («Defina primero una serie de numeración para SALE_CANCELLATION…»). M20 la crea por la pantalla
+  **Series de numeración** (tipo «Anulación de venta», `CAN-2026`, prefijo `CAN`, gestión 2026,
+  por defecto) de forma idempotente: se consulta por API si ya existía
+  (`RECORRIDO_M20_SERIE`).
+- **Factura de HOY por UI:** `/sale-invoices/new?manual=1` con fecha de hoy, `Cliente Recorrido`
+  y `ART-INV` × 1 → **OPEN** total **100** (87 + 13), stock **1 → 0**, CxC **300 → 400**, asiento
+  POSTED con CxC 100 / ingreso 87 / IVA 13 / COGS = inventario 35.31 + **IT 3 % = 3** (gasto) y su
+  pasivo 3.
+- **Anular por UI:** `/sale-invoices` → filtro por código → menú de la fila → sólo «Anular
+  factura» (sin «Nota de crédito…») → diálogo que avisa del plazo y que «no se puede deshacer» →
+  motivo → fecha de contabilización propuesta = hoy → «Sí, anular» (`POST
+  /sale-invoices/:id/cancel` 201; la UI envía el motivo y `postingDate=hoy`) → toast «Factura …
+  anulada» → la fila pasa a **Cancelada**; la ficha muestra «Anulada por CAN-…».
+- **Verificación (solo lecturas):** factura **CANCELLED** con `balanceDue`/`paidAmount`/
+  `creditedAmount` 0, `cancellationReason` y `cancelledAt`; stock **0 → 1** y kardex = stock; CxC
+  **400 → 300**, `advanceAR` **100 sin cambio** (`netBalance` 200); asiento original
+  **CANCELLED** y su **reversa POSTED** `SALE_CANCELLATION` (fecha hoy, **espejo exacto** cuenta a
+  cuenta: incluye el **IT 3 %**, que la anulación SÍ revierte); documento de cancelación `CAN-…`
+  con su `journalEntry` espejo (totales D = C = 138.31), motivo y fecha; **sin NC ni
+  anticipo/pago nuevos**.
+- **Evidencia T1224 (M20):** `RECORRIDO_M20_SERIE {"existiaAntes":false,"codigo":"CAN-2026",
+  "activas":1}`; `RECORRIDO_M20_UI_FACTURA {"facturaId":330,"facturaCodigo":"FVE-10",
+  "fecha":"2026-12-22","facturaEstado":"OPEN","total":100,"subtotal":87,"iva":13,
+  "costoFactura":35.31,"it":3,"stockAntes":1,"stockTrasFactura":0,"cxcAntes":300,
+  "cxcTrasFactura":400,"advanceAntes":100,"advanceTrasFactura":100,"asientoFacturaId":3434}`;
+  `RECORRIDO_M20_UI {"facturaId":330,"facturaCodigo":"FVE-10","facturaEstadoTrasAnular":
+  "CANCELLED","motivo":"Error de emisión: factura duplicada (recorrido T1224)","total":100,
+  "stockAntes":1,"stockTrasFactura":0,"stockTrasAnulacion":1,"cxcAntes":300,
+  "cxcTrasFactura":400,"cxcTrasAnulacion":300,"advanceAntes":100,"advanceTrasAnulacion":100,
+  "netBalance":200,"asientoFacturaId":3434,"asientoFacturaEstado":"CANCELLED","reversaId":3435,
+  "reversaEstado":"POSTED","reversaTipo":"SALE_CANCELLATION","reversaFecha":"2026-12-22",
+  "lineasFactura":7,"lineasReversa":7,"cancelacionId":68,"cancelacionCodigo":"CAN-1",
+  "cancelacionFecha":"2026-12-22","itFactura":3,"itCodigos":["6.1.4.01.001","2.1.2.01.003"],
+  "itLineasEnCancelacion":2,"ncsAntes":2,"ncsDespues":2,"pagosAntes":6,"pagosDespues":6,
+  "facturasAntes":9,"facturasDespues":10,"costoUnitario":35.31,"ingreso":87,"iva":13}`.
+- **Hallazgos T1224:** ningún defecto de producto nuevo. (a) El from-zero **no tenía serie
+  `SALE_CANCELLATION`** (M6 creó sólo las 14 de los tipos usados): sin ella el backend rechaza la
+  anulación con «Defina primero una serie de numeración para SALE_CANCELLATION…»; M20 la crea por
+  UI («Anulación de venta», `CAN-2026`, prefijo `CAN`, gestión 2026, por defecto). (b) La
+  **anulación SÍ revierte el IT 3 %** (`6.1.4.01.001` / `2.1.2.01.003`, 2 líneas espejadas), a
+  diferencia de la NC (T1222/T1223) que no lo revierte; asiento espejo exacto 7↔7 líneas,
+  D = C = 138.31, original `CANCELLED` + reversa `POSTED`. (c) La anulación por UI sólo se ofrece
+  con la factura **OPEN y sin dinero aplicado**; con cobro, la UI manda a anular primero el cobro.
+  (d) El run1 falló por **orden de declaración** (M20 insertado tras M17 en vez de tras M19 →
+  stock 2 en vez de 1): error de ubicación del spec, corregido moviendo el bloque al final; no
+  es producto. Sin `timeout exceeded` transitorios en run2.
+
+**M21 — importación/landed-cost por UI: NO incluido (límite declarado y propuesta).** El
+from-zero no tiene los maestros que el recorrido exige y la cadena es pesada: proyecto con código
+de importación, FCP de gasto confirmada con cuenta de flete, OC con proyecto, FRC desde la OC,
+recepción multi desde la FRC y PDE por UI (`purchase-import-frc-ui` / `purchase-import-fase2-ui`
+se apoyan en el seed y crean buena parte del scaffold por API), además de configurar por UI los
+tipos de costo de importación con cuentas de provisión/variación y plantilla (T1216/T1217).
+Forzarlo dentro del spec from-zero (serial) habría exigido un setup de varios maestros y rutas
+que hoy no están cubiertas y que no son acotadas para este incremento. **Propuesta:** un spec
+Playwright propio sobre el tenant seed (reutilizando `purchase-import-frc-ui.spec.ts` /
+`purchase-import-fase2-ui.spec.ts`), o una fase M21 con setup por API de proyecto/OC/FRC/recepción
+y la configuración de tipos de costo por UI, declarando límites; no se fuerza ahora.
+
+**Límites declarados tras T1224.** M20 cubre la anulación de una factura de venta **a crédito
+(OPEN, sin cobrar)** de hoy, con la serie de anulación creada por UI; no cubre anular una factura
+cobrada o parcialmente cobrada (la UI manda a anular primero el cobro) ni la compra. **M21
+(importación/landed-cost por UI) no se incluye** (ver arriba). M17–M19 siguen igual.
+
 ## Criterio de terminado
 
 - [ ] Todos los hitos de abajo en verde, con su captura.
 - [ ] Cero errores de consola (tolerando solo el 403 declarado de `/alerts/evaluate`).
-- [ ] Cero escrituras manuales a la base (solo la interfaz; la API solo para verificar). **T1223:
+- [ ] Cero escrituras manuales a la base (solo la interfaz; la API solo para verificar). **T1224:
       la interfaz cubre M0–M7 (configuración), M14 (Factura de Venta + cobro), M15 (compra
       directa: Factura de Compra manual → confirmar → pago), M16 (POS: abrir caja → vender →
       cerrar caja), M17 (NC de venta con restock sobre factura pagada), M18 (cierre y reapertura
-      de gestión; setup de gestión aislada y 11 períodos por API) y M19 (NC parcial con restock
-      parcial sobre factura a crédito); M7b–M13 siguen escribiendo por API (18 `apiSendTenant`) —
-      ver las notas T1218–T1223 de arriba.**
+      de gestión; setup de gestión aislada y 11 períodos por API), M19 (NC parcial con restock
+      parcial sobre factura a crédito) y M20 (anulación de factura de venta dentro del plazo);
+      M7b–M13 siguen escribiendo por API (18 `apiSendTenant`) — ver las notas T1218–T1224 de
+      arriba.**
 - [ ] Facturas de venta y compra **confirmadas y contabilizadas**, stock y kardex cuadrados,
       traspaso entre almacenes, venta con **lote** y con **serie** trazada, venta **por
       vendedor** con su comisión, y el estado de cuenta del socio cuadrado.
@@ -420,7 +500,9 @@ cierre de gestión aislada).
 
 | M19 | **NC parcial por interfaz (factura de 2 × ART-INV a crédito → NC de 1 con restock parcial)** | Ventas → `/sale-invoices/new?manual=1` (fecha fuera del plazo, cantidad 2) · Factura `?view=1` → «Copiar a → Nota de Crédito» → etapa Detalle: celda `Cant.` 2 → 1 | Factura por UI **FVE-9** (id 329) fecha **2026-10-15**, **2 × ART-INV**, total **200** (174 + 26), **OPEN** (a crédito, sin cobrar), stock ART-INV **2 → 0**, CxC **200 → 400**, asiento con CxC 200 / ingreso 174 / IVA 26 / COGS = inventario = 70.62 (2 × 35.31) + IT 6; NC por UI **NCR-2** (id 62) **CLOSED** total **100** (87 + 13), **cantidad 1** (celda `Cant.` del Detalle editada 2 → 1; total en pantalla 200 → 100; `quantity: 1` en el POST), ligada a la factura; stock **0 → 1** (restock parcial) y kardex = stock; factura **OPEN** con `balanceDue` **100**, `creditedAmount` 100, `paidAmount` 0; CxC **400 → 300**; `advanceAR` **sin cambio** (100; `incomingPaymentId` null → sin anticipo); `netBalance` 200; asiento NC **3430** POSTED y cuadrado: revierte ingreso 87, IVA 13 y COGS 35.31 (1 unidad; reingresa inventario 35.31) y acredita CxC 100; el IT 6 de la venta no se revierte. Sin `apiSendTenant` en el hito | ✅ |
 
-## Cierre del recorrido (M0–M19)
+| M20 | **Anulación de factura de venta por interfaz (dentro del plazo)** | Ventas → `/sale-invoices/new?manual=1` (hoy) · Lista `/sale-invoices` → menú de fila → «Anular factura» (motivo + fecha) · Ficha `?view=1` | Serie «Anulación de venta» creada por UI (`CAN-2026`, prefijo CAN, gestión 2026; **no existía**: `RECORRIDO_M20_SERIE existiaAntes:false`); factura de HOY por UI **FVE-10** (id 330) total **100** (87 + 13), **OPEN**, stock ART-INV **1 → 0**, CxC **300 → 400**, asiento POSTED (CxC 100 / ingreso 87 / IVA 13 / COGS = inventario 35.31 + **IT 3 % = 3** y su pasivo 3); menú de la fila: sólo «Anular factura» (sin NC) → diálogo (plazo, «no se puede deshacer», motivo, fecha = hoy) → «Sí, anular» → POST 201 → toast «anulada» → fila **Cancelada**; ficha «Anulada por CAN-1». API: factura **CANCELLED** con saldos 0, `cancellationReason` y `cancelledAt`; stock **0 → 1** y kardex = stock; CxC **400 → 300**; `advanceAR` **100 sin cambio** (`netBalance` 200); asiento original **3434 CANCELLED** + reversa **3435 POSTED `SALE_CANCELLATION`** (fecha 2026-12-22) **espejo exacto 7↔7 líneas** (incluye el IT: códigos 6.1.4.01.001 y 2.1.2.01.003 → 2 líneas espejadas; D = C = 138.31); documento **CAN-1** (id 68) con motivo y fecha; **sin NC (2 → 2) ni pagos/anticipos nuevos (6 → 6)**. Sin `apiSendTenant` en el hito | ✅ |
+
+## Cierre del recorrido (M0–M20)
 
 El tenant creado **desde cero por el Centro de Configuración** quedó operativo y consistente:
 contabilidad (todos los asientos cuadran y el balance de comprobación cierra), inventario
@@ -429,11 +511,13 @@ cobrar (CxC 0 → 200 → 0), lote y serie trazados, venta por vendedor con comi
 POS con serie, y (T1219) la venta directa y su cobro también por la interfaz; (T1220) la compra
 directa (FCP manual → confirmar → pago) también por la interfaz; (T1221) el POS completo (abrir
 caja → vender → cerrar caja) también por la interfaz; (T1222) la NC de venta (total y parcial) y
-el cierre/reapertura de gestión también por la interfaz. La spec
+el cierre/reapertura de gestión también por la interfaz; (T1224) la anulación de factura de
+venta dentro del plazo también por la interfaz. La spec
 `erp-frontend/e2e/recorrido-humano-desde-cero.spec.ts` ejecuta el recorrido completo y es la
-evidencia reproducible. **T1223:** la spec vigente tiene **20 tests** (sin `auth.setup`) y se
-corre con `--no-deps`; su alcance real es **UI M0–M7 + M14 + M15 + M16 + M17 + M18 + M19** y **API
-M7b–M13** (ver las notas T1218–T1223 de arriba).
+evidencia reproducible. **T1224:** la spec vigente tiene **21 tests** (sin `auth.setup`) y se
+corre con `--no-deps`; su alcance real es **UI M0–M7 + M14 + M15 + M16 + M17 + M18 + M19 + M20** y
+**API M7b–M13** (ver las notas T1218–T1224 de arriba). **M21 (importación/landed-cost por UI) no
+se incluye** (límite y propuesta en la nota T1224).
 
 **Medición final (2026-12-01)**: con el recorrido cerrado se re-corrió el E2E completo del
 backend → **102/102 suites y 631/631 tests en verde (exit 0)**. La spec del recorrido quedó
@@ -471,11 +555,19 @@ publicada y sus 15 tests pasan sobre `erp_test`.
 > previos; `erp_test` restaurada y verificada (huella `34c56decd51f`, 230 tablas). Evidencia en
 > `%TEMP%\purchase-audit-fase2\t1223-fromzero-run1.log` (+ `.meta`); ver nota T1223.
 
+> **T1224 (2026-12-22):** corrida completa **21/21** (11,8 min) con **M20** (anulación de factura
+> de venta por UI dentro del plazo: FVE-10/330 → CANCELLED, reversa 3435 POSTED
+> `SALE_CANCELLATION` espejo, CAN-1/68, stock 1→0→1, CxC 300→400→300); run1 fallido por orden de
+> declaración de M20 (18 PASS; M20 fail, M18/M19 did not run; corregido moviendo M20 al final);
+> `erp_test` restaurada y verificada (huella `adbdec4b62ef`, 230 tablas). **M21
+> (importación/landed-cost por UI) no incluido** (límite y propuesta en la nota T1224). Evidencia
+> en `%TEMP%\purchase-audit-fase2\t1224-fromzero-run2.log` (+ `.meta`); ver nota T1224.
+
 ## Evidencia y proceso
 
 - Una **spec serial** (`erp-frontend/e2e/recorrido-humano-desde-cero.spec.ts`) ejecuta el
-  recorrido: **M0–M7, M14, M15, M16, M17, M18 y M19 por la interfaz** y **M7b–M13 por API** (ver
-  notas T1218–T1223); cada hito imprime su evidencia y guarda captura en
+  recorrido: **M0–M7, M14, M15, M16, M17, M18, M19 y M20 por la interfaz** y **M7b–M13 por API**
+  (ver notas T1218–T1224); cada hito imprime su evidencia y guarda captura en
   `test-results/recorrido-humano/` (en T1218 las capturas **no** quedaron persistidas al cierre;
   ver §8.2 del plan de certificación; en T1219 se escribe `m14-factura-<slug>.png`, en T1220
   `m15-compra-<slug>.png`, pero tampoco sobreviven: `test-results/` no existe al cerrar).
@@ -545,6 +637,28 @@ publicada y sus 15 tests pasan sobre `erp_test`.
 - **Límites T1223:** M19 cubre una **NC parcial (1 de 2 unidades) con restock** sobre una factura
   a crédito; no cubre NC sin restock (financiera), devoluciones desde entrega, NC parciales
   sucesivas ni anulación.
+- **T1224 — M20 y evidencia:** run2 completo **21/21** en 11,8 min (log `t1224-fromzero-run2.log`
+  + `.meta`); run1 fallido por **orden de declaración** de M20 (18 PASS; M20 falló en «ART-INV
+  debe quedar con 1 tras M19»: expected 1, received 2; M18/M19 did not run; `erp_test` restaurada
+  con huella `990b22dd5277`; se movió M20 al final → M17 L4136, M18 L4946, M19 L5455, M20 L6246).
+  `erp_test` restaurada en run2: huella idéntica `adbdec4b62ef` en 230 tablas; `pending:null`; 0
+  tenants `humano-%`. Tenant `humano-187870` (tenantId 373, branchId 396). M20:
+  `RECORRIDO_M20_SERIE` (serie `CAN-2026` creada por UI; no existía), `RECORRIDO_M20_UI_FACTURA`
+  (FVE-10/330, 2026-12-22, OPEN, 100 = 87+13, costo 35.31, IT 3, stock 1→0, CxC 300→400,
+  asiento 3434) y `RECORRIDO_M20_UI` (CANCELLED, motivo, stock 0→1, CxC 400→300, `advanceAR` 100
+  sin cambio, `netBalance` 200, original CANCELLED, reversa 3435 POSTED `SALE_CANCELLATION`,
+  7↔7 líneas, CAN-1/68, IT 3 revertido en 6.1.4.01.001 y 2.1.2.01.003, NC 2→2, pagos 6→6). Sin
+  timeouts transitorios; guard M0 no se activó. Hallazgos: falta de serie `SALE_CANCELLATION`
+  (se crea por UI), la anulación **sí revierte el IT** (a diferencia de la NC), y anulación UI
+  sólo con factura OPEN sin dinero aplicado. **M21 no incluido** (límite y propuesta). Sin
+  defectos de producto nuevos.
+- **Límites T1224:** M20 cubre la anulación de una factura de venta **a crédito (OPEN, sin
+  cobrar)** de hoy, con la serie «Anulación de venta» creada por UI; no cubre anular una factura
+  cobrada/parcialmente cobrada (la UI manda a anular primero el cobro) ni la compra. **M21
+  (importación/landed-cost por UI) no se incluye**: requiere proyecto/OC/FRC/recepción con
+  proyecto, FCP de gasto con cuenta de flete, PDE por UI y tipos de costo con cuentas de
+  provisión/variación/plantilla; propuesta: spec Playwright propio sobre el seed o fase M21 con
+  setup por API y configuración por UI.
 - Lo que falle se trata como defecto: se aísla (producto o arnés), se corrige, se pasa
   `gate:rapido`/unitarias/E2E del backend y se registra en `AUDIT.md`.
 - El avance de esta tabla es el estado del ejercicio; no se marca un hito sin su verificación.

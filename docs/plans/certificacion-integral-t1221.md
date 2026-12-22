@@ -58,6 +58,28 @@
 > `e2e-spec` **197**; from-zero **20 tests**; Playwright **191** specs (spec modificado, no nuevo);
 > `date-class-apariciones` 1768; `audit:agents-figures` 30/30.
 
+> **Actualización T1224 (2026-12-22) — ver [`certificacion-integral-t1224.md`](certificacion-integral-t1224.md).**
+> La foto de arriba es el cierre de T1221 y **no se reescribe**. T1224 mueve: (a) **from-zero 20 →
+> 21 tests**: **M20** anulación de factura de venta por UI dentro del plazo (serie
+> `SALE_CANCELLATION` creada **por UI**, `CAN-2026`, porque el from-zero no la tenía; factura de HOY
+> 1 × ART-INV a crédito → `OPEN` 100 = 87 + 13; lista → «Anular factura» (no ofrece NC) → motivo +
+> fecha hoy → `POST /sale-invoices/:id/cancel` **201** → factura `CANCELLED` sin saldos; stock
+> 0 → 1 y kardex = stock; CxC 400 → 300; `advanceAR` 100; asiento original `CANCELLED` + reversa
+> `POSTED` `SALE_CANCELLATION` **espejo exacto cuenta a cuenta, IT 3 % incluido** (la anulación SÍ
+> revierte IT, a diferencia de la NC); documento `CAN-…` con asiento espejo D = C = 138,31; sin NC
+> ni pagos nuevos) — **CERRADO**: run 2 (final) **21/21 PASS** (11,83 min; `exit=0`; tenant 373
+> `humano-187870`; `erp_test` restaurada `adbdec4b62ef`, 230 tablas; run 1: 18 passed · M20 FAIL por
+> orden del spec · M18/M19 `did not run`, corregido); (b) **Playwright extra — CERRADO: run 1 11/11 PASS** (1
+> `auth.setup` + 6 `annulment-correction-rule-ui` + 1 `annulment-posting-date-ui` + 1
+> `month-close-visual` + 2 `withholding-suffered-report-ui`; 501,8 s / 8,3 min; `EXIT=0`; `erp_test`
+> restaurada `c4aa55bf15cd`, 230 tablas; sin cambios de código); (c) **M21 (importación/landed-cost
+> por UI en from-zero) NO incluido**: límite declarado y propuesta (spec propio sobre el seed, o fase
+> M21 con setup API + config UI); (d) **sin cambios de producto**: BE queda `d1b3e5c5`; on-prem
+> **b.48/b.49** sin re-despliegue; **Railway diferido**; hashes FE `055ff03a` · raíz
+> `PENDIENTE_HASH_ROOT`; **cierre verificado (root):** pre-push FE **Karma 5.802 SUCCESS** + bundle **158,6 / 2.361,8 kB** (techos **163 / 2375**; `root-fe-push-t1224.log`), `ci:local` **13 pasos en verde** (`root-push-t1224.log`), Playwright extra **11/11** (4 specs: anulación/NC 6/6, anulación con fecha 1/1, cierre de mes 1/1, retenciones sufridas 2/2 + `auth.setup`; 501,8 s / 8,3 min), from-zero **21/21** (11,8 min; tenant 373 `humano-187870`; M20: serie `SALE_CANCELLATION` `CAN-2026` creada por UI; `FVE-10`/330 OPEN 100 → anulada `CANCELLED`; asiento 3434 CANCELLED + reversa 3435 POSTED `SALE_CANCELLATION` 7↔7 espejo exacto incl. IT 3; `CAN-1`/68; stock 1→0→1; CxC 300→400→300; `advanceAR` 100; NC 2→2; pagos 6→6; IT sí revertido por anulación), **M21 importación/landed-cost por UI no incluido** (límite y propuesta); **sin cambios de producto** (BE `d1b3e5c5`, origin=deploy; pre-push BE de T1221 ya verde), on-prem **b.48/b.49** sin re-despliegue (health 200; verificado en T1221), FE origin `055ff03a`, raíz `PENDIENTE_HASH_ROOT`; UAT `erp_uat2` no re-verificada; **Railway diferido** por decisión del usuario (backend productivo sigue sin verificar; Vercel gules sirve T1217); `e2e-spec` **197**; Playwright **191** specs; from-zero **21 tests**. `e2e-spec` **197**;
+> Playwright **191** specs; from-zero **21 tests**; `date-class-apariciones` 1768;
+> `audit:agents-figures` 30/30.
+
 ---
 
 ## 0. Resumen ejecutivo
@@ -442,6 +464,17 @@ ancla=1768 / instrumento=1768 / esperado=1768).
 ---
 
 ## 4. Qué sigue
+
+> **Actualización T1224 (2026-12-22) — ver [`certificacion-integral-t1224.md`](certificacion-integral-t1224.md).**
+> Los puntos de abajo son la foto al cierre de T1221 y **no se reescriben**. T1224 cierra o mueve:
+> **from-zero M20 anulación de factura de venta por UI — CERRADO** (run 2 final **21/21 PASS**,
+> 11,83 min; tenant 373 `humano-187870`; `erp_test` restaurada `adbdec4b62ef`; run 1: 18 passed ·
+> M20 FAIL por orden · M18/M19 `did not run`; corregido; spec **21 tests**; serie
+> `SALE_CANCELLATION` por UI; reversa total espejo con IT incluido; documento `CAN-…`); **Playwright
+> extra — CERRADO** (run 1 **11/11 PASS**, 501,8 s / 8,3 min; `erp_test` restaurada `c4aa55bf15cd`);
+> **M21 importación — NO incluido** (límite y propuesta); **sin cambios de producto** (BE
+> `d1b3e5c5`); **on-prem b.48/b.49 sin re-despliegue**; **Railway sigue diferido**; hashes FE
+> `055ff03a`, raíz `PENDIENTE_HASH_ROOT`; **cierre verificado (root):** pre-push FE **Karma 5.802 SUCCESS** + bundle **158,6 / 2.361,8 kB** (techos **163 / 2375**; `root-fe-push-t1224.log`), `ci:local` **13 pasos en verde** (`root-push-t1224.log`), Playwright extra **11/11** (4 specs: anulación/NC 6/6, anulación con fecha 1/1, cierre de mes 1/1, retenciones sufridas 2/2 + `auth.setup`; 501,8 s / 8,3 min), from-zero **21/21** (11,8 min; tenant 373 `humano-187870`; M20: serie `SALE_CANCELLATION` `CAN-2026` creada por UI; `FVE-10`/330 OPEN 100 → anulada `CANCELLED`; asiento 3434 CANCELLED + reversa 3435 POSTED `SALE_CANCELLATION` 7↔7 espejo exacto incl. IT 3; `CAN-1`/68; stock 1→0→1; CxC 300→400→300; `advanceAR` 100; NC 2→2; pagos 6→6; IT sí revertido por anulación), **M21 importación/landed-cost por UI no incluido** (límite y propuesta); **sin cambios de producto** (BE `d1b3e5c5`, origin=deploy; pre-push BE de T1221 ya verde), on-prem **b.48/b.49** sin re-despliegue (health 200; verificado en T1221), FE origin `055ff03a`, raíz `PENDIENTE_HASH_ROOT`; UAT `erp_uat2` no re-verificada; **Railway diferido** por decisión del usuario (backend productivo sigue sin verificar; Vercel gules sirve T1217); `e2e-spec` **197**; Playwright **191** specs; from-zero **21 tests**.
 
 > **Actualización T1223 (2026-12-22) — ver [`certificacion-integral-t1223.md`](certificacion-integral-t1223.md).**
 > Los puntos de abajo son la foto al cierre de T1221 y **no se reescriben**. T1223 cierra o mueve:
