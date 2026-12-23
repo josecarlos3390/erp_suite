@@ -65,6 +65,23 @@
 > `t1233-backend-union-prepare-final.log`. Las cifras salen de esos logs/informe; lo no medido queda
 > como límite.
 
+> **Actualización T1234 (2026-12-23) — ver [`certificacion-integral-t1234.md`](certificacion-integral-t1234.md).**
+> Los puntos de arriba son la foto del cierre anterior y **no se reescriben**. T1234 es la **quinta y
+> última unión E2E backend** sobre `erp_test`, con las **31 suites** que quedaban fuera de T1218
+> (63/599), T1231 (34/207), T1232 (38/427) y T1233 (31/94) — maestros/tenant (10/51),
+> config/operación (9/41), concurrencia (2/32), migraciones (1/1), stock (2/3), storefront/web-orders
+> (3/70) y repetición T1220 (4/44: `bulk-import`, `commission-flows`, `discount-groups-crud`,
+> `withholding-taxes-crud`). **Run 1 (final; 31 suites): 30/31 suites PASS · 241/242 tests PASS (1
+> fallo: `account-master-validation`, spec vieja vs T1215 E10; 1 test) → fix mínimo test-only de spec
+> (`befec3c7`, +14/−15) + rerun1 aislado PASS 11/11 → final consolidado 31/31 suites PASS · 242/242
+> tests PASS; Jest 1.305,945 s = 21m45,9s; pared 1.307,5 s**. Con T1218 + T1231 + T1232 + T1233 +
+> T1234, **197 de 197 `e2e-spec`** quedan cubiertos en unión (63 + 34 + 38 + 31 + 31, disjuntas;
+> 100 %) y **0** pendientes: la cobertura de uniones se cierra. **Sin cambios de producto**: único
+> cambio BE = fix test-only de spec + `CHANGELOG.md` #132; BE base `3847160e` → `733947e8`;
+> FE `f8170f10`; sin CHANGELOG FE; on-prem **b.50/b.51** sin re-despliegue (verificado T1225);
+> **Railway diferido**; raíz `PENDIENTE_HASH_ROOT`; cierre verificado (root): PENDIENTE_CIERRE;
+> `e2e-spec` **197**; Playwright **196** specs; from-zero **22 tests**; `date-class-apariciones`
+> **1768**; `audit:agents-figures` **30/30**.
 ---
 
 ## 0. Resumen ejecutivo
@@ -418,6 +435,21 @@ lista completa de las 31 restantes está en §5.
 ---
 
 ## 4. Qué sigue
+> **Actualización T1234 (2026-12-23) — ver [`certificacion-integral-t1234.md`](certificacion-integral-t1234.md).**
+> Los puntos de abajo son la foto del cierre anterior y **no se reescriben**. T1234 no toca producto:
+> corre la **quinta y última unión E2E backend** —las 31 suites restantes de maestros/tenant (10),
+> config/operación (9), concurrencia (2), migraciones (1), stock (2), storefront/web-orders (3) y
+> repetición T1220 (4)— sobre `erp_test`, con `prepare` al inicio y al final. **Run 1 (final; 31
+> suites): 30/31 suites PASS · 241/242 tests PASS (1 fallo: `account-master-validation`, spec vieja vs
+> T1215 E10) → fix mínimo test-only de spec (`befec3c7`, +14/−15) + rerun1 aislado PASS 11/11 → final
+> consolidado 31/31 suites PASS · 242/242 tests PASS**. Con T1218 + T1231 + T1232 + T1233 + T1234,
+> **197 de 197 `e2e-spec`** cubiertos en unión (disjuntas; 100 %) y **0** pendientes: el P1 de «suite
+> backend completa» **se cierra** en cobertura de uniones (no es una corrida única de 197). **Sin
+> cambios de producto**: único cambio BE = fix test-only de spec + `CHANGELOG.md` #132; BE base
+> `3847160e` → `733947e8`; FE `f8170f10`; on-prem **b.50/b.51** sin re-despliegue (verificado
+> T1225); **Railway diferido**; raíz `PENDIENTE_HASH_ROOT`; cierre verificado (root): PENDIENTE_CIERRE;
+> `e2e-spec` **197**; Playwright **196** specs; from-zero **22 tests**; `date-class-apariciones`
+> **1768**; `audit:agents-figures` **30/30**.
 
 **P0 — pendientes de esta misma ronda (los cierra el root con su log):**
 
