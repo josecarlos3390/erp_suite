@@ -70,6 +70,20 @@
 > Este plan nace en T1230; el bloque de actualización se añade a T1229/T1228/T1227/T1226/T1225/T1224 y
 > se replica aquí como referencia de la ronda.
 
+> **Actualización T1231 (2026-12-23) — ver [`certificacion-integral-t1231.md`](certificacion-integral-t1231.md).**
+> Los puntos de abajo son la foto del cierre anterior y **no se reescriben**. T1231 es una **corrida
+> de certificación sin cambios de producto ni de specs**: la **segunda unión E2E backend** sobre
+> `erp_test`, con **34 suites** que la unión de T1218 (63 suites / 599 tests) no cubrió —
+> contabilidad/fiscalidad (13), activos fijos (2), tesorería (5), seguridad/aislamiento (8) y
+> producción (6). **Run 1 (final; 34 suites): 34/34 suites PASS · 207/207 tests PASS** (1.308,174 s
+> = 21m48,2s; `JEST_EXIT=0`; 0 failed/pending; sin reruns ni triage; `erp_test` canónica al cierre:
+> `prepare` final `EXIT=0`, 140/140 migraciones). Con T1218, **97 de 197 `e2e-spec`** quedan
+> cubiertos en unión (63 + 34, disjuntas; 49,2 %) y **100** pendientes. **Sin cambios de producto**:
+> BE `d1b3e5c5`, FE `f8170f10`; **sin CHANGELOG nuevo**; on-prem **b.50/b.51** sin re-despliegue
+> (verificado T1225); **Railway diferido**; hashes raíz `PENDIENTE_HASH_ROOT`, cierre
+> `PENDIENTE_CIERRE`; `e2e-spec` **197**; Playwright **196** specs; from-zero **22 tests**;
+> `date-class-apariciones` **1768**; `audit:agents-figures` **30/30**.
+
 ---
 
 ## 0. Resumen ejecutivo
@@ -562,6 +576,18 @@ del estimado cancelado (**«Estimado anulado»**, el `statusLabel` del formulari
 ---
 
 ## 4. Qué sigue
+
+> **Actualización T1231 (2026-12-23) — ver [`certificacion-integral-t1231.md`](certificacion-integral-t1231.md).**
+> Los puntos de abajo son la foto del cierre anterior y **no se reescriben**. T1231 no toca producto
+> ni specs: corre la **segunda unión E2E backend** (34 suites de contabilidad/fiscalidad, activos
+> fijos, tesorería, seguridad/aislamiento y producción que no cubrió T1218: 63 suites / 599 tests)
+> sobre `erp_test`, con `prepare` al inicio (`EXIT=0`, 140 migraciones) y al final; **Run 1 (final;
+> 34 suites): 34/34 suites PASS · 207/207 tests PASS** (1.308,174 s = 21m48,2s; `JEST_EXIT=0`; 0
+> failed/pending; sin reruns ni triage; `erp_test` canónica al cierre). Con T1218, **97 de 197
+> `e2e-spec`** cubiertos en unión (63 + 34, disjuntas; 49,2 %) y **100** pendientes: el P1 de «suite
+> backend completa» **no se cierra**, se reduce. **Sin cambios de producto**: BE `d1b3e5c5`, FE
+> `f8170f10` (sin CHANGELOG nuevo); on-prem **b.50/b.51** sin re-despliegue (verificado T1225);
+> **Railway diferido**; raíz `PENDIENTE_HASH_ROOT`; cierre `PENDIENTE_CIERRE`.
 
 **P0 — pendientes de esta misma ronda (los cierra el root con su log):**
 
