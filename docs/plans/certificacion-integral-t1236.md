@@ -83,6 +83,39 @@
 > `t1236-print-agent.log`, y los artefactos de la redacción `%TEMP%\docs-t1236-*`. Las cifras salen
 > de esos logs/inventarios; lo no medido queda como límite.
 
+> **Actualización T1237 (2026-12-23) — ver [`certificacion-integral-t1237.md`](certificacion-integral-t1237.md).**
+> Los puntos de arriba son la foto del cierre anterior y **no se reescriben**. T1237 corre el **gate
+> de regresión visual de formularios**: `npm run e2e:visual` = `playwright test
+> e2e/forms-visual-regression.spec.ts --project=chromium --workers=1` (Node v24.22.3) sobre **57
+> tests en 2 ficheros** (`setup` 1 en `e2e/auth.setup.ts` + `chromium` 56 en
+> `forms-visual-regression.spec.ts`), `workers: 1` y `retries: 0` en local, con el `webServer` de
+> `erp_test` (base limpia sin reset → `prepare` 140 migraciones → seed → `opening:apply`) y
+> `globalSetup`/`globalTeardown` de volcado y restauración verificada. Antes de comparar un píxel,
+> `test.beforeAll` valida la **huella del seed** (`seed-fingerprint`, 17 colecciones; sello
+> `c20ba430-213`; `updateSnapshots=missing → COMPARA (c20ba430-213)`) y falla nombrando las
+> colecciones si cambió; los 56 `FORM_CASES` comparan `toHaveScreenshot('<name>-form-after.png', {
+> fullPage: true, maxDiffPixels: 500 })` —**8.000** en `delivery-orders`— contra el baseline de su
+> plataforma (`*-win32.png`). **Run 1: 55 PASS · 2 FAIL · 0 skipped · 0 flaky (15m02,1 s; `erp_test`
+> `316d06dec89e`, 230 tablas)**; los 2 fallos son **baselines `-win32` obsoletos, no regresión**:
+> `purchase-orders` (expected 1280×1149 / actual 1280×1364; 5.417 px) y `purchase-receipts`
+> (1057→1297; 7.685 px) — el bloque nuevo **«COSTOS ESTIMADOS DE IMPORTACIÓN»** de T1217
+> (`db2021e2`) y T1216 (`6fe282a9`, 21-dic) falta en los PNG del 7-dic (`c1cf51a2`); 0 de producto.
+> **Update targeted:** `--update-snapshots -g "visual regression purchase-orders new form|visual
+> regression purchase-receipts new form"` → **3 passed (6.2m)** (18:16:39→18:22:53; `SELLA
+> c20ba430-213`; `at` `2026-12-23T22:21:52.405Z`; 2 PNG regenerados; `erp_test` `2c403fb9610d`, 230
+> tablas; `opening:apply` `ASI-000010`). **Rerun completo: 57/57 PASS · 0 FAIL · 0 skipped · 0 flaky (14m37,3 s; `erp_test` `0860f55fadce`, 230 tablas; `T1237_VISUAL_RERUN1_EXIT=0`) — cierre.** FE cambia **sólo** 2
+> baselines `-win32` + `.seed-fingerprint.json` + `CHANGELOG.md` #156 (`33d3577f` →
+> `7ef89420`; 4 ficheros; sin `src/`, sin specs, sin config); BE `733947e8` (sin cambios);
+> on-prem **b.50/b.51** sin re-despliegue (**Docker Desktop detenido → health no verificable**);
+> **Railway diferido** (`railway whoami`: `Unauthorized`); UAT `erp_uat2` no re-verificada; raíz
+> `PENDIENTE_HASH_ROOT`; **cierre verificado (root):** `PENDIENTE_CIERRE`; `e2e-spec` **197**;
+> Playwright **196** specs; gate funcional **1.081 tests / 175 ficheros**; gate visual **57 tests /
+> 2 ficheros**; from-zero **22 tests**; `date-class-apariciones` **1768**; `audit:agents-figures`
+> **30/30**; **deuda Linux**: 53 `-linux` del 3-dic (`d8af2925`, previas a T1216/T1217 ⇒
+> `purchase-orders`/`purchase-receipts` también fallarían en Linux) y faltan `-linux` de
+> `production-orders`, `production-issues` y `production-receipts`.
+
+
 ---
 
 ## 0. Resumen ejecutivo
@@ -628,6 +661,39 @@ escritorio** y excluye visual/mobile/tablet/SSR/perf; no es la corrida de 197 `e
 ---
 
 ## 4. Qué sigue
+
+> **Actualización T1237 (2026-12-23) — ver [`certificacion-integral-t1237.md`](certificacion-integral-t1237.md).**
+> Los puntos de arriba son la foto del cierre anterior y **no se reescriben**. T1237 corre el **gate
+> de regresión visual de formularios**: `npm run e2e:visual` = `playwright test
+> e2e/forms-visual-regression.spec.ts --project=chromium --workers=1` (Node v24.22.3) sobre **57
+> tests en 2 ficheros** (`setup` 1 en `e2e/auth.setup.ts` + `chromium` 56 en
+> `forms-visual-regression.spec.ts`), `workers: 1` y `retries: 0` en local, con el `webServer` de
+> `erp_test` (base limpia sin reset → `prepare` 140 migraciones → seed → `opening:apply`) y
+> `globalSetup`/`globalTeardown` de volcado y restauración verificada. Antes de comparar un píxel,
+> `test.beforeAll` valida la **huella del seed** (`seed-fingerprint`, 17 colecciones; sello
+> `c20ba430-213`; `updateSnapshots=missing → COMPARA (c20ba430-213)`) y falla nombrando las
+> colecciones si cambió; los 56 `FORM_CASES` comparan `toHaveScreenshot('<name>-form-after.png', {
+> fullPage: true, maxDiffPixels: 500 })` —**8.000** en `delivery-orders`— contra el baseline de su
+> plataforma (`*-win32.png`). **Run 1: 55 PASS · 2 FAIL · 0 skipped · 0 flaky (15m02,1 s; `erp_test`
+> `316d06dec89e`, 230 tablas)**; los 2 fallos son **baselines `-win32` obsoletos, no regresión**:
+> `purchase-orders` (expected 1280×1149 / actual 1280×1364; 5.417 px) y `purchase-receipts`
+> (1057→1297; 7.685 px) — el bloque nuevo **«COSTOS ESTIMADOS DE IMPORTACIÓN»** de T1217
+> (`db2021e2`) y T1216 (`6fe282a9`, 21-dic) falta en los PNG del 7-dic (`c1cf51a2`); 0 de producto.
+> **Update targeted:** `--update-snapshots -g "visual regression purchase-orders new form|visual
+> regression purchase-receipts new form"` → **3 passed (6.2m)** (18:16:39→18:22:53; `SELLA
+> c20ba430-213`; `at` `2026-12-23T22:21:52.405Z`; 2 PNG regenerados; `erp_test` `2c403fb9610d`, 230
+> tablas; `opening:apply` `ASI-000010`). **Rerun completo: 57/57 PASS · 0 FAIL · 0 skipped · 0 flaky (14m37,3 s; `erp_test` `0860f55fadce`, 230 tablas; `T1237_VISUAL_RERUN1_EXIT=0`) — cierre.** FE cambia **sólo** 2
+> baselines `-win32` + `.seed-fingerprint.json` + `CHANGELOG.md` #156 (`33d3577f` →
+> `7ef89420`; 4 ficheros; sin `src/`, sin specs, sin config); BE `733947e8` (sin cambios);
+> on-prem **b.50/b.51** sin re-despliegue (**Docker Desktop detenido → health no verificable**);
+> **Railway diferido** (`railway whoami`: `Unauthorized`); UAT `erp_uat2` no re-verificada; raíz
+> `PENDIENTE_HASH_ROOT`; **cierre verificado (root):** `PENDIENTE_CIERRE`; `e2e-spec` **197**;
+> Playwright **196** specs; gate funcional **1.081 tests / 175 ficheros**; gate visual **57 tests /
+> 2 ficheros**; from-zero **22 tests**; `date-class-apariciones` **1768**; `audit:agents-figures`
+> **30/30**; **deuda Linux**: 53 `-linux` del 3-dic (`d8af2925`, previas a T1216/T1217 ⇒
+> `purchase-orders`/`purchase-receipts` también fallarían en Linux) y faltan `-linux` de
+> `production-orders`, `production-issues` y `production-receipts`.
+
 
 **P0 — pendientes de esta misma ronda (los cierra el root con su log):**
 
