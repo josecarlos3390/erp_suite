@@ -4,7 +4,7 @@
 > **Estado: run 1 (final; 34 suites) CERRADO en verde — 34/34 suites PASS · 207/207 tests PASS.**
 > **Base:** raíz `fd97d40` (cierre T1230); `backend-erp` `d1b3e5c5`; `erp-frontend` `f8170f10`
 > (cierre T1230). **Hashes T1231:** BE `d1b3e5c5` (sin cambios) · FE `f8170f10` (sin cambios) ·
-> raíz `PENDIENTE_HASH_ROOT`.
+> raíz `9dd4ffa`.
 > **Run 1 (final; 34 suites): 34/34 suites PASS · 207/207 tests PASS** (1.308,174 s de Jest = 21m48,2s;
 > pared 04:37:44–04:59:33 = 1.309,3 s = 21m49,3s; `Test Suites: 34 passed, 34 total`; `Tests: 207
 > passed, 207 total`; 0 failed · 0 skipped/pending · 0 todo; `JEST_EXIT=0`; **sin reruns ni triage**;
@@ -12,7 +12,7 @@
 > ajenas; puertos 3000/4200 libres y ningún proceso Jest/Playwright/E2E residual).
 > **On-prem:** sin cambios de producto → queda en **b.50/b.51** (sin re-despliegue; verificado en
 > T1225: demo b.50 632 s, TLS b.51 181 s; health 200; conteos idénticos). **Railway: diferido** por
-> decisión del usuario. **Cierre verificado (root):** `PENDIENTE_CIERRE`.
+> decisión del usuario. **Cierre verificado (root):** `ci:local` **13 pasos en verde** (`root-push-t1231.log`; sin commit FE/BE en esta ronda: no hay Karma/bundle nuevos; `erp_test` canónica: `prepare` final EXIT 0, 140/140 migraciones, 0 sesiones ajenas), backend **34/34 suites y 207/207 tests PASS** (Jest 1.308,174 s = 21m48,2s; pared 1.309,3 s; 0 failed/pending; sin reruns; `t1231-backend-union-run1.log/.json`): contabilidad/fiscalidad 13/90, activos 2/7, tesorería 5/15, seguridad/aislamiento 8/35, producción 6/60; `erp_test` canónica al cierre; **sin cambios de producto** (BE `d1b3e5c5`, origin=deploy; FE `f8170f10`, origin), on-prem **b.50/b.51** sin re-despliegue (health 200; verificado en T1225), raíz `9dd4ffa`; UAT `erp_uat2` no re-verificada; **Railway diferido** por decisión del usuario (backend productivo sigue sin verificar; Vercel gules sirve T1217); `e2e-spec` **197**; Playwright **196** specs; from-zero **22 tests**; cobertura uniones T1218+T1231 **97/197 suites (49,2 %)**.
 >
 > **Qué es.** Segunda unión E2E backend sobre `erp_test`, continuación de la primera unión de T1218
 > ([`docs/plans/certificacion-integral-t1218.md`](certificacion-integral-t1218.md) §8: **63 suites /
@@ -324,8 +324,7 @@ T1231 (34 nombres) **no comparten ninguno**; 63 + 34 = 97; `backend-erp/test/*.e
    unfinished/rolled-back; 0 sesiones ajenas; puertos 3000/4200 libres; sin procesos remanentes.
    **Ventana total:** 04:35:29–05:00:03 ≈ 24m34s (incluye verificación, `prepare` inicial, 21m49s de
    Jest y `prepare` final).
-2. **Hashes y cierre — los cierra el root:** raíz `PENDIENTE_HASH_ROOT`; **cierre verificado
-   (root):** `PENDIENTE_CIERRE`.
+2. **Hashes y cierre — CERRADOS por root:** raíz `9dd4ffa`; **cierre verificado (root):** `ci:local` **13 pasos en verde** (`root-push-t1231.log`; sin commit FE/BE en esta ronda: no hay Karma/bundle nuevos; `erp_test` canónica: `prepare` final EXIT 0, 140/140 migraciones, 0 sesiones ajenas), backend **34/34 suites y 207/207 tests PASS** (Jest 1.308,174 s = 21m48,2s; pared 1.309,3 s; 0 failed/pending; sin reruns; `t1231-backend-union-run1.log/.json`): contabilidad/fiscalidad 13/90, activos 2/7, tesorería 5/15, seguridad/aislamiento 8/35, producción 6/60; `erp_test` canónica al cierre; **sin cambios de producto** (BE `d1b3e5c5`, origin=deploy; FE `f8170f10`, origin), on-prem **b.50/b.51** sin re-despliegue (health 200; verificado en T1225), raíz `9dd4ffa`; UAT `erp_uat2` no re-verificada; **Railway diferido** por decisión del usuario (backend productivo sigue sin verificar; Vercel gules sirve T1217); `e2e-spec` **197**; Playwright **196** specs; from-zero **22 tests**; cobertura uniones T1218+T1231 **97/197 suites (49,2 %)**.
 3. **On-prem — sin cambios.** Sin cambios de producto queda en **b.50/b.51** (sin re-despliegue;
    verificado en T1225: demo b.50 632 s / TLS b.51 181 s; health 200; conteos idénticos). UAT
    `erp_uat2` no re-verificada.
@@ -445,8 +444,8 @@ se commitea ningún temporal. La ronda no deja `e2e-cert-retain.config.ts` ni ot
 | Placeholder | Dónde | Significado / quién lo cierra |
 |---|---|---|
 | ~~Run / gates de la redacción~~ | **RESUELTO** en cabecera, §0, §1, §2.2, §3.1–§3.5, §4, §5, §6, §7; fila T1231 de `AUDIT.md`; bloques «Actualización T1231» de T1225–T1230 | **Run 1 (final; 34 suites): 34/34 suites PASS · 207/207 tests PASS** (1.308,174 s = 21m48,2s; pared 1.309,3 s; `JEST_EXIT=0`; 0 failed/pending; sin reruns ni triage; `erp_test` canónica al cierre: 140/140 migraciones). Gates de la redacción medidos (§3.5) |
-| `PENDIENTE_HASH_ROOT` | cabecera, §4 (P0 #2), §7; fila T1231 de `AUDIT.md`; bloques «Actualización T1231» | Commit raíz de T1231 (plan + AUDIT + bloques); lo pone el root. BE `d1b3e5c5` y FE `f8170f10` son fijos y no llevan placeholder |
-| `PENDIENTE_CIERRE` | cabecera, §4 (P0 #2), §7; fila T1231 de `AUDIT.md`; bloques «Actualización T1231» | Evidencia de cierre del root (pre-push/`ci:local`, estado de ambos espejos, `erp_test` final, on-prem, Railway, recuentos) |
+| `9dd4ffa` | cabecera, §4 (P0 #2), §7; fila T1231 de `AUDIT.md`; bloques «Actualización T1231» | **Puesto**: commit raíz de T1231 (plan + AUDIT + bloques; commit D + cierre). BE `d1b3e5c5` y FE `f8170f10` son fijos |
+| cierre verificado (root) | cabecera, §4 (P0 #2), §7; fila T1231 de `AUDIT.md`; bloques «Actualización T1231» | **Puesto**: `ci:local` **13 pasos en verde** (`root-push-t1231.log`; sin commit FE/BE en esta ronda: no hay Karma/bundle nuevos; `erp_test` canónica: `prepare` final EXIT 0, 140/140 migraciones, 0 sesiones ajenas), backend **34/34 suites y 207/207 tests PASS** (Jest 1.308,174 s = 21m48,2s; pared 1.309,3 s; 0 failed/pending; sin reruns; `t1231-backend-union-run1.log/.json`): contabilidad/fiscalidad 13/90, activos 2/7, tesorería 5/15, seguridad/aislamiento 8/35, producción 6/60; `erp_test` canónica al cierre; **sin cambios de producto** (BE `d1b3e5c5`, origin=deploy; FE `f8170f10`, origin), on-prem **b.50/b.51** sin re-despliegue (health 200; verificado en T1225), raíz `9dd4ffa`; UAT `erp_uat2` no re-verificada; **Railway diferido** por decisión del usuario (backend productivo sigue sin verificar; Vercel gules sirve T1217); `e2e-spec` **197**; Playwright **196** specs; from-zero **22 tests**; cobertura uniones T1218+T1231 **97/197 suites (49,2 %)**. |
 | `d1b3e5c5` | cabecera, §0, §1, §2.1, §4, §6, §7 | **Puesto**: `backend-erp` HEAD (sin cambios en T1231; origin = deploy) |
 | `f8170f10` | cabecera, §0, §1, §2.1, §4, §6, §7 | **Puesto**: `erp-frontend` cierre T1230 (sin cambios en T1231; sin CHANGELOG FE nuevo) |
 | `b.50/b.51` | cabecera, §0, §1, §2.4, §4, §6, §7 | **Puesto**: on-prem sin re-despliegue (verificado en T1225) |
@@ -456,4 +455,4 @@ se commitea ningún temporal. La ronda no deja `e2e-cert-retain.config.ts` ni ot
 T1230/T1229/T1228/T1227/T1226/T1225 y la fila T1231 de `AUDIT.md` (2 celdas, CRLF preservado, pipes
 escapados); **no tocó** producto, tests, CHANGELOGs ni
 `docs/plans/recorrido-humano-desde-cero.md` ni commiteó. Run y gates de la redacción rellenos;
-queda pendiente de relleno por el root: raíz `PENDIENTE_HASH_ROOT` y cierre `PENDIENTE_CIERRE`.
+cerrados por el root: raíz `9dd4ffa` y cierre verificado (root): `ci:local` **13 pasos en verde** (`root-push-t1231.log`; sin commit FE/BE en esta ronda: no hay Karma/bundle nuevos; `erp_test` canónica: `prepare` final EXIT 0, 140/140 migraciones, 0 sesiones ajenas), backend **34/34 suites y 207/207 tests PASS** (Jest 1.308,174 s = 21m48,2s; pared 1.309,3 s; 0 failed/pending; sin reruns; `t1231-backend-union-run1.log/.json`): contabilidad/fiscalidad 13/90, activos 2/7, tesorería 5/15, seguridad/aislamiento 8/35, producción 6/60; `erp_test` canónica al cierre; **sin cambios de producto** (BE `d1b3e5c5`, origin=deploy; FE `f8170f10`, origin), on-prem **b.50/b.51** sin re-despliegue (health 200; verificado en T1225), raíz `9dd4ffa`; UAT `erp_uat2` no re-verificada; **Railway diferido** por decisión del usuario (backend productivo sigue sin verificar; Vercel gules sirve T1217); `e2e-spec` **197**; Playwright **196** specs; from-zero **22 tests**; cobertura uniones T1218+T1231 **97/197 suites (49,2 %)**.
