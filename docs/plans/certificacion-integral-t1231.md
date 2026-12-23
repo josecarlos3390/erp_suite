@@ -48,6 +48,22 @@
 > `t1231-backend-union-prepare.log` y `t1231-backend-union-prepare-final.log`. Las cifras salen de
 > esos logs/informe; lo no medido queda como límite.
 
+> **Actualización T1232 (2026-12-23) — ver [`certificacion-integral-t1232.md`](certificacion-integral-t1232.md).**
+> Los puntos de arriba son la foto del cierre anterior y **no se reescriben**. T1232 es una **corrida
+> de certificación con triage**: la **tercera unión E2E backend** sobre `erp_test`, con **38 suites**
+> de las 100 que quedaban fuera de T1218 (63/599) y T1231 (34/207) — POS avanzado (14), multimoneda/
+> compras/importación (14) y documentos/ventas (10). **Run 1 (final; 38 suites): 36/38 suites PASS ·
+> 425/427 tests PASS** (2 fallos: `purchase-import-report-g2`, spec vieja T1211 vs T1217 → fix mínimo
+> de spec +4/−1, commit `a0613572`; `partner-foreign-accounts`, 4/4 tests PASS pero timeout de 30 s
+> del hook `afterAll`, flake); **3 reruns PASS** (2 suites / 6 tests; 220,277 s de Jest el rerun3) →
+> **final consolidado: 38/38 suites PASS · 427/427 tests PASS**. Con T1218, T1231 y T1232, **135 de
+> 197 `e2e-spec`** quedan cubiertos en unión (63 + 34 + 38, disjuntas; 68,5 %) y **62** pendientes.
+> **Sin cambios de producto**: BE base `d1b3e5c5` + fix de spec `a0613572` (test-only; HEAD final
+> `3847160e`), FE `f8170f10`; **CHANGELOG BE #131** (FE sin CHANGELOG); on-prem **b.50/b.51**
+> sin re-despliegue (verificado T1225); **Railway diferido**; raíz `PENDIENTE_HASH_ROOT`; cierre
+> verificado (root): PENDIENTE_CIERRE; `e2e-spec` **197**; Playwright **196** specs; from-zero **22
+> tests**; `date-class-apariciones` **1768**; `audit:agents-figures` **30/30**.
+
 ---
 
 ## 0. Resumen ejecutivo
@@ -308,6 +324,22 @@ T1231 (34 nombres) **no comparten ninguno**; 63 + 34 = 97; `backend-erp/test/*.e
 ---
 
 ## 4. Qué sigue
+
+> **Actualización T1232 (2026-12-23) — ver [`certificacion-integral-t1232.md`](certificacion-integral-t1232.md).**
+> Los puntos de abajo son la foto del cierre anterior y **no se reescriben**. T1232 no toca producto:
+> corre la **tercera unión E2E backend** —38 suites de POS avanzado (14), multimoneda/compras/
+> importación (14) y documentos/ventas (10), de las 100 que quedaban tras T1218 y T1231— sobre
+> `erp_test`, con `prepare` al inicio y al final. **Run 1: 36/38 suites PASS · 425/427 tests PASS**
+> (2 fallos triados: spec vieja `purchase-import-report-g2` → fix mínimo de spec +4/−1, commit
+> `a0613572`; `partner-foreign-accounts` → timeout de 30 s del hook `afterAll`, flake); **3 reruns
+> PASS** → **final consolidado 38/38 suites PASS · 427/427 tests PASS**. Con T1218 + T1231 + T1232,
+> **135 de 197 `e2e-spec`** cubiertos en unión (disjuntas; 68,5 %) y **62** pendientes: el P1 de
+> «suite backend completa» **no se cierra**, se reduce. **Sin cambios de producto** (sólo test): BE
+> base `d1b3e5c5` + fix de spec `a0613572` (HEAD final `3847160e`), FE `f8170f10`;
+> **CHANGELOG BE #131** (FE sin CHANGELOG); on-prem **b.50/b.51** sin re-despliegue (verificado
+> T1225); **Railway diferido**; raíz `PENDIENTE_HASH_ROOT`; cierre verificado (root):
+> PENDIENTE_CIERRE; `e2e-spec` **197**; Playwright **196** specs; from-zero **22 tests**;
+> `date-class-apariciones` **1768**; `audit:agents-figures` **30/30**.
 
 **P0 — pendientes de esta misma ronda (los cierra el root con su log):**
 
