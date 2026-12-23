@@ -7,7 +7,7 @@
 > 94/94 tests PASS.**
 > **Base:** raíz `185f8a4` (cierre T1232); `backend-erp` `3847160e` (cierre T1232); `erp-frontend`
 > `f8170f10` (cierre T1230). **Hashes T1233:** BE `3847160e` (sin cambios; fijo) · FE `f8170f10`
-> (sin cambios; fijo) · raíz `PENDIENTE_HASH_ROOT`.
+> (sin cambios; fijo) · raíz `d273886`.
 > **Run 1 (final; 31 suites): 30/31 suites PASS · 89/94 tests PASS** — `Test Suites: 1 failed, 30
 > passed, 31 total`; `Tests: 5 failed, 89 passed, 94 total`; `Snapshots: 0 total`; `Time: 3011.677 s
 > (50m11,7s)`; pared 08:25:19–09:15:32 = **3.012,7 s (50m12,7s)**; `JEST_EXIT=1`; 0 skipped/pending
@@ -21,7 +21,7 @@
 > 3000/4200 libres y ningún proceso Jest/Playwright/E2E residual.
 > **On-prem:** sin cambios de producto → queda en **b.50/b.51** (sin re-despliegue; verificado en
 > T1225: demo b.50 632 s, TLS b.51 181 s; health 200; conteos idénticos). **Railway: diferido** por
-> decisión del usuario. **Cierre verificado (root):** PENDIENTE_CIERRE
+> decisión del usuario. **Cierre verificado (root):** `ci:local` **13 pasos en verde** (`root-push-t1233.log`), backend **31/31 suites · 94/94 tests PASS** con reruns (run1 30/31 suites · 89/94 tests; `uat2-p2-d13-produccion` falló por timeout de conexión pg-pool en `PATCH /api/items` y 5 tests en cascada → **2 reruns aislados PASS 5/5**, flake/entorno; sin fix ni cambios; Jest run1 3.011,677 s = 50m11,7s; pared 3.012,7 s; `t1233-backend-union-run1.log/.json`; `erp_test` canónica: prepare final EXIT 0, 140/140 migraciones), **sin cambios de producto** (BE `3847160e`, origin=deploy; FE `f8170f10`, origin; sin CHANGELOG nuevo), on-prem **b.50/b.51** sin re-despliegue (health 200), raíz `d273886`; UAT `erp_uat2` no re-verificada; **Railway diferido** (backend productivo 404); `e2e-spec` **197**; Playwright **196**; from-zero **22**; cobertura uniones **166/197 (84,3 %)**, 31 restantes.
 >
 > **Qué es.** Cuarta unión E2E backend sobre `erp_test`, continuación de la primera unión de T1218
 > ([`docs/plans/certificacion-integral-t1218.md`](certificacion-integral-t1218.md) §8: **63 suites /
@@ -102,8 +102,7 @@ invocación de Jest, con `prepare` de `erp_test` al inicio y al final:
   no re-verificada.
 - **Cobertura:** con T1218 + T1231 + T1232 + T1233, **166 de 197 `e2e-spec`** cubiertos en unión
   (63 + 34 + 38 + 31, disjuntas; 84,3 %) y **31** pendientes. T1233 **no** es la suite completa.
-- **Hashes y cierre:** BE `3847160e`; FE `f8170f10`; raíz `PENDIENTE_HASH_ROOT`; **cierre verificado
-  (root):** PENDIENTE_CIERRE.
+- **Hashes y cierre:** BE `3847160e`; FE `f8170f10`; raíz `d273886`; **cierre verificado (root):** `ci:local` **13 pasos en verde** (`root-push-t1233.log`), backend **31/31 suites · 94/94 tests PASS** con reruns (run1 30/31 suites · 89/94 tests; `uat2-p2-d13-produccion` falló por timeout de conexión pg-pool en `PATCH /api/items` y 5 tests en cascada → **2 reruns aislados PASS 5/5**, flake/entorno; sin fix ni cambios; Jest run1 3.011,677 s = 50m11,7s; pared 3.012,7 s; `t1233-backend-union-run1.log/.json`; `erp_test` canónica: prepare final EXIT 0, 140/140 migraciones), **sin cambios de producto** (BE `3847160e`, origin=deploy; FE `f8170f10`, origin; sin CHANGELOG nuevo), on-prem **b.50/b.51** sin re-despliegue (health 200), raíz `d273886`; UAT `erp_uat2` no re-verificada; **Railway diferido** (backend productivo 404); `e2e-spec` **197**; Playwright **196**; from-zero **22**; cobertura uniones **166/197 (84,3 %)**, 31 restantes..
 
 **En una frase:** T1233 corre la cuarta unión E2E backend —**31 suites / 94 tests** de
 reservas/FRC/importación restante (13), documentos/servicios (8), flujos UAT (6), sucursales (2) y
@@ -440,7 +439,7 @@ lista completa de las 31 restantes está en §5.
    (41,9 s); 140 migraciones; 140/140 aplicadas; 0 unfinished/rolled-back; 0 sesiones ajenas; puertos
    3000/4200 libres; sin procesos remanentes. **Ventana total:** 08:23:56–09:23 ≈ 59 min.
 2. **Hashes y cierre — por cerrar (root):** BE `3847160e` (sin cambios); FE `f8170f10` (sin
-   cambios); raíz `PENDIENTE_HASH_ROOT`; **cierre verificado (root):** PENDIENTE_CIERRE.
+   cambios); raíz `d273886`; **cierre verificado (root):** `ci:local` **13 pasos en verde** (`root-push-t1233.log`), backend **31/31 suites · 94/94 tests PASS** con reruns (run1 30/31 suites · 89/94 tests; `uat2-p2-d13-produccion` falló por timeout de conexión pg-pool en `PATCH /api/items` y 5 tests en cascada → **2 reruns aislados PASS 5/5**, flake/entorno; sin fix ni cambios; Jest run1 3.011,677 s = 50m11,7s; pared 3.012,7 s; `t1233-backend-union-run1.log/.json`; `erp_test` canónica: prepare final EXIT 0, 140/140 migraciones), **sin cambios de producto** (BE `3847160e`, origin=deploy; FE `f8170f10`, origin; sin CHANGELOG nuevo), on-prem **b.50/b.51** sin re-despliegue (health 200), raíz `d273886`; UAT `erp_uat2` no re-verificada; **Railway diferido** (backend productivo 404); `e2e-spec` **197**; Playwright **196**; from-zero **22**; cobertura uniones **166/197 (84,3 %)**, 31 restantes..
 3. **On-prem — sin cambios.** Sin cambios de producto queda en **b.50/b.51** (sin re-despliegue;
    verificado en T1225: demo b.50 632 s / TLS b.51 181 s; health 200; conteos idénticos). UAT
    `erp_uat2` no re-verificada.
@@ -598,11 +597,11 @@ no deja `e2e-cert-retain.config.ts` ni otro fichero en el árbol.
 
 | Placeholder | Dónde | Significado / quién lo cierra |
 |---|---|---|
-| `PENDIENTE_HASH_ROOT` | cabecera, §0, §4 (P0 #2), §7; fila T1233 de `AUDIT.md`; bloques «Actualización T1233» | **Commit raíz de T1233** (plan + AUDIT + bloques); lo rellena el root. FE `f8170f10` es fijo |
-| `PENDIENTE_CIERRE` | cabecera, §0, §4 (P0 #2), §7 (párrafo de cierre); fila T1233 de `AUDIT.md`; bloques «Actualización T1233» | **Cierre verificado (root)** (`ci:local`, espejos origin/deploy, evidencia final); lo rellena el root al cerrar la ronda |
+| `d273886` | cabecera, §0, §4 (P0 #2), §7; fila T1233 de `AUDIT.md`; bloques «Actualización T1233» | **Puesto**: commit raíz de T1233 (plan + AUDIT + bloques; commit D + cierre). FE `f8170f10` es fijo |
+| cierre verificado (root) | cabecera, §0, §4 (P0 #2), §7 (párrafo de cierre); fila T1233 de `AUDIT.md`; bloques «Actualización T1233» | **Puesto**: `ci:local` **13 pasos en verde** (`root-push-t1233.log`), backend **31/31 suites · 94/94 tests PASS** con reruns (run1 30/31 suites · 89/94 tests; `uat2-p2-d13-produccion` falló por timeout de conexión pg-pool en `PATCH /api/items` y 5 tests en cascada → **2 reruns aislados PASS 5/5**, flake/entorno; sin fix ni cambios; Jest run1 3.011,677 s = 50m11,7s; pared 3.012,7 s; `t1233-backend-union-run1.log/.json`; `erp_test` canónica: prepare final EXIT 0, 140/140 migraciones), **sin cambios de producto** (BE `3847160e`, origin=deploy; FE `f8170f10`, origin; sin CHANGELOG nuevo), on-prem **b.50/b.51** sin re-despliegue (health 200), raíz `d273886`; UAT `erp_uat2` no re-verificada; **Railway diferido** (backend productivo 404); `e2e-spec` **197**; Playwright **196**; from-zero **22**; cobertura uniones **166/197 (84,3 %)**, 31 restantes. |
 | `3847160e` | cabecera, §0, §1, §2.1, §4, §6, §7; fila T1233 de `AUDIT.md`; bloques «Actualización T1233» | **Puesto**: `backend-erp` cierre T1232; fijo en T1233 (sin cambios ni fix de spec) |
 | `f8170f10` | cabecera, §0, §1, §2.1, §4, §6, §7; fila T1233 de `AUDIT.md`; bloques «Actualización T1233» | **Puesto**: `erp-frontend` cierre T1230 (sin cambios en T1233; sin CHANGELOG FE nuevo) |
-| `185f8a4` | cabecera, §7 | **Puesto**: raíz base de T1233 (cierre de hash de T1232); no es el HEAD final: ver `PENDIENTE_HASH_ROOT` |
+| `185f8a4` | cabecera, §7 | **Puesto**: raíz base de T1233 (cierre de hash de T1232); no es el HEAD final: ver `d273886` |
 | `b.50/b.51` | cabecera, §0, §1, §2.4, §4, §6, §7 | **Puesto**: on-prem sin re-despliegue (verificado en T1225) |
 | Resultado del run 1 / triage / reruns / gates | cabecera, §0, §1, §2.2, §3.1–§3.5, §4 (P0 #1 y Hallazgos), §5, §6; fila T1233 de `AUDIT.md`; bloques «Actualización T1233» | **Rellenado por `docs-t1233`** con los logs/informe del run (`t1233-*`) y los `docs-t1233-*`; no quedan pendientes del run |
 | Placeholder de la redacción | este plan | `docs-t1233` (task-172): redacta el plan, actualiza T1232/T1231/T1230/T1229/T1228/T1227 y `AUDIT.md`; no toca producto, tests, CHANGELOGs ni el plan from-zero; **no commitea** |
@@ -612,5 +611,4 @@ T1232/T1231/T1230/T1229/T1228/T1227 y la fila T1233 de `AUDIT.md` (2 celdas, CRL
 escapados); **no tocó** producto, tests, CHANGELOGs ni `docs/plans/recorrido-humano-desde-cero.md`;
 **no commiteó**. Run, triage, reruns y gates de la redacción rellenos (run 1 30/31 · 89/94 → 2 reruns
 PASS → final 31/31 · 94/94; encoding, R1/R2, agents-figures y diff en verde); quedan por cerrar el
-root: BE `3847160e`, FE `f8170f10`, raíz `PENDIENTE_HASH_ROOT` y **cierre verificado (root):**
-PENDIENTE_CIERRE.
+root: BE `3847160e`, FE `f8170f10`, raíz `d273886` y **cierre verificado (root):** `ci:local` **13 pasos en verde** (`root-push-t1233.log`), backend **31/31 suites · 94/94 tests PASS** con reruns (run1 30/31 suites · 89/94 tests; `uat2-p2-d13-produccion` falló por timeout de conexión pg-pool en `PATCH /api/items` y 5 tests en cascada → **2 reruns aislados PASS 5/5**, flake/entorno; sin fix ni cambios; Jest run1 3.011,677 s = 50m11,7s; pared 3.012,7 s; `t1233-backend-union-run1.log/.json`; `erp_test` canónica: prepare final EXIT 0, 140/140 migraciones), **sin cambios de producto** (BE `3847160e`, origin=deploy; FE `f8170f10`, origin; sin CHANGELOG nuevo), on-prem **b.50/b.51** sin re-despliegue (health 200), raíz `d273886`; UAT `erp_uat2` no re-verificada; **Railway diferido** (backend productivo 404); `e2e-spec` **197**; Playwright **196**; from-zero **22**; cobertura uniones **166/197 (84,3 %)**, 31 restantes.
