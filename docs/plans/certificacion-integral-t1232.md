@@ -94,7 +94,7 @@
 > 100 %) y **0** pendientes: la cobertura de uniones se cierra. **Sin cambios de producto**: único
 > cambio BE = fix test-only de spec + `CHANGELOG.md` #132; BE base `3847160e` → `733947e8`;
 > FE `f8170f10`; sin CHANGELOG FE; on-prem **b.50/b.51** sin re-despliegue (verificado T1225);
-> **Railway diferido**; raíz `PENDIENTE_HASH_ROOT`; cierre verificado (root): PENDIENTE_CIERRE;
+> **Railway diferido**; raíz `271872e`; **cierre verificado (root):** `ci:local` **13 pasos en verde** (`root-push-t1234*.log`), backend spec-only **`befec3c7`** + `CHANGELOG.md` #132 **`733947e8`**; pre-push BE **440 suites / 6.168 tests PASS** (`root-be-push-t1234.log`), origin y deploy en `733947e8`; `account-master-validation` PASS tras fix (rerun1 11/11) → **31/31 suites · 242/242 tests PASS** (run1 30/31 · 241/242); `erp_test` canónica (`prepare` final EXIT 0, 140/140 migraciones); **sin cambios de producto** (BE `733947e8`, origin=deploy; FE `f8170f10`, origin; sin CHANGELOG FE), on-prem **b.50/b.51** sin re-despliegue (health 200), raíz `271872e`; cobertura uniones **197/197 (100 %)**, **1.569 tests**; UAT `erp_uat2` no re-verificada; **Railway diferido** (backend productivo 404); `e2e-spec` **197**; Playwright **196**; from-zero **22**.;
 > `e2e-spec` **197**; Playwright **196** specs; from-zero **22 tests**; `date-class-apariciones`
 > **1768**; `audit:agents-figures` **30/30**.
 ---
@@ -470,7 +470,7 @@ completa. La lista completa de las 62 restantes está en §5.
 > backend completa» **se cierra** en cobertura de uniones (no es una corrida única de 197). **Sin
 > cambios de producto**: único cambio BE = fix test-only de spec + `CHANGELOG.md` #132; BE base
 > `3847160e` → `733947e8`; FE `f8170f10`; on-prem **b.50/b.51** sin re-despliegue (verificado
-> T1225); **Railway diferido**; raíz `PENDIENTE_HASH_ROOT`; cierre verificado (root): PENDIENTE_CIERRE;
+> T1225); **Railway diferido**; raíz `271872e`; **cierre verificado (root):** `ci:local` **13 pasos en verde** (`root-push-t1234*.log`), backend spec-only **`befec3c7`** + `CHANGELOG.md` #132 **`733947e8`**; pre-push BE **440 suites / 6.168 tests PASS** (`root-be-push-t1234.log`), origin y deploy en `733947e8`; `account-master-validation` PASS tras fix (rerun1 11/11) → **31/31 suites · 242/242 tests PASS** (run1 30/31 · 241/242); `erp_test` canónica (`prepare` final EXIT 0, 140/140 migraciones); **sin cambios de producto** (BE `733947e8`, origin=deploy; FE `f8170f10`, origin; sin CHANGELOG FE), on-prem **b.50/b.51** sin re-despliegue (health 200), raíz `271872e`; cobertura uniones **197/197 (100 %)**, **1.569 tests**; UAT `erp_uat2` no re-verificada; **Railway diferido** (backend productivo 404); `e2e-spec` **197**; Playwright **196**; from-zero **22**.;
 > `e2e-spec` **197**; Playwright **196** specs; from-zero **22 tests**; `date-class-apariciones`
 > **1768**; `audit:agents-figures` **30/30**.
 
