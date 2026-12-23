@@ -307,6 +307,8 @@ aporta 8 y en el JSON figura con 8 tests).
 
 **PASS/FAIL y tiempo por suite (orden real de ejecución; 30 PASS y 1 FAIL en run 1):**
 
+| # | Suite | Bloque | Tests | Run 1 | Tiempo (s) | Inicio–Fin | Final |
+|---:|---|---|---:|---|---:|---|---|
 | 1 | `commission-flows` | Rep. T1220 | 6 | **PASS** | 92,686 | 09:57:37–09:59:10 | PASS |
 | 2 | `bulk-import` | Rep. T1220 | 20 | **PASS** | 86,892 | 09:59:11–10:00:38 | PASS |
 | 3 | `production-resources` | Config/oper. | 9 | **PASS** | 51,155 | 10:00:39–10:01:31 | PASS |
@@ -471,7 +473,7 @@ suites.
 
 | Gate | Resultado | Evidencia |
 |---|---|---|
-| `npm run audit:encoding:check` | **VERDE** — 4370 ficheros (raíz 384 + backend-erp 1774 + erp-frontend 2212; el plan T1234, aún sin trackear, suma +1 al commitear: 4371 / raíz 385); R1 **0**; R2 **24** (24 cubiertas por declaración, 0 sin declarar); R3 20 en 7 ficheros (informa); 9 declaraciones (9 usadas, 0 huérfanas); `VEREDICTO: VERDE — 0 hallazgos sin declarar, 0 declaraciones huérfanas` | `docs-t1234-encoding.log` |
+| `npm run audit:encoding:check` | **VERDE** — 4371 ficheros (raíz 385 + backend-erp 1774 + erp-frontend 2212; incluye el plan T1234, trackeado en `d0bed80`; en la redacción previa, con el plan aún sin trackear, dio 4370 / raíz 384); R1 **0**; R2 **24** (24 cubiertas por declaración, 0 sin declarar); R3 20 en 7 ficheros (informa); 9 declaraciones (9 usadas, 0 huérfanas); `VEREDICTO: VERDE — 0 hallazgos sin declarar, 0 declaraciones huérfanas` | `docs-t1234-encoding.log` |
 | R1/R2 sobre lo añadido/nuevo (mismo regex del gate) | **LIMPIO** — 0 controles, 0 mojibake, 0 U+FFFD en **15 entradas**: plan T1234 (completo), fila T1234 de `AUDIT.md`, añadido de `backend-erp/CHANGELOG.md` #132 y las 12 piezas (cabecera + §4) de T1233–T1228; `TOTAL entradas=15 con R1/R2=0` | `docs-t1234-r1r2.log` |
 | `npm run audit:agents-figures` | **VERDE 30/30** — `figuras=30 verdes=30 rojas=0 no_medidas=0 anclas_no_evaluables=0 hallazgos=0 problemas=0 no_vigiladas=3 comandos=20`; `date-class-apariciones` ancla=**1768**, instrumento=**1768**, esperado=**1768**; `ROJO: 0 hallazgos`; `VEREDICTO: VERDE` | `docs-t1234-agents-figures.log` |
 | `git diff --check` (raíz, `backend-erp`, `erp-frontend`) | **exit 0** en los tres (`ROOT_EXIT=0 BE_EXIT=0 FE_EXIT=0`; sólo avisos LF→CRLF de git en docs; BE limpio con `befec3c7` + `733947e8` commiteados); plan nuevo: 0 espacios finales / 0 tabs (`PLAN_WS_BAD=0`) | `docs-t1234-diff-check.log` |
