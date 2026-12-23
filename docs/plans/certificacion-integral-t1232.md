@@ -8,7 +8,7 @@
 > **Base:** raíz `64215b6` (cierre T1231); `backend-erp` `d1b3e5c5` (base del run 1); `erp-frontend`
 > `f8170f10` (cierre T1230). **Hashes T1232:** BE `3847160e` (base `d1b3e5c5` + fix de spec
 > `a0613572`, sólo test; + `backend-erp/CHANGELOG.md` #131) · FE `f8170f10` (sin cambios) · raíz
-> `PENDIENTE_HASH_ROOT`.
+> `14c2a32`.
 > **Run 1 (final; 38 suites): 36/38 suites PASS · 425/427 tests PASS** — `Test Suites: 2 failed, 36
 > passed, 38 total`; `Tests: 2 failed, 425 passed, 427 total`; `Snapshots: 0 total`; `Time: 2413.77 s
 > (40m13,8s)`; pared 06:08:26–06:48:40 = **2.414,3 s (40m14,3s)**; `JEST_EXIT=1`; 0 skipped/pending
@@ -25,7 +25,7 @@
 > 0 sesiones ajenas; puertos 3000/4200 libres y ningún proceso Jest/Playwright/E2E residual.
 > **On-prem:** sin cambios de producto → queda en **b.50/b.51** (sin re-despliegue; verificado en
 > T1225: demo b.50 632 s, TLS b.51 181 s; health 200; conteos idénticos). **Railway: diferido** por
-> decisión del usuario. **Cierre verificado (root):** PENDIENTE_CIERRE
+> decisión del usuario. **Cierre verificado (root):** `ci:local` **13 pasos en verde** (`root-push-t1232.log`), backend spec-only `a0613572` (fix +4/−1) + `CHANGELOG.md` #131 `3847160e`; pre-push BE **440 suites / 6.168 tests PASS** (205,28 s; `root-be-push-t1232-retry1.log`), origin y deploy en `3847160e`; `purchase-import-report-g2` PASS tras fix (rerun2/rerun3) y `partner-foreign-accounts` PASS (rerun1/rerun3) → **38/38 suites · 427/427 tests PASS**; `erp_test` canónica (`prepare` final EXIT 0, 140/140 migraciones); **sin cambios de producto** (BE `3847160e`, origin=deploy; FE `f8170f10`, origin), on-prem **b.50/b.51** sin re-despliegue (health 200), raíz `14c2a32`; UAT `erp_uat2` no re-verificada; **Railway diferido** (backend productivo 404); `e2e-spec` **197**; Playwright **196**; from-zero **22**; cobertura uniones **135/197 (68,5 %)**, 62 restantes.
 >
 > **Qué es.** Tercera unión E2E backend sobre `erp_test`, continuación de la primera unión de T1218
 > ([`docs/plans/certificacion-integral-t1218.md`](certificacion-integral-t1218.md) §8: **63 suites /
@@ -102,7 +102,7 @@ tests**; con ambas quedaron **100 de 197 `e2e-spec`** sin correr en unión. T123
 - **Cobertura:** con T1218 y T1231, **135 de 197 `e2e-spec`** cubiertos en unión (63 + 34 + 38,
   disjuntas; 68,5 %) y **62** pendientes. T1232 **no** es la suite completa.
 - **Hashes y cierre:** BE `3847160e` (base `d1b3e5c5` + fix de spec `a0613572`); raíz
-  `PENDIENTE_HASH_ROOT`; **cierre verificado (root):** PENDIENTE_CIERRE
+  `14c2a32`; **cierre verificado (root):** `ci:local` **13 pasos en verde** (`root-push-t1232.log`), backend spec-only `a0613572` (fix +4/−1) + `CHANGELOG.md` #131 `3847160e`; pre-push BE **440 suites / 6.168 tests PASS** (205,28 s; `root-be-push-t1232-retry1.log`), origin y deploy en `3847160e`; `purchase-import-report-g2` PASS tras fix (rerun2/rerun3) y `partner-foreign-accounts` PASS (rerun1/rerun3) → **38/38 suites · 427/427 tests PASS**; `erp_test` canónica (`prepare` final EXIT 0, 140/140 migraciones); **sin cambios de producto** (BE `3847160e`, origin=deploy; FE `f8170f10`, origin), on-prem **b.50/b.51** sin re-despliegue (health 200), raíz `14c2a32`; UAT `erp_uat2` no re-verificada; **Railway diferido** (backend productivo 404); `e2e-spec` **197**; Playwright **196**; from-zero **22**; cobertura uniones **135/197 (68,5 %)**, 62 restantes.
 
 **En una frase:** T1232 corre la tercera unión E2E backend —**38 suites / 427 tests** de POS avanzado
 (14), multimoneda/compras/importación (14) y documentos/ventas (10)—, destapa una spec vieja y un
@@ -438,7 +438,7 @@ completa. La lista completa de las 62 restantes está en §5.
    remanentes. **Ventana total:** 06:07:41–07:00 ≈ 52 min.
 2. **Hashes y cierre — por cerrar (root):** BE base `d1b3e5c5` + fix de spec `a0613572` (test-only;
    `+4/−1`); HEAD final `3847160e` (incluye `backend-erp/CHANGELOG.md` #131); FE `f8170f10`
-   (sin cambios); raíz `PENDIENTE_HASH_ROOT`; **cierre verificado (root):** PENDIENTE_CIERRE
+   (sin cambios); raíz `14c2a32`; **cierre verificado (root):** `ci:local` **13 pasos en verde** (`root-push-t1232.log`), backend spec-only `a0613572` (fix +4/−1) + `CHANGELOG.md` #131 `3847160e`; pre-push BE **440 suites / 6.168 tests PASS** (205,28 s; `root-be-push-t1232-retry1.log`), origin y deploy en `3847160e`; `purchase-import-report-g2` PASS tras fix (rerun2/rerun3) y `partner-foreign-accounts` PASS (rerun1/rerun3) → **38/38 suites · 427/427 tests PASS**; `erp_test` canónica (`prepare` final EXIT 0, 140/140 migraciones); **sin cambios de producto** (BE `3847160e`, origin=deploy; FE `f8170f10`, origin), on-prem **b.50/b.51** sin re-despliegue (health 200), raíz `14c2a32`; UAT `erp_uat2` no re-verificada; **Railway diferido** (backend productivo 404); `e2e-spec` **197**; Playwright **196**; from-zero **22**; cobertura uniones **135/197 (68,5 %)**, 62 restantes.
 3. **On-prem — sin cambios.** Sin cambios de producto queda en **b.50/b.51** (sin re-despliegue;
    verificado en T1225: demo b.50 632 s / TLS b.51 181 s; health 200; conteos idénticos). UAT
    `erp_uat2` no re-verificada.
@@ -608,8 +608,8 @@ no deja `e2e-cert-retain.config.ts` ni otro fichero en el árbol.
 | Placeholder | Dónde | Significado / quién lo cierra |
 |---|---|---|
 | `3847160e` | cabecera, §0, §1, §2.1, §4 (P0 #2), §6, §7; fila T1232 de `AUDIT.md`; bloques «Actualización T1232» | **HEAD final de `backend-erp`** en T1232: base `d1b3e5c5` + fix de spec `a0613572` (+4/−1, test-only) + `CHANGELOG.md` #131; lo rellena el root al commitear el CHANGELOG. BE deja de ser fijo en T1232 |
-| `PENDIENTE_HASH_ROOT` | cabecera, §0, §4 (P0 #2), §7; fila T1232 de `AUDIT.md`; bloques «Actualización T1232» | **Commit raíz de T1232** (plan + AUDIT + bloques + CHANGELOG BE); lo rellena el root. FE `f8170f10` es fijo |
-| cierre verificado (root) | cabecera, §0, §4 (P0 #2), §7 (párrafo de cierre); fila T1232 de `AUDIT.md`; bloques «Actualización T1232» | **Cierre verificado (root)** (`ci:local`, espejos origin/deploy, evidencia final); lo rellena el root al cerrar la ronda con la frase de cierre (el hueco va sin backticks alrededor, salvo donde se indique) |
+| `14c2a32` | cabecera, §0, §4 (P0 #2), §7; fila T1232 de `AUDIT.md`; bloques «Actualización T1232» | **Puesto**: commit raíz de T1232 (plan + AUDIT + bloques; commit D + cierre). FE `f8170f10` es fijo |
+| cierre verificado (root) | cabecera, §0, §4 (P0 #2), §7 (párrafo de cierre); fila T1232 de `AUDIT.md`; bloques «Actualización T1232» | **Puesto**: `ci:local` **13 pasos en verde** (`root-push-t1232.log`), backend spec-only `a0613572` (fix +4/−1) + `CHANGELOG.md` #131 `3847160e`; pre-push BE **440 suites / 6.168 tests PASS** (205,28 s; `root-be-push-t1232-retry1.log`), origin y deploy en `3847160e`; `purchase-import-report-g2` PASS tras fix (rerun2/rerun3) y `partner-foreign-accounts` PASS (rerun1/rerun3) → **38/38 suites · 427/427 tests PASS**; `erp_test` canónica (`prepare` final EXIT 0, 140/140 migraciones); **sin cambios de producto** (BE `3847160e`, origin=deploy; FE `f8170f10`, origin), on-prem **b.50/b.51** sin re-despliegue (health 200), raíz `14c2a32`; UAT `erp_uat2` no re-verificada; **Railway diferido** (backend productivo 404); `e2e-spec` **197**; Playwright **196**; from-zero **22**; cobertura uniones **135/197 (68,5 %)**, 62 restantes. |
 | `d1b3e5c5` | cabecera, §0, §1, §2.1, §4, §6, §7 | **Puesto**: base de `backend-erp` (base del run 1; no es el HEAD final: ver `3847160e`) |
 | `a0613572` | cabecera, §0, §1, §2.1, §3.2, §4, §6, §7 | **Puesto**: commit del fix mínimo de spec (`test(e2e)` F4×G2, +4/−1); test-only |
 | `f8170f10` | cabecera, §0, §1, §2.1, §4, §6, §7 | **Puesto**: `erp-frontend` cierre T1230 (sin cambios en T1232; sin CHANGELOG FE nuevo) |
@@ -621,4 +621,4 @@ T1231/T1230/T1229/T1228/T1227/T1226, la fila T1232 de `AUDIT.md` (2 celdas, CRLF
 escapados) y `backend-erp/CHANGELOG.md` #131; **no tocó** producto, specs distintos del fix
 autorizado, otros CHANGELOGs ni `docs/plans/recorrido-humano-desde-cero.md`; **no commiteó**. Run,
 triage, reruns y gates de la redacción rellenos; cerrados por el root: BE `3847160e`, raíz
-`PENDIENTE_HASH_ROOT` y **cierre verificado (root):** PENDIENTE_CIERRE
+`14c2a32` y **cierre verificado (root):** `ci:local` **13 pasos en verde** (`root-push-t1232.log`), backend spec-only `a0613572` (fix +4/−1) + `CHANGELOG.md` #131 `3847160e`; pre-push BE **440 suites / 6.168 tests PASS** (205,28 s; `root-be-push-t1232-retry1.log`), origin y deploy en `3847160e`; `purchase-import-report-g2` PASS tras fix (rerun2/rerun3) y `partner-foreign-accounts` PASS (rerun1/rerun3) → **38/38 suites · 427/427 tests PASS**; `erp_test` canónica (`prepare` final EXIT 0, 140/140 migraciones); **sin cambios de producto** (BE `3847160e`, origin=deploy; FE `f8170f10`, origin), on-prem **b.50/b.51** sin re-despliegue (health 200), raíz `14c2a32`; UAT `erp_uat2` no re-verificada; **Railway diferido** (backend productivo 404); `e2e-spec` **197**; Playwright **196**; from-zero **22**; cobertura uniones **135/197 (68,5 %)**, 62 restantes.
