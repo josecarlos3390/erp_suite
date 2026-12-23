@@ -176,6 +176,24 @@
 > **Railway diferido**; raíz `271872e`; **cierre verificado (root):** `ci:local` **13 pasos en verde** (`root-push-t1234*.log`), backend spec-only **`befec3c7`** + `CHANGELOG.md` #132 **`733947e8`**; pre-push BE **440 suites / 6.168 tests PASS** (`root-be-push-t1234.log`), origin y deploy en `733947e8`; `account-master-validation` PASS tras fix (rerun1 11/11) → **31/31 suites · 242/242 tests PASS** (run1 30/31 · 241/242); `erp_test` canónica (`prepare` final EXIT 0, 140/140 migraciones); **sin cambios de producto** (BE `733947e8`, origin=deploy; FE `f8170f10`, origin; sin CHANGELOG FE), on-prem **b.50/b.51** sin re-despliegue (health 200), raíz `271872e`; cobertura uniones **197/197 (100 %)**, **1.569 tests**; UAT `erp_uat2` no re-verificada; **Railway diferido** (backend productivo 404); `e2e-spec` **197**; Playwright **196**; from-zero **22**.;
 > `e2e-spec` **197**; Playwright **196** specs; from-zero **22 tests**; `date-class-apariciones`
 > **1768**; `audit:agents-figures` **30/30**.
+> **Actualización T1235 (2026-12-23) — ver [`certificacion-integral-t1235.md`](certificacion-integral-t1235.md).**
+> Los puntos de arriba son la foto del cierre anterior y **no se reescriben**. T1235 **cierra el P1
+> de «Playwright funcional completo y gate funcional»**: corre el **gate Playwright funcional
+> completo de escritorio** —`playwright.functional.config.ts --project=chromium --grep-invert
+> "visual regression"`, `workers: 1`, `retries: 0` local—: **1.081 tests / 175 ficheros** en tres
+> proyectos (`setup` 1, `estado-vacio` 34, `chromium` 1.046), con `webServer` que prepara `erp_test`
+> (reset por base sucia → `test:e2e:prepare` → seed → `opening:apply`) y `globalSetup`/
+> `globalTeardown` de volcado/restauración verificada. **Run 1: 967 PASS · 14 FAIL · 61 skipped declarados · 39 did not run · 0 flaky; reruns 1–4: r1 55/3/5 · r2 17/1/3 · r3 7/7 · r4 14/14 → final consolidado: 1.020 PASS · 61 skipped declarados · 0 FAIL · 0 did not run · 0 flaky (1.081 tests; 7 fixes test-only)**.
+> **Sin cambios de producto**: BE `733947e8`; FE `f8170f10` → `ca472401` (7 fixes
+> test-only de specs: `account-mappings-ui`, `dimension-automation-ui`, `commission-settlements-ui`,
+> `purchase-order-estimated-costs-ui`, `purchase-import-estimate-suggested-annul-ui`,
+> `landed-cost-types-estimate-ui`, `pos-foreign-invoice-ui`; `erp-frontend/CHANGELOG.md` #154);
+> on-prem **b.50/b.51** sin re-despliegue (**Docker Desktop
+> detenido desde ~09:45 → health no verificable**;
+> no se arranca); **Railway diferido**; raíz `PENDIENTE_HASH_ROOT`; cierre verificado (root): PENDIENTE_CIERRE;
+> `e2e-spec` **197**; Playwright **196** specs; from-zero **22 tests**; `date-class-apariciones`
+> **1768**; `audit:agents-figures` **30/30**.
+
 ---
 
 ## 0. Resumen ejecutivo
@@ -894,6 +912,24 @@ edita; subtotal 870, IVA 130, total 1.000; `totalCost` 1.017,25; `unitCost` 101,
 > cambios de producto**: único cambio BE = fix test-only de spec + `CHANGELOG.md` #132; BE base
 > `3847160e` → `733947e8`; FE `f8170f10`; on-prem **b.50/b.51** sin re-despliegue (verificado
 > T1225); **Railway diferido**; raíz `271872e`; **cierre verificado (root):** `ci:local` **13 pasos en verde** (`root-push-t1234*.log`), backend spec-only **`befec3c7`** + `CHANGELOG.md` #132 **`733947e8`**; pre-push BE **440 suites / 6.168 tests PASS** (`root-be-push-t1234.log`), origin y deploy en `733947e8`; `account-master-validation` PASS tras fix (rerun1 11/11) → **31/31 suites · 242/242 tests PASS** (run1 30/31 · 241/242); `erp_test` canónica (`prepare` final EXIT 0, 140/140 migraciones); **sin cambios de producto** (BE `733947e8`, origin=deploy; FE `f8170f10`, origin; sin CHANGELOG FE), on-prem **b.50/b.51** sin re-despliegue (health 200), raíz `271872e`; cobertura uniones **197/197 (100 %)**, **1.569 tests**; UAT `erp_uat2` no re-verificada; **Railway diferido** (backend productivo 404); `e2e-spec` **197**; Playwright **196**; from-zero **22**.;
+> `e2e-spec` **197**; Playwright **196** specs; from-zero **22 tests**; `date-class-apariciones`
+> **1768**; `audit:agents-figures` **30/30**.
+
+> **Actualización T1235 (2026-12-23) — ver [`certificacion-integral-t1235.md`](certificacion-integral-t1235.md).**
+> Los puntos de abajo son la foto del cierre anterior y **no se reescriben**. T1235 **cierra el P1
+> de «Playwright funcional completo y gate funcional»**: corre el **gate Playwright funcional
+> completo de escritorio** (`playwright.functional.config.ts --project=chromium --grep-invert
+> "visual regression"`, `workers: 1`, `retries: 0` local) —**1.081 tests / 175 ficheros** en
+> `setup` (1), `estado-vacio` (34) y `chromium` (1.046)— sobre `erp_test` recién preparada (reset
+> por base sucia → `test:e2e:prepare` → seed → `opening:apply`; 140 migraciones) y con
+> `globalSetup`/`globalTeardown` de volcado/restauración verificada. **Run 1: 967 PASS · 14 FAIL · 61 skipped declarados · 39 did not run · 0 flaky; reruns 1–4: r1 55/3/5 · r2 17/1/3 · r3 7/7 · r4 14/14 → final consolidado: 1.020 PASS · 61 skipped declarados · 0 FAIL · 0 did not run · 0 flaky (1.081 tests; 7 fixes test-only)**.
+> **Sin cambios de producto**: BE `733947e8`; FE `f8170f10` → `ca472401` (7 fixes
+> test-only de specs: `account-mappings-ui`, `dimension-automation-ui`, `commission-settlements-ui`,
+> `purchase-order-estimated-costs-ui`, `purchase-import-estimate-suggested-annul-ui`,
+> `landed-cost-types-estimate-ui`, `pos-foreign-invoice-ui`; `erp-frontend/CHANGELOG.md` #154);
+> on-prem **b.50/b.51** sin re-despliegue (**Docker Desktop
+> detenido desde ~09:45; health no verificable**;
+> no se arranca); **Railway diferido**; raíz `PENDIENTE_HASH_ROOT`; cierre verificado (root): PENDIENTE_CIERRE;
 > `e2e-spec` **197**; Playwright **196** specs; from-zero **22 tests**; `date-class-apariciones`
 > **1768**; `audit:agents-figures` **30/30**.
 
