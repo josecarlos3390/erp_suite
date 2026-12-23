@@ -100,6 +100,30 @@
 > `e2e-spec` **197**; Playwright **196** specs; from-zero **22 tests**; `date-class-apariciones`
 > **1768**; `audit:agents-figures` **30/30**.
 
+> **Actualización T1236 (2026-12-23) — ver [`certificacion-integral-t1236.md`](certificacion-integral-t1236.md).**
+> Los puntos de arriba son la foto del cierre anterior y **no se reescriben**. T1236 es la **pasada
+> única verde del gate Playwright funcional completo de escritorio tras los 7 fixes test-only de
+> T1235**: `playwright.functional.config.ts --project=chromium --grep-invert "visual regression"
+> --reporter=line,json --workers=1` (Node v24.22.3), con agente de impresión dry-run en `:17890` y
+> `POS24_AGENT_JOBS`, sobre **1.081 tests / 175 ficheros** (`setup` 1, `estado-vacio` 34, `chromium`
+> 1.046), `workers: 1` y `retries: 0` en local. **Run 1: 1.015 PASS · 2 FAIL · 61 skipped
+> declarados · 3 did not run · 0 flaky** (83m52,5 s; 2 fallos de spec, 0 de producto:
+> `pos-foreign-invoice-ui` (d) `difference` 34,1508 vs 34,14 por redondeo por cuenta; y
+> `sale-service-line-ui` `data[0]` de `GET /sale-invoices?limit=5` no era la factura recién creada
+> por empate de `date desc`) → **2 fixes test-only** (`pos-foreign-invoice-ui` +9/−4,
+> `sale-service-line-ui` +22/−3; +31/−7; `erp-frontend/CHANGELOG.md` #155) + **rerun 1 15/15 PASS**
+> (7m56,1 s; `erp_test` `37c6dbc5dfe0`) → final consolidado run 1 + rerun 1: **1.020 PASS · 61
+> skipped declarados · 0 FAIL · 0 did not run · 0 flaky (1.081 tests)**; **run 2 (segunda pasada
+> completa, lanzada 16:03): 1.020 PASS · 61 skipped declarados · 0 FAIL · 0 did not run · 0 flaky
+> (1.081 tests / 175 ficheros; 83m16,5 s; `erp_test` `0420b309b87a`, 230 tablas) — pasada única verde
+> real**.**Sin cambios de producto**: BE `733947e8`; FE
+> `ca472401` → `33d3577f` (sólo 2 fixes test-only de specs + `CHANGELOG.md` #155); on-prem
+> **b.50/b.51** sin re-despliegue (**Docker Desktop detenido → health no verificable**); **Railway
+> diferido** (`railway whoami`: `Unauthorized`); UAT `erp_uat2` no re-verificada; raíz
+> `PENDIENTE_HASH_ROOT`; **cierre verificado (root):** PENDIENTE_CIERRE
+> `e2e-spec` **197**; Playwright **196** specs; gate **1.081 tests / 175 ficheros**; from-zero
+> **22 tests**; `date-class-apariciones` **1768**; `audit:agents-figures` **30/30**.
+
 ---
 
 ## 0. Resumen ejecutivo
@@ -486,6 +510,25 @@ lista completa de las 31 restantes está en §5.
 > no se arranca); **Railway diferido**; raíz `ab00cc7`; **cierre verificado (root):** `ci:local` **13 pasos en verde** (`root-push-t1235.log`), FE `ca472401` (**Karma 5.802 SUCCESS**, bundle **158,6 / 2.361,7 kB**, +141/−36 en 7 specs test-only + CHANGELOG #154; `root-fe-push-t1235.log`), backend `733947e8` (sin cambios; origin=deploy), Playwright funcional completo run1 **967 PASS · 14 FAIL · 61 skipped · 39 did not run** (91m09,3 s; `t1235-functional-run1.log/.json`; `erp_test` `ff2c7ba8903e`) + **reruns r1 55/3/5, r2 17/1/3, r3 7/7, r4 14/14** → **final 1.020 PASS · 61 skipped declarados · 0 FAIL · 0 did not run · 0 flaky (1.081 tests / 175 ficheros)**; `erp_test` final `cb789af67259` (230 tablas); **sin cambios de producto** (FE sólo 7 fixes test-only de specs + CHANGELOG #154; BE `733947e8`), on-prem **b.50/b.51** sin re-despliegue (Docker Desktop detenido → health no verificable), raíz `ab00cc7`; UAT `erp_uat2` no re-verificada; **Railway diferido** (backend productivo 404); `e2e-spec` **197**; Playwright **196** specs; from-zero **22**; `date-class-apariciones` **1768**; `audit:agents-figures` **30/30**.;
 > `e2e-spec` **197**; Playwright **196** specs; from-zero **22 tests**; `date-class-apariciones`
 > **1768**; `audit:agents-figures` **30/30**.
+
+> **Actualización T1236 (2026-12-23) — ver [`certificacion-integral-t1236.md`](certificacion-integral-t1236.md).**
+> Los puntos de abajo son la foto del cierre anterior y **no se reescriben**. T1236 es la **pasada
+> única verde del gate Playwright funcional completo de escritorio tras los 7 fixes test-only de
+> T1235**: se corre el gate completo (`--project=chromium --grep-invert "visual regression"
+> --reporter=line,json --workers=1`; Node v24.22.3), con agente de impresión dry-run en `:17890` y
+> `POS24_AGENT_JOBS`, sobre **1.081 tests / 175 ficheros** (`setup` 1, `estado-vacio` 34, `chromium`
+> 1.046). **Run 1: 1.015 PASS · 2 FAIL · 61 skipped declarados · 3 did not run · 0 flaky**
+> (83m52,5 s; 2 fallos de spec, 0 de producto) → **2 fixes test-only** (`pos-foreign-invoice-ui`
+> +9/−4, `sale-service-line-ui` +22/−3; +31/−7; `CHANGELOG.md` #155) + **rerun 1 15/15 PASS**
+> (7m56,1 s) → final consolidado run 1 + rerun 1: **1.020 PASS · 61 skipped declarados · 0 FAIL · 0
+> did not run · 0 flaky (1.081 tests)**; **run 2 (segunda pasada completa): 1.020 PASS · 61 skipped
+> declarados · 0 FAIL · 0 did not run · 0 flaky (1.081 tests / 175 ficheros; 83m16,5 s; `erp_test`
+> `0420b309b87a`, 230 tablas) — pasada única verde real**.
+> **Sin cambios de producto**: BE `733947e8`; FE `ca472401` → `33d3577f` (2 fixes test-only
+> de specs + `CHANGELOG.md` #155); on-prem **b.50/b.51** sin re-despliegue (**Docker Desktop
+> detenido → health no verificable**); **Railway diferido** (`railway whoami`: `Unauthorized`); UAT
+> `erp_uat2` no re-verificada; raíz `PENDIENTE_HASH_ROOT`; **cierre verificado (root):**
+> PENDIENTE_CIERRE
 
 **P0 — pendientes de esta misma ronda (los cierra el root con su log):**
 

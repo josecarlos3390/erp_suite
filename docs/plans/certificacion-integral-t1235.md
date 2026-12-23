@@ -95,6 +95,30 @@
 > 1.081 tests / 175 ficheros) y el run `%TEMP%\purchase-audit-fase2\t1235-functional-run1.log`/`.json`.
 > Las cifras salen de esos logs/inventario; lo no medido queda como límite.
 
+> **Actualización T1236 (2026-12-23) — ver [`certificacion-integral-t1236.md`](certificacion-integral-t1236.md).**
+> Los puntos de arriba son la foto del cierre anterior y **no se reescriben**. T1236 es la **pasada
+> única verde del gate Playwright funcional completo de escritorio tras los 7 fixes test-only de
+> T1235**: `playwright.functional.config.ts --project=chromium --grep-invert "visual regression"
+> --reporter=line,json --workers=1` (Node v24.22.3), con agente de impresión dry-run en `:17890` y
+> `POS24_AGENT_JOBS`, sobre **1.081 tests / 175 ficheros** (`setup` 1, `estado-vacio` 34, `chromium`
+> 1.046), `workers: 1` y `retries: 0` en local. **Run 1: 1.015 PASS · 2 FAIL · 61 skipped
+> declarados · 3 did not run · 0 flaky** (83m52,5 s; 2 fallos de spec, 0 de producto:
+> `pos-foreign-invoice-ui` (d) `difference` 34,1508 vs 34,14 por redondeo por cuenta; y
+> `sale-service-line-ui` `data[0]` de `GET /sale-invoices?limit=5` no era la factura recién creada
+> por empate de `date desc`) → **2 fixes test-only** (`pos-foreign-invoice-ui` +9/−4,
+> `sale-service-line-ui` +22/−3; +31/−7; `erp-frontend/CHANGELOG.md` #155) + **rerun 1 15/15 PASS**
+> (7m56,1 s; `erp_test` `37c6dbc5dfe0`) → final consolidado run 1 + rerun 1: **1.020 PASS · 61
+> skipped declarados · 0 FAIL · 0 did not run · 0 flaky (1.081 tests)**; **run 2 (segunda pasada
+> completa, lanzada 16:03): 1.020 PASS · 61 skipped declarados · 0 FAIL · 0 did not run · 0 flaky
+> (1.081 tests / 175 ficheros; 83m16,5 s; `erp_test` `0420b309b87a`, 230 tablas) — pasada única verde
+> real**.**Sin cambios de producto**: BE `733947e8`; FE
+> `ca472401` → `33d3577f` (sólo 2 fixes test-only de specs + `CHANGELOG.md` #155); on-prem
+> **b.50/b.51** sin re-despliegue (**Docker Desktop detenido → health no verificable**); **Railway
+> diferido** (`railway whoami`: `Unauthorized`); UAT `erp_uat2` no re-verificada; raíz
+> `PENDIENTE_HASH_ROOT`; **cierre verificado (root):** PENDIENTE_CIERRE
+> `e2e-spec` **197**; Playwright **196** specs; gate **1.081 tests / 175 ficheros**; from-zero
+> **22 tests**; `date-class-apariciones` **1768**; `audit:agents-figures` **30/30**.
+
 ---
 
 ## 0. Resumen ejecutivo
@@ -707,6 +731,25 @@ escritorio** y excluye visual/mobile/tablet/SSR/perf; no es la corrida de 197 `e
 ---
 
 ## 4. Qué sigue
+
+> **Actualización T1236 (2026-12-23) — ver [`certificacion-integral-t1236.md`](certificacion-integral-t1236.md).**
+> Los puntos de abajo son la foto del cierre anterior y **no se reescriben**. T1236 es la **pasada
+> única verde del gate Playwright funcional completo de escritorio tras los 7 fixes test-only de
+> T1235**: se corre el gate completo (`--project=chromium --grep-invert "visual regression"
+> --reporter=line,json --workers=1`; Node v24.22.3), con agente de impresión dry-run en `:17890` y
+> `POS24_AGENT_JOBS`, sobre **1.081 tests / 175 ficheros** (`setup` 1, `estado-vacio` 34, `chromium`
+> 1.046). **Run 1: 1.015 PASS · 2 FAIL · 61 skipped declarados · 3 did not run · 0 flaky**
+> (83m52,5 s; 2 fallos de spec, 0 de producto) → **2 fixes test-only** (`pos-foreign-invoice-ui`
+> +9/−4, `sale-service-line-ui` +22/−3; +31/−7; `CHANGELOG.md` #155) + **rerun 1 15/15 PASS**
+> (7m56,1 s) → final consolidado run 1 + rerun 1: **1.020 PASS · 61 skipped declarados · 0 FAIL · 0
+> did not run · 0 flaky (1.081 tests)**; **run 2 (segunda pasada completa): 1.020 PASS · 61 skipped
+> declarados · 0 FAIL · 0 did not run · 0 flaky (1.081 tests / 175 ficheros; 83m16,5 s; `erp_test`
+> `0420b309b87a`, 230 tablas) — pasada única verde real**.
+> **Sin cambios de producto**: BE `733947e8`; FE `ca472401` → `33d3577f` (2 fixes test-only
+> de specs + `CHANGELOG.md` #155); on-prem **b.50/b.51** sin re-despliegue (**Docker Desktop
+> detenido → health no verificable**); **Railway diferido** (`railway whoami`: `Unauthorized`); UAT
+> `erp_uat2` no re-verificada; raíz `PENDIENTE_HASH_ROOT`; **cierre verificado (root):**
+> PENDIENTE_CIERRE
 
 **P0 — pendientes de esta misma ronda (los cierra el root con su log):**
 
