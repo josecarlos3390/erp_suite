@@ -477,11 +477,22 @@ npm run audit:contrast       # contraste WCAG de la paleta
 - **Empujar `main` despliega:** `erp-frontend` y `storefront` en **Vercel**, `backend-erp` en
   **Railway**. A `main` de producción solo con el **hook completo en verde** y con el **visto bueno
   del usuario** cuando el cambio es de producto.
-- **Backend, dos remotos:** `git push origin main` y `git push deploy main` (`origin` =
-  `josecarlos3390/backend-erp`; `deploy` → `josekilla3390/backend-erp`). El frontend y la raíz tienen
-  uno solo. **Los dos espejos se empujan y se verifican siempre** (ver *Disciplina de medición y
-  declaración*): el sello cubre la **verificación**, no el envío. El 2026-10-07 `deploy` se quedó
-  **2 commits atrás** (`origin` en `0417acd`) porque su hook falló y el resultado global no lo dijo.
+- **Railway vigente (2026-12-24):** backend en el proyecto `striking-youthfulness` (workspace
+  `josekagpt4`), servicio `backend-erp` enlazado a `josekagpt4/backend-erp` con su Postgres;
+  dominio público `https://backend-erp-production-db44defa.up.railway.app` (targetPort 8080,
+  `healthcheckPath=/health`). El proyecto anterior de `josekilla3390` quedó dado de baja (404).
+  El frontend productivo sigue en Vercel (`https://erp-frontend-gules.vercel.app`) con
+  `apiUrl` horneado en `environment.prod.ts` apuntando a ese backend. El respaldo/restore del
+  Postgres y la UAT están documentados en `D:\ProyectosPython\backups\railway\` (fuera del repo).
+- **Backend, dos espejos en `origin`:** `origin` = `josecarlos3390/backend-erp` (fetch) con **dos
+  `pushurl`**: `josecarlos3390/backend-erp` y `josekagpt4/backend-erp`; `git push origin main`
+  actualiza ambos y `main` sigue a `origin/main`. `kagpt4` es un remoto auxiliar de sólo lectura
+  para el repo nuevo. El antiguo `deploy` (`josekilla3390/backend-erp`) se eliminó el 2026-12-24
+  (cuenta inaccesible). El frontend y la raíz tienen un solo remoto (`josecarlos3390`; el frontend
+  aún no tiene espejo en `josekagpt4`). **Los dos espejos se empujan y se verifican siempre** (ver
+  *Disciplina de medición y declaración*): el sello cubre la **verificación**, no el envío. El
+  2026-10-07 el espejo de entonces se quedó **2 commits atrás** (`origin` en `0417acd`) porque su
+  hook falló y el resultado global no lo dijo.
 - **Verificar el despliegue por medición, nunca por suposición:** `/health` **200** con `prisma: up`,
   contrato de error vivo (`code` + `requestId`), **OpenAPI igual** al del build local del mismo
   commit (medido así, no contra un fichero: ver la viñeta siguiente), **huella del bundle** servido
@@ -553,10 +564,11 @@ npm run audit:contrast       # contraste WCAG de la paleta
   hash de bundle); si no lo hay, **declare** que la identidad del build se confirma en el panel.
 - **Un script que no arranca es un gate que no existe** (gate: `npm run audit:tracking:self-test`, `audit:reconcile:self-test`, `audit:pg-tools:self-test` y `declare:return-anchors:self-test` en `.husky/pre-push`; el CI ejecuta los dos primeros): ejecute el script, no lo parsee; si un `--self-test` no existe de verdad, no invente el alias. [Texto completo](docs/guides/reglas-medidas.md#script-que-no-arranca).
 - **Después de empujar, compruebe LOS DOS espejos** (`git ls-remote origin refs/heads/main` y
-  `git ls-remote deploy refs/heads/main`). El 2026-10-07 el push «salió bien» y el espejo `deploy` se
-  quedó **2 commits atrás** (`origin` en `0417acd`, `deploy` en `4948689`) sin que el resultado global
-  lo gritara: el hook corre la suite **una vez por `pushurl`** y el segundo falló. Un desfase de espejo
-  es un despliegue que no ocurrió.
+  `git ls-remote kagpt4 refs/heads/main`, que deben coincidir con el `main` local).
+
+  El 2026-10-07 el push «salió bien» y un espejo se quedó **2 commits atrás** (`origin` en
+  `0417acd`) sin que el resultado global lo gritara: el hook corre la suite **una vez por `pushurl`**
+  y el segundo falló. Un desfase de espejo es un despliegue que no ocurrió.
 - **No empuje con otro proceso trabajando en el mismo árbol** (un agente, otra sesión, un E2E). Medido
   el 2026-10-07: tres pushes seguidos con un agente con el árbol sucio (41 ficheros) y corriendo
   suites ⇒ `husky - pre-push script failed` y espejo atrasado. El hook corre la suite entera por cada
